@@ -13,6 +13,29 @@ The promise, and the closing line of the guide itself: launch is a morning; the 
 
 The audience is faculty and their delegates: plain language, every acronym explained on first use, no assumed WordPress knowledge.  Marketing for University Faculty 101.
 
+## Where it runs
+
+Nowhere, by itself.  This repository is the package, not a deployment: there is no hosted demo and no shared instance.  Each institution runs its own copy on its own subscription, under its own names, with its own values filled in — and keeps those values out of any public fork.
+
+To stand one up on Azure:
+
+1. Read the [host specification](templates/azure/host-specification.md).  It is the architecture document and the acceptance contract.
+2. From `templates/azure/`, run `scripts/deploy.ps1` with your subscription, resource group, SSH public key, and administrator source addresses.  Without `-Deploy` it builds the Bicep, validates it, and prints a what-if; it changes nothing.
+3. Run it again with `-Deploy`.  It waits for the first-boot Virtualmin bootstrap and then runs `verify.ps1` against the result.
+4. Fill in the [acceptance record](templates/azure/acceptance-record-template.md), then work the [launch gates](playbook/governance-and-launch-gates.md).
+
+The full walkthrough, with prerequisites, is in [`templates/azure/README.md`](templates/azure/README.md).  A host that deployed cleanly is not yet a service — that is what the launch gates are for.
+
+## Where it stands
+
+As of December 2026:
+
+- **The faculty guide is complete.**  Nineteen pages, ready to localize.
+- **The playbook is written; the service offering is still a draft.**  [`service-offering.md`](playbook/service-offering.md) is marked "Draft for discussion", version 0.1, and ends with the list of approvals a service owner still owes before launch.  It also still reads as the broader research web hosting service it descends from — static and PHP sites, with the site owner maintaining the application — where the guide describes the narrower service this project is actually about: prescribed WordPress, a supported catalog, central updates.  Where the two disagree, the guide is the intended design, and reconciling the offering to it is open work.
+- **The Azure template descends from a real deployment.**  Its host specification carries the status "Infrastructure baseline implemented; service not production-approved", and that is the honest reading of the whole package: the infrastructure is real, and opening a service on it means closing the launch gates yourself.  Nothing in this repository runs the template in continuous integration — run the what-if before you trust it.
+- **Described, not shipped:** the private MainWP dashboard (it lives on your campus network, not in the template), and the starter pages the guide assumes every new site arrives with.
+- **Not here yet:** a second provider under `templates/`, final names for the contact form plugin and the accessibility checker, and a license file.
+
 ## Structure
 
 ```
@@ -78,6 +101,7 @@ The full operator documentation lives in [the playbook](playbook/index.md); the 
 - Cross-links between pages are relative `.md` links; re-point them to page addresses when the content moves into WordPress.
 - One paragraph per line (no hard wraps), so pages paste cleanly into the block editor.
 - Double spaces after periods, as is right and proper.
+- The service offering and the host specification are the exceptions: they keep the hard-wrapped, single-spaced form of the working documents they came from.
 
 ## Provenance
 

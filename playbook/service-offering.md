@@ -2,7 +2,7 @@
 
 Status: Draft for discussion  
 Version: 0.1  
-Last updated: 2026-07-28  
+Last updated: 2026-12-04  
 Service owner: Research Web Hosting
 
 ## 1. Service Summary
@@ -52,6 +52,44 @@ The following are not the intended use of this service:
   workloads.
 - Applications requiring root access, arbitrary containers, a custom network
   perimeter, or a software stack incompatible with the shared host.
+
+### 2.1 Eligibility is the architectural control
+
+The exclusions above are not housekeeping. They are what makes the shared-host
+design sound.
+
+Every site on this service shares one virtual machine, one web server, and one
+database engine. Each site still has its own Unix account, document root,
+PHP-FPM pool, and database with scoped grants. That is operating-system
+tenancy: real, enforced, and adequate for what is hosted here. It is not a
+kernel boundary per site, and it is not "no isolation" either. The trade is
+made knowingly, and it rests on three claims about the service:
+
+- **The content is public by intent.** These are research-group websites, not
+  research systems. Isolation is a control bought in proportion to what it
+  protects, and here it would protect material the service exists to publish.
+- **The workloads are alike.** A container or a database engine per site earns
+  its cost when tenants differ in runtime, dependencies, or lifecycle, or when
+  the hosting contract promises separation. Sites here run one supported stack,
+  so there is little for stronger isolation to separate.
+- **Cost per site is a design constraint.** One host is materially cheaper to
+  run, patch, and back up than an environment and a database engine per site.
+  For a service an institution is meant to afford, that is the point of the
+  design and not a side effect of it.
+
+Because the architecture rests on those claims, the claims are the trigger for
+revisiting it. If the service is asked to host any of the following, the
+question is whether the architecture still fits, not whether an exception can
+be granted:
+
+- Anything that is not a public site: an intranet, a pre-publication dataset,
+  or an application whose purpose is to collect or process personal data.
+- A tenant whose content is embargoed, regulated, or export-controlled.
+- Workloads that stop being alike: bespoke runtimes, or per-site software
+  outside the supported set.
+
+The separate review named above should normally end by directing such a
+workload to another platform (see Section 9), not by bolting it onto this one.
 
 ## 3. What the Service Includes
 

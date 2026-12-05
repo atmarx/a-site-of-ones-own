@@ -1,0 +1,79 @@
+# Running the Host: What Is Enforced, and Who Gets Told
+
+At ten past four every morning, a job on the host walks every site and puts back whatever has moved.  Half an hour later another one applies the day's updates, one site at a time, and stops the moment a site that was answering no longer is.  Nobody in a research group knows either job exists.  That is the design, and this page is what it costs.
+
+## The rules live outside WordPress
+
+A faculty member who logs in sees WordPress, and only WordPress.  There is no management plugin on their site, no extra menu, no dashboard widget from the hosting team.  The common way to run many WordPress sites is to install an agent plugin on each one and drive them from a central console.  That works, and it puts a second way in on every site: the agent has to be able to do anything an administrator can, so a flaw in it is a flaw in all of them at once.
+
+So the platform's rules are applied from the host instead, by tools that run as root beside the control panel and never through a site's own login.  The price is that nothing inside WordPress notices when a rule is undone.  A restore from backup, a helpful colleague with shell access, a control-panel default reasserting itself: any of them can quietly put a site back the way it shipped.  Something outside has to notice.  Most of this page is about what does.
+
+## What every site carries
+
+**Its own everything.**  Each site has its own system account, its own PHP workers running as that account, its own database and database user.  One site's code cannot read another's files or reach another's database.  This was tested from where an attacker would stand, inside one site's PHP, and the [platform notes](../platform/README.md) say exactly what was tried and the one thing that had to be fixed.
+
+**One file it cannot switch off.**  A small plugin, owned by root and loaded before everything else, carries the rules that should not be a site owner's problem: no application passwords, no XML-RPC, no comments, no listing of account names to strangers, and on a site with campus sign-in, no passwords at all.  It cannot be deactivated from the dashboard, and the site's own account cannot rewrite it.
+
+**No way to install code.**  Nobody adds a plugin or a theme from the dashboard, and nobody edits one.  What a site may run comes from the [catalog](catalog.md), installed by the hosting team.  This has a consequence that is easy to miss: forbidding code changes also switches off WordPress's own background updater.  **From that moment the host is the only thing patching these sites.**  If the nightly job stops, the fleet stops being patched, and no site will say so.
+
+**The web server's rules.**  One shared set, attached to every site: no PHP in the uploads folder, no fetching of configuration files or stray database dumps, a limit on sign-in attempts counted across the whole host, and a refusal to serve anything for a name the host does not know.
+
+## The night shift
+
+Three jobs from the platform, each on a timer.
+
+**The check** compares every site with how the platform wants it and repairs what it can: PHP workers set to start on demand, the web server rules attached, the configuration file readable by its owner alone, the rules plugin current and still root's, code changes still forbidden, and on a site with campus sign-in, the sign-in plugin still running, since otherwise nobody can get in.  Run by hand with `--check` it reports and changes nothing.  Run it after every restore.
+
+**The update** goes one site at a time, a canary first.  It asks for the front page, applies minor WordPress releases and every plugin and theme update, and asks again.  A site that answered before and does not answer now stops the run: whatever broke it would break the rest.  Make the canary a site the hosting team owns.  Major WordPress versions wait for a person.
+
+It then takes stock of every site, updated or not, and writes a report meant to be read:
+
+- anything installed that is not in the catalog, or installed and not in use
+- plugins the WordPress.org directory has closed, themes it has delisted, and anything a year without a release
+- who is an Administrator, on every site
+- fatal PHP errors in the last day, because the front page answering is not the same as the site working
+- installed code with a published vulnerability, if you have given the host a feed to check against
+
+**The directory** of sites is rebuilt every hour, since a site joins it when its owners open it to the public and that happens where the platform cannot see.
+
+A fourth job, the nightly backup to somewhere that is not this machine, belongs to the [host template](../templates/proxmox/README.md) and raises its hand the same way when it fails.
+
+## Who gets told
+
+By default, nobody.  That is worth saying plainly, because it is the state a new host is in.
+
+When a nightly job fails, or the update job finds something a person should look at, the host hands a subject line and a readable body to one program you provide.  What that program does is your team's business: mail, a chat webhook, a ticket.  Until it exists the failure is in the journal and nowhere else, and the tool that prepares the host says so every time it runs.  Set it up before the first real site, and test it by breaking something on purpose.
+
+## The levers
+
+**Switching one thing off everywhere.**  The day a vulnerability is announced with no fix, one command stops a named plugin or theme from loading on every site and makes the web server refuse requests for its files.  Nothing is deleted, each site's own settings are untouched, and lifting the block puts everything back.  Site owners see why on their dashboard.
+
+**A site's whole life.**  Creating, renaming and removing a site are one command each.  Renaming keeps the old address as a redirect.  Removing makes a final backup first, checks it exists, and prints the two commands that bring the site back.
+
+**Who may sign in.**  On a host with campus sign-in, a site is connected to it as it is created, and people are added to and removed from a site by email address.
+
+## What sharing one machine means
+
+Many sites on one host is a deliberate trade, and the service offering explains [why eligibility is the control](service-offering.md).  What holds, tested: one site cannot read another's files, configuration or database, cannot pull another's code out of PHP's shared cache, and cannot get the web server to fetch another's files for it.  What does not: a compromised site can still run commands as its own account, see that other accounts exist, learn every site's name, and make outbound connections.  Getting from there to another site needs a second flaw, in the kernel or in something running as root.  That is what patching the host is for.
+
+Several of the control panel's defaults were changed to get here, and a restore puts some of them back, which is the other reason the nightly check exists:
+
+- its firewall profile, which opens mail, DNS, FTP, SSH and the panel to every address, is replaced by one that admits the web from anywhere and administration from named networks
+- PHP workers start on demand, a few per site, not a standing pool each
+- webmail redirects and CGI are off
+- each site's configuration file is readable by its owner only, not its group
+- the web server will not follow a link that leads outside a site's own files
+
+**The platform does not ship a web application firewall.**  What it has is a rate limit, a host-wide ban for repeated failed sign-ins, and the rules above.  If your security office wants more, it belongs [in front of the host](certificates-and-front-doors.md), and it should run in detection-only mode first: generic rule sets are known for rejecting ordinary editor saves.
+
+## What this has and has not been through
+
+Proven on one host, in December 2026: every tool named here, run for real, including planting each problem the nightly jobs are meant to catch.  The [platform notes](../platform/README.md) give the evidence piece by piece.
+
+Not proven: an update that genuinely breaks a site, the vulnerability check against its real feed, any real way of sending an alert, the nightly backup running from its timer to a real remote target, and anything at size.  The reference host has seven sites.  A campus will have many more, and the first to run this at that size will learn things this page does not know.
+
+## What you are accepting
+
+A set of tools your team has to keep running, in place of a product someone else keeps running.  If the person who understands them leaves, the sites keep serving and stop being patched, which is the worst way for it to fail because it looks like success.  Write down who watches the nightly report.  Give that job to a role, not a person.
+
+In exchange: nothing on any site that a research group did not put there, nothing between your sites and a vendor's console, and a host that, at ten past four tomorrow, will go round again and put things back.

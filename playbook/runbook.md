@@ -135,7 +135,7 @@ Accounts, passwords and the site's settings file are never in it.  Scripts and h
 
 The command prints where the zip is.  Only root can read it, because it holds drafts and private pages.  **Getting it to the owners is your job**, by whatever means your institution uses to hand someone a file, and so is deleting it afterwards.  Nothing prunes these.
 
-It changes nothing about the site, so it is safe to run on a live one.  Make the copy before you remove a site: the final backup that removal keeps is for restoring onto this platform, and is no use to someone who has left it.
+It changes nothing about the site, so it is safe to run on a live one.  **Hand it over while the site is still running, not on its last day.**  WordPress's importer fetches pictures from the old site as it imports; once the old site is gone the pictures still travel in the zip, but the new site's media library has to be rebuilt by hand.  The read-me inside tells the owners the same.  Make the copy before you remove a site: the final backup that removal keeps is for restoring onto this platform, and is no use to someone who has left it.
 
 ## The desk, for people without a shell
 

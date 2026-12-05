@@ -85,7 +85,8 @@ class Tree(unittest.TestCase):
 class TheReadMe(unittest.TestCase):
     def test_a_wordpress_copy_says_how_to_use_it_and_what_is_missing(self):
         text = tool.read_me("lab.example.test", "wordpress", "2026-12-05", {"items": 42, "files": 7}, [], ["contact-form-7", "teachpress"])
-        for needed in ("A copy of lab.example.test, made 2026-12-05.", "42 items", "Files: 7.", "Tools, then Import, then WordPress",
+        for needed in ("A copy of lab.example.test, made 2026-12-05.", "42 items", "Files: 7.", "Tools, then Import, then WordPress", "while the old site is still running",
+                       "Download and import file attachments", "IF THE OLD SITE IS ALREADY GONE", "not be listed in the new site's media library",
                        "Accounts and passwords", "in its own tables", "contact-form-7, teachpress"):
             self.assertIn(needed, text)
 

@@ -26,6 +26,8 @@ site's owners can do.  A held site leaves the directory of sites until it is
 released.
 
 --by NAME records who asked, when that is not whoever is running this.
+--via WORD records how the request arrived, such as "desk" for the web team's
+page; a hold that arrived that way is the only kind that page may release.
 --sync rewrites the web server's copy of the list from the list itself;
 host-prepare runs it, so a rebuilt host comes back with its holds in place.
 """
@@ -46,6 +48,7 @@ NGINX_FILE = Path("/etc/nginx/research-web-hosting/held.map")
 NOTICE_DIR = Path("/etc/research-web-hosting-held.d")
 HISTORY = Path("/var/lib/research-web-hosting/holds.log")
 DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
+VIA = re.compile(r"^[a-z][a-z-]{0,20}$")
 REASON_LIMIT = 500
 
 
@@ -64,7 +67,7 @@ def clean_reason(reason):
     return text[:REASON_LIMIT]
 
 
-def change(held, domain, reason=None, by="", closed=False, release=False, now=""):
+def change(held, domain, reason=None, by="", closed=False, release=False, now="", via=""):
     """Return (new list, what happened).  Raises ValueError for a request that makes no sense."""
     if not DOMAIN.match(domain):
         raise ValueError("not a site address: %s" % domain)
@@ -77,7 +80,11 @@ def change(held, domain, reason=None, by="", closed=False, release=False, now=""
     reason = clean_reason(reason)
     if not reason:
         raise ValueError("give a --reason; the site's owners will read it")
+    if via and not VIA.match(via):
+        raise ValueError("not a word for how a request arrived: %s" % via)
     sites[domain] = {"reason": reason, "since": now, "by": by, "closed": bool(closed)}
+    if via:
+        sites[domain]["via"] = via
     if closed:
         return {"sites": sites}, "%s is closed: it answers nobody" % domain
     return {"sites": sites}, "%s is on hold: visitors get a holding page, its owners can still sign in" % domain
@@ -103,7 +110,8 @@ def describe(domain, entry):
     line = "%-7s %s — %s" % ("closed" if entry.get("closed") else "on hold", domain, entry.get("reason", ""))
     detail = ", ".join(part for part in (
         "since %s" % entry["since"] if entry.get("since") else "",
-        "asked for by %s" % entry["by"] if entry.get("by") else "") if part)
+        "asked for by %s" % entry["by"] if entry.get("by") else "",
+        "through the %s" % entry["via"] if entry.get("via") else "") if part)
     return line + ("  (%s)" % detail if detail else "")
 
 
@@ -201,6 +209,7 @@ def main():
     parser.add_argument("--closed", action="store_true", help="answer nobody, the owners included")
     parser.add_argument("--release", action="store_true")
     parser.add_argument("--by", default="", help="who asked for this, if not you")
+    parser.add_argument("--via", default="", help="how the request arrived, such as desk")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--sync", action="store_true", help="rewrite the web server's copy from the list")
     arguments = parser.parse_args()
@@ -238,7 +247,8 @@ def main():
             if not arguments.closed and not os.path.isfile(os.path.join(details["web_root"], "wp-config.php")):
                 raise ValueError("%s is not a WordPress site, so it has nobody to let in while everyone "
                                  "else waits.  Use --closed to take it out of view." % domain)
-        updated, outcome = change(held, domain, arguments.reason, by, arguments.closed, arguments.release, now)
+        updated, outcome = change(held, domain, arguments.reason, by, arguments.closed, arguments.release, now,
+                                  arguments.via.strip())
         if updated != held:
             apply(updated)
     except (ValueError, RuntimeError) as error:
@@ -248,7 +258,7 @@ def main():
     if updated == held:
         return 0
 
-    record({"at": now, "site": domain, "by": by,
+    record({"at": now, "site": domain, "by": by, "via": arguments.via.strip(),
             "what": "released" if arguments.release else ("closed" if arguments.closed else "held"),
             "reason": updated["sites"].get(domain, {}).get("reason", "")})
     refresh_directory()

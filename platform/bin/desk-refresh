@@ -1,0 +1,335 @@
+#!/usr/bin/env python3
+"""Serve the desk: the page where the web team sees every site and can ask for a hold.
+
+    sudo desk-refresh             act on anything asked for, then rewrite the list the page shows
+    sudo desk-refresh --requests  act on anything asked for; rewrite the list only if
+                                  something was done or the list is over an hour old
+
+The desk is an ordinary WordPress site on this host, named once with
+`host-prepare --desk-site DOMAIN`.  The people who may use it are that
+site's own accounts, signing in the way every site here does.  This program
+is the other half, and the half with the power.  It runs as root, the moment
+the page has asked for something and once an hour besides; the page never
+runs anything.
+
+What it does each time:
+
+  1. Makes sure the desk site carries the page (a second rules file, kept
+     out of every other site).
+  2. Reads what has been asked for.  Each request is a small file the page
+     wrote.  Every one is deleted once read, whatever it said.
+  3. Decides each request by its own rules, below, and runs site-hold for
+     the ones that pass.  What it decided is recorded where the page can
+     show it, and the hosting team is told through the same hook that
+     reports a failed nightly job.
+  4. Writes the list of sites, from list-sites, into a folder only the desk
+     site can read.  The list names people, so no other site may see it.
+
+The rules.  A request is refused unless all of these hold:
+
+  - it asks for a hold or a release, and nothing else.  Closing a site, and
+    everything else on this host, is done by the hosting team at the host;
+  - the site named is a site on this host, and is not the desk itself;
+  - the person named has an Editor or Administrator account on the desk
+    site.  The page says who asked; this checks that such a person exists;
+  - a hold has a reason, and the site is not already held;
+  - no more than five holds have been placed from the desk in the past
+    hour.  A page that could hold every site at once would be an off switch
+    for the whole service in the hands of whoever broke into it;
+  - a release is for a hold that was itself asked for from the desk, and the
+    site is not closed.  What the hosting team did at the host is theirs to
+    undo.
+
+So the most that taking over the desk site buys is five reversible holds an
+hour, each one reported, and the release of holds the desk itself placed.
+"""
+
+import datetime
+import json
+import os
+import pwd
+import re
+import shutil
+import stat
+import subprocess
+import sys
+from pathlib import Path
+
+TOOLS = Path(__file__).resolve().parent
+SETTINGS = Path("/etc/research-web-hosting-platform.conf")
+HOLD_FILE = Path("/etc/research-web-hosting-held.json")
+HOOK = Path("/etc/research-web-hosting-notify")
+DESK_DIR = Path("/var/lib/research-web-hosting-desk")
+PAGE_SOURCE = TOOLS.parent / "mu-plugin" / "research-web-hosting-desk.php"
+WP = "/usr/local/bin/wp"
+DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
+EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+HOLDS_PER_HOUR = 5
+REQUEST_LIMIT = 4096
+REQUESTS_PER_RUN = 20
+RESULTS_KEPT = 100
+STALE_AFTER = 3300
+
+
+def setting(text, name):
+    """The value of NAME=value in the platform's settings file, without quotes."""
+    for line in text.splitlines():
+        if line.startswith(name + "="):
+            return line[len(name) + 1:].strip().strip("'\"")
+    return ""
+
+
+def clean(text):
+    return " ".join("".join(c if c.isprintable() else " " for c in str(text or "")).split())[:500]
+
+
+def holds_in_the_past_hour(results, now):
+    count = 0
+    for result in results:
+        if result.get("action") == "hold" and result.get("outcome") == "done":
+            try:
+                at = datetime.datetime.strptime(result.get("at", ""), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+            except ValueError:
+                continue
+            if 0 <= (now - at).total_seconds() < 3600:
+                count += 1
+    return count
+
+
+def judge(request, sites, desk, may_ask, held, results, now):
+    """Decide one request.  Returns (command, "") to run it, or (None, why it is refused)."""
+    if not isinstance(request, dict):
+        return None, "the request could not be read"
+    action, site, by = request.get("action"), request.get("site"), request.get("by")
+    if action not in ("hold", "release"):
+        return None, "only a hold or a release can be asked for here"
+    if not isinstance(site, str) or not DOMAIN.match(site) or site not in sites:
+        return None, "there is no such site on this host"
+    if site == desk:
+        return None, "the desk cannot be held from the desk"
+    if not isinstance(by, str) or not EMAIL.match(by) or by.lower() not in may_ask:
+        return None, "nobody with that address may ask for this"
+    entry = held.get(site)
+    if action == "hold":
+        reason = clean(request.get("reason"))
+        if not reason:
+            return None, "a hold needs a reason"
+        if entry:
+            return None, "the site is already %s" % ("closed" if entry.get("closed") else "on hold")
+        if holds_in_the_past_hour(results, now) >= HOLDS_PER_HOUR:
+            return None, ("%d holds have been placed from the desk in the past hour, which is the limit; "
+                          "the hosting team can place more at the host" % HOLDS_PER_HOUR)
+        return [str(TOOLS / "site-hold"), site, "--reason", reason, "--by", by, "--via", "desk"], ""
+    if not entry:
+        return None, "the site is not on hold"
+    if entry.get("closed"):
+        return None, "the site is closed; only the hosting team reopens a closed site"
+    if entry.get("via") != "desk":
+        return None, "this hold was placed by the hosting team, and is theirs to release"
+    return [str(TOOLS / "site-hold"), site, "--release", "--by", by, "--via", "desk"], ""
+
+
+def collect(directory, owner_uid):
+    """Read and delete everything in the requests folder.  Returns the readable requests, oldest first.
+
+    The folder is writable by the desk site, so nothing in it is trusted: only
+    plain files owned by the desk's own account are read, never through a
+    link, and never more than a few kilobytes.  Everything is removed, read
+    or not.
+    """
+    found = []
+    try:
+        entries = sorted(os.scandir(directory), key=lambda entry: entry.name)
+    except OSError:
+        return found
+    for entry in entries:
+        path = os.path.join(directory, entry.name)
+        try:
+            if entry.is_dir(follow_symlinks=False):
+                shutil.rmtree(path, ignore_errors=True)
+                continue
+            if len(found) < REQUESTS_PER_RUN:
+                descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+                try:
+                    status = os.fstat(descriptor)
+                    if stat.S_ISREG(status.st_mode) and status.st_uid == owner_uid and status.st_size <= REQUEST_LIMIT:
+                        try:
+                            found.append(json.loads(os.read(descriptor, REQUEST_LIMIT).decode("utf-8")))
+                        except (ValueError, UnicodeDecodeError):
+                            found.append(None)
+                finally:
+                    os.close(descriptor)
+        except OSError:
+            pass
+        finally:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+    return found
+
+
+def with_holds(data, held):
+    """The list the desk shows, with each site's hold brought up to date and nothing else touched."""
+    for site in data.get("sites", []):
+        if isinstance(site, dict):
+            site["held"] = held.get(site.get("domain"))
+    return data
+
+
+def site_details(domain):
+    listing = subprocess.run(["virtualmin", "list-domains", "--domain", domain, "--multiline"], capture_output=True, text=True)
+    if listing.returncode != 0:
+        return None
+    fields = {}
+    for line in listing.stdout.splitlines():
+        if line.startswith(" ") and ": " in line:
+            key, _, value = line.strip().partition(": ")
+            fields.setdefault(key, value)
+    if fields.get("Type") == "Alias" or not fields.get("Username") or not fields.get("HTML directory"):
+        return None
+    return {"user": fields["Username"], "group": fields.get("Group name") or fields["Username"], "web_root": fields["HTML directory"]}
+
+
+def load_json(path, default):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return default
+
+
+def write_for_desk(path, data, group):
+    """Write a file the desk site can read and nobody else but root can."""
+    temporary = "%s.new" % path
+    with open(temporary, "w", encoding="utf-8") as handle:
+        json.dump(data, handle, indent=1, sort_keys=True)
+    shutil.chown(temporary, "root", group)
+    os.chmod(temporary, 0o640)
+    os.replace(temporary, path)
+
+
+def install_page(details):
+    folder = Path(details["web_root"]) / "wp-content" / "mu-plugins"
+    target = folder / PAGE_SOURCE.name
+    if not folder.is_dir():
+        raise RuntimeError("the desk site has no rules folder yet; run site-enforce on it first")
+    if not target.exists() or target.read_bytes() != PAGE_SOURCE.read_bytes():
+        shutil.copyfile(PAGE_SOURCE, target)
+    shutil.chown(target, "root", details["group"])
+    os.chmod(target, 0o644)
+
+
+def may_ask(details):
+    """Lowercased addresses of the desk site's Editors and Administrators."""
+    listing = subprocess.run(
+        ["runuser", "-u", details["user"], "--", WP, "--path=%s" % details["web_root"], "--skip-plugins", "--skip-themes",
+         "user", "list", "--role__in=administrator,editor", "--field=user_email"], capture_output=True, text=True)
+    if listing.returncode != 0:
+        raise RuntimeError("the desk site would not say who its editors are: %s" % listing.stderr.strip())
+    return {line.strip().lower() for line in listing.stdout.splitlines() if line.strip()}
+
+
+def tell(subject, body):
+    if not os.access(HOOK, os.X_OK):
+        return
+    try:
+        subprocess.run([str(HOOK), subject], input=body, text=True, timeout=60, capture_output=True)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def main():
+    requests_only = sys.argv[1:] == ["--requests"]
+    if sys.argv[1:] and not requests_only:
+        print(__doc__.strip().split("\n\n")[0] + "\n\n" + __doc__.strip().split("\n\n")[1])
+        return 0 if sys.argv[1] in ("-h", "--help") else 2
+    if os.geteuid() != 0:
+        print("Run this as root (sudo).", file=sys.stderr)
+        return 2
+    desk = setting(SETTINGS.read_text(encoding="utf-8"), "DESK_SITE") if SETTINGS.exists() else ""
+    if not desk:
+        print("This host has no desk.  Name the site with: host-prepare --desk-site DOMAIN")
+        return 0
+    details = site_details(desk)
+    if details is None or not os.path.isfile(os.path.join(details["web_root"], "wp-config.php")):
+        print("The desk is meant to be %s, and that is not a WordPress site on this host." % desk, file=sys.stderr)
+        return 1
+
+    try:
+        DESK_DIR.mkdir(mode=0o750, exist_ok=True)
+        shutil.chown(DESK_DIR, "root", details["group"])
+        os.chmod(DESK_DIR, 0o750)
+        requests = DESK_DIR / "requests"
+        requests.mkdir(mode=0o770, exist_ok=True)
+        shutil.chown(requests, "root", details["group"])
+        os.chmod(requests, 0o770)
+        install_page(details)
+    except (OSError, RuntimeError) as error:
+        print("Could not set the desk up: %s" % error, file=sys.stderr)
+        return 1
+
+    results_path = DESK_DIR / "results.json"
+    results = load_json(results_path, {}).get("results", [])
+    asked = collect(str(requests), pwd.getpwnam(details["user"]).pw_uid)
+    if asked:
+        names = subprocess.run(["virtualmin", "list-domains", "--no-alias", "--name-only"], capture_output=True, text=True)
+        sites = {line.strip() for line in names.stdout.splitlines() if line.strip()}
+        try:
+            allowed = may_ask(details)
+        except RuntimeError as error:
+            print(error, file=sys.stderr)
+            allowed = set()
+        for request in asked:
+            now = datetime.datetime.now(datetime.timezone.utc)
+            held = load_json(HOLD_FILE, {}).get("sites", {})
+            command, refusal = judge(request, sites, desk, allowed, held, results, now)
+            shown = request if isinstance(request, dict) else {}
+            result = {"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "action": clean(shown.get("action"))[:20],
+                      "site": clean(shown.get("site"))[:253], "by": clean(shown.get("by"))[:254]}
+            if command is None:
+                result.update(outcome="refused", detail=refusal)
+            else:
+                ran = subprocess.run(command, capture_output=True, text=True)
+                said = clean(" ".join((ran.stdout if ran.returncode == 0 else ran.stderr or ran.stdout).split()))[:300]
+                result.update(outcome="done" if ran.returncode == 0 else "refused", detail=said)
+            results.append(result)
+            print("%s %s on %s, asked for by %s: %s" % (result["outcome"], result["action"] or "request",
+                                                         result["site"] or "?", result["by"] or "?", result["detail"]))
+            tell("[%s] From the desk: %s of %s was %s" % (os.uname().nodename, result["action"] or "a request",
+                                                           result["site"] or "an unnamed site", result["outcome"]),
+                 "Asked for by %s through the desk at %s.\n\n%s\n\nReason given: %s\n" % (
+                     result["by"] or "nobody named", desk, result["detail"], clean(shown.get("reason")) or "none"))
+        write_for_desk(results_path, {"results": results[-RESULTS_KEPT:]}, details["group"])
+
+    list_path = DESK_DIR / "sites.json"
+    try:
+        age = datetime.datetime.now().timestamp() - list_path.stat().st_mtime
+    except OSError:
+        age = STALE_AFTER + 1
+    if requests_only and not asked and age <= STALE_AFTER:
+        return 0
+    if requests_only and asked and age <= STALE_AFTER:
+        # Something was just asked for.  The person is waiting to see it, and
+        # asking every site about itself again takes a while on a full host,
+        # so only what a request can change is brought up to date: who is held.
+        data = load_json(list_path, None)
+        if isinstance(data, dict) and isinstance(data.get("sites"), list):
+            write_for_desk(list_path, with_holds(data, load_json(HOLD_FILE, {}).get("sites", {})), details["group"])
+            return 0
+    listing = subprocess.run([str(TOOLS / "list-sites"), "--json"], capture_output=True, text=True)
+    if listing.returncode != 0:
+        print("list-sites failed, so the desk keeps its old list: %s" % listing.stderr.strip(), file=sys.stderr)
+        return 1
+    data = json.loads(listing.stdout)
+    data.pop("people", None)
+    data["generated"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    data["desk"] = desk
+    write_for_desk(list_path, data, details["group"])
+    if not requests_only:
+        print("The desk at %s shows %d site(s)." % (desk, len(data.get("sites", []))))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

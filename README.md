@@ -83,6 +83,7 @@ platform/
   bin/sites                    The everyday jobs by answering questions; shows each command before running it
   bin/fleet-block              Switch one plugin or theme off on every site, reversibly
   bin/site-hold                Take one site out of public view, reversibly; its owners can still get in
+  bin/desk-refresh             The root-side half of the desk: decide what the web team's page asked for
   bin/vulnerability-feed       Match what is installed against published vulnerabilities, for the nightly report
   bin/notify-failure           Hand a failed nightly job to the one program your team uses to hear about it
   bin/site-sso                 Connect a site to the campus sign-in; grant and revoke who may use it

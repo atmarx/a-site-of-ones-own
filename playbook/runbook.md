@@ -96,6 +96,12 @@ Choice 8.  The host does this by itself every night.  Run it by hand after resto
 
 Answer no to only report what is out of place.  Answer yes to put it right.  It only ever tightens: it does not touch pages, people, themes or plugins.
 
+## The desk, for people without a shell
+
+If your host has a desk, the people who watch the sites have their own page: they sign in to the desk site and open "Sites" in its dashboard.  They see every site, who runs it, and when it was last edited, and an Editor there can ask for a hold or the release of a hold they asked for.  The host acts within a minute and shows what it did on the same page.
+
+Giving someone that page is choice 3 above, on the desk site: Editor to ask for holds, Subscriber to look only.  Setting a desk up in the first place is in the [platform notes](../platform/README.md).
+
 ## What is not on the list
 
 These are deliberately left to someone who knows the host, because each one deserves a moment's thought:

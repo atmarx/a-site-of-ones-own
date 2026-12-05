@@ -31,6 +31,10 @@ set -Eeuo pipefail
 # --directory-site names the site that holds the directory of sites.  It is
 # rebuilt every hour and whenever a site is created, renamed or removed.
 #
+# --desk-site names the WordPress site that carries the desk: the page where
+# the web team sees every site and can ask for one to be put on hold.  Who
+# may use it is that site's own list of accounts.  See desk-refresh.
+#
 # --staging marks this host as a rehearsal: its people are a test cast and
 # nothing on it is real.  A few tools that must never run on a real host,
 # such as the one that publishes who can sign in where, check for it.
@@ -79,6 +83,7 @@ CANARY=''
 SUPPORT_EMAIL=''
 STAGING=''
 DIRECTORY_SITE=''
+DESK_SITE=''
 OS_UPDATES=''
 REBOOT_WINDOW=''
 ADMIN_NETWORKS=''
@@ -93,6 +98,7 @@ canary=${CANARY}
 support_email=${SUPPORT_EMAIL}
 staging=${STAGING}
 directory_site=${DIRECTORY_SITE}
+desk_site=${DESK_SITE}
 os_updates=${OS_UPDATES}
 admin_networks=${ADMIN_NETWORKS}
 reboot_window=${REBOOT_WINDOW:-Sun *-*-* 05:30:00}
@@ -105,6 +111,7 @@ while (( $# > 0 )); do
     --support-email) support_email=${2:?--support-email needs an address}; shift 2 ;;
     --staging) staging=1; shift ;;
     --directory-site) directory_site=${2:?--directory-site needs a site name}; shift 2 ;;
+    --desk-site) desk_site=${2:?--desk-site needs a site name, or the word none}; [[ "${desk_site}" == none ]] && desk_site=''; shift 2 ;;
     --not-staging) staging=''; shift ;;
     --os-updates)
       case "${2:-}" in
@@ -509,6 +516,7 @@ CANARY=${canary}
 SUPPORT_EMAIL=${support_email}
 STAGING=${staging}
 DIRECTORY_SITE=${directory_site}
+DESK_SITE=${desk_site}
 OS_UPDATES=${os_updates}
 REBOOT_WINDOW='${reboot_window}'
 ADMIN_NETWORKS=${admin_networks}
@@ -522,6 +530,60 @@ if [[ -n "${os_updates}" ]]; then
   echo "Host patching: security updates nightly; maintenance window ${reboot_window}."
 else
   echo 'NOTE: this host does not patch itself.  If nothing outside patches it either, turn that on: --os-updates on.'
+fi
+
+# The desk.  The host acts as soon as the web team's page has asked for
+# something, and otherwise keeps the list that page shows no more than an
+# hour old.  The settings file has to be written first: desk-refresh reads it.
+cat > /etc/systemd/system/research-web-hosting-desk.service <<UNIT
+[Unit]
+Description=Act on what the desk asked for and keep its list of sites fresh
+After=network-online.target mariadb.service nginx.service
+OnFailure=research-web-hosting-notify@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=${PLATFORM_DIR}/bin/desk-refresh --requests
+Nice=10
+UNIT
+cat > /etc/systemd/system/research-web-hosting-desk.timer <<'UNIT'
+[Unit]
+Description=Keep the desk's list of sites no more than an hour old
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=5m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+# systemd watches the folder the page writes requests into.  desk-refresh
+# empties that folder every time it runs, whatever it found there; if it ever
+# could not, systemd stops the watch after a burst and the unit shows as
+# failed, which is better than a job that spins.
+cat > /etc/systemd/system/research-web-hosting-desk.path <<'UNIT'
+[Unit]
+Description=Notice when the desk has asked for something
+
+[Path]
+DirectoryNotEmpty=/var/lib/research-web-hosting-desk/requests
+Unit=research-web-hosting-desk.service
+
+[Install]
+WantedBy=paths.target
+UNIT
+systemctl daemon-reload
+if [[ -n "${desk_site}" ]]; then
+  if "${PLATFORM_DIR}/bin/desk-refresh"; then
+    systemctl enable --now research-web-hosting-desk.timer research-web-hosting-desk.path >/dev/null 2>&1
+    echo "The desk: ${desk_site}."
+  else
+    echo "The desk at ${desk_site} could not be set up; see the line above.  It was left switched off." >&2
+    systemctl disable --now research-web-hosting-desk.timer research-web-hosting-desk.path >/dev/null 2>&1 || true
+  fi
+else
+  systemctl disable --now research-web-hosting-desk.timer research-web-hosting-desk.path >/dev/null 2>&1 || true
 fi
 
 if [[ ! -x /etc/research-web-hosting-notify ]]; then

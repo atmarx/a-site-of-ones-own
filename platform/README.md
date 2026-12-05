@@ -155,6 +155,29 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   Proven on the reference host, through the front door.  With one lab's site on hold, a visitor got 503 for the front page, a page, the feed, the sitemap, the REST interface, an uploaded file and a loose file in the web root, while the sign-in page and its stylesheets still answered.  A forged sign-in cookie changed nothing.  The other sites were untouched and the directory dropped the held one.  In a real browser the site's owner signed in with one click, read the reason on the dashboard, saw the front page as it is with "On hold" in the toolbar, and listed the pages to edit; an uploaded file was refused to them too.  Another lab's owner was still turned away.  Closed, every path answered 503 as plain text, the sign-in page included, and the certificate check path did not.  Released, everything answered as before and the directory listed the site again.  Not proven: a hold carried across a real rebuild, and a site whose owners are working against the hold.
 
+- **`bin/desk-refresh`** and **`mu-plugin/research-web-hosting-desk.php`** — the desk: a page where the web team sees every site, sorted by how long since it was edited, with who runs each one, and can ask for a site to be put on hold.
+
+  ```
+  sudo /opt/research-web-hosting/bin/new-site --domain desk.sites.example.edu --user desk --title "The Desk" --plugins ""
+  sudo /opt/research-web-hosting/bin/site-sso desk.sites.example.edu --grant someone@example.edu --role editor
+  sudo /opt/research-web-hosting/bin/host-prepare --desk-site desk.sites.example.edu
+  ```
+
+  The desk is an ordinary WordPress site on the host, so nothing new signs anyone in: who may use it is that site's own list of accounts.  Any account there may look.  An Editor may ask for a hold.  The page appears as "Sites" in that site's dashboard and nowhere else; no other site carries the file.
+
+  The page has no power.  It reads a list the host writes, as root, into a folder only the desk site's account can read, because the list names people.  When someone asks for a hold it writes the request down as a file and stops.  `desk-refresh` runs as root the moment a request appears (systemd watches the folder) and once an hour besides.  It deletes every request it finds, read or not, and decides each by its own rules:
+
+  - only a hold or a release, never closing a site or anything else;
+  - only for a site on this host, and never the desk itself;
+  - only when the person named has an Editor or Administrator account on the desk;
+  - a hold needs a reason and a site not already held;
+  - no more than five holds from the desk in an hour;
+  - a release only of a hold the desk itself placed, and never of a closed site.
+
+  What it decided is recorded where the page shows it, to everyone on the desk, and reported through the same hook as a failed nightly job.  So the most that taking over the desk site buys is five reversible holds an hour, each one reported.
+
+  Proven on the reference host, in a real browser.  An Editor on the desk opened the list, asked for a hold on a lab's site with a reason, and a visitor to that site got the holding page six seconds later; the page showed the hold and who asked.  The same person asked for its release and the site was back in three seconds.  A look-only account saw the list with no way to ask, and posting the request directly was refused.  Someone with no account on the desk was turned away at sign-in.  Then ten bad requests were planted in the folder as the desk's own account: closing a site, a requester who is nobody, a requester who may only look, a hold on the desk itself, release of a hold placed at the host, a site named `--all`, a file that was not a request, a link to the real list of holds, a folder, and a file owned by root.  All ten were refused or ignored, the folder was left empty, and the list of holds was untouched.  Not proven: the hourly limit against real requests (it is covered by tests), the hook actually telling anyone, and any of it with more than eight sites.  A hold takes about twenty seconds to show on the page at this size, most of it the directory of sites being rebuilt.
+
 - **`bin/list-sites`** — shows what is on the host and changes nothing.  One line per site: address, account, whether it is on campus sign-in, whether its owners have opened it to search engines, space used, and a head count by role.  It also shows the day a published page or post was last edited, and `--stale` puts the longest-untouched site first, which is the list of whom to write to.  Give it an address, old or current, for one site in full with everybody on it.  `--people` turns it round: each person, and the sites they can edit and as what.  `--json` is for another program.  Nothing is kept in a list of its own: sites come from Virtualmin and people from each site's WordPress.  The hosting team's own account is left out of `--people`, and a site that has lost it is named.
 
   Proven on the reference host: seven sites listed, one of them not WordPress; a site asked for by its old address was answered with the site it leads to; five people listed against the sites they hold.

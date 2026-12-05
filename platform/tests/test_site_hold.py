@@ -58,6 +58,15 @@ class Holding(unittest.TestCase):
             with self.assertRaises(ValueError, msg=bad):
                 tool.change(EMPTY, bad, "reason", "pat", False, False, NOW)
 
+    def test_how_a_request_arrived_is_kept_and_has_to_be_a_plain_word(self):
+        updated, _ = tool.change(EMPTY, "a.example.test", "why", "pat", False, False, NOW, "desk")
+        self.assertEqual(updated["sites"]["a.example.test"]["via"], "desk")
+        plain, _ = tool.change(EMPTY, "a.example.test", "why", "pat", False, False, NOW)
+        self.assertNotIn("via", plain["sites"]["a.example.test"])
+        for bad in ("Desk", "the desk", "desk;", "x" * 40):
+            with self.assertRaises(ValueError):
+                tool.change(EMPTY, "a.example.test", "why", "pat", False, False, NOW, bad)
+
     def test_a_reason_is_one_printable_line_of_bounded_length(self):
         self.assertEqual(tool.clean_reason("two\nlines\x00 here\x1b[31m"), "two lines here [31m")
         self.assertEqual(len(tool.clean_reason("x" * 5000)), tool.REASON_LIMIT)

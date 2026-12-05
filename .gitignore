@@ -6,3 +6,6 @@ wp-service-decisions-memo.md
 
 # Work-side originals staged for de-institutionalization — never published
 import/
+
+# Python bytecode
+__pycache__/

@@ -23,6 +23,9 @@ owns, such as the guide.
 It also takes stock, whether or not it updates anything: versions, who is an
 Administrator, plugins and themes that are not in the catalog, and plugins
 that WordPress.org has closed or that have gone a year without a release.
+And it reads each site's PHP error log for fatal errors in the last day,
+because the front page answering is not the same as the site working: an
+update can leave the homepage fine and the editor dead.
 The report is written to the state directory as fleet-report.json and
 fleet-report.txt, and printed.
 
@@ -33,11 +36,14 @@ failed, or something off-catalog or abandoned was found).
 """
 
 import argparse
+import collections
 import importlib.machinery
 import importlib.util
 import datetime
 import json
 import os
+import re
+import stat
 import subprocess
 import sys
 import urllib.error
@@ -116,6 +122,10 @@ class Site:
         self.user = record["user"]
         self.web_root = record["web_root"]
 
+    def php_log(self):
+        # Where Virtualmin points each site's PHP: logs/ beside the web root.
+        return os.path.join(os.path.dirname(self.web_root.rstrip("/")), "logs", "php_log")
+
     def is_wordpress(self):
         return os.path.isfile(os.path.join(self.web_root, "wp-config.php"))
 
@@ -140,6 +150,57 @@ class Site:
         ])
         code = result.stdout.strip()
         return code.isdigit() and 200 <= int(code) < 500, code or "no answer"
+
+
+FATAL_LINE = re.compile(r"^\[(\d{2}-[A-Za-z]{3}-\d{4} \d{2}:\d{2}:\d{2})[^\]]*\] PHP (?:Fatal|Parse) error:\s+(.*)")
+LOG_TAIL_BYTES = 2 * 1024 * 1024
+
+
+def read_log_tail(path, limit=LOG_TAIL_BYTES):
+    """The end of a site's own log, read as root without trusting the site.
+
+    The file belongs to the site's account, which could swap it for a link to
+    something only root may read.  So: no following links, regular files only.
+    """
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        return []
+    with os.fdopen(descriptor, "rb") as handle:
+        facts = os.fstat(handle.fileno())
+        if not stat.S_ISREG(facts.st_mode):
+            return []
+        if facts.st_size > limit:
+            handle.seek(facts.st_size - limit)
+        return handle.read().decode("utf-8", "replace").splitlines()
+
+
+def recent_fatals(lines, now, home="", hours=24):
+    """Count PHP fatal errors logged in the last day.  PHP stamps them in UTC."""
+    seen = collections.Counter()
+    for line in lines:
+        match = FATAL_LINE.match(line)
+        if not match:
+            continue
+        try:
+            when = datetime.datetime.strptime(match.group(1), "%d-%b-%Y %H:%M:%S")
+        except ValueError:
+            continue
+        if not datetime.timedelta(0) <= now - when <= datetime.timedelta(hours=hours):
+            continue
+        message = match.group(2).strip()
+        if home:
+            message = message.replace(home.rstrip("/") + "/", "")
+        seen[message[:200]] += 1
+    return seen
+
+
+def fatal_concern(seen):
+    if not seen:
+        return None
+    message, _ = seen.most_common(1)[0]
+    total = sum(seen.values())
+    return "PHP stopped with a fatal error %d time(s) in the last day; most often: %s" % (total, message)
 
 
 def host_address():
@@ -187,6 +248,10 @@ def take_stock(site, catalog, today, themes_known=None, blocked=None, feed=None)
     administrators = site.wp_json("user", "list", "--role=administrator", "--fields=user_login") or []
     stock["administrators"] = sorted(user["user_login"] for user in administrators)
     stock["concerns"] = concerns(stock, catalog, today, themes_known, blocked)
+    fatals = recent_fatals(read_log_tail(site.php_log()), datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None), home=site.web_root)
+    stock["php_fatals"] = sum(fatals.values())
+    if fatals:
+        stock["concerns"].insert(0, fatal_concern(fatals))
     if feed:
         sentences, stock["known_holes"] = known_holes(stock, *feed)
         # First in the list: a published hole outranks an untidy plugin folder.

@@ -69,7 +69,9 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   Proven by planting two problems: a site with a plugin one release behind was updated, and a site with a plugin from outside the catalog was flagged, twice over, since that plugin had also gone more than a year without a release.
 
-  What it does not do yet: look plugins up in a vulnerability database, roll a bad update back, or tell anyone.  A failed unit is the only alarm.
+  It also reads each site's PHP error log for fatal errors in the last day.  The front page answering is not the same as the site working: an update can leave the homepage fine and the editor dead, and the health check would never know.  A site with fatal errors gets a line saying how many and which was commonest.  The log belongs to the site's account, so it is read without following links; a site cannot point the job at a file only root may read.  Proven by causing three real fatal errors on one site, and by planting a link to a root-only file where the log should be.
+
+  What it does not do yet: roll a bad update back.  Known vulnerabilities and telling someone are separate pieces, below.
 
 - **`bin/fleet-block`** — switches one plugin or theme off on every site at once, without removing it.  This is for the day a vulnerability is announced and there is no fixed version yet.
 

@@ -52,7 +52,9 @@ PROBE = (
     '"public"=>(bool)get_option("blog_public"),'
     '"campus"=>defined("RESEARCH_WEB_HOSTING_SSO") && RESEARCH_WEB_HOSTING_SSO,'
     '"people"=>array_map(function($u){return array("login"=>$u->user_login,"name"=>$u->display_name,'
-    '"email"=>$u->user_email,"roles"=>array_values($u->roles));},get_users(array("orderby"=>"login")))));'
+    '"email"=>$u->user_email,"roles"=>array_values($u->roles),'
+    '"eppn"=>(string)get_user_meta($u->ID,"research_web_hosting_eppn",true),'
+    '"terms"=>get_user_meta($u->ID,"research_web_hosting_terms",true));},get_users(array("orderby"=>"login")))));'
 )
 
 ROLE_ORDER = ["administrator", "editor", "author", "contributor", "subscriber"]
@@ -134,7 +136,8 @@ def describe(site, answer, held=None):
     for person in answer["people"]:
         roles = sorted(person["roles"], key=role_rank)
         people.append({"login": person["login"], "name": person["name"], "email": person["email"],
-                       "role": roles[0] if roles else None})
+                       "role": roles[0] if roles else None,
+                       "eppn": person.get("eppn") or "", "terms": accepted(person.get("terms"))})
     people.sort(key=lambda person: (role_rank(person["role"]), person["login"].lower()))
     entry["changed"] = (answer.get("changed") or "")[:10] or None
     entry.update(wordpress=True, title=answer["title"], public=bool(answer["public"]),
@@ -156,6 +159,18 @@ def find(entries, name):
         if name == entry["domain"] or name in entry["old_names"]:
             return entry
     return None
+
+
+def accepted(said):
+    """'2026-12-05 (version 2026-12)' from what the site recorded when a person accepted the terms, or ''."""
+    if not isinstance(said, dict):
+        return ""
+    try:
+        day = datetime.datetime.fromtimestamp(int(said["at"]), datetime.timezone.utc).strftime("%Y-%m-%d")
+    except (KeyError, TypeError, ValueError, OverflowError, OSError):
+        return ""
+    version = said.get("version")
+    return "%s (version %s)" % (day, version) if isinstance(version, str) and version else day
 
 
 def headcount(people):
@@ -223,7 +238,12 @@ def render_site(entry):
         lines.append("  people")
         width = max([len(person["login"]) for person in entry["people"]] or [0])
         for person in entry["people"]:
-            lines.append("    %s  %-14s %s" % (person["login"].ljust(width), role_name(person["role"]), person["email"]))
+            more = ""
+            if person.get("eppn") and person["eppn"].lower() != person["email"].lower():
+                more += "  signs in as %s" % person["eppn"]
+            if person.get("terms"):
+                more += "  accepted the terms %s" % person["terms"]
+            lines.append("    %s  %-14s %s%s" % (person["login"].ljust(width), role_name(person["role"]), person["email"], more))
         if not entry["people"]:
             lines.append("    nobody")
     return "\n".join(lines)

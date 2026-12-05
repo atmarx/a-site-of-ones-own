@@ -1,0 +1,7 @@
+{
+  "version": "2026-12",
+  "terms": "https://sites.example.edu/terms/",
+  "privacy": "https://sites.example.edu/privacy/",
+  "training": "https://guide.example.edu/getting-started/",
+  "renew_days": 365
+}

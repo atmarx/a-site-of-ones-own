@@ -124,6 +124,7 @@ Before the first site that is not yours, settle the things that are silent by de
 - **Who hears about a failed nightly job.**  Nobody, until `/etc/research-web-hosting-notify` exists (see `notify.example` in the platform directory) or `host-prepare --metrics-from` points a monitoring system at the host.
 - **Known vulnerabilities.**  Not checked until the host has a feed key of its own: `vulnerability-feed --status` says what is missing.
 - **Backups.**  The template's nightly backup has to be pointed somewhere off the host, and one restore from that copy has to have been done.  A backup nobody has restored from is a hope.
+- **Terms.**  Nobody is asked to accept anything at sign-in until `/etc/research-web-hosting-terms.json` names your terms of use and privacy notice (see `terms.example.json` in the platform directory).  Publish both pages first; the guide's site is a natural home for them.  From then on each person accepts at their first sign-in and once a year.
 - **Mail.**  The host sends none.  A password reset email will never arrive.  On a site that uses passwords, a person gets a link to choose one from the hosting team: `site-sso DOMAIN --password-link EMAIL`.
 - **Sign-in.**  Sites start on passwords.  [Identity and access](identity-and-access.md) describes connecting them to campus sign-in, after which a new site never has a day with passwords on.
 

@@ -724,4 +724,7 @@ fi
 if [[ ! -x /etc/research-web-hosting-notify && -z "${metrics_from}" ]]; then
   echo 'NOTE: nobody is told when a nightly job fails.  Set that up: see notify.example.'
 fi
+if [[ ! -r /etc/research-web-hosting-terms.json ]]; then
+  echo 'NOTE: nobody is asked to accept any terms when they sign in.  Set that up: see terms.example.json.'
+fi
 echo 'Host is prepared.'

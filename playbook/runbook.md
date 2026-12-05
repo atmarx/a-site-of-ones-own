@@ -73,7 +73,7 @@ It takes about a minute.  The summary at the end gives the address and says how 
 
 Choice 3.  Pick the site from the list, then the job.
 
-- **Add a person, or change what they may do.**  Give their campus email address and choose a role.  Editor is what a site's owner gets.  Adding someone who already has an account changes their role.
+- **Add a person, or change what they may do.**  Give their campus email address and choose a role.  Editor is what a site's owner gets.  Adding someone who already has an account changes their role.  You are also asked for their campus sign-in name, the one they type at the campus sign-in.  If it is the same as their email address, leave it empty; if it is different, give it, so the two are on record together from the start.
 - **Remove a person.**  Their account stays, so that what they wrote keeps their name, but it can no longer do anything and is signed out everywhere.
 - **A new link to choose a password.**  Only for a site that signs in with passwords.  The link works once.  Send it to the person; nobody on the hosting team ever sees their password.
 

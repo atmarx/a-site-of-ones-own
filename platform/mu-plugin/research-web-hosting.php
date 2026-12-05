@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Research Web Hosting platform rules
  * Description: Rules every site on this platform carries.  Installed and updated by the hosting team; it cannot be switched off from the dashboard.
- * Version: 11
+ * Version: 12
  *
  * Each rule here exists because a site owner should not have to know about
  * it, and should not be able to remove it by accident.  Keep this file
@@ -690,3 +690,153 @@ if ( defined( 'RESEARCH_WEB_HOSTING_SSO' ) && RESEARCH_WEB_HOSTING_SSO ) {
 		}
 	);
 }
+
+/*
+ * The terms.  One file on the host names the terms of use and the privacy
+ * notice, and optionally a short introduction to watch.  While that file
+ * exists, a person who signs in is asked to accept them before the dashboard
+ * opens: the first time, again whenever the hosting team changes the version,
+ * and again once a year.  Without the file nobody is asked anything.
+ *
+ * What is kept is the least that answers "did this person agree, to which
+ * version, and when": the version and the time, with the person's account,
+ * in this site's own database.  It travels with the site's backups.
+ *
+ * Accepting is also a person saying, once a year, that they are still here.
+ *
+ * The hosting team's own account is never asked.  Nobody signs in as it.
+ */
+function research_web_hosting_terms() {
+	static $terms = null;
+	if ( null === $terms ) {
+		$terms = false;
+		$file  = '/etc/research-web-hosting-terms.json';
+		$read  = is_readable( $file ) ? json_decode( (string) file_get_contents( $file ), true ) : null;
+		if ( is_array( $read ) && isset( $read['version'] ) && is_string( $read['version'] ) ) {
+			$version = substr( (string) preg_replace( '/[^A-Za-z0-9._-]/', '', $read['version'] ), 0, 40 );
+			$links   = array();
+			foreach ( array( 'terms', 'privacy', 'training' ) as $key ) {
+				$url = ( isset( $read[ $key ] ) && is_string( $read[ $key ] ) ) ? $read[ $key ] : '';
+				if ( 0 === strpos( $url, 'https://' ) ) {
+					$links[ $key ] = $url;
+				}
+			}
+			// Both documents, or nothing: half a notice is not one a person can accept.
+			if ( '' !== $version && isset( $links['terms'], $links['privacy'] ) ) {
+				$days  = isset( $read['renew_days'] ) ? (int) $read['renew_days'] : 365;
+				$terms = array(
+					'version'    => $version,
+					'links'      => $links,
+					'renew_days' => max( 1, min( 3650, $days ) ),
+				);
+			}
+		}
+	}
+	return $terms;
+}
+
+function research_web_hosting_terms_due( $user_id ) {
+	$terms = research_web_hosting_terms();
+	$user  = ( $terms && $user_id ) ? get_userdata( $user_id ) : false;
+	if ( ! $user || 'platform-support' === $user->user_login ) {
+		return false;
+	}
+	$said = get_user_meta( $user_id, 'research_web_hosting_terms', true );
+	if ( ! is_array( $said ) || empty( $said['version'] ) || empty( $said['at'] ) ) {
+		return true;
+	}
+	if ( $said['version'] !== $terms['version'] ) {
+		return true;
+	}
+	return ( time() - (int) $said['at'] ) > $terms['renew_days'] * DAY_IN_SECONDS;
+}
+
+function research_web_hosting_terms_page() {
+	$terms = research_web_hosting_terms();
+	$said  = get_user_meta( get_current_user_id(), 'research_web_hosting_terms', true );
+	$again = is_array( $said ) && ! empty( $said['at'] );
+	$name  = esc_html( wp_specialchars_decode( (string) get_option( 'blogname' ), ENT_QUOTES ) );
+	status_header( 200 );
+	nocache_headers();
+	header( 'X-Robots-Tag: noindex' );
+	header( 'Content-Type: text/html; charset=utf-8' );
+	$list = '<li><a href="' . esc_url( $terms['links']['terms'] ) . '" target="_blank" rel="noopener">The terms of use</a></li>'
+		. '<li><a href="' . esc_url( $terms['links']['privacy'] ) . '" target="_blank" rel="noopener">The privacy notice</a></li>';
+	$watch = isset( $terms['links']['training'] )
+		? '<p>New here?  <a href="' . esc_url( $terms['links']['training'] ) . '" target="_blank" rel="noopener">A short introduction</a> shows how the site works.  It is worth the few minutes.</p>'
+		: '';
+	echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex">'
+		. '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' . $name . ': before you start</title>'
+		. '<style>body{font:1.1rem/1.6 system-ui,sans-serif;max-width:36rem;margin:12vh auto;padding:0 1.5rem;color:#222;background:#fff}h1{font-size:1.5rem}button{font:inherit;padding:.6rem 1.2rem;cursor:pointer}</style>'
+		. '</head><body><h1>Before you edit ' . $name . '</h1>'
+		. '<p>' . esc_html( $again
+			? 'It has been a year, or the documents below have changed.  Please read them again.'
+			: 'This site lives on a shared service with rules that keep every site on it safe.  Editing it means agreeing to two short documents.' )
+		. '</p><ul>' . $list . '</ul>' . $watch
+		. '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">'
+		. wp_nonce_field( 'research_web_hosting_accept_terms', '_wpnonce', true, false )
+		. '<input type="hidden" name="action" value="research_web_hosting_accept_terms">'
+		. '<p><button type="submit">I have read both and I accept them</button></p></form>'
+		. '<p>You will be asked again in a year.  <a href="' . esc_url( wp_logout_url() ) . '">Sign out instead</a></p>'
+		. '</body></html>';
+	exit;
+}
+
+add_action(
+	'admin_init',
+	function () {
+		if ( 'cli' === PHP_SAPI || wp_doing_cron() || ! research_web_hosting_terms_due( get_current_user_id() ) ) {
+			return;
+		}
+		$action = isset( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		if ( 'research_web_hosting_accept_terms' === $action ) {
+			return;
+		}
+		if ( wp_doing_ajax() ) {
+			wp_die( 'Accept the terms of use in the dashboard first.', '', array( 'response' => 403 ) );
+		}
+		research_web_hosting_terms_page();
+	},
+	1
+);
+
+add_action(
+	'admin_post_research_web_hosting_accept_terms',
+	function () {
+		if ( 'POST' !== ( isset( $_SERVER['REQUEST_METHOD'] ) ? $_SERVER['REQUEST_METHOD'] : '' ) ) {
+			wp_die( 'Use the button on the page.', '', array( 'response' => 405 ) );
+		}
+		check_admin_referer( 'research_web_hosting_accept_terms' );
+		$terms   = research_web_hosting_terms();
+		$user_id = get_current_user_id();
+		if ( $terms && research_web_hosting_terms_due( $user_id ) ) {
+			update_user_meta(
+				$user_id,
+				'research_web_hosting_terms',
+				array(
+					'version' => $terms['version'],
+					'at'      => time(),
+				)
+			);
+			research_web_hosting_signal( 'terms_accepted', array( 'version' => $terms['version'] ), research_web_hosting_signal_people( $user_id ) );
+		}
+		wp_safe_redirect( admin_url() );
+		exit;
+	}
+);
+
+// The editor talks to the site without loading a dashboard page.  The same rule holds there.
+// Priority 101 is after WordPress has decided whether the request really is the signed-in person.
+add_filter(
+	'rest_authentication_errors',
+	function ( $result ) {
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		if ( is_user_logged_in() && research_web_hosting_terms_due( get_current_user_id() ) ) {
+			return new WP_Error( 'research_web_hosting_terms', 'Accept the terms of use in the dashboard first.', array( 'status' => 403 ) );
+		}
+		return $result;
+	},
+	101
+);

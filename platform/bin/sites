@@ -30,6 +30,7 @@ STARTER_BUILDS = "/var/lib/research-web-hosting-starter"
 DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
 ACCOUNT = re.compile(r"^[a-z][a-z0-9_]{1,30}$")
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+EPPN = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}$")
 SLUG = re.compile(r"^[a-z0-9][a-z0-9._-]{0,99}$")
 
 
@@ -83,11 +84,13 @@ def plan_add_site(domain, account, title, owner="", owner_name="", starter_dir="
     return commands
 
 
-def plan_person(domain, action, email, role="editor", name=""):
+def plan_person(domain, action, email, role="editor", name="", eppn=""):
     if action == "add":
         command = [tool("site-sso"), domain, "--grant", email, "--role", role]
         if name:
             command += ["--name", name]
+        if eppn:
+            command += ["--eppn", eppn]
         return [command]
     return [[tool("site-sso"), domain, {"remove": "--revoke", "password": "--password-link"}[action], email]]
 
@@ -293,7 +296,10 @@ def do_person(runner):
             ("contributor", "Contributor: write posts for an editor to publish"),
             ("administrator", "Administrator: everything, including settings.  Normally only the hosting team"),
         ])
-        runner.change(plan_person(domain, action, email, role, ask("Their full name", optional=True)))
+        name = ask("Their full name", optional=True)
+        eppn = ask("Their campus sign-in name, if it is not their email address", pattern=EPPN, optional=True,
+                   hint="It looks like name@campus.edu: what they type at the campus sign-in.")
+        runner.change(plan_person(domain, action, email, role, name, eppn))
     else:
         runner.change(plan_person(domain, action, email))
 

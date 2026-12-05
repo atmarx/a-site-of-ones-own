@@ -50,7 +50,7 @@ AUDIT = LOG_DIR / "audit.log"
 CURSOR = Path("/var/lib/research-web-hosting/events.cursor")
 NAMES = ("rwh-signal", "rwh-audit")
 EVENTS = ("role_set", "role_added", "role_removed", "account_deleted",
-          "plugin_on", "plugin_off", "theme_switched", "code_changed")
+          "plugin_on", "plugin_off", "theme_switched", "code_changed", "terms_accepted")
 # What each fact may look like.  Role names and the short names of plugins and
 # themes have no spaces and no "@", so nothing shaped like a person's name or
 # address passes as one.  A site that has been broken into can still tell
@@ -58,7 +58,7 @@ EVENTS = ("role_set", "role_added", "role_removed", "account_deleted",
 SLUGS = re.compile(r"^[a-z0-9_,-]{0,100}$")
 CODE = re.compile(r"^[A-Za-z0-9._-]{0,100}$")
 WORD = re.compile(r"^[a-z_]{0,30}$")
-FACTS = {"role": SLUGS, "was": SLUGS, "plugin": CODE, "theme": CODE, "kind": WORD, "action": WORD}
+FACTS = {"role": SLUGS, "was": SLUGS, "plugin": CODE, "theme": CODE, "kind": WORD, "action": WORD, "version": CODE}
 PEOPLE = ("account", "by")
 ID = re.compile(r"^[0-9a-f]{16}$")
 PLAIN = re.compile(r"^[A-Za-z0-9_ .,@+-]{0,100}$")

@@ -2,7 +2,7 @@
 """Connect a site to the campus sign-in, and say who may use it.
 
     sudo site-sso DOMAIN                         connect the site (safe to repeat; renews its secret)
-    sudo site-sso DOMAIN --grant EMAIL [--role editor] [--name "Full Name"]
+    sudo site-sso DOMAIN --grant EMAIL [--role editor] [--name "Full Name"] [--eppn NAME@CAMPUS]
     sudo site-sso DOMAIN --revoke EMAIL
     sudo site-sso DOMAIN --password-link EMAIL   on a site still on passwords: a link to choose one
     sudo site-sso DOMAIN --relink EMAIL          let an account be tied to a new campus identity
@@ -41,6 +41,12 @@ else.  When the change is legitimate (the sign-in service was rebuilt, or
 the campus reissued identifiers), --relink forgets the old tie so the next
 sign-in makes a new one.  --revoke takes away an account's role and ends its
 sessions; the person can still prove who they are and can do nothing here.
+
+--eppn records the person's campus sign-in name beside the account, when it
+is not the same as their email address.  Today an account is still matched
+on the email address; the name is kept so that no account ever has to be
+matched to its owner by hand later.  Two accounts on one site cannot carry
+the same name.
 
 The break-glass path is this host: WP-CLI as the site's account does not
 sign in at all.
@@ -89,6 +95,10 @@ PASSWORD_LINK = (
 )
 DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+# A campus sign-in name: the one a person types at the campus sign-in, in the
+# form name@campus.  It is often not their email address.
+EPPN = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}$")
+EPPN_KEY = "research_web_hosting_eppn"
 
 # Everything this tool writes into wp-config.php, so --off can take it out.
 CONSTANTS = (
@@ -331,6 +341,10 @@ class Site:
     def new_password_link(self, email):
         return self.wp("eval", PASSWORD_LINK, environment={"RWH_EMAIL": email})
 
+    def holders_of(self, eppn):
+        """The ids of the accounts on this site recorded with this campus sign-in name."""
+        return self.wp("user", "list", "--meta_key=%s" % EPPN_KEY, "--meta_value=%s" % eppn, "--field=ID", check=False).split()
+
 
 def connect(site, settings):
     service = Service(settings)
@@ -380,23 +394,43 @@ def disconnect(site, settings):
         site.domain, "" if removed else " (it was not registered with the sign-in service)"))
 
 
-def grant(site, email, role, name):
+def record_eppn(site, email, eppn):
+    """Write a person's campus sign-in name beside their account.  One name, one account."""
+    account = site.account(email).split()[0]
+    others = [holder for holder in site.holders_of(eppn) if holder != account]
+    if others:
+        raise Problem("%s is already recorded for another account on %s (%s).  One sign-in name, one account."
+                      % (eppn, site.domain, site.login_of(others[0]) or others[0]))
+    site.wp("user", "meta", "update", account, EPPN_KEY, eppn)
+    print("Recorded their campus sign-in name: %s" % eppn)
+
+
+def grant(site, email, role, name, eppn=""):
     if not EMAIL.match(email):
         raise Problem("Not an email address: %s" % email)
     if role not in ROLES:
         raise Problem("Not a role: %s.  One of: %s" % (role, ", ".join(ROLES)))
+    eppn = (eppn or "").strip().lower()
+    if eppn and not EPPN.match(eppn):
+        raise Problem("Not a campus sign-in name: %s.  It looks like name@campus.edu." % eppn)
     existing = site.account(email)
     if existing:
         refuse_support(site, existing)
+        if eppn:
+            record_eppn(site, email, eppn)
         site.wp("user", "set-role", existing.split()[0], role)
         print("%s already had an account on %s; its role is now %s." % (email, site.domain, role))
         return
+    if eppn and site.holders_of(eppn):
+        raise Problem("%s is already recorded for another account on %s.  One sign-in name, one account." % (eppn, site.domain))
     login = re.sub(r"[^a-z0-9._-]", "", email.split("@")[0].lower()) or "member"
     arguments = ["user", "create", login, email, "--role=%s" % role, "--porcelain"]
     if name:
         arguments.append("--display_name=%s" % name)
     # No password is given, so WordPress makes a random one and nobody is told it.
     site.wp(*arguments)
+    if eppn:
+        record_eppn(site, email, eppn)
     if site.connected():
         print("%s may now sign in to %s as %s." % (email, site.domain, role))
         return
@@ -457,6 +491,7 @@ def main():
     parser.add_argument("--grant", metavar="EMAIL")
     parser.add_argument("--role", default="editor")
     parser.add_argument("--name")
+    parser.add_argument("--eppn", metavar="NAME@CAMPUS")
     parser.add_argument("--revoke", metavar="EMAIL")
     parser.add_argument("--password-link", metavar="EMAIL")
     parser.add_argument("--relink", metavar="EMAIL")
@@ -472,7 +507,7 @@ def main():
         if arguments.status:
             status(site)
         elif arguments.grant:
-            grant(site, arguments.grant, arguments.role, arguments.name)
+            grant(site, arguments.grant, arguments.role, arguments.name, arguments.eppn or "")
         elif arguments.revoke:
             revoke(site, arguments.revoke)
         elif arguments.password_link:

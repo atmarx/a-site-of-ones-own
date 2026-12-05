@@ -1,0 +1,11 @@
+{
+  "title": "Research Group Sites",
+  "introduction": "The research groups of this institution, in their own words.",
+  "guide": "https://guide.example.edu/",
+  "units": {
+    "chem": "Chemistry",
+    "cs": "Computer Science",
+    "ece": "Electrical and Computer Engineering"
+  },
+  "exclude": []
+}

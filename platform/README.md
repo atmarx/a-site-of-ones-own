@@ -40,6 +40,15 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   It corrects Virtualmin's defaults as it goes — no `webmail.` and `admin.` redirects, no CGI, PHP workers started on demand instead of five idling per site.  The site's only account afterwards is a support administrator whose password nobody holds; the command ends by printing how to give the first person a login.  If it stops part-way it says where and removes nothing.
 
+- **`bin/build-directory`** — builds the directory of sites: one static page listing every research group's site by unit, and a page per unit.  Nothing is typed into it.  The list comes from Virtualmin, and each site's name, one-line description and address come from that site's own WordPress settings, so a group that renames itself is renamed in the directory the next time it runs.  A site appears once its owners open it to search engines, which is what launching means here; `--include-unlisted` shows the rest, marked as in preparation, and is for a staging host.  A site's unit is the first part of its account name (`chem_selwick` is in `chem`), and [`directory.example.json`](directory.example.json) shows how to give units their proper names.  The output is plain HTML with no scripts and no login.
+
+  ```bash
+  sudo /opt/research-web-hosting/bin/build-directory \
+       --output /home/directory/public_html --settings /etc/research-web-hosting-directory.json --owner directory
+  ```
+
+  The directory needs somewhere to live: a virtual server at the service's own name with no database and PHP switched off (`virtualmin modify-web --mode none`).  That is one `virtualmin create-domain` typed by hand today.  It is not yet rebuilt on a timer or when a site is created; run it when the list changes.
+
 - **`mu-plugin/research-web-hosting.php`** — the rules every site carries and no dashboard can switch off: no application passwords, no XML-RPC, no comments, and no listing of account names to strangers.  It is installed owned by root, so a site's own PHP cannot rewrite the rules it runs under.  A site owner could still move the directory aside, which is why the nightly chores will check for it.
 
 - **`starter/`** — the pages a new site arrives with: a homepage, research, people, publications, equipment, the principal investigator, join us, and contact.  Each is a short set of bracketed prompts drawn from the [guide's](../guide/index.md) own advice for that page.  They are scaffolding, not prose; the words want a writer's pass.  `order.txt` sets the menu order.
@@ -50,7 +59,7 @@ Copy this directory to `/opt/research-web-hosting`, owned by root, and run `bin/
 
 ## What has been proven, and where
 
-On one Proxmox guest, December 2026: five sites created (one by hand, four by `new-site`), all answering through a reverse proxy with public certificates.  Then, as one site's Unix account, reaching for another's: its configuration file, its home, its uploads, its temporary files, a write into its web root, and a query against its database with the first site's own credentials.  Every one was refused.
+On one Proxmox guest, December 2026: five sites created (one by hand, four by `new-site`) and the directory that lists them, all answering through a reverse proxy with public certificates.  Then, as one site's Unix account, reaching for another's: its configuration file, its home, its uploads, its temporary files, a write into its web root, and a query against its database with the first site's own credentials.  Every one was refused.
 
 Not yet proven: the block editor accepting every generated block, a site rename, backup and restore of a site, and anything under load.
 

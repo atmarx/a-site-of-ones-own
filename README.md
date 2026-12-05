@@ -69,6 +69,7 @@ platform/
   bin/import-pages             Load a build into a site with WP-CLI; safe to repeat
   bin/host-prepare             What a bootstrapped host still needs before it runs WordPress
   bin/new-site                 One command: account, database, WordPress, rules, starting pages
+  bin/build-directory          The directory of sites by unit, generated from the sites themselves
   mu-plugin/                   The rules every site carries and no dashboard can switch off
   starter/                     The pages a new site arrives with, as markdown
   bin/nginx-site-include       The one edit made to a Virtualmin-managed Nginx server block

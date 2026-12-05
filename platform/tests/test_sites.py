@@ -1,0 +1,172 @@
+"""The question-asking front door to the other tools (platform/bin/sites)."""
+
+import importlib.machinery
+import importlib.util
+import re
+import unittest
+from pathlib import Path
+from unittest import mock
+
+BIN = Path(__file__).resolve().parents[1] / "bin"
+_loader = importlib.machinery.SourceFileLoader("sites_tool", str(BIN / "sites"))
+_spec = importlib.util.spec_from_loader("sites_tool", _loader)
+tool = importlib.util.module_from_spec(_spec)
+_loader.exec_module(tool)
+
+
+def names(commands):
+    return [Path(command[0]).name for command in commands]
+
+
+class EveryPlanRunsARealTool(unittest.TestCase):
+    def plans(self):
+        return [
+            tool.plan_look("sites"), tool.plan_look("stale"), tool.plan_look("people"), tool.plan_look("held"),
+            tool.plan_look("off"), tool.plan_look("site", "a.example.test"),
+            tool.plan_add_site("a.unit.example.test", "unit_a", "A Lab", "pat@example.test", "Pat", "/tmp/x"),
+            tool.plan_person("a.example.test", "add", "pat@example.test", "editor", "Pat"),
+            tool.plan_person("a.example.test", "remove", "pat@example.test"),
+            tool.plan_person("a.example.test", "password", "pat@example.test"),
+            tool.plan_rename("a.example.test", "b.example.test"),
+            tool.plan_hold("a.example.test", "hold", "why"), tool.plan_hold("a.example.test", "close", "why"),
+            tool.plan_hold("a.example.test", "release"),
+            tool.plan_remove("a.example.test", "a.example.test"),
+            tool.plan_switch("plugin", "some-plugin", "why"), tool.plan_switch("theme", "some-theme", lift=True),
+            tool.plan_check(), tool.plan_check(True),
+        ]
+
+    def test_every_command_is_a_tool_that_exists_in_this_directory(self):
+        for commands in self.plans():
+            for command in commands:
+                if command[0] == "rm":
+                    continue
+                self.assertTrue(Path(command[0]).is_file(), command[0])
+                self.assertEqual(Path(command[0]).parent, BIN)
+
+    def test_every_option_it_passes_is_one_the_tool_knows(self):
+        for commands in self.plans():
+            for command in commands:
+                if command[0] == "rm":
+                    continue
+                source = Path(command[0]).read_text(encoding="utf-8")
+                for word in command[1:]:
+                    if word.startswith("--"):
+                        self.assertIn(word, source, "%s does not know %s" % (Path(command[0]).name, word))
+
+    def test_it_does_nothing_itself(self):
+        source = (BIN / "sites").read_text(encoding="utf-8")
+        for forbidden in ("virtualmin create-domain", "delete-domain", "/usr/local/bin/wp", "open(", "write_text", "os.remove", "shutil"):
+            self.assertNotIn(forbidden, source)
+
+
+class WhatEachChoiceRuns(unittest.TestCase):
+    def test_a_new_site_builds_its_starter_pages_first_and_arrives_as_drafts(self):
+        commands = tool.plan_add_site("a.unit.example.test", "unit_a", "A Lab", "pat@example.test", "Pat Example", "/tmp/build")
+        self.assertEqual(names(commands), ["md2blocks.py", "new-site", "rm"])
+        self.assertEqual(commands[2], ["rm", "-r", "/tmp/build"], "the built pages are cleared away afterwards")
+        self.assertEqual(commands[0][2], "/tmp/build")
+        create = commands[1]
+        self.assertEqual(create[create.index("--content") + 1], "/tmp/build")
+        self.assertIn("--drafts", create)
+        self.assertEqual(create[create.index("--owner-name") + 1], "Pat Example")
+        self.assertNotIn("--public", create, "a new site is not opened to search engines by default")
+
+    def test_a_new_site_with_no_owner_and_no_starter_pages_is_one_command(self):
+        commands = tool.plan_add_site("a.unit.example.test", "unit_a", "A Lab")
+        self.assertEqual(names(commands), ["new-site"])
+        self.assertNotIn("--owner", commands[0])
+        self.assertNotIn("--content", commands[0])
+
+    def test_the_account_suggested_puts_the_unit_first(self):
+        self.assertEqual(tool.suggest_account("alpha.chem.example.edu"), "chem_alpha")
+        self.assertEqual(tool.suggest_account("big-lab.chem.example.edu"), "chem_big_lab")
+        self.assertEqual(tool.suggest_account("example.edu"), "")
+        self.assertEqual(tool.suggest_account("9lab.chem.example.edu"), "chem_9lab")
+        self.assertEqual(tool.suggest_account("lab.9unit.example.edu"), "", "an account cannot start with a digit")
+
+    def test_removing_passes_on_what_was_typed_the_second_time_not_the_first(self):
+        command = tool.plan_remove("a.example.test", "b.example.test")[0]
+        self.assertEqual(command[1], "a.example.test")
+        self.assertEqual(command[command.index("--confirm") + 1], "b.example.test",
+                         "the tool must be the one to notice a mismatch")
+
+    def test_a_hold_carries_its_reason_and_closing_is_asked_for_by_name(self):
+        hold = tool.plan_hold("a.example.test", "hold", "a picture", "pat")[0]
+        self.assertEqual(hold[hold.index("--reason") + 1], "a picture")
+        self.assertEqual(hold[hold.index("--by") + 1], "pat")
+        self.assertNotIn("--closed", hold)
+        self.assertIn("--closed", tool.plan_hold("a.example.test", "close", "broken into")[0])
+        self.assertEqual(tool.plan_hold("a.example.test", "release")[0][1:], ["a.example.test", "--release"])
+
+    def test_checking_changes_nothing_unless_asked(self):
+        self.assertIn("--check", tool.plan_check()[0])
+        self.assertNotIn("--check", tool.plan_check(True)[0])
+
+    def test_a_rename_keeps_the_old_address_unless_told_otherwise(self):
+        self.assertNotIn("--drop-old-name", tool.plan_rename("a.example.test", "b.example.test")[0])
+        self.assertIn("--drop-old-name", tool.plan_rename("a.example.test", "b.example.test", False)[0])
+
+
+class WhatThePersonIsShown(unittest.TestCase):
+    def test_the_command_shown_is_one_that_could_be_pasted(self):
+        shown = tool.as_typed(tool.plan_hold("a.example.test", "hold", "it's a picture; replace it")[0])
+        self.assertTrue(shown.startswith("sudo "))
+        self.assertIn("'it'\"'\"'s a picture; replace it'", shown)
+
+
+class Running(unittest.TestCase):
+    def test_a_dry_run_shows_the_command_and_runs_nothing(self):
+        with mock.patch.object(tool.subprocess, "run") as run, mock.patch("builtins.print") as shown:
+            tool.Runner(dry_run=True).change(tool.plan_remove("a.example.test", "a.example.test"))
+        run.assert_not_called()
+        text = " ".join(str(call.args[0]) for call in shown.call_args_list if call.args)
+        self.assertIn("remove-site", text)
+        self.assertIn("dry run", text)
+
+    def test_nothing_runs_without_a_yes(self):
+        with mock.patch.object(tool.subprocess, "run") as run, mock.patch("builtins.print"), \
+                mock.patch("builtins.input", return_value=""):
+            tool.Runner().change(tool.plan_remove("a.example.test", "a.example.test"))
+        run.assert_not_called()
+
+    def test_a_failed_first_command_stops_the_second(self):
+        failed = mock.Mock(returncode=1)
+        with mock.patch.object(tool.subprocess, "run", return_value=failed) as run, mock.patch("builtins.print"), \
+                mock.patch("builtins.input", return_value="y"):
+            tool.Runner().change(tool.plan_add_site("a.unit.example.test", "unit_a", "A", starter_dir="/tmp/x"))
+        self.assertEqual(run.call_count, 1)
+
+    def test_looking_is_not_asked_about(self):
+        with mock.patch.object(tool.subprocess, "run") as run, mock.patch("builtins.print"), \
+                mock.patch("builtins.input", side_effect=AssertionError("looking must not ask")):
+            tool.Runner().look(tool.plan_look("sites"))
+        self.assertEqual(run.call_count, 1)
+
+
+class Asking(unittest.TestCase):
+    def test_q_goes_back_from_any_question(self):
+        for answer in ("q", "quit", "back"):
+            with mock.patch("builtins.input", return_value=answer), mock.patch("builtins.print"):
+                with self.assertRaises(tool.Leave):
+                    tool.ask("Anything")
+                with self.assertRaises(tool.Leave):
+                    tool.yes("Anything?")
+                with self.assertRaises(tool.Leave):
+                    tool.choose("Which?", [("a", "A")])
+
+    def test_an_empty_answer_at_a_list_asks_again_instead_of_leaving(self):
+        with mock.patch("builtins.input", side_effect=["", "7", "1"]), mock.patch("builtins.print"):
+            self.assertEqual(tool.choose("Which?", [("a", "A"), ("b", "B")]), "a")
+
+    def test_an_answer_that_does_not_fit_is_asked_again(self):
+        with mock.patch("builtins.input", side_effect=["Not A Domain", "a.example.test"]), mock.patch("builtins.print"):
+            self.assertEqual(tool.ask("Address", pattern=tool.DOMAIN), "a.example.test")
+
+    def test_no_is_the_default_for_anything_that_changes_something(self):
+        source = (BIN / "sites").read_text(encoding="utf-8")
+        self.assertIn('if not yes("Run it?"):', source)
+        self.assertTrue(re.search(r"def yes\(question, default=False\)", source))
+
+
+if __name__ == "__main__":
+    unittest.main()

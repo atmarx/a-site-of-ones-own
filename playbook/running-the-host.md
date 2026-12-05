@@ -57,6 +57,8 @@ When a nightly job fails, or the update job finds something a person should look
 
 ## The levers
 
+Each lever below is one command.  For the person who does not have the commands by heart there is a single one, `sudo sites`, that asks plain questions, shows the command it is about to run, and asks first; the [runbook](runbook.md) is written around it.
+
 **Switching one thing off everywhere.**  The day a vulnerability is announced with no fix, one command stops a named plugin or theme from loading on every site and makes the web server refuse requests for its files.  Nothing is deleted, each site's own settings are untouched, and lifting the block puts everything back.  Site owners see why on their dashboard.
 
 **Taking one site out of view.**  When something is on a site that should not be, one command puts that site on hold.  Visitors get a holding page.  The site's own people can still sign in, are told why, and put it right; they cannot lift the hold themselves.  Nothing is deleted, and one command releases it.  For a site that has been broken into, or whose owners will not act, the same command closes it to everyone.  Decide in advance who may ask for a hold and who is told when one is placed: it is a small command with a large effect on somebody's standing.

@@ -80,6 +80,7 @@ platform/
   bin/remove-site              Take a site off the host, keeping one last backup
   bin/site-enforce             Put a site back in order, or report drift; run after every restore
   bin/fleet-update             Nightly updates, canary first, and a report on every site
+  bin/sites                    The everyday jobs by answering questions; shows each command before running it
   bin/fleet-block              Switch one plugin or theme off on every site, reversibly
   bin/site-hold                Take one site out of public view, reversibly; its owners can still get in
   bin/vulnerability-feed       Match what is installed against published vulnerabilities, for the nightly report

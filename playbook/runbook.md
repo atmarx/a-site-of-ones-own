@@ -1,0 +1,112 @@
+# The runbook: doing the everyday jobs
+
+This page is for the person at the keyboard.  It assumes you can sign in to the host over SSH and that your account may use `sudo`.  It does not assume you know Virtualmin, Nginx or WordPress, and you never open the Virtualmin panel for anything on this page.
+
+[Running the host](running-the-host.md) explains why things are the way they are.  This page is what to type.
+
+## The one command
+
+```
+sudo sites
+```
+
+It asks what you want to do, in a numbered list.  Type the number and press Enter.  It then asks for what that job needs, one question at a time.
+
+Three things are true at every question:
+
+- **`q` goes back.**  Nothing has happened until you have answered `y` to "Run it?".
+- **It shows you the exact command before it runs it.**  That line is the thing to paste into a ticket, so the next person can see precisely what was done.
+- **Looking is never asked about; changing always is.**  The answer to "Run it?" is no unless you type `y`.
+
+If you want to practise, `sudo sites --dry-run` asks the same questions and runs nothing that changes anything.
+
+When a command stops with an error, `sites` says so and runs nothing after it.  The lines just above say why, in a sentence.  Read them before trying again; most are a name typed wrong or a site that is not in the state you thought.
+
+## See what is here
+
+Choice 1.  Nothing in it changes anything, so use it as often as you like.
+
+- **Every site, one line each.**  Address, account, how people sign in, whether it is public, when a page was last edited, space used, and a head count.
+- **The longest untouched first.**  The same list sorted by the "changed" date.  This is the list for "whose site has been left to go out of date".
+- **One site in full.**  Everything above plus every person on it and what each may do.
+- **Every person.**  Each person once, with every site they can edit.  This is the list for "what does this person have access to", for example when someone leaves.
+- **Which sites are on hold**, and **which plugins and themes are switched off everywhere**, each with the reason someone gave.
+
+## Add a site
+
+Choice 2.  Before you start, the site's address has to reach this host.  If your campus assigns names by request, that request comes first.
+
+You will be asked for:
+
+1. **The address**, such as `lab.unit.example.edu`.
+2. **The account.**  This is the site's name on the host and is never shown to visitors.  The suggestion puts the unit first (`unit_lab`) so two groups with the same initials cannot collide.  Press Enter to accept it.
+3. **The title**, as visitors will see it.  The group can change it later.
+4. **The email address of the person who will run the site**, and their name.  They get an Editor account.  Leave it empty if you do not know yet.
+5. **Whether to give it the starter pages.**  Say yes unless the group is bringing a finished site with them.
+
+It takes about a minute.  The summary at the end gives the address and says how the owner signs in.  A new site asks search engines to stay away; the group opens it when it is ready.
+
+## Add or remove a person
+
+Choice 3.  Pick the site from the list, then the job.
+
+- **Add a person, or change what they may do.**  Give their campus email address and choose a role.  Editor is what a site's owner gets.  Adding someone who already has an account changes their role.
+- **Remove a person.**  Their account stays, so that what they wrote keeps their name, but it can no longer do anything and is signed out everywhere.
+- **A new link to choose a password.**  Only for a site that signs in with passwords.  The link works once.  Send it to the person; nobody on the hosting team ever sees their password.
+
+On a host with campus sign-in, adding a person is all there is to it.  They sign in with their campus account the next time they visit.
+
+## Give a site a new address
+
+Choice 4.  The new address has to reach this host first.  Say yes to keeping the old address unless it was never public: visitors arriving at the old one are sent on to the same page at the new one.
+
+A site that is on hold cannot be renamed until it is released.
+
+## Put a site on hold, close it, or release it
+
+Choice 5.  This is for the day something is on a site that should not be there.
+
+- **On hold.**  Visitors get a holding page.  The site's own people can still sign in, are shown your reason on every page of their dashboard, and can put it right.  They cannot lift the hold themselves.  Pictures and files uploaded to the site are shown to nobody while the hold lasts, the owners included.
+- **Closed.**  The site answers nobody at all.  Use this for a site that has been broken into, or whose owners are not acting.
+- **Release.**  Puts the site back exactly as it was.
+
+You are asked why.  Write the reason as a sentence the site's owners can act on: "The photograph on the People page has to be replaced" is useful; "content issue" is not.  You are also asked who requested it, if that was not you.
+
+**Nothing here sends anyone a message.**  Placing a hold and telling the owners are two jobs.  Do the second one yourself, straight away.
+
+Nothing is deleted by a hold, and a held site stays held through the nightly jobs, a restore, and a rebuild of the host.
+
+## Remove a site
+
+Choice 6.  You are asked whether to keep one last backup (say yes) and then to type the site's address again.  The second typing is the safety catch: if the two do not match, nothing is removed.
+
+The summary says where the final backup is and prints the two commands that bring the site back.  Paste those into the ticket.  Nothing prunes these backups; your team decides how long departed sites are kept.
+
+## Switch a plugin or theme off everywhere
+
+Choice 7.  This is for the day a vulnerability is announced and no fixed version exists yet.  You need the plugin's or theme's short name, which is the last part of its address on WordPress.org.
+
+Nothing is removed.  On every site the plugin simply stops loading, and site owners see your reason on their dashboard.  "Allow one again" puts everything back.
+
+Switching a theme off changes how every site using it looks until it is allowed again.  Keep that for the serious cases.
+
+## Check that every site is in order
+
+Choice 8.  The host does this by itself every night.  Run it by hand after restoring a site from a backup, or when something looks off.
+
+Answer no to only report what is out of place.  Answer yes to put it right.  It only ever tightens: it does not touch pages, people, themes or plugins.
+
+## What is not on the list
+
+These are deliberately left to someone who knows the host, because each one deserves a moment's thought:
+
+- **Restoring a site from a backup.**  The command is printed when a site is removed, and in the [platform notes](../platform/README.md).
+- **Connecting a site to campus sign-in, or disconnecting it** (`site-sso`).
+- **Changing how the host itself is set up**: which networks may reach the dashboard, when the maintenance window is, where failures are reported (`host-prepare`).
+- **Rebuilding the whole host.**  The steps, and how long they took the one time it was done, are in the [template notes](../templates/proxmox/README.md#rebuilding-a-host-from-its-backups).
+
+## What this has been through
+
+Every choice above was run through `sites` on the reference host, by typing the answers: a site added with starter pages and an owner, a second person added, the site held and released, a removal refused because the address was typed wrong the second time, and then the site removed.  The dry run showed each command and ran none.
+
+It has not been put in front of someone who has never seen the host.  That is the test that matters, and the first person to run it will find the questions that are less plain than they looked to the people who wrote them.

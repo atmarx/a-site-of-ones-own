@@ -1,0 +1,384 @@
+#!/usr/bin/env python3
+"""Run the host by answering questions.
+
+    sudo sites              ask what to do, show the command, run it if you agree
+    sudo sites --dry-run    the same questions; shows each command and runs none
+
+Everything the hosting team does to a site is one of a dozen commands in this
+directory.  This is the front door to them for someone who does not have the
+names by heart: it asks what you want in plain words, asks for what that
+needs, shows the exact command it is about to run, and asks before running
+anything that changes something.
+
+It has no powers of its own.  Every rule, check and refusal belongs to the
+command it runs, so doing the same thing by typing that command gives the
+same result, and the command shown is the thing to paste into a ticket or a
+runbook.  Looking is never asked about; changing always is.
+"""
+
+import datetime
+import os
+import re
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+TOOLS = Path(__file__).resolve().parent
+ROLES = ("editor", "author", "contributor", "administrator")
+DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
+ACCOUNT = re.compile(r"^[a-z][a-z0-9_]{1,30}$")
+EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+SLUG = re.compile(r"^[a-z0-9][a-z0-9._-]{0,99}$")
+
+
+class Leave(Exception):
+    """The person asked to stop, or to go back to the first question."""
+
+
+def tool(name):
+    return str(TOOLS / name)
+
+
+# --- What each choice runs.  Nothing below this line asks or runs anything. ---
+
+def plan_look(what, domain=""):
+    if what == "site":
+        return [[tool("list-sites"), domain]]
+    return {
+        "sites": [[tool("list-sites")]],
+        "stale": [[tool("list-sites"), "--stale"]],
+        "people": [[tool("list-sites"), "--people"]],
+        "held": [[tool("site-hold"), "--list"]],
+        "off": [[tool("fleet-block"), "--list"]],
+    }[what]
+
+
+def suggest_account(domain):
+    """lab.unit.example.edu -> unit_lab: the unit first, so two groups with the same initials cannot collide."""
+    labels = domain.split(".")
+    if len(labels) < 3:
+        return ""
+    name = re.sub(r"[^a-z0-9_]", "_", "%s_%s" % (labels[1], labels[0]))
+    return name if ACCOUNT.match(name) else ""
+
+
+def plan_add_site(domain, account, title, owner="", owner_name="", starter_dir="", public=False):
+    commands = []
+    create = [tool("new-site"), "--domain", domain, "--user", account, "--title", title]
+    if starter_dir:
+        commands.append([tool("md2blocks.py"), str(TOOLS.parent / "starter"), starter_dir])
+        create += ["--content", starter_dir, "--drafts"]
+    if owner:
+        create += ["--owner", owner]
+        if owner_name:
+            create += ["--owner-name", owner_name]
+    if public:
+        create.append("--public")
+    commands.append(create)
+    if starter_dir:
+        commands.append(["rm", "-r", starter_dir])
+    return commands
+
+
+def plan_person(domain, action, email, role="editor", name=""):
+    if action == "add":
+        command = [tool("site-sso"), domain, "--grant", email, "--role", role]
+        if name:
+            command += ["--name", name]
+        return [command]
+    return [[tool("site-sso"), domain, {"remove": "--revoke", "password": "--password-link"}[action], email]]
+
+
+def plan_rename(old, new, keep_old=True):
+    return [[tool("rename-site"), old, new] + ([] if keep_old else ["--drop-old-name"])]
+
+
+def plan_hold(domain, action, reason="", by=""):
+    command = [tool("site-hold"), domain]
+    if action == "release":
+        command.append("--release")
+    else:
+        command += ["--reason", reason]
+        if action == "close":
+            command.append("--closed")
+    if by:
+        command += ["--by", by]
+    return [command]
+
+
+def plan_remove(domain, typed_again, backup=True):
+    return [[tool("remove-site"), domain, "--confirm", typed_again] + ([] if backup else ["--no-backup"])]
+
+
+def plan_switch(kind, slug, reason="", lift=False):
+    if lift:
+        return [[tool("fleet-block"), "--lift", kind, slug]]
+    return [[tool("fleet-block"), kind, slug, "--reason", reason]]
+
+
+def plan_check(put_right=False):
+    return [[tool("site-enforce"), "--all"] + ([] if put_right else ["--check"])]
+
+
+def as_typed(command):
+    """The command as a person would type it."""
+    return "sudo " + shlex.join(command)
+
+
+# --- Asking. ---
+
+def ask(question, default="", pattern=None, optional=False, hint=""):
+    while True:
+        suffix = " [%s]" % default if default else (" (leave empty for none)" if optional else "")
+        try:
+            answer = input("%s%s: " % (question, suffix)).strip()
+        except EOFError:
+            raise Leave()
+        if answer.lower() in ("q", "quit", "back"):
+            raise Leave()
+        answer = answer or default
+        if not answer:
+            if optional:
+                return ""
+            print("  That one is needed.  (q goes back.)")
+            continue
+        if pattern and not pattern.match(answer):
+            print("  %s" % (hint or "That does not look right."))
+            continue
+        return answer
+
+
+def yes(question, default=False):
+    while True:
+        try:
+            answer = input("%s [%s]: " % (question, "Y/n" if default else "y/N")).strip().lower()
+        except EOFError:
+            raise Leave()
+        if answer in ("q", "quit", "back"):
+            raise Leave()
+        if not answer:
+            return default
+        if answer in ("y", "yes"):
+            return True
+        if answer in ("n", "no"):
+            return False
+
+
+def choose(question, options):
+    """options: [(key, text)].  Returns the key of the one picked."""
+    print()
+    print(question)
+    for number, (_, text) in enumerate(options, 1):
+        print("  %d. %s" % (number, text))
+    while True:
+        try:
+            answer = input("Number (q goes back): ").strip().lower()
+        except EOFError:
+            raise Leave()
+        if answer in ("q", "quit", "back"):
+            raise Leave()
+        if answer.isdigit() and 1 <= int(answer) <= len(options):
+            return options[int(answer) - 1][0]
+        print("  A number from 1 to %d." % len(options))
+
+
+def site_names():
+    listing = subprocess.run(["virtualmin", "list-domains", "--no-alias", "--name-only"], capture_output=True, text=True)
+    return sorted(line.strip() for line in listing.stdout.splitlines() if line.strip())
+
+
+def pick_site(question="Which site?"):
+    names = site_names()
+    if not names:
+        print("There are no sites on this host yet.")
+        raise Leave()
+    return choose(question, [(name, name) for name in names])
+
+
+# --- Running. ---
+
+class Runner:
+    def __init__(self, dry_run=False):
+        self.dry_run = dry_run
+
+    def look(self, commands):
+        for command in commands:
+            print()
+            print("  " + as_typed(command))
+            print()
+            sys.stdout.flush()
+            subprocess.run(command)
+
+    def change(self, commands, warning=""):
+        print()
+        print("This will run:" if len(commands) == 1 else "This will run, in order:")
+        for command in commands:
+            print("  " + as_typed(command))
+        if warning:
+            print(warning)
+        if self.dry_run:
+            print("Not run: this is a dry run.")
+            return
+        if not yes("Run it?"):
+            print("Nothing was run.")
+            return
+        for command in commands:
+            print()
+            sys.stdout.flush()
+            result = subprocess.run(command)
+            if result.returncode != 0:
+                print()
+                print("That command stopped with an error (status %d).  What it printed above says why.  "
+                      "Nothing after it was run." % result.returncode)
+                return
+        print()
+        print("Done.")
+
+
+# --- The questions for each choice. ---
+
+def do_look(runner):
+    what = choose("See what?", [
+        ("sites", "Every site, one line each"),
+        ("stale", "Every site, the longest untouched first"),
+        ("site", "One site in full, with the people on it"),
+        ("people", "Every person, and the sites each can edit"),
+        ("held", "Which sites are on hold, and why"),
+        ("off", "Which plugins and themes are switched off everywhere"),
+    ])
+    runner.look(plan_look(what, pick_site() if what == "site" else ""))
+
+
+def do_add_site(runner):
+    print()
+    print("A new site needs an address that already reaches this host.  Ask for the name first, then come back.")
+    domain = ask("Its address, like lab.unit.example.edu", pattern=DOMAIN, hint="Lowercase letters, digits, hyphens and dots.").lower()
+    print("Its account is the site's name on this host: the unit, an underscore, the group.  It is not shown to visitors.")
+    account = ask("Its account", default=suggest_account(domain), pattern=ACCOUNT,
+                  hint="Lowercase letters, digits and underscores, starting with a letter.")
+    title = ask("Its title, as visitors will see it")
+    owner = ask("Email address of the person who will run it", pattern=EMAIL, optional=True, hint="An email address.")
+    owner_name = ask("Their full name", optional=True) if owner else ""
+    starter = ""
+    if (TOOLS.parent / "starter").is_dir() and yes("Give it the starter pages, as drafts to fill in?", default=True):
+        starter = "/tmp/starter-pages-%s" % datetime.datetime.now().strftime("%Y%m%d%H%M%S")
+    runner.change(plan_add_site(domain, account, title, owner, owner_name, starter))
+
+
+def do_person(runner):
+    domain = pick_site()
+    action = choose("Do what?", [
+        ("add", "Add a person, or change what a person may do"),
+        ("remove", "Remove a person"),
+        ("password", "Send a person a new link to choose a password (sites on passwords only)"),
+    ])
+    email = ask("Their email address", pattern=EMAIL, hint="An email address.")
+    if action == "add":
+        role = choose("What may they do?", [
+            ("editor", "Editor: write and publish anything on the site.  What a site's owner gets"),
+            ("author", "Author: write and publish their own posts"),
+            ("contributor", "Contributor: write posts for an editor to publish"),
+            ("administrator", "Administrator: everything, including settings.  Normally only the hosting team"),
+        ])
+        runner.change(plan_person(domain, action, email, role, ask("Their full name", optional=True)))
+    else:
+        runner.change(plan_person(domain, action, email))
+
+
+def do_rename(runner):
+    old = pick_site("Which site is getting a new address?")
+    print("The new address has to reach this host already.")
+    new = ask("Its new address", pattern=DOMAIN, hint="Lowercase letters, digits, hyphens and dots.").lower()
+    keep = yes("Keep the old address working, sending visitors on to the new one?", default=True)
+    runner.change(plan_rename(old, new, keep))
+
+
+def do_hold(runner):
+    action = choose("Do what?", [
+        ("hold", "Put a site on hold: visitors get a holding page, its owners can still sign in and fix it"),
+        ("close", "Close a site: it answers nobody, its owners included"),
+        ("release", "Release a site: put it back in view"),
+    ])
+    domain = pick_site()
+    if action == "release":
+        runner.change(plan_hold(domain, action))
+        return
+    reason = ask("Why, in a sentence the site's owners will read")
+    by = ask("Who asked for this, if not you", optional=True)
+    runner.change(plan_hold(domain, action, reason, by),
+                  "Tell the site's owners yourself as well: nothing here sends them a message.")
+
+
+def do_remove(runner):
+    domain = pick_site("Which site is being removed?")
+    backup = yes("Keep one last backup of it first?", default=True)
+    print("This deletes the site's pages, files, database and account.  It can be undone only from the backup.")
+    typed = ask("Type the site's address again to mean it")
+    runner.change(plan_remove(domain, typed.lower(), backup))
+
+
+def do_switch(runner):
+    lift = choose("Do what?", [
+        (False, "Switch a plugin or theme off on every site (for a vulnerability with no fix yet)"),
+        (True, "Allow one again"),
+    ])
+    kind = choose("Which kind?", [("plugin", "A plugin"), ("theme", "A theme")])
+    slug = ask("Its short name, as in its address on WordPress.org", pattern=SLUG, hint="Lowercase letters, digits and hyphens.")
+    if lift:
+        runner.change(plan_switch(kind, slug, lift=True))
+    else:
+        runner.change(plan_switch(kind, slug, ask("Why, in a sentence site owners will read")))
+
+
+def do_check(runner):
+    if yes("Put right whatever is out of place?  (No only reports it.)"):
+        runner.change(plan_check(True))
+    else:
+        runner.look(plan_check(False))
+
+
+MENU = [
+    (do_look, "See what is here"),
+    (do_add_site, "Add a site"),
+    (do_person, "Add or remove a person on a site"),
+    (do_rename, "Give a site a new address"),
+    (do_hold, "Put a site on hold, close it, or release it"),
+    (do_remove, "Remove a site"),
+    (do_switch, "Switch a plugin or theme off everywhere, or allow it again"),
+    (do_check, "Check that every site is in order"),
+]
+
+
+def main():
+    arguments = sys.argv[1:]
+    if arguments and arguments[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    dry_run = "--dry-run" in arguments
+    if [argument for argument in arguments if argument != "--dry-run"]:
+        print("sites takes no arguments but --dry-run: it asks.  See --help.", file=sys.stderr)
+        return 2
+    if os.geteuid() != 0:
+        print("Run this as root:  sudo sites", file=sys.stderr)
+        return 2
+    runner = Runner(dry_run)
+    if dry_run:
+        print("Dry run: every command will be shown and none will be run, except the ones that only look.")
+    while True:
+        try:
+            action = choose("What do you want to do?", MENU)
+        except (Leave, KeyboardInterrupt):
+            print()
+            return 0
+        try:
+            action(runner)
+        except Leave:
+            print("  Back to the start.")
+        except KeyboardInterrupt:
+            print()
+            print("  Stopped.  Back to the start.")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

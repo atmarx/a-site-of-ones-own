@@ -123,6 +123,19 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   Proven on the reference host: a site with an old address was removed, both names and the account were gone, the directory dropped it within seconds, and the site was then restored from its final backup with the printed commands and answered again.
 
+- **`bin/sites`** — the everyday jobs, by answering questions.  `host-prepare` links it to `/usr/sbin/sites`, so the person it is for types `sudo sites` and does not have to know where the tools are kept.
+
+  ```
+  sudo sites
+  sudo sites --dry-run
+  ```
+
+  It lists eight jobs in plain words: see what is here, add a site, add or remove a person, rename, hold or release, remove, switch a plugin off everywhere, check every site.  Sites are picked from a numbered list, not typed.  For anything that changes something it shows the exact command and asks; the default answer is no.  `--dry-run` shows every command and runs none.
+
+  It has no powers of its own and holds no rules: every check and refusal belongs to the tool it runs, so typing that tool's command by hand gives the same result.  A test reads every option it passes and confirms the tool it passes it to knows that option.  The [runbook](../playbook/runbook.md) is written around it.
+
+  Proven on the reference host by typing the answers: a site added with starter pages and an owner (dry run first, which made nothing), an author added to it, the site held and released, a removal refused because the address typed the second time did not match, and the site removed with its final backup.  Not proven: with someone who has never seen the host.
+
 - **`bin/site-hold`** — takes one site out of public view without removing anything.  This is for the day someone finds something on a site that should not be there, and the site's owners need time to put it right.
 
   ```

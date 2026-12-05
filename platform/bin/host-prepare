@@ -268,6 +268,10 @@ systemctl restart php-fpm
 "${PLATFORM_DIR}/bin/fleet-block" --sync >/dev/null
 "${PLATFORM_DIR}/bin/site-hold" --sync >/dev/null
 
+# One short name for the question-asking front door, somewhere sudo looks:
+# the person it is for should not have to know where the tools are kept.
+ln -sfn "${PLATFORM_DIR}/bin/sites" /usr/sbin/sites
+
 # Every night, put every site back in order and say what had moved.  The
 # platform's rules live outside WordPress so site owners never see them; the
 # price is that nothing inside WordPress notices when one is undone.  This

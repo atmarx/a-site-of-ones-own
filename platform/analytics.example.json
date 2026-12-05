@@ -1,0 +1,6 @@
+{
+  "script": "https://stats.example.edu/script.js",
+  "sites": {
+    "lab.unit.example.edu": "00000000-0000-0000-0000-000000000000"
+  }
+}

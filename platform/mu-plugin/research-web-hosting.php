@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Research Web Hosting platform rules
  * Description: Rules every site on this platform carries.  Installed and updated by the hosting team; it cannot be switched off from the dashboard.
- * Version: 2
+ * Version: 4
  *
  * Each rule here exists because a site owner should not have to know about
  * it, and should not be able to remove it by accident.  Keep this file
@@ -72,4 +72,114 @@ add_action(
 		}
 	},
 	1 // Before WordPress redirects the probe to the account's public address.
+);
+
+/*
+ * The common bar: one quiet line across the top of every site on the host,
+ * saying whose building this is and how to find the others.  What it says
+ * comes from a single file on the host, so changing it changes every site at
+ * once.  No file, no bar.
+ *
+ * It is drawn by the server, not by a script, so it is there for every
+ * visitor, cannot flash in late, and costs no extra request.  It sits in the
+ * ordinary flow of the page rather than sticking to the top, so it cannot
+ * collide with a theme's own header or with the dashboard's toolbar.
+ */
+function research_web_hosting_bar() {
+	static $bar = null;
+	if ( null !== $bar ) {
+		return $bar;
+	}
+	$bar  = false;
+	$file = '/etc/research-web-hosting-bar.json';
+	if ( is_readable( $file ) ) {
+		$data = json_decode( (string) file_get_contents( $file ), true );
+		if ( is_array( $data ) && ! empty( $data['label'] ) ) {
+			$bar = $data;
+		}
+	}
+	return $bar;
+}
+
+add_action(
+	'wp_body_open',
+	function () {
+		$bar = research_web_hosting_bar();
+		if ( ! $bar ) {
+			return;
+		}
+		$label = esc_html( $bar['label'] );
+		if ( ! empty( $bar['url'] ) ) {
+			$label = '<a href="' . esc_url( $bar['url'] ) . '">' . $label . '</a>';
+		}
+		$parts = array( '<strong>' . $label . '</strong>' );
+		if ( ! empty( $bar['notice'] ) ) {
+			$parts[] = '<span class="rwh-bar-notice">' . esc_html( $bar['notice'] ) . '</span>';
+		}
+		$links = array();
+		if ( ! empty( $bar['links'] ) && is_array( $bar['links'] ) ) {
+			foreach ( $bar['links'] as $link ) {
+				if ( is_array( $link ) && ! empty( $link['text'] ) && ! empty( $link['url'] ) ) {
+					$links[] = '<a href="' . esc_url( $link['url'] ) . '">' . esc_html( $link['text'] ) . '</a>';
+				}
+			}
+		}
+		if ( $links ) {
+			$parts[] = '<span class="rwh-bar-links">' . implode( ' ', $links ) . '</span>';
+		}
+		echo '<style>'
+			. '.rwh-bar{all:initial;display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;align-items:baseline;'
+			. 'box-sizing:border-box;width:100%;padding:.4rem 1rem;background:#1f2328;color:#f3f4f6;'
+			. 'font:400 .875rem/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}'
+			. '.rwh-bar *{all:unset;font:inherit;color:inherit}'
+			. '.rwh-bar strong{font-weight:600}'
+			. '.rwh-bar a{text-decoration:underline;text-underline-offset:.15em;cursor:pointer}'
+			. '.rwh-bar a:focus-visible{outline:2px solid #fff;outline-offset:2px}'
+			. '.rwh-bar-notice{color:#ffd88a}'
+			. '.rwh-bar-links{display:flex;gap:1rem;margin-left:auto}'
+			. '@media print{.rwh-bar{display:none}}'
+			. '</style>';
+		echo '<div class="rwh-bar" role="region" aria-label="' . esc_attr__( 'About this site’s host' ) . '">'
+			. implode( '', $parts ) . '</div>';
+	},
+	1
+);
+
+/*
+ * Page-view counting, if the host has it.  One file on the host names the
+ * counting service and gives each site its own identifier there; a site the
+ * file does not list is not counted.  The service is expected to be a
+ * self-hosted, cookieless one (the tag below is Umami's), so there is no
+ * consent banner to add and nothing follows a visitor between sites.
+ *
+ * People who are signed in are not counted: an editor reloading their own
+ * page forty times is not readership.
+ */
+add_action(
+	'wp_head',
+	function () {
+		if ( is_user_logged_in() || is_preview() ) {
+			return;
+		}
+		$file = '/etc/research-web-hosting-analytics.json';
+		if ( ! is_readable( $file ) ) {
+			return;
+		}
+		$data = json_decode( (string) file_get_contents( $file ), true );
+		$host = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+		if ( ! is_array( $data ) || empty( $data['script'] ) || empty( $data['sites'][ $host ] ) ) {
+			return;
+		}
+		$id = (string) $data['sites'][ $host ];
+		if ( ! preg_match( '/^[0-9a-f-]{36}$/i', $id ) ) {
+			return;
+		}
+		printf(
+			'<script defer src="%s" data-website-id="%s" data-domains="%s" data-do-not-track="true"></script>' . "\n",
+			esc_url( $data['script'] ),
+			esc_attr( $id ),
+			esc_attr( $host )
+		);
+	},
+	20
 );

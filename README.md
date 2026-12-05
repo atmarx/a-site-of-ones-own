@@ -76,6 +76,8 @@ platform/
   bin/nginx-site-include       The one edit made to a Virtualmin-managed Nginx server block
   nginx/wordpress.conf         Nginx rules shared by every WordPress site
   catalog.json                 The supported themes and plugins, as data
+  bar.example.json             The common top bar every site can carry, set once per host
+  analytics.example.json       Optional page-view counting, set once per host
   tests/                       Unit tests; one of them builds the guide
 guide/
   index.md                     Start here — what the service is/isn't, how the guide is organized

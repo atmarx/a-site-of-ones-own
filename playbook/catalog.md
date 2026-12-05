@@ -76,7 +76,7 @@ Everything else the platform enforces — no file editing, no self-installed plu
 - **Page builders and premium themes.**  Lock-in, per-site licences, and content that turns to shortcode rubble when the plugin goes.
 - **Anything that feeds live from a personal account.**  A publications list that depends on one student's profile dies at graduation.  Content is imported into the site.
 - **SVG uploads.**  Not accepted, so no sanitiser plugin is needed.
-- **Analytics.**  Not decided.  If your institution has a privacy-respecting analytics service, wire it in at the platform layer for every site at once.
+- **An analytics plugin.**  Page views are counted at the platform layer or not at all.  If you run a self-hosted, cookieless counting service (the platform's tag is Umami's), one file on the host names it and gives each site its identifier, and the platform's rules add the tag.  Signed-in editors are not counted.  No plugin, no account for faculty to manage, no consent banner.
 - **WPForms Lite**, considered for forms: capable, and it fills the dashboard with prompts to upgrade.  **Sa11y**, considered for accessibility: a good tool whose last release was July 2026.
 
 ## Who can do what

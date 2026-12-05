@@ -125,5 +125,24 @@ class SettingsTests(unittest.TestCase):
                 tool.load_settings(handle.name)
 
 
+class BarTests(unittest.TestCase):
+    def test_no_bar_file_means_no_bar(self):
+        self.assertIsNone(tool.load_bar("/nonexistent/bar.json"))
+        self.assertNotIn("rwh-bar", tool.render([], settings())["index.html"])
+
+    def test_bar_is_drawn_and_escaped(self):
+        bar = {"label": "Sites <b>", "url": "https://sites.example.edu/", "notice": "Fictional & constructed.",
+               "links": [{"text": "Guide", "url": "https://guide.example.edu/"}, {"text": "broken"}]}
+        index = tool.render([], settings(_bar=bar))["index.html"]
+        self.assertIn('<strong><a href="https://sites.example.edu/">Sites &lt;b&gt;</a></strong>', index)
+        self.assertIn("Fictional &amp; constructed.", index)
+        self.assertIn('<a href="https://guide.example.edu/">Guide</a>', index)
+        self.assertNotIn("broken", index)
+        self.assertLess(index.index("rwh-bar\""), index.index("<main>"))
+
+    def test_example_bar_file_is_valid(self):
+        self.assertEqual(tool.load_bar(REPOSITORY / "platform" / "bar.example.json")["label"], "Research Group Sites")
+
+
 if __name__ == "__main__":
     unittest.main()

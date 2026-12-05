@@ -153,6 +153,46 @@ def site_item(site):
     )
 
 
+BAR_FILE = "/etc/research-web-hosting-bar.json"
+
+BAR_STYLE = """
+.rwh-bar { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; align-items: baseline; padding: .4rem 1rem; background: #1f2328; color: #f3f4f6; font-size: .875rem; line-height: 1.5; }
+.rwh-bar a { color: inherit; text-underline-offset: .15em; }
+.rwh-bar a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.rwh-bar-notice { color: #ffd88a; }
+.rwh-bar-links { display: flex; gap: 1rem; margin-left: auto; }
+@media print { .rwh-bar { display: none; } }
+"""
+
+
+def load_bar(path=BAR_FILE):
+    """The common bar every site on the host carries, or None."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) and data.get("label") else None
+
+
+def render_bar(bar):
+    if not bar:
+        return ""
+    label = html.escape(bar["label"])
+    if bar.get("url"):
+        label = '<a href="%s">%s</a>' % (html.escape(bar["url"], quote=True), label)
+    parts = ["<strong>%s</strong>" % label]
+    if bar.get("notice"):
+        parts.append('<span class="rwh-bar-notice">%s</span>' % html.escape(bar["notice"]))
+    links = [
+        '<a href="%s">%s</a>' % (html.escape(link["url"], quote=True), html.escape(link["text"]))
+        for link in bar.get("links") or []
+        if isinstance(link, dict) and link.get("text") and link.get("url")
+    ]
+    if links:
+        parts.append('<span class="rwh-bar-links">%s</span>' % " ".join(links))
+    return '<div class="rwh-bar" role="region" aria-label="About this site&#8217;s host">%s</div>\n' % "".join(parts)
+
+
 def page(title, body, settings):
     footer = ""
     if settings["guide"]:
@@ -161,8 +201,9 @@ def page(title, body, settings):
     return (
         "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-        "<title>%s</title>\n<style>%s</style>\n</head>\n<body>\n<main>\n%s\n%s\n</main>\n</body>\n</html>\n"
-        % (html.escape(title), STYLE, body, footer)
+        "<title>%s</title>\n<style>%s%s</style>\n</head>\n<body>\n%s<main>\n%s\n%s\n</main>\n</body>\n</html>\n"
+        % (html.escape(title), STYLE, BAR_STYLE if settings.get("_bar") else "",
+           render_bar(settings.get("_bar")), body, footer)
     )
 
 
@@ -241,6 +282,7 @@ def main():
             site.update(answer)
             sites.append(site)
     units, unassigned = arrange(sites, settings, arguments.include_unlisted)
+    settings["_bar"] = load_bar()
     pages = render(units, settings)
     write(pages, arguments.output)
     if arguments.owner:

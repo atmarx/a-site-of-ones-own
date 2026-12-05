@@ -71,6 +71,12 @@ fail() { echo "$1" >&2; exit 1; }
 [[ "${domain}" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] || fail "Not a usable domain name: ${domain}"
 [[ "${site_user}" =~ ^[a-z][a-z0-9_]{1,30}$ ]] || fail "Not a usable account name: ${site_user}"
 [[ -x "${WP}" && -f /etc/nginx/research-web-hosting/wordpress.conf ]] || fail 'Run host-prepare on this host first.'
+TLS_MODE=''
+if [[ -f /etc/research-web-hosting-platform.conf ]]; then
+  # shellcheck source=/dev/null
+  source /etc/research-web-hosting-platform.conf
+fi
+[[ "${TLS_MODE}" == host || "${TLS_MODE}" == edge ]] || fail 'This host has not been told who holds its certificates.  Run host-prepare --tls.'
 [[ -f "${CATALOG}" ]] || fail "The catalog is missing: ${CATALOG}"
 if [[ -n "${content}" && ! -f "${content}/manifest.json" ]]; then
   fail "Not a build directory (no manifest.json): ${content}"
@@ -125,6 +131,19 @@ if ! created=$(virtualmin create-domain \
   false
 fi
 rm -f -- "${secret_dir}/account"
+
+certificate='self-signed; the front door holds the certificate visitors see'
+if [[ "${TLS_MODE}" == host ]]; then
+  step='requesting the certificate'
+  # The site is created with a self-signed certificate first, so a slow or
+  # failed request never leaves a half-made site.  A failure here is reported
+  # and survivable: fix the name's DNS and run the same command again.
+  if virtualmin generate-acme-cert --domain "${domain}" --host "${domain}" --renew --web >/dev/null 2>&1; then
+    certificate="Let's Encrypt, renewed automatically"
+  else
+    certificate="STILL SELF-SIGNED: the request failed.  When ${domain} reaches this host on port 80, run:  virtualmin generate-acme-cert --domain ${domain} --host ${domain} --renew --web"
+  fi
+fi
 
 step='trimming the web server defaults'
 # Virtualmin's defaults suit a general hosting box: redirects for webmail and
@@ -212,6 +231,7 @@ cat <<SUMMARY
 
 Site created.
   address   https://${domain}
+  tls       ${certificate}
   account   ${site_user}   (home ${home})
   theme     ${theme}
   plugins   ${plugins:-none}

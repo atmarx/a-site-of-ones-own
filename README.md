@@ -47,6 +47,7 @@ playbook/
   index.md                     Operator orientation — the platform's shape and where to start
   service-offering.md          Service design: eligibility, inclusions, DNS/TLS policy, lifecycle
   governance-and-launch-gates.md  From "deployed" to "open for business": decisions, inventory, proofs
+  certificates-and-front-doors.md  Two supported ways to hold certificates: on the host, or at a proxy
   catalog.md                   Supported themes and plugins, the bar they clear, recommended roles
   identity-and-access.md       Optional SSO integration (Globus worked example); the leaving problem
 templates/

@@ -39,9 +39,9 @@ If you later manage the firewall through Webmin's own screens, you are editing t
 
 ## DNS and certificates
 
-Each site needs a name that resolves to the VM.  The service design calls for one explicit record per site and no wildcard, so that every published name is a decision someone made.  A wildcard under a lab domain is a reasonable shortcut for a test host and a poor one for production.
+Each site needs a name that resolves to it.  The service design calls for one explicit record per site and no wildcard, so that every published name is a decision someone made.  A wildcard under a lab domain is a reasonable shortcut for a test host and a poor one for production.
 
-Certificates come from Let's Encrypt over HTTP-01, requested by Virtualmin on the VM.  That only works if TCP 80 on each site's name reaches the VM from the public internet.  If your VM sits behind a reverse proxy that terminates TLS, the proxy holds the certificates instead and the VM's are self-signed — a real difference from the reference design, and worth writing into your acceptance record.
+Who holds the certificates is a choice with two supported answers, set out in [Certificates: who holds them](../../playbook/certificates-and-front-doors.md).  If this host is reachable from the internet on port 80, it can hold its own from Let's Encrypt.  If it sits behind a reverse proxy or load balancer, that holds them, the host keeps self-signed certificates for the hop, and you should set `WEB_SOURCE_CIDRS` so only the proxy can reach the web ports.  The host this template was proven on runs the second way.
 
 ## Bring it up
 
@@ -76,7 +76,7 @@ Certificates come from Let's Encrypt over HTTP-01, requested by Virtualmin on th
    ./scripts/verify.sh ports HOST_ADDRESS
    ```
 
-   Run the port check a second time from a machine outside your administrator networks, adding the word `outside`.  From there SSH and the panel must be closed.
+   Run the port check a second time from a machine outside your administrator networks, adding the word `outside`.  From there SSH and the panel must be closed.  If you set `WEB_SOURCE_CIDRS`, add the word `edge` to both: the web ports must then be closed to you as well.
 
    On a host with no sites yet, the port check reports 443 as unreachable.  Nothing listens there until the first site exists.
 

@@ -3,28 +3,46 @@ set -Eeuo pipefail
 
 # Prepare a bootstrapped host to run WordPress sites.
 #
-#   sudo /opt/research-web-hosting/bin/host-prepare [--front-door ADDRESS[,ADDRESS...]]
+#   sudo /opt/research-web-hosting/bin/host-prepare --tls host
+#   sudo /opt/research-web-hosting/bin/host-prepare --tls edge --front-door ADDRESS[,ADDRESS...]
 #
 # Run it once after the template's bootstrap, and again after updating this
-# directory.  It is safe to repeat.  It installs what WordPress needs that a
-# minimal Virtualmin host lacks, puts the platform's Nginx rules in place, and
-# installs WP-CLI at a pinned, checksummed version.
+# directory.  It is safe to repeat, and remembers its settings: later runs
+# need no options.  It installs what WordPress needs that a minimal Virtualmin
+# host lacks, puts the platform's Nginx rules in place, and installs WP-CLI at
+# a pinned, checksummed version.
 #
-# --front-door names the reverse proxy in front of this host, if there is one.
-# Nginx will then log and report the visitor's address instead of the proxy's.
-# Only name addresses you control: whoever is listed here is believed about
-# who the visitor is.
+# --tls says who holds the certificates visitors see.
+#   host  This host does.  Each new site requests its own from Let's Encrypt,
+#         which only works if port 80 on the site's name reaches this host
+#         from the internet.
+#   edge  A reverse proxy or load balancer in front of this host does.  Sites
+#         here keep a self-signed certificate so the hop from the proxy is
+#         still encrypted, and no certificate is ever requested from here.
+#
+# --front-door names that proxy.  Nginx will then log and report the visitor's
+# address instead of the proxy's.  Only name addresses you control: whoever
+# is listed here is believed about who the visitor is.
 
 readonly PLATFORM_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 readonly NGINX_RULES_DIR='/etc/nginx/research-web-hosting'
 readonly REAL_IP_FILE='/etc/nginx/conf.d/research-web-hosting-real-ip.conf'
 readonly DEFAULT_SITE_FILE='/etc/nginx/conf.d/research-web-hosting-default.conf'
+readonly SETTINGS_FILE='/etc/research-web-hosting-platform.conf'
 readonly WP_CLI_VERSION='3.0.0'
 readonly WP_CLI_SHA512='52bf45fa89a98f67573a182cad2752a70c116611ea23bc8b086cc34897cf2479f487146ddb211431980f09a9b3df79bb4e32715abed53f5a6b77b1957729f9c2'
 
-front_door=''
+TLS_MODE=''
+FRONT_DOOR=''
+if [[ -f "${SETTINGS_FILE}" ]]; then
+  # shellcheck source=/dev/null
+  source "${SETTINGS_FILE}"
+fi
+tls_mode=${TLS_MODE}
+front_door=${FRONT_DOOR}
 while (( $# > 0 )); do
   case "$1" in
+    --tls) tls_mode=${2:?--tls needs host or edge}; shift 2 ;;
     --front-door) front_door=${2:?--front-door needs an address}; shift 2 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
@@ -38,6 +56,24 @@ if [[ ! -f /var/lib/research-web-hosting/bootstrap-complete ]]; then
   echo 'This host has not completed the template bootstrap.' >&2
   exit 1
 fi
+case "${tls_mode}" in
+  host)
+    if [[ -n "${front_door}" ]]; then
+      echo 'A front door was named, but --tls host means there is none.  Choose one.' >&2
+      exit 1
+    fi
+    ;;
+  edge)
+    if [[ -z "${front_door}" ]]; then
+      echo '--tls edge needs --front-door: the address of the proxy that holds the certificates.' >&2
+      exit 1
+    fi
+    ;;
+  *)
+    echo 'Say who holds the certificates: --tls host, or --tls edge --front-door ADDRESS.' >&2
+    exit 1
+    ;;
+esac
 
 echo 'PHP extensions WordPress expects ...'
 dnf install -y -q php-intl php-pecl-zip php-sodium
@@ -62,6 +98,9 @@ echo 'Nginx rules for WordPress sites ...'
 install -d -m 0755 "${NGINX_RULES_DIR}"
 install -m 0644 "${PLATFORM_DIR}/nginx/wordpress.conf" "${NGINX_RULES_DIR}/wordpress.conf"
 
+if [[ "${tls_mode}" == host ]]; then
+  rm -f -- "${REAL_IP_FILE}"
+fi
 if [[ -n "${front_door}" ]]; then
   echo "Trusting the front door at ${front_door} for visitor addresses ..."
   {
@@ -108,5 +147,13 @@ if ! nginx -t 2>/dev/null; then
 fi
 systemctl reload nginx
 systemctl restart php-fpm
+
+cat > "${SETTINGS_FILE}" <<SETTINGS
+# Written by host-prepare.  Read by new-site.
+TLS_MODE=${tls_mode}
+FRONT_DOOR=${front_door}
+SETTINGS
+chmod 0644 "${SETTINGS_FILE}"
+echo "Certificates: ${tls_mode}-terminated."
 
 echo 'Host is prepared.'

@@ -7,6 +7,9 @@ set -Euo pipefail
 #   ./verify.sh ports <address>           from an administrator's machine
 #   ./verify.sh ports <address> outside   from a machine that is NOT in ADMIN_SOURCE_CIDRS
 #
+# Add the word "edge" to either port check when the host sits behind a front
+# door (WEB_SOURCE_CIDRS was set): the web ports must then be closed to you.
+#
 # Every check runs; the exit status is the number of failures.
 
 failures=0
@@ -148,9 +151,14 @@ port_open() {
 verify_ports() {
   local address=${1:-}
   local vantage=${2:-admin}
+  local placement=${3:-}
   local port expected
+  if [[ "${vantage}" == edge ]]; then
+    vantage=admin
+    placement=edge
+  fi
   if [[ -z "${address}" ]]; then
-    echo 'Usage: verify.sh ports <address> [outside]' >&2
+    echo 'Usage: verify.sh ports <address> [outside] [edge]' >&2
     exit 2
   fi
   # From an administrator's network SSH and the panel answer.  From anywhere
@@ -162,6 +170,10 @@ verify_ports() {
   else
     wanted[22]=open
     wanted[10000]=open
+  fi
+  if [[ "${placement}" == edge ]]; then
+    wanted[80]=closed
+    wanted[443]=closed
   fi
   for port in 22 25 53 80 443 3306 9090 10000; do
     expected=${wanted[${port}]}
@@ -181,9 +193,9 @@ verify_ports() {
 
 case "${1:-}" in
   host) verify_host ;;
-  ports) verify_ports "${2:-}" "${3:-admin}" ;;
+  ports) verify_ports "${2:-}" "${3:-admin}" "${4:-}" ;;
   *)
-    sed -n '4,10p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '4,13p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac

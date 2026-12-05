@@ -103,6 +103,7 @@ HOST_FQDN=''
 ADMIN_USERNAME=''
 ADMIN_SOURCE_CIDRS=''
 DATA_DISK=''
+WEB_SOURCE_CIDRS=''
 BACKUP_DIRECTORY=''
 BACKUP_RETENTION_DAYS='30'
 # shellcheck source=/dev/null
@@ -382,6 +383,29 @@ for administrator_cidr in "${administrator_cidrs[@]}"; do
   admin_elements+="${admin_elements:+, }${administrator_cidr}"
 done
 
+# Web traffic comes from anywhere unless the host sits behind a front door,
+# in which case only the front door needs to reach it.
+web_rule='tcp dport { 80, 443 } accept'
+web_set=''
+if [[ -n "${WEB_SOURCE_CIDRS}" ]]; then
+  web_elements=''
+  IFS=',' read -r -a web_cidrs <<< "${WEB_SOURCE_CIDRS}"
+  for web_cidr in "${web_cidrs[@]}"; do
+    if [[ ! "${web_cidr}" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?$ ]]; then
+      echo "Invalid IPv4 web source: ${web_cidr}" >&2
+      exit 1
+    fi
+    web_elements+="${web_elements:+, }${web_cidr}"
+  done
+  web_rule='ip saddr @web_sources tcp dport { 80, 443 } accept'
+  web_set="set web_sources {
+		type ipv4_addr
+		flags interval
+		elements = { ${web_elements} }
+	}
+"
+fi
+
 if ! rpm -q nftables >/dev/null 2>&1; then
   dnf install -y nftables
 fi
@@ -396,8 +420,9 @@ if [[ -f "${nftables_file}" && ! -f "${STATE_DIR}/nftables.conf.before-bootstrap
 fi
 cat > "${nftables_candidate}" <<NFT
 # Written by the Research Web Hosting bootstrap.  This is the whole guest
-# firewall: web traffic from anywhere, SSH and the Virtualmin panel only from
-# the administrator networks, everything else dropped.
+# firewall: web traffic (from anywhere, or only from the front door if one was
+# named), SSH and the Virtualmin panel only from the administrator networks,
+# everything else dropped.
 flush ruleset
 
 table inet research_web_hosting {
@@ -407,13 +432,14 @@ table inet research_web_hosting {
 		elements = { ${admin_elements} }
 	}
 
+	${web_set}
 	chain input {
 		type filter hook input priority filter; policy drop;
 		ct state established,related accept
 		ct state invalid drop
 		iif "lo" accept
 		meta l4proto { icmp, ipv6-icmp } accept
-		tcp dport { 80, 443 } accept
+		${web_rule}
 		ip saddr @admin_sources tcp dport { 22, 10000 } accept
 		ip6 daddr fe80::/64 udp dport 546 accept
 	}

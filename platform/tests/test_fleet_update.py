@@ -88,5 +88,39 @@ class RenderTests(unittest.TestCase):
         self.assertIn("STOPPED EARLY", text)
 
 
+class ThemeAndBlockTests(unittest.TestCase):
+    def test_theme_gone_from_wordpress_org_is_caught(self):
+        found = tool.concerns(stock(themes=["astra"]), CATALOG, TODAY, {"astra": {"listed": False, "last_updated": ""}})
+        self.assertEqual(found, ["theme no longer on WordPress.org: astra"])
+
+    def test_theme_with_no_release_in_a_year_is_caught(self):
+        found = tool.concerns(stock(themes=["generatepress"]), CATALOG, TODAY,
+                              {"generatepress": {"listed": True, "last_updated": "2025-12-01"}})
+        self.assertEqual(found, ["theme with no release in 368 days: generatepress"])
+
+    def test_a_theme_that_could_not_be_checked_is_not_guessed_at(self):
+        self.assertEqual(tool.concerns(stock(themes=["astra"]), CATALOG, TODAY, {}), [])
+
+    def test_unused_code_is_caught_but_the_fallback_theme_is_not(self):
+        site = stock(plugins=[dict(plugin("team-members"), status="inactive")])
+        site["themes"] = [{"name": "astra", "status": "active", "version": "1", "update": "none"},
+                          {"name": "twentytwentyfive", "status": "inactive", "version": "1", "update": "none"},
+                          {"name": "kadence", "status": "inactive", "version": "1", "update": "none"}]
+        self.assertEqual(tool.concerns(site, CATALOG, TODAY),
+                         ["plugin installed but not in use: team-members", "theme installed but not in use: kadence"])
+
+    def test_central_block_is_reported_with_its_reason(self):
+        blocked = {"plugins": {"teachpress": "waiting for a fix"}, "themes": {}}
+        site = stock(plugins=[dict(plugin("teachpress"), status="inactive")])
+        self.assertEqual(tool.concerns(site, CATALOG, TODAY, {}, blocked),
+                         ["plugin switched off for the whole host: teachpress (waiting for a fix)"])
+
+    def test_theme_facts_reads_answers_and_skips_failures(self):
+        answers = {"astra": {"last_updated": "2026-11-12 10:00"}, "gone": {"error": "Theme not found"}, "flaky": None}
+        facts = tool.theme_facts(["astra", "gone", "flaky"], fetch=answers.get)
+        self.assertEqual(facts, {"astra": {"listed": True, "last_updated": "2026-11-12"},
+                                 "gone": {"listed": False, "last_updated": ""}})
+
+
 if __name__ == "__main__":
     unittest.main()

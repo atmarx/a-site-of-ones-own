@@ -38,11 +38,54 @@ import json
 import os
 import subprocess
 import sys
+import urllib.error
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 WP = "/usr/local/bin/wp"
 PLATFORM_DIR = Path(__file__).resolve().parent.parent
 STALE_AFTER_DAYS = 365
+BLOCK_FILE = Path("/etc/research-web-hosting-blocked.json")
+THEME_API = "https://api.wordpress.org/themes/info/1.2/"
+
+
+def theme_facts(slugs, fetch=None):
+    """What WordPress.org says about each theme: {"slug": {"listed": bool, "last_updated": "YYYY-MM-DD"}}.
+
+    WP-CLI reports this for plugins and not for themes, so themes are asked
+    about directly.  A theme that cannot be checked is left out, not guessed at.
+    """
+    def ask(slug):
+        query = urllib.parse.urlencode({
+            "action": "theme_information", "request[slug]": slug, "request[fields][last_updated]": 1})
+        request = urllib.request.Request("%s?%s" % (THEME_API, query), headers={"User-Agent": "fleet-update"})
+        try:
+            with urllib.request.urlopen(request, timeout=20) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            return {"error": "not found"} if error.code == 404 else None
+        except (OSError, ValueError):
+            return None
+
+    facts = {}
+    for slug in sorted(set(slugs)):
+        answer = (fetch or ask)(slug)
+        if answer is None:
+            continue
+        if isinstance(answer, dict) and answer.get("error"):
+            facts[slug] = {"listed": False, "last_updated": ""}
+        elif isinstance(answer, dict):
+            facts[slug] = {"listed": True, "last_updated": str(answer.get("last_updated") or "")[:10]}
+    return facts
+
+
+def load_blocked(path=BLOCK_FILE):
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    return {"plugins": dict(data.get("plugins") or {}), "themes": dict(data.get("themes") or {})}
 
 
 def run(arguments, **options):
@@ -103,7 +146,7 @@ def host_address():
     return words[words.index("src") + 1] if "src" in words else "127.0.0.1"
 
 
-def take_stock(site, catalog, today):
+def take_stock(site, catalog, today, themes_known=None, blocked=None):
     """Everything worth knowing about one site.  Changes nothing."""
     stock = {"domain": site.domain, "account": site.user, "concerns": []}
     stock["wordpress"] = site.wp("core", "version").stdout.strip()
@@ -114,15 +157,25 @@ def take_stock(site, catalog, today):
     stock["themes"] = themes
     administrators = site.wp_json("user", "list", "--role=administrator", "--fields=user_login") or []
     stock["administrators"] = sorted(user["user_login"] for user in administrators)
-    stock["concerns"] = concerns(stock, catalog, today)
+    stock["concerns"] = concerns(stock, catalog, today, themes_known, blocked)
     return stock
 
 
-def concerns(stock, catalog, today):
+def days_since(date_text, today):
+    try:
+        return (today - datetime.date.fromisoformat(date_text[:10])).days
+    except ValueError:
+        return None
+
+
+def concerns(stock, catalog, today, themes_known=None, blocked=None):
     """Plain sentences about anything a person should look at."""
     found = []
+    themes_known = themes_known or {}
+    blocked = blocked or {"plugins": {}, "themes": {}}
     allowed_plugins = {plugin["slug"] for plugin in catalog["plugins"]}
     allowed_themes = {theme["slug"] for theme in catalog["themes"]}
+    default_theme = next((theme["slug"] for theme in catalog["themes"] if theme.get("default")), None)
     for plugin in stock["plugins"]:
         name = plugin["name"]
         if name not in allowed_plugins:
@@ -132,15 +185,30 @@ def concerns(stock, catalog, today):
             found.append("plugin closed on WordPress.org: %s" % name)
         updated = plugin.get("wporg_last_updated") or ""
         if updated:
-            try:
-                age = (today - datetime.date.fromisoformat(updated[:10])).days
-            except ValueError:
-                age = None
+            age = days_since(updated, today)
             if age is not None and age > STALE_AFTER_DAYS:
                 found.append("plugin with no release in %d days: %s" % (age, name))
+        if name in blocked["plugins"]:
+            found.append("plugin switched off for the whole host: %s (%s)" % (name, blocked["plugins"][name]))
+        elif plugin.get("status") == "inactive":
+            # Code that is not in use still answers requests for its own files.
+            found.append("plugin installed but not in use: %s" % name)
     for theme in stock["themes"]:
-        if theme["name"] not in allowed_themes:
-            found.append("theme not in the catalog: %s" % theme["name"])
+        name = theme["name"]
+        if name not in allowed_themes:
+            found.append("theme not in the catalog: %s" % name)
+        known = themes_known.get(name)
+        if known is not None:
+            if not known["listed"]:
+                found.append("theme no longer on WordPress.org: %s" % name)
+            elif known["last_updated"]:
+                age = days_since(known["last_updated"], today)
+                if age is not None and age > STALE_AFTER_DAYS:
+                    found.append("theme with no release in %d days: %s" % (age, name))
+        if name in blocked["themes"]:
+            found.append("theme switched off for the whole host: %s (%s)" % (name, blocked["themes"][name]))
+        elif theme.get("status") == "inactive" and name != default_theme:
+            found.append("theme installed but not in use: %s" % name)
     if not stock["administrators"]:
         found.append("no Administrator account at all")
     return found
@@ -228,8 +296,16 @@ def main():
     today = datetime.date.today()
     report = {"when": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "sites": [], "stopped": None}
 
+    blocked = load_blocked()
+    installed_themes = set()
+    for site in sites:
+        for theme in site.wp_json("theme", "list", "--fields=name") or []:
+            installed_themes.add(theme["name"])
+    themes_known = theme_facts(installed_themes)
+    report["themes_checked"] = sorted(themes_known)
+
     for site in order_sites(sites, arguments.canary):
-        stock = take_stock(site, catalog, today)
+        stock = take_stock(site, catalog, today, themes_known, blocked)
         waiting = ["%s %s -> %s" % item for item in pending(stock)]
         if arguments.report_only or report["stopped"]:
             stock["waiting"] = waiting
@@ -240,7 +316,7 @@ def main():
         before = {plugin["name"]: plugin["version"] for plugin in stock["plugins"]}
         core_before = stock["wordpress"]
         failures = update(site)
-        after = take_stock(site, catalog, today)
+        after = take_stock(site, catalog, today, themes_known, blocked)
         after["failures"] = failures
         after["updated"] = [
             "%s %s -> %s" % (plugin["name"], before[plugin["name"]], plugin["version"])

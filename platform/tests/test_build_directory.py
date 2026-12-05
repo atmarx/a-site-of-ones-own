@@ -46,7 +46,7 @@ class ParseTests(unittest.TestCase):
 
 class ArrangeTests(unittest.TestCase):
     def test_unit_comes_from_the_account_name(self):
-        self.assertEqual(tool.unit_of("chem_selwick"), "chem")
+        self.assertEqual(tool.unit_of("chem_alpha"), "chem")
         self.assertEqual(tool.unit_of("env_sci_lab"), "env")
         self.assertIsNone(tool.unit_of("guide"))
 

@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Switch one plugin or theme off on every site at once, without removing it.
+
+    sudo fleet-block plugin SLUG --reason "why, in a sentence a site owner can read"
+    sudo fleet-block theme  SLUG --reason "..."
+    sudo fleet-block --lift plugin SLUG
+    sudo fleet-block --list
+
+This is for the day a vulnerability is announced and there is no fixed
+version yet.  Nothing is deleted and no site is edited.  One file on the host
+lists what is switched off, and two things read it:
+
+  - the platform's rules on every site stop a listed plugin from loading, and
+    stand a listed theme down in favour of the default theme;
+  - Nginx refuses every request for a listed plugin's or theme's own files,
+    which matters because those files answer requests whether or not
+    WordPress has the plugin switched on.
+
+It takes effect on the next page view, on every site, including sites
+created later.  A site owner sees the plugin as inactive, with the reason you
+gave.  Lifting the block puts everything back exactly as it was: each site's
+own record of what it had active is never touched.
+
+A blocked theme changes how a site looks until the block is lifted.  Use it
+for the serious cases.
+"""
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+BLOCK_FILE = Path("/etc/research-web-hosting-blocked.json")
+NGINX_FILE = Path("/etc/nginx/research-web-hosting/blocked.conf")
+SLUG = re.compile(r"^[a-z0-9][a-z0-9._-]{0,99}$")
+KINDS = {"plugin": "plugins", "theme": "themes"}
+
+
+def load(path=BLOCK_FILE):
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    return {"plugins": dict(data.get("plugins") or {}), "themes": dict(data.get("themes") or {})}
+
+
+def nginx_rules(blocked):
+    lines = [
+        "# Written by fleet-block.  Do not edit; change the list with fleet-block.",
+        "# Requests for the files of anything switched off for the whole host.",
+    ]
+    for kind in ("plugins", "themes"):
+        for slug in sorted(blocked[kind]):
+            lines.append("location ^~ /wp-content/%s/%s/ { return 403; }" % (kind, slug))
+    return "\n".join(lines) + "\n"
+
+
+def change(blocked, kind, slug, reason, lift):
+    """Return (new list, what happened)."""
+    if kind not in KINDS:
+        raise ValueError("say plugin or theme")
+    if not SLUG.match(slug):
+        raise ValueError("not a plugin or theme slug: %s" % slug)
+    section = dict(blocked[KINDS[kind]])
+    if lift:
+        if slug not in section:
+            return blocked, "%s %s was not switched off" % (kind, slug)
+        del section[slug]
+        outcome = "%s %s is allowed again on every site" % (kind, slug)
+    else:
+        if not reason or not reason.strip():
+            raise ValueError("give a --reason; site owners will read it")
+        section[slug] = reason.strip()
+        outcome = "%s %s is switched off on every site" % (kind, slug)
+    updated = dict(blocked)
+    updated[KINDS[kind]] = section
+    return updated, outcome
+
+
+def apply(blocked):
+    """Write both files, test Nginx, and put the old files back if it objects."""
+    previous = {path: (path.read_text(encoding="utf-8") if path.exists() else None) for path in (BLOCK_FILE, NGINX_FILE)}
+    BLOCK_FILE.write_text(json.dumps(blocked, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    os.chmod(BLOCK_FILE, 0o644)
+    NGINX_FILE.write_text(nginx_rules(blocked), encoding="utf-8")
+    os.chmod(NGINX_FILE, 0o644)
+    test = subprocess.run(["nginx", "-t"], capture_output=True, text=True)
+    if test.returncode != 0:
+        for path, text in previous.items():
+            if text is None:
+                path.unlink(missing_ok=True)
+            else:
+                path.write_text(text, encoding="utf-8")
+        raise RuntimeError("Nginx rejected the change; nothing was applied.\n%s" % test.stderr)
+    subprocess.run(["systemctl", "reload", "nginx"], check=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("kind", nargs="?", choices=sorted(KINDS))
+    parser.add_argument("slug", nargs="?")
+    parser.add_argument("--reason")
+    parser.add_argument("--lift", action="store_true")
+    parser.add_argument("--list", action="store_true")
+    arguments = parser.parse_args()
+
+    blocked = load()
+    if arguments.list or not arguments.kind:
+        if not blocked["plugins"] and not blocked["themes"]:
+            print("Nothing is switched off.")
+        for kind in ("plugins", "themes"):
+            for slug, reason in sorted(blocked[kind].items()):
+                print("%-7s %s — %s" % (kind[:-1], slug, reason))
+        return 0
+    if os.geteuid() != 0:
+        print("Run this as root.", file=sys.stderr)
+        return 2
+    if not arguments.slug:
+        parser.error("name the plugin or theme")
+    try:
+        updated, outcome = change(blocked, arguments.kind, arguments.slug, arguments.reason, arguments.lift)
+        if updated != blocked:
+            apply(updated)
+    except (ValueError, RuntimeError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    print(outcome)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

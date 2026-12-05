@@ -63,13 +63,25 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   One site at a time, it notes whether the front page answers, applies minor WordPress releases and every plugin and theme update, and asks for the front page again.  A site that answered before and does not answer after is reported as broken and **no further sites are touched**.  The site named with `host-prepare --canary` goes first for that reason; make it one the hosting team owns.  Major WordPress versions are left for a person to schedule.
 
-  It also takes stock every run, whether or not anything was updated: versions, who is an Administrator on each site, plugins and themes that are not in the catalog, plugins WordPress.org has closed, and plugins that have gone a year without a release.  The report is printed and kept as `fleet-report.txt` and `fleet-report.json` in `/var/lib/research-web-hosting`.  `--report-only` takes stock and changes nothing.  It exits non-zero when anything needs a person, which leaves the timer's unit failed; watch for that.
+  It also takes stock every run, whether or not anything was updated: versions, who is an Administrator on each site, plugins and themes that are not in the catalog, plugins and themes that WordPress.org has closed or removed, any that have gone a year without a release, anything installed but not in use, and anything the hosting team has switched off.  Themes are asked about at WordPress.org directly, since WP-CLI reports that for plugins only.  The report is printed and kept as `fleet-report.txt` and `fleet-report.json` in `/var/lib/research-web-hosting`.  `--report-only` takes stock and changes nothing.  It exits non-zero when anything needs a person, which leaves the timer's unit failed; watch for that.
 
   Proven by planting two problems: a site with a plugin one release behind was updated, and a site with a plugin from outside the catalog was flagged, twice over, since that plugin had also gone more than a year without a release.
 
   What it does not do yet: look plugins up in a vulnerability database, roll a bad update back, or tell anyone.  A failed unit is the only alarm.
 
-- **`bin/build-directory`** — builds the directory of sites: one static page listing every research group's site by unit, and a page per unit.  Nothing is typed into it.  The list comes from Virtualmin, and each site's name, one-line description and address come from that site's own WordPress settings, so a group that renames itself is renamed in the directory the next time it runs.  A site appears once its owners open it to search engines, which is what launching means here; `--include-unlisted` shows the rest, marked as in preparation, and is for a staging host.  A site's unit is the first part of its account name (`chem_selwick` is in `chem`), and [`directory.example.json`](directory.example.json) shows how to give units their proper names.  The output is plain HTML with no scripts and no login.
+- **`bin/fleet-block`** — switches one plugin or theme off on every site at once, without removing it.  This is for the day a vulnerability is announced and there is no fixed version yet.
+
+  ```bash
+  sudo /opt/research-web-hosting/bin/fleet-block plugin SLUG --reason "A sentence a site owner can read."
+  sudo /opt/research-web-hosting/bin/fleet-block --lift plugin SLUG
+  sudo /opt/research-web-hosting/bin/fleet-block --list
+  ```
+
+  Nothing is deleted and no site is edited.  One file on the host lists what is switched off.  The platform's rules on each site leave a listed plugin out when WordPress loads plugins, and stand a listed theme down for the default one; Nginx refuses every request for the listed code's own files, which matters because those files answer requests whether or not WordPress has the plugin switched on.  It takes effect on the next page view, on every site, including ones created later.  A site owner sees the plugin as inactive, with your reason, on their dashboard.  Each site's own record of what it had active is never touched, so lifting the block puts everything back exactly as it was.
+
+  A blocked theme changes how a site looks until the block is lifted, which is why `new-site` keeps the catalog's default theme installed on every site as the fallback.  Proven both ways on the reference host: a plugin switched off across four sites and restored, and a site on another theme falling back to the default and returning.
+
+- **`bin/build-directory`** — builds the directory of sites: one static page listing every research group's site by unit, and a page per unit.  Nothing is typed into it.  The list comes from Virtualmin, and each site's name, one-line description and address come from that site's own WordPress settings, so a group that renames itself is renamed in the directory the next time it runs.  A site appears once its owners open it to search engines, which is what launching means here; `--include-unlisted` shows the rest, marked as in preparation, and is for a staging host.  A site's unit is the first part of its account name (`chem_alpha` is in `chem`), and [`directory.example.json`](directory.example.json) shows how to give units their proper names.  The output is plain HTML with no scripts and no login.
 
   ```bash
   sudo /opt/research-web-hosting/bin/build-directory \

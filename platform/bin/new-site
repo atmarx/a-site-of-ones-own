@@ -201,10 +201,16 @@ if [[ -n "${bundled_plugins}" ]]; then
   wp plugin delete ${bundled_plugins} --quiet
 fi
 wp theme install "${theme}" --activate --quiet
-spare_themes=$(wp theme list --status=inactive --field=name)
+# Spare themes go, except the catalog's default: it is what a site falls back
+# to if the hosting team ever has to switch its theme off.
+default_theme=$(jq -r '.themes[] | select(.default) | .slug' "${CATALOG}")
+spare_themes=$(wp theme list --status=inactive --field=name | grep -Fxv "${default_theme}" || true)
 if [[ -n "${spare_themes}" ]]; then
   # shellcheck disable=SC2086
   wp theme delete ${spare_themes} --quiet
+fi
+if ! wp theme is-installed "${default_theme}"; then
+  wp theme install "${default_theme}" --quiet
 fi
 if [[ -n "${plugins}" ]]; then
   # shellcheck disable=SC2086

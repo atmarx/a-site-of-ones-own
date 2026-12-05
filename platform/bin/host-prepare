@@ -123,6 +123,8 @@ fi
 echo 'Nginx rules for WordPress sites ...'
 install -d -m 0755 "${NGINX_RULES_DIR}"
 install -m 0644 "${PLATFORM_DIR}/nginx/limits.conf" /etc/nginx/conf.d/research-web-hosting-limits.conf
+# So does the list of centrally switched-off plugins and themes.
+[[ -f "${NGINX_RULES_DIR}/blocked.conf" ]] || install -m 0644 /dev/null "${NGINX_RULES_DIR}/blocked.conf"
 # The list of shut-out addresses has to exist before Nginx will start.
 [[ -f "${BANNED_MAP}" ]] || install -m 0644 /dev/null "${BANNED_MAP}"
 install -m 0644 "${PLATFORM_DIR}/nginx/wordpress.conf" "${NGINX_RULES_DIR}/wordpress.conf"

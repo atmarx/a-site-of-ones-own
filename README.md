@@ -71,6 +71,7 @@ platform/
   bin/new-site                 One command: account, database, WordPress, rules, starting pages
   bin/site-enforce             Put a site back in order, or report drift; run after every restore
   bin/fleet-update             Nightly updates, canary first, and a report on every site
+  bin/fleet-block              Switch one plugin or theme off on every site, reversibly
   bin/build-directory          The directory of sites by unit, generated from the sites themselves
   mu-plugin/                   The rules every site carries and no dashboard can switch off
   starter/                     The pages a new site arrives with, as markdown

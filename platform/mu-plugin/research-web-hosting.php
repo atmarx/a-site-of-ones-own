@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Research Web Hosting platform rules
  * Description: Rules every site on this platform carries.  Installed and updated by the hosting team; it cannot be switched off from the dashboard.
- * Version: 4
+ * Version: 5
  *
  * Each rule here exists because a site owner should not have to know about
  * it, and should not be able to remove it by accident.  Keep this file
@@ -182,4 +182,91 @@ add_action(
 		);
 	},
 	20
+);
+
+/*
+ * The central off-switch.  One file on the host lists plugins and themes the
+ * hosting team has switched off everywhere, usually because a vulnerability
+ * has been announced and no fixed version exists yet.  Nothing is removed and
+ * no site's own settings are changed: a listed plugin is simply left out when
+ * WordPress loads plugins, and a listed theme stands down for the default
+ * one.  Take the entry off the list and each site is exactly as it was.
+ *
+ * The web server separately refuses requests for the listed code's own
+ * files; see fleet-block.
+ */
+function research_web_hosting_blocked( $kind ) {
+	static $blocked = null;
+	if ( null === $blocked ) {
+		$blocked = array( 'plugins' => array(), 'themes' => array() );
+		$file    = '/etc/research-web-hosting-blocked.json';
+		if ( is_readable( $file ) ) {
+			$data = json_decode( (string) file_get_contents( $file ), true );
+			foreach ( array( 'plugins', 'themes' ) as $key ) {
+				if ( isset( $data[ $key ] ) && is_array( $data[ $key ] ) ) {
+					$blocked[ $key ] = $data[ $key ];
+				}
+			}
+		}
+	}
+	return $blocked[ $kind ];
+}
+
+add_filter(
+	'option_active_plugins',
+	function ( $plugins ) {
+		$blocked = research_web_hosting_blocked( 'plugins' );
+		if ( ! $blocked || ! is_array( $plugins ) ) {
+			return $plugins;
+		}
+		$kept = array();
+		foreach ( $plugins as $plugin ) {
+			// "contact-form-7/wp-contact-form-7.php" belongs to "contact-form-7";
+			// a single-file plugin "hello.php" is known as "hello".
+			$slug = false === strpos( $plugin, '/' ) ? basename( $plugin, '.php' ) : dirname( $plugin );
+			if ( ! isset( $blocked[ $slug ] ) ) {
+				$kept[] = $plugin;
+			}
+		}
+		return $kept;
+	}
+);
+
+function research_web_hosting_theme_fallback( $theme ) {
+	$blocked = research_web_hosting_blocked( 'themes' );
+	if ( ! $blocked || ! isset( $blocked[ $theme ] ) || ! defined( 'WP_DEFAULT_THEME' ) ) {
+		return $theme;
+	}
+	if ( isset( $blocked[ WP_DEFAULT_THEME ] ) || ! is_dir( WP_CONTENT_DIR . '/themes/' . WP_DEFAULT_THEME ) ) {
+		return $theme;
+	}
+	return WP_DEFAULT_THEME;
+}
+add_filter( 'option_template', 'research_web_hosting_theme_fallback' );
+add_filter( 'option_stylesheet', 'research_web_hosting_theme_fallback' );
+
+add_action(
+	'admin_notices',
+	function () {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || ! in_array( $screen->id, array( 'plugins', 'themes', 'dashboard' ), true ) ) {
+			return;
+		}
+		$lines = array();
+		foreach ( research_web_hosting_blocked( 'plugins' ) as $slug => $reason ) {
+			if ( is_dir( WP_PLUGIN_DIR . '/' . $slug ) || is_file( WP_PLUGIN_DIR . '/' . $slug . '.php' ) ) {
+				$lines[] = '<strong>' . esc_html( $slug ) . '</strong> — ' . esc_html( $reason );
+			}
+		}
+		foreach ( research_web_hosting_blocked( 'themes' ) as $slug => $reason ) {
+			if ( is_dir( WP_CONTENT_DIR . '/themes/' . $slug ) ) {
+				$lines[] = '<strong>' . esc_html( $slug ) . '</strong> — ' . esc_html( $reason );
+			}
+		}
+		if ( $lines ) {
+			echo '<div class="notice notice-warning"><p>'
+				. esc_html__( 'The hosting team has switched the following off on every site for now.  Nothing has been removed, and it will come back by itself when the problem is fixed.' )
+				. '</p><ul style="list-style:disc;margin-left:1.5em"><li>' . implode( '</li><li>', $lines ) . '</li></ul></div>';
+		}
+	}
 );

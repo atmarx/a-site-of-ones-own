@@ -116,4 +116,6 @@ For **pages**, there is no such path.  A Contributor cannot open a page at all, 
 
 ## Keeping it honest
 
+Between a vulnerability being announced and a fixed version existing, there is a third option besides waiting and ripping the plugin out.  The platform can switch a single plugin or theme off on every site at once, leaving it and each site's settings in place, and switch it back when the fix lands.  Reserve removal for the plugin that is not coming back.
+
 Review the list every semester, and immediately when any entry publishes a security release.  For each entry: the date of its last release, whether it is tested against the WordPress version the fleet runs, and any new advisory.  An entry moves to watch on one slip and off the list on two.  Removing an entry means having somewhere for its content to go first — which is the best reason to prefer plugins whose content is ordinary pages.

@@ -15,7 +15,7 @@ out.  --include-unlisted shows those too, marked as in preparation; that is
 for a staging host, not a public one.
 
 A site belongs to the unit its account name starts with: the account
-"chem_selwick" is in the unit "chem".  The settings file gives units their
+"chem_alpha" is in the unit "chem".  The settings file gives units their
 proper names and the page its title.  It is optional; see
 directory.example.json.
 

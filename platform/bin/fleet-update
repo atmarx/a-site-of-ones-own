@@ -28,6 +28,10 @@ that cleaning up the site does not remove them: scheduled jobs and login
 keys.  And it reads each site's PHP error log for fatal errors in the last day,
 because the front page answering is not the same as the site working: an
 update can leave the homepage fine and the editor dead.
+Last, it looks at each site's files from outside the site (house-check):
+scripts among the uploads, WordPress's own files changed or added to, and a
+settings file that changed overnight.  Those go in the report every night
+they are there, and out as a signal the first time.
 The report is written to the state directory as fleet-report.json and
 fleet-report.txt, and printed.
 
@@ -247,6 +251,30 @@ def load_feed_tool():
     return module
 
 
+def load_house_tool():
+    """The check of each site's files from outside, which lives beside this file."""
+    loader = importlib.machinery.SourceFileLoader("house_check", str(Path(__file__).resolve().parent / "house-check"))
+    spec = importlib.util.spec_from_loader("house_check", loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+def add_house(report, found, reported):
+    """Put what house-check found at the head of each site's concerns.
+
+    found maps a site's address to (findings, notes, settings print) from
+    look(); reported maps it to the findings worth saying tonight.
+    """
+    for stock in report["sites"]:
+        if stock["domain"] not in found:
+            continue
+        findings = reported.get(stock["domain"], [])
+        stock["house"] = [{"event": finding["event"], "count": finding["count"]} for finding in findings]
+        stock["house_notes"] = list(found[stock["domain"]][1])
+        stock["concerns"] = [finding["sentence"] for finding in findings] + stock["concerns"]
+
+
 def known_holes(stock, feed_tool, index):
     """Sentences, and the data behind them, for every installed thing with a published hole."""
     sentences, data = [], []
@@ -394,6 +422,8 @@ def render(report):
             lines.append("  BROKEN    answered %s before the update and %s after" % site["broken"])
         for item in site["concerns"]:
             lines.append("  look at   %s" % item)
+        for item in site.get("house_notes", []):
+            lines.append("  unchecked %s" % item)
     lines.append("")
     lines.append("%d site(s); %d updated; %d need a person." % (
         len(report["sites"]),
@@ -474,8 +504,22 @@ def main():
             report["stopped"] = "%s stopped answering after its update; the remaining sites were not touched." % site.domain
         report["sites"].append(after)
 
-    text = render(report)
+    # After the updates, so WordPress's files are compared with the version now installed.
     state = Path(arguments.state)
+    house = load_house_tool()
+    checksums = house.Checksums(state)
+    found = {site.domain: house.look(site.web_root, checksums) for site in sites}
+    looked = {domain: (findings, settings) for domain, (findings, _, settings) in found.items()}
+    if arguments.report_only:
+        # Looking by hand signals nothing and remembers nothing.
+        remembered = house.load_remembered(state)
+        reported = {domain: house.decide(findings, settings, remembered.get(domain))[1]
+                    for domain, (findings, settings) in looked.items()}
+    else:
+        reported = house.file_new(looked, state)
+    add_house(report, found, reported)
+
+    text = render(report)
     state.mkdir(parents=True, exist_ok=True)
     (state / "fleet-report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     (state / "fleet-report.txt").write_text(text, encoding="utf-8")

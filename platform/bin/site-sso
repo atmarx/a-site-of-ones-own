@@ -48,6 +48,7 @@ sign in at all.
 
 import argparse
 import base64
+import hashlib
 import ipaddress
 import json
 import os
@@ -291,9 +292,21 @@ class Site:
         return result.stdout.strip()
 
     def set_constants(self, constants):
+        settings = Path(self.root, "wp-config.php")
+        try:
+            # Opened without following a link: the site's account owns this folder.
+            descriptor = os.open(settings, os.O_RDONLY | os.O_NOFOLLOW)
+            with os.fdopen(descriptor, "rb") as handle:
+                was = hashlib.sha256(handle.read(1024 * 1024)).hexdigest()
+        except OSError:
+            was = None
         self.wp("eval", "--skip-wordpress", SET_CONSTANTS, environment={
-            "RWH_CONFIG": str(Path(self.root, "wp-config.php")), "RWH_CONSTANTS": json.dumps(constants)})
-        os.chmod(Path(self.root, "wp-config.php"), 0o600)
+            "RWH_CONFIG": str(settings), "RWH_CONSTANTS": json.dumps(constants)})
+        os.chmod(settings, 0o600)
+        if was:
+            # Tell the nightly look at this site's files that this change was ours.
+            subprocess.run([str(Path(__file__).resolve().parent / "house-check"), "--accept", self.domain, "--was", was],
+                           capture_output=True)
 
     def succeeds(self, *arguments):
         return subprocess.run(["runuser", "-u", self.user, "--", WP, "--path=%s" % self.root, *arguments],

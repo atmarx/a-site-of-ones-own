@@ -157,7 +157,26 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   Proven on the reference host.  A person added, promoted and removed with `site-sso` produced the expected events with origin `host`, names only in the root-only file.  A temporary administrator then changed someone's role through the dashboard in a real browser, and the signal said `web` while the kept line named both accounts.  Three planted lines were handled as intended: one written by root was dropped, one from a site's account claiming to be a different site was filed under the site that really wrote it with the claimed fields left behind, and one naming an unknown event was dropped.
 
-  Not built: the checks that look at a site from outside (program code in uploads, WordPress's own files failing their checksums, a changed settings file) still report nightly through the update report, not as events.  Counting how much content changed, new outbound connections and mail volume are not built at all.  And a site that has been broken into can stop sending or lie about itself; this is a tripwire for the ordinary case, not a guarantee.
+  Not built: counting how much content changed, new outbound connections and mail volume.  And a site that has been broken into can stop sending or lie about itself; this is a tripwire for the ordinary case, not a guarantee.  `house-check`, next, is the half that does not depend on the site's word.
+
+- **`bin/house-check`** — looks at each site's files from outside the site, for three things that should never be there.  It runs as root, reads the files themselves and asks the site nothing: no WP-CLI, no PHP, no database.  A site cannot answer falsely what it is never asked.
+
+  ```
+  sudo /opt/research-web-hosting/bin/house-check --all
+  sudo /opt/research-web-hosting/bin/house-check DOMAIN
+  ```
+
+  - **Scripts among the uploads.**  The web server refuses to run anything there, so a script in uploads does nothing.  It is still the first thing most intruders leave.
+  - **WordPress's own files changed or added to.**  Every core file is compared with the checksums WordPress.org publishes for the installed version, and anything in `wp-admin/` or `wp-includes/` that WordPress never shipped is reported.  Those two folders are also the only part of a site still served while it is on hold.  The checksums are fetched once per version and kept.
+  - **A settings file, `wp-config.php`, that changed since the last look.**  Nothing in WordPress rewrites it.  `site-sso` does, and says so (`--accept`), handing over what the file looked like before it started; the change is accepted only if that matches what was remembered, so a tool run cannot paper over a change somebody else made first.
+
+  It does not look at pages, posts, pictures or who wrote them.  Themes and plugins are not compared with anything yet; the nightly report still knows them only by name and version.
+
+  `fleet-update` runs it every night after the updates, so there is no extra timer and a finding fails the same nightly task monitoring already watches.  Each finding is said two ways.  A sentence in the nightly report, every night until it is put right.  And a signal, once, when it first appears or changes: the kind and a count, marked `"origin": "check"` to say the host saw it and the site did not say it.  The file names stay in the root-only record beside it, since a file name can be a person's name.  A report run by hand (`fleet-update --report-only`) signals nothing and remembers nothing.
+
+  Because the site's account owns every file being read, root reads them warily: ordinary files only, never through a link, never a pipe or a device, and nothing over 20 MB.  A core file swapped for any of those counts as changed.
+
+  Proven on the reference host.  Seven sites as built: nothing found, in under six seconds.  Then, on one lab's site, a script was put in uploads, a stray file in `wp-includes/`, a line added to a core file and a line to the settings file.  The first run reported all four and sent three signals; the second reported the three still there and sent none; a report-only run of the updater said the same sentences and sent none.  `--accept` with the wrong before-print was refused and with the right one was taken.  Putting the files back cleared it, at the cost of one more honest signal for the settings file changing back.  Not proven: an unattended night with a finding in it, `site-sso` making its own `--accept` call while connecting a real site, and a WordPress in a language other than English.
 
 - **`bin/task-metric`** and `host-prepare --metrics-from ADDRESS` — how a monitoring system learns that a nightly task failed, or stopped running.
 

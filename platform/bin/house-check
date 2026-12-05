@@ -1,0 +1,399 @@
+#!/usr/bin/env python3
+"""Look at each site's files from outside the site, for three things that should never be there.
+
+    house-check --all             every WordPress site; file a signal for anything new
+    house-check DOMAIN            one site
+    house-check --accept DOMAIN --was PRINT
+                                  the platform itself just changed this site's settings
+                                  file: remember it as it is now, and say nothing
+
+The rules a site carries report changes as WordPress sees them (see
+event-collect).  A site that has been broken into can stop sending those, or
+lie.  This is the other half.  It runs as root, reads the files themselves,
+and asks the site nothing, so there is nothing for the site to answer falsely.
+
+What it looks for:
+
+  1. Scripts among the uploads.  The web server refuses to run anything in
+     wp-content/uploads, so a script there does nothing.  It is still the
+     first thing most intruders leave, and nobody puts one there by accident.
+  2. WordPress's own files changed or added to.  Every file in wp-admin/ and
+     wp-includes/, and every core file beside them, is compared with the
+     checksums WordPress.org publishes for that version.  A changed file, or
+     one WordPress never shipped, is reported.  These two folders are also
+     the only part of a site still served while it is on hold.
+  3. The settings file, wp-config.php, changed since the last look.  Nothing
+     in WordPress rewrites it.  The platform's own tools that do (site-sso)
+     say so with --accept, so their changes are not reported.  They also say
+     what the file looked like before they touched it (--was, its SHA-256),
+     and the change is only accepted if that is what was remembered: a tool
+     run cannot paper over a change somebody else made first.
+
+It looks at what is there.  It does not look at pages, posts, pictures or who
+wrote them.
+
+Each finding is said two ways.  A sentence, for the person reading the
+nightly report, every night until it is put right.  And a signal, once, when
+the finding first appears or changes: what kind and how many, with the file
+names kept back in the root-only record beside it (see event-collect for the
+two files).  Signals from here are marked origin "check": the host saw it,
+the site did not say it.
+
+Exit status: 0 nothing found, 1 something was, 2 it could not run.
+"""
+
+import datetime
+import hashlib
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+import stat
+import subprocess
+import sys
+import syslog
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+STATE_DIR = Path("/var/lib/research-web-hosting")
+REMEMBERED = "house.json"
+CHECKSUM_API = "https://api.wordpress.org/core/checksums/1.0/?version=%s&locale=%s"
+SCRIPT = re.compile(r"\.(php\d?|phtml|pht|phar|phps|cgi|pl|py|sh)$", re.IGNORECASE)
+VERSION = re.compile(r"^\$wp_version\s*=\s*'([0-9][0-9A-Za-z.-]{0,30})'\s*;", re.MULTILINE)
+LOCALE = re.compile(r"^\$wp_local_package\s*=\s*'([A-Za-z_]{2,12})'\s*;", re.MULTILINE)
+# A site's account owns these files and can make them anything it likes,
+# so root reads them carefully: nothing but ordinary files, and not without end.
+FILE_LIMIT = 20 * 1024 * 1024
+ENTRY_LIMIT = 300000
+PATHS_KEPT = 20
+EVENTS = ("scripts_in_uploads", "core_changed", "config_changed")
+
+
+def read_safely(path, limit=FILE_LIMIT):
+    """The bytes of an ordinary file, or None for anything else: a link, a pipe, a device, a giant."""
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        return None
+    try:
+        facts = os.fstat(descriptor)
+        if not stat.S_ISREG(facts.st_mode) or facts.st_size > limit:
+            return None
+        pieces, left = [], limit + 1
+        while left > 0:
+            piece = os.read(descriptor, min(left, 1 << 20))
+            if not piece:
+                break
+            pieces.append(piece)
+            left -= len(piece)
+        content = b"".join(pieces)
+        return content if len(content) <= limit else None
+    except OSError:
+        return None
+    finally:
+        os.close(descriptor)
+
+
+def files_under(top, limit=ENTRY_LIMIT):
+    """(paths relative to top, whether the walk finished).  Links to folders are not followed."""
+    found, seen = [], 0
+    for folder, folders, names in os.walk(top, followlinks=False):
+        folders.sort()
+        for name in sorted(names):
+            seen += 1
+            if seen > limit:
+                return found, False
+            found.append(os.path.relpath(os.path.join(folder, name), top))
+    return found, True
+
+
+def scripts_in_uploads(web_root):
+    """(scripts found under wp-content/uploads, whether everything was looked at)."""
+    top = os.path.join(web_root, "wp-content", "uploads")
+    if not os.path.isdir(top):
+        return [], True
+    paths, finished = files_under(top)
+    return [path for path in paths if SCRIPT.search(path)], finished
+
+
+def core_version(web_root):
+    """(version, locale) as the site's own files state them, or (None, None)."""
+    content = read_safely(os.path.join(web_root, "wp-includes", "version.php"), 100000)
+    if content is None:
+        return None, None
+    text = content.decode("utf-8", "replace")
+    version = VERSION.search(text)
+    locale = LOCALE.search(text)
+    return (version.group(1) if version else None), (locale.group(1) if locale else "en_US")
+
+
+def fetch_checksums(version, locale):
+    with urllib.request.urlopen(CHECKSUM_API % (version, locale), timeout=30) as answer:
+        return json.load(answer).get("checksums")
+
+
+class Checksums:
+    """What WordPress.org publishes for each version, asked for once and kept."""
+
+    def __init__(self, state=STATE_DIR, fetch=fetch_checksums):
+        self.state, self.fetch, self.known = Path(state), fetch, {}
+
+    def of(self, version, locale):
+        key = "%s-%s" % (version, locale)
+        if key in self.known:
+            return self.known[key]
+        kept = self.state / ("core-checksums-%s.json" % key)
+        sums = None
+        try:
+            sums = json.loads(kept.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            try:
+                sums = self.fetch(version, locale)
+            except (OSError, ValueError, urllib.error.URLError):
+                sums = None
+            if isinstance(sums, dict) and sums:
+                try:
+                    self.state.mkdir(parents=True, exist_ok=True)
+                    kept.write_text(json.dumps(sums), encoding="utf-8")
+                except OSError:
+                    pass
+        self.known[key] = sums if isinstance(sums, dict) and sums else None
+        return self.known[key]
+
+
+def core_changes(web_root, sums):
+    """(files that differ from what WordPress shipped, files in wp-admin/ and wp-includes/ it never shipped)."""
+    changed = []
+    for path, wanted in sorted(sums.items()):
+        # Bundled themes and plugins come and go with updates and removals.
+        if path.startswith("wp-content/"):
+            continue
+        full = os.path.join(web_root, path)
+        if not os.path.lexists(full):
+            continue
+        content = read_safely(full)
+        if content is None or hashlib.md5(content).hexdigest() != wanted:
+            changed.append(path)
+    added = []
+    for folder in ("wp-admin", "wp-includes"):
+        paths, _ = files_under(os.path.join(web_root, folder))
+        added += ["%s/%s" % (folder, path) for path in paths if "%s/%s" % (folder, path) not in sums]
+    return changed, sorted(added)
+
+
+def print_of(items):
+    return hashlib.sha256("\n".join(sorted(items)).encode("utf-8", "replace")).hexdigest()
+
+
+def few(paths, limit=3):
+    shown = ", ".join(paths[:limit])
+    return shown if len(paths) <= limit else "%s and %d more" % (shown, len(paths) - limit)
+
+
+def look(web_root, checksums):
+    """Everything found at one site.  Changes nothing and asks the site nothing.
+
+    Returns (findings, notes, the settings file's print).  A finding is
+    {"event", "count", "paths", "print", "sentence"}.  A note is a sentence
+    about something that could not be checked.
+    """
+    findings, notes = [], []
+    scripts, finished = scripts_in_uploads(web_root)
+    if scripts:
+        findings.append({"event": "scripts_in_uploads", "count": len(scripts), "paths": scripts, "print": print_of(scripts),
+                         "sentence": "%d script(s) among the uploads, where nothing should be but pictures and documents: %s"
+                                     % (len(scripts), few(scripts))})
+    if not finished:
+        notes.append("the uploads folder holds more than %d files; only the first were looked at" % ENTRY_LIMIT)
+
+    version, locale = core_version(web_root)
+    sums = checksums.of(version, locale) if version else None
+    if not version:
+        notes.append("could not read which WordPress version this is, so its files were not compared")
+    elif sums is None:
+        notes.append("no checksums could be had for WordPress %s (%s), so its files were not compared" % (version, locale))
+    else:
+        changed, added = core_changes(web_root, sums)
+        if changed or added:
+            parts = []
+            if changed:
+                parts.append("%d of WordPress's own files differ from what WordPress %s shipped: %s"
+                             % (len(changed), version, few(changed)))
+            if added:
+                parts.append("%d file(s) in wp-admin/ or wp-includes/ that WordPress never shipped: %s" % (len(added), few(added)))
+            marked = ["changed " + path for path in changed] + ["added " + path for path in added]
+            findings.append({"event": "core_changed", "count": len(marked), "paths": marked, "print": print_of(marked),
+                             "sentence": "; ".join(parts)})
+
+    settings = read_safely(os.path.join(web_root, "wp-config.php"), 1024 * 1024)
+    return findings, notes, (hashlib.sha256(settings).hexdigest() if settings is not None else None)
+
+
+def decide(findings, settings_print, remembered):
+    """Compare one site with what was remembered about it.
+
+    Returns (findings to signal, findings to report, what to remember now).
+    A finding is signalled when it first appears or its contents change, and
+    reported for as long as it is there.  The settings file is different: a
+    change is one moment, so it is reported and signalled once.
+    """
+    remembered = dict(remembered or {})
+    now, new = {}, []
+    for finding in findings:
+        now[finding["event"]] = finding["print"]
+        if remembered.get(finding["event"]) != finding["print"]:
+            new.append(finding)
+    reported = list(findings)
+    before = remembered.get("settings")
+    if settings_print is not None:
+        now["settings"] = settings_print
+        if before is not None and before != settings_print:
+            change = {"event": "config_changed", "count": None, "paths": [], "print": settings_print,
+                      "sentence": "the settings file (wp-config.php) changed since the last look, and none of the platform's tools did it"}
+            new.append(change)
+            reported.append(change)
+    elif before is not None:
+        now["settings"] = before
+    return new, reported, now
+
+
+def load_remembered(state=STATE_DIR):
+    try:
+        kept = json.loads((Path(state) / REMEMBERED).read_text(encoding="utf-8"))
+        return kept if isinstance(kept, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_remembered(remembered, state=STATE_DIR):
+    state = Path(state)
+    state.mkdir(parents=True, exist_ok=True)
+    partial = state / (REMEMBERED + ".new")
+    descriptor = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        json.dump(remembered, handle, indent=2, sort_keys=True)
+        handle.write("\n")
+    os.replace(partial, state / REMEMBERED)
+
+
+def records(domain, finding, now=None, make_id=None):
+    """(the signal, the kept line) for one finding.  The signal says what and how many; the file names stay behind."""
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    signal = {"time": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "site": domain, "id": (make_id or (lambda: os.urandom(8).hex()))(),
+              "event": finding["event"], "origin": "check"}
+    if finding["count"] is not None:
+        signal["count"] = finding["count"]
+    kept = dict(signal)
+    if finding["paths"]:
+        kept["paths"] = finding["paths"][:PATHS_KEPT]
+    return signal, kept
+
+
+def load_filing():
+    """The filing half of event-collect, which lives beside this file."""
+    loader = importlib.machinery.SourceFileLoader("event_collect", str(Path(__file__).resolve().parent / "event-collect"))
+    spec = importlib.util.spec_from_loader("event_collect", loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+def file_new(found, state=STATE_DIR, filing=None):
+    """Signal what is new across the host and remember all of it.
+
+    found maps each site's address to (findings, settings print) from look().
+    Returns {address: findings to report}.
+    """
+    remembered = load_remembered(state)
+    reported, lines = {}, []
+    for domain, (findings, settings_print) in found.items():
+        new, reported[domain], remembered[domain] = decide(findings, settings_print, remembered.get(domain))
+        lines += [records(domain, finding) for finding in new]
+    if lines:
+        filing = filing or load_filing()
+        filing.LOG_DIR.mkdir(mode=0o750, exist_ok=True)
+        syslog.openlog("research-web-hosting", 0, syslog.LOG_LOCAL5)
+        for signal, kept in lines:
+            filing.file_it("rwh-signal", signal)
+            filing.file_it("rwh-audit", kept)
+    save_remembered(remembered, state)
+    return reported
+
+
+def accept(domain, web_root, was, state=STATE_DIR):
+    """Remember a site's settings file as it is now.  For the platform's own tools, after they change it.
+
+    was is the file's print before the tool touched it.  If something else
+    is remembered, the file had already changed, and that is left to be found.
+    """
+    settings = read_safely(os.path.join(web_root, "wp-config.php"), 1024 * 1024)
+    if settings is None:
+        return False
+    remembered = load_remembered(state)
+    before = remembered.get(domain, {}).get("settings")
+    if before is not None and before != was:
+        return False
+    remembered.setdefault(domain, {})["settings"] = hashlib.sha256(settings).hexdigest()
+    save_remembered(remembered, state)
+    return True
+
+
+def parse_domains(listing):
+    sites, domain = {}, None
+    for line in listing.splitlines():
+        if line and not line.startswith(" "):
+            domain = line.strip()
+        elif domain and line.strip().startswith("HTML directory: "):
+            sites[domain] = line.strip().partition(": ")[2]
+    return sites
+
+
+def wordpress_sites():
+    listing = subprocess.run(["virtualmin", "list-domains", "--no-alias", "--multiline"], capture_output=True, text=True)
+    return {domain: root for domain, root in parse_domains(listing.stdout).items()
+            if os.path.isfile(os.path.join(root, "wp-config.php"))}
+
+
+def main():
+    arguments = sys.argv[1:]
+    if not arguments or arguments[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0 if arguments else 2
+    if os.geteuid() != 0:
+        print("Run this as root (sudo).", file=sys.stderr)
+        return 2
+    sites = wordpress_sites()
+    if arguments[0] == "--accept":
+        if len(arguments) != 4 or arguments[1] not in sites or arguments[2] != "--was" or not re.match(r"^[0-9a-f]{64}$", arguments[3]):
+            print("Usage: house-check --accept DOMAIN --was SHA256-OF-THE-FILE-BEFORE", file=sys.stderr)
+            return 2
+        if accept(arguments[1], sites[arguments[1]], arguments[3]):
+            return 0
+        print("Not accepted: the settings file had already changed from what was remembered.  The nightly look will report it.")
+        return 1
+    if arguments != ["--all"]:
+        if len(arguments) != 1 or arguments[0] not in sites:
+            print("No WordPress site of that name is on this host.  Use --all, or an address from list-sites.", file=sys.stderr)
+            return 2
+        sites = {arguments[0]: sites[arguments[0]]}
+
+    checksums, found, notes = Checksums(), {}, {}
+    for domain, root in sorted(sites.items()):
+        findings, notes[domain], settings_print = look(root, checksums)
+        found[domain] = (findings, settings_print)
+    reported = file_new(found)
+    wrong = 0
+    for domain in sorted(sites):
+        for finding in reported[domain]:
+            wrong += 1
+            print("%s: %s" % (domain, finding["sentence"]))
+        for note in notes[domain]:
+            print("%s: (not checked) %s" % (domain, note))
+    print("%d site(s) looked at; %s." % (len(sites), "nothing found" if not wrong else "%d finding(s)" % wrong))
+    return 1 if wrong else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

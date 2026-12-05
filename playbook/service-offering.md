@@ -12,9 +12,21 @@ conference, and research-outreach sites that need conventional Linux web
 hosting but do not justify a separately operated server.
 
 Each site is created as a Virtualmin virtual server on a shared Azure Linux
-host. The baseline platform provides Nginx, PHP-FPM, and, when requested,
-MariaDB. Sites receive HTTPS, site-scoped filesystem and database credentials,
-platform patching, monitoring, and off-host backups.
+host, and is one of two kinds:
+
+- **A WordPress site**, built from the service's supported catalog of themes
+  and plugins, with updates applied centrally by the hosting team.
+- **A static site**, a folder of files with nothing running behind it, for a
+  group that builds its pages elsewhere or already has them.
+
+Sites receive HTTPS, their own account on the host, platform patching,
+monitoring, and off-host backups.
+
+The service does not host other server-side applications: custom PHP, other
+content management systems, or a group's own code against its own database.
+That is a decision about what one shared host can safely carry (Section 2.1),
+not an oversight. A group that needs one hosts it on another platform and
+links to it from its site here.
 
 This is shared hosting on a single virtual machine. It is not a high-availability
 application platform, a managed application-development service, or an
@@ -34,8 +46,7 @@ Every site must have:
 - A technical or content contact who can respond to security, maintenance, and
   renewal notices.
 - A stated research purpose and an appropriate data classification.
-- An agreed hostname and a plan for maintaining the site's application and
-  content.
+- An agreed hostname and a plan for keeping the site's content current.
 
 Requests are subject to a lightweight suitability, security, naming, and
 capacity review. A request is not automatically approved merely because the
@@ -46,12 +57,12 @@ The following are not the intended use of this service:
 - Personal home pages, course assignments, or general departmental websites
   without a research purpose.
 - Commercial hosting or sites primarily operated for an outside organization.
-- Applications containing regulated, restricted, export-controlled, or
+- Sites containing regulated, restricted, export-controlled, or
   otherwise sensitive data unless separately reviewed and approved.
 - High-availability, high-traffic, compute-intensive, or strong-isolation
   workloads.
-- Applications requiring root access, arbitrary containers, a custom network
-  perimeter, or a software stack incompatible with the shared host.
+- Anything requiring root access, containers, a custom network perimeter, or
+  software beyond the two kinds of site described in Section 1.
 
 ### 2.1 Eligibility is the architectural control
 
@@ -96,13 +107,18 @@ workload to another platform (see Section 9), not by bolting it onto this one.
 The baseline offering includes:
 
 - One Virtualmin virtual server per independently managed site.
-- A separate Unix account, home directory, PHP-FPM pool, logs, and quotas.
-- Nginx hosting for static content and supported PHP applications.
-- One or more MariaDB databases when requested.
+- A separate Unix account, home directory, logs, and quotas, and for a
+  WordPress site its own PHP-FPM pool and its own MariaDB database.
+- Nginx hosting for the two kinds of site: WordPress from the supported
+  catalog, and static files. A static site runs no PHP and has no database.
 - A managed service hostname, a bring-your-own domain, or both.
 - A Let's Encrypt certificate, issued using ACME HTTP-01, for every approved
   public hostname.
-- Site-scoped SFTP/SSH access from approved networks; no root access.
+- For a WordPress site, editing through WordPress itself, with accounts for
+  the people the owner names. Owners do not receive shell or file access to a
+  WordPress site, and cannot install plugins or themes from the dashboard.
+- For a static site, a way to put its files in place from approved networks.
+  How those files arrive is still being settled; see the platform notes.
 - Operating-system, Virtualmin, Nginx, PHP, and MariaDB maintenance by the
   hosting team.
 - Nightly off-host backups and documented restoration procedures. Retention,
@@ -117,8 +133,9 @@ The baseline does not include:
 
 - Website design, content creation, application development, or routine CMS
   content administration.
-- Maintenance of custom application code, or of themes and plugins outside
-  the supported catalog.
+- Server-side applications other than catalog WordPress, or themes and
+  plugins outside the supported catalog.
+- Scheduled jobs, outbound integrations, or databases for a group's own use.
 - Domain registration fees or ownership of a requester's external domain.
 - Authoritative DNS service on the Virtualmin host.
 - Email boxes, email relaying, mailing lists, or DNS mail records.
@@ -269,14 +286,10 @@ be stored below `/home/<owner>/domains/<hostname>/public_html`. That filesystem
 layout does not make the sites URL-path based; Nginx still selects them by
 hostname.
 
-It is technically possible to put multiple applications in subdirectories of
-one site's `public_html` directory or to configure a per-directory reverse
-proxy. Those applications share the parent site's identity, configuration,
-certificate, quota, access controls, and failure boundary. Many applications
-also require special configuration to work correctly below a URL prefix.
-Consequently, a path may be used by one site owner to organize components of
-the same site, but it is not offered as an independently owned or supported
-site.
+A path may be used by one site owner to organize the pages of the same site.
+It is not offered as an independently owned or supported site: everything
+below one hostname shares that site's identity, certificate, quota, access
+controls, and failure boundary.
 
 ### 5.1 Migrating legacy path-based sites
 
@@ -314,8 +327,8 @@ The transition should work as follows:
 2. Create and validate the new hostname-based Virtualmin site.
 3. Test the old-to-new mapping with a temporary redirect before making it
    permanent.
-4. Enable the `301` redirect only after content, deep links, HTTPS, and
-   application behavior have been verified.
+4. Enable the `301` redirect only after content, deep links, and HTTPS have
+   been verified.
 5. Retain DNS and a valid certificate for `research.eng.example.edu` for as long
    as the compatibility redirects are promised.
 
@@ -326,11 +339,9 @@ whole legacy hostname can move to a service-owned, redirect-only Nginx virtual
 server on this host (or to another lightweight redirect service) containing the
 complete path-to-hostname map.
 
-Virtualmin can technically serve directories or configure per-path reverse
-proxies within one parent website. That would leave the migrated sites sharing
-the parent website's ownership and operational boundary, and many applications
-need special handling for URL prefixes, redirects, cookies, and absolute asset
-paths. It is therefore not the supported migration target. The redirect-only
+Serving the migrated sites as directories within one parent website would
+leave them sharing that website's ownership and operational boundary. It is
+therefore not the supported migration target. The redirect-only
 legacy virtual server is a compatibility layer, not a collection of independent
 path-based tenants.
 
@@ -342,8 +353,8 @@ A request should capture:
 - Accountable service owner and technical/content contacts.
 - Requested managed short name and any bring-your-own names.
 - Data classification and whether users submit or store data.
-- Static/PHP requirements, database requirements, expected storage and traffic,
-  and any scheduled jobs or external integrations.
+- Which kind of site is wanted, WordPress or static, and the expected storage
+  and traffic.
 - Requested site administrators and their university identities.
 - Desired launch date and any migration source.
 
@@ -351,8 +362,8 @@ The hosting team will:
 
 1. Review suitability, data classification, capacity, and naming.
 2. Confirm the canonical hostname, aliases, DNS owner, and certificate names.
-3. Create the Virtualmin virtual server with the approved feature set and
-   quota.
+3. Create the site with the platform's tooling, as the approved kind and
+   with the approved quota.
 4. Coordinate the explicit DNS record and verify public resolution.
 5. Issue HTTPS, provide site-scoped access, and complete a functional check.
 6. Add the owner, hostnames, DNS details, backup state, and lifecycle dates to
@@ -364,10 +375,10 @@ The hosting team will:
 | --- | --- | --- |
 | Infrastructure | Operate Azure VM, storage, network controls, and backups. | Provide funding or approval if a request needs exceptional capacity. |
 | Platform | Patch and maintain the OS and baseline hosting stack. | Use only approved site-level software and report compatibility needs. |
-| Application | Provide site-scoped runtime and access. For WordPress sites, maintain the supported catalog and apply WordPress, plugin, and theme updates centrally. | Maintain content and the site's accounts. Choose themes and plugins from the catalog. For anything that is not catalog WordPress, maintain the application code and its dependencies unless another support agreement says otherwise. |
+| Application | Provide site-scoped runtime and access. For WordPress sites, maintain the supported catalog and apply WordPress, plugin, and theme updates centrally. | Maintain content and the site's accounts. Choose themes and plugins from the catalog. For a static site, maintain the files it is made of. |
 | Security | Harden and monitor the host; respond to platform incidents. | Protect credentials, remove stale administrators, remediate vulnerable site code, and report incidents promptly. |
 | DNS and TLS | Provide DNS targets, coordinate the managed namespace, and automate certificate renewal. | Maintain domain registration and authorize records for bring-your-own domains. |
-| Data | Back up supported site files, databases, and Virtualmin configuration. | Classify data, avoid unapproved sensitive data, and validate restored application behavior. |
+| Data | Back up supported site files, databases, and Virtualmin configuration. | Classify data, avoid unapproved sensitive data, and confirm a restored site reads as it should. |
 | Lifecycle | Send review and retirement notices and preserve approved recovery points. | Keep contacts current, participate in periodic review, and approve renewal or retirement. |
 
 ## 8. Availability, Maintenance, and Recovery
@@ -380,8 +391,8 @@ until an uptime target, support hours, escalation path, recovery point objective
 
 The hosting team will announce planned disruptive maintenance when practical,
 monitor platform and backup health, and restore supported files and databases
-from the available recovery points. Application-level repair after restoration
-remains a shared effort with the site owner.
+from the available recovery points. Checking that a restored site reads as it
+should remains a shared effort with the site owner.
 
 ## 9. Security and Acceptable Use
 
@@ -389,8 +400,9 @@ remains a shared effort with the site owner.
   before onboarding.
 - The host must not store regulated or restricted research data without a
   separate review and written approval.
-- Site owners must apply supported application updates promptly and remove
-  abandoned code, accounts, plugins, and credentials.
+- The hosting team applies WordPress, plugin, and theme updates. Site owners
+  must remove accounts that are no longer needed, and content and files they
+  no longer stand behind.
 - A compromised, abusive, materially vulnerable, or ownerless site may be
   isolated or suspended to protect the shared service.
 - Sites must not send bulk mail, operate network services, mine cryptocurrency,
@@ -427,7 +439,7 @@ Before production launch, the service owner must still approve:
 - The exact managed parent domain.
 - The request form, review authority, support channel, and escalation path.
 - Default storage, database, administrator, and bandwidth limits.
-- Supported PHP versions and the policy for CMS/application maintenance.
+- The supported PHP version for the WordPress fleet and how it is moved forward.
 - Authority to apply centralized WordPress updates and to switch a plugin or
   theme off across all sites, the supported catalog and who may change it,
   and where the nightly report and its alerts are sent.
@@ -440,7 +452,6 @@ Before production launch, the service owner must still approve:
 - [Virtualmin: How to Create Virtual Servers](https://www.virtualmin.com/docs/getting-started/how-to-create-virtual-servers/)
 - [Virtualmin: `create-domain`](https://www.virtualmin.com/docs/development/api-programs/create-domain/)
 - [Virtualmin: Uploading and Editing Website Data](https://www.virtualmin.com/docs/server-components/uploading-and-editing-website-data/)
-- [Virtualmin: `create-proxy`](https://www.virtualmin.com/docs/development/api-programs/create-proxy/)
 - [Platform tooling](../platform/README.md)
 - [Running the Host](running-the-host.md)
 - [Supported catalog](catalog.md)

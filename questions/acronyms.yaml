@@ -1,0 +1,7 @@
+acronyms:
+  - {term: IdP, expansion: identity provider, short_def: "The campus service that answers 'who is this person?' when someone signs in."}
+  - {term: vSOC, expansion: virtual security operations centre, short_def: "A monitoring service that watches security signals on the institution's behalf."}
+  - {term: FERPA, expansion: Family Educational Rights and Privacy Act, short_def: "US law governing student education records."}
+  - {term: DMCA, expansion: Digital Millennium Copyright Act, short_def: "US law that sets how copyright takedown notices are handled."}
+  - {term: PI, expansion: principal investigator, short_def: "The faculty member who leads a research group."}
+  - {term: AUP, expansion: acceptable-use policy, short_def: "The institution's rules for using its computing services."}

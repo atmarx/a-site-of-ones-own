@@ -1,0 +1,55 @@
+version: 1
+updated: 2026-12-05
+
+domains:
+  - {id: data, label: What the service keeps, blurb: "What is recorded, for how long, and who sees it.", categories: [privacy]}
+  - {id: people, label: People and rules, blurb: "Students, delegates, departures, and the rules owners agree to.", categories: [people, rules]}
+  - {id: running, label: Running the service, blurb: "Scope, holds, closure, records and the maintenance window.", categories: [service]}
+
+lifecycle:
+  - {id: request, label: Request, kind: wheel}
+  - {id: launch,  label: Launch,  kind: wheel}
+  - {id: run,     label: Run,     kind: hub}
+  - {id: hold,    label: Hold,    kind: "off"}
+  - {id: retire,  label: Retire,  kind: wheel}
+
+desks:
+  - {id: counsel,       label: Counsel,                 side: office}
+  - {id: security,      label: Security office,         side: office}
+  - {id: service-owner, label: Service owner,           side: office}
+  - {id: hosting,       label: Hosting team,            side: operator}
+
+categories:
+  - id: privacy
+    title: Logs, signals and backups
+    blurb: "What the platform records about visitors and editors, and how long it is kept."
+    color: "#5b8def"
+    subcategories:
+      - {id: logs, title: Access logs, blurb: "What the web server writes down."}
+      - {id: analytics, title: Counting and embeds, blurb: "Page-view counts and outside content on a page."}
+      - {id: signals, title: Signals and holds, blurb: "What goes to security, what stays on the host, and the record of holds."}
+      - {id: backups, title: Backups, blurb: "Off-host copies and how long they live."}
+  - id: people
+    title: People
+    blurb: "Students, delegates, and what happens when someone leaves."
+    color: "#e08a3c"
+    subcategories:
+      - {id: students, title: Students on pages, blurb: "Names, photos and takedown."}
+      - {id: delegates, title: Delegates, blurb: "People an owner adds, and how the terms reach them."}
+      - {id: departure, title: Leaving, blurb: "An owner who departs, or cannot act."}
+  - id: rules
+    title: Rules of the road
+    blurb: "What owners agree to, and the legal facts that sit behind it."
+    color: "#4aa37a"
+    subcategories:
+      - {id: content, title: Content, blurb: "Copyright, ownership, and accessibility."}
+      - {id: conduct, title: Conduct, blurb: "Acceptable use and what may be installed."}
+  - id: service
+    title: The service
+    blurb: "What it promises, when it acts, and what the law can ask of it."
+    color: "#a569bd"
+    subcategories:
+      - {id: scope, title: Scope and promises, blurb: "What the service will and will not host or warrant."}
+      - {id: holds, title: Holds and closure, blurb: "Taking a site down, and bringing it back."}
+      - {id: records, title: Records and rights, blurb: "Records requests, legal holds, and people asking what is held."}
+      - {id: operations, title: Operations, blurb: "Maintenance and updates."}

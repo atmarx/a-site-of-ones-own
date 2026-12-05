@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Research Web Hosting platform rules
  * Description: Rules every site on this platform carries.  Installed and updated by the hosting team; it cannot be switched off from the dashboard.
- * Version: 5
+ * Version: 6
  *
  * Each rule here exists because a site owner should not have to know about
  * it, and should not be able to remove it by accident.  Keep this file
@@ -95,7 +95,13 @@ function research_web_hosting_bar() {
 	if ( is_readable( $file ) ) {
 		$data = json_decode( (string) file_get_contents( $file ), true );
 		if ( is_array( $data ) && ! empty( $data['label'] ) ) {
-			$bar = $data;
+			// A host can carry a site that is not part of the family the bar
+			// describes.  Sites named under "except" go without it.
+			$host   = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+			$except = isset( $data['except'] ) && is_array( $data['except'] ) ? $data['except'] : array();
+			if ( ! in_array( $host, $except, true ) ) {
+				$bar = $data;
+			}
 		}
 	}
 	return $bar;

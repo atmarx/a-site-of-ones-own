@@ -274,7 +274,8 @@ def main():
         print("settings: %s" % error, file=sys.stderr)
         return 1
 
-    listing = subprocess.run(["virtualmin", "list-domains", "--multiline"], capture_output=True, text=True, check=True)
+    # Aliases are other names for a site, not sites; listing them would show each renamed site twice.
+    listing = subprocess.run(["virtualmin", "list-domains", "--no-alias", "--multiline"], capture_output=True, text=True, check=True)
     sites = []
     for site in parse_domains(listing.stdout):
         answer = probe(site)

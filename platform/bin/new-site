@@ -72,6 +72,7 @@ fail() { echo "$1" >&2; exit 1; }
 [[ "${site_user}" =~ ^[a-z][a-z0-9_]{1,30}$ ]] || fail "Not a usable account name: ${site_user}"
 [[ -x "${WP}" && -f /etc/nginx/research-web-hosting/wordpress.conf ]] || fail 'Run host-prepare on this host first.'
 TLS_MODE=''
+SUPPORT_EMAIL=''
 if [[ -f /etc/research-web-hosting-platform.conf ]]; then
   # shellcheck source=/dev/null
   source /etc/research-web-hosting-platform.conf
@@ -172,7 +173,7 @@ wp db check --quiet >/dev/null
 openssl rand -base64 30 \
   | as_site "${WP}" --path="${web_root}" core install \
       --url="https://${domain}" --title="${title}" \
-      --admin_user="${SUPPORT_USER}" --admin_email="support@${domain}" \
+      --admin_user="${SUPPORT_USER}" --admin_email="${SUPPORT_EMAIL:-support@${domain}}" \
       --prompt=admin_password --skip-email --quiet
 
 step='installing the platform rules'

@@ -81,6 +81,18 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   A blocked theme changes how a site looks until the block is lifted, which is why `new-site` keeps the catalog's default theme installed on every site as the fallback.  Proven both ways on the reference host: a plugin switched off across four sites and restored, and a site on another theme falling back to the default and returning.
 
+- **`bin/rename-site`** — gives a site a new address and keeps the old one working.
+
+  ```bash
+  sudo /opt/research-web-hosting/bin/rename-site old.example.edu lab.unit.example.edu
+  ```
+
+  Virtualmin renames the site (web server, certificate, logs); WordPress is told its new address and every stored link and image address is rewritten; the platform's settings are re-checked; and the old address is kept as an alias that sends every path to the same path at the new one.  The site's account, home, database and content are untouched.  It can be run again after a failure, or on a finished rename, and changes nothing the second time.  `--drop-old-name` is for an address that was never public.
+
+  Three things to know.  The redirect Virtualmin writes is a temporary one (302), so search engines are slow to notice the move.  WordPress's `guid` column is deliberately left alone: it is an identifier that only looks like an address, and feed readers rely on it never changing.  And fail2ban reads the renamed log file from the top, so an address with recent failed sign-ins can find itself shut out again; lift it with `fail2ban-client set research-web-hosting-login unbanip ADDRESS`.
+
+  Proven on the reference host: four sites moved from temporary one-label names to `lab.unit` names in a few seconds each, and every old address still redirects path for path.
+
 - **`bin/build-directory`** — builds the directory of sites: one static page listing every research group's site by unit, and a page per unit.  Nothing is typed into it.  The list comes from Virtualmin, and each site's name, one-line description and address come from that site's own WordPress settings, so a group that renames itself is renamed in the directory the next time it runs.  A site appears once its owners open it to search engines, which is what launching means here; `--include-unlisted` shows the rest, marked as in preparation, and is for a staging host.  A site's unit is the first part of its account name (`chem_alpha` is in `chem`), and [`directory.example.json`](directory.example.json) shows how to give units their proper names.  The output is plain HTML with no scripts and no login.
 
   ```bash
@@ -108,7 +120,7 @@ What a compromised site can still do, by design of sharing one machine: run comm
 
 A site was also backed up with Virtualmin, deleted, and restored: its pages, a post written just before the backup, its permalinks and its Nginx rules all came back, and `site-enforce` put right what the restore undid.
 
-Not yet proven: the block editor accepting every generated block, a site rename, the nightly backup job and its off-host copy, an update that actually breaks a site, and anything under load.
+Not yet proven: the block editor accepting every generated block, the nightly backup job and its off-host copy, an update that actually breaks a site, and anything under load.
 
 ## Tests
 
@@ -122,5 +134,5 @@ One of the tests builds the guide in this repository, so a page that breaks the 
 
 - Images.  The converter records where each one goes; the importer does not upload them yet.
 - Accounts.  `new-site` leaves a site nobody can log in to, on purpose; creating people is still a WP-CLI command typed by hand.
-- Removing a site, and renaming one.
+- Removing a site.
 - The nightly fleet chores: updates, inventory, and the sweep for plugins that have gone bad.

@@ -43,7 +43,9 @@ if [[ ${EUID} -ne 0 ]]; then
   exit 2
 fi
 if (( all_sites )); then
-  mapfile -t domains < <(virtualmin list-domains --name-only)
+  # Aliases are other names for a site, kept as redirects after a rename.
+  # They have no settings of their own to check.
+  mapfile -t domains < <(virtualmin list-domains --no-alias --name-only)
 fi
 if (( ${#domains[@]} == 0 )); then
   echo 'Name a site, or pass --all.' >&2

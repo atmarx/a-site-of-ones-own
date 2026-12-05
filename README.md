@@ -69,6 +69,7 @@ platform/
   bin/import-pages             Load a build into a site with WP-CLI; safe to repeat
   bin/host-prepare             What a bootstrapped host still needs before it runs WordPress
   bin/new-site                 One command: account, database, WordPress, rules, starting pages
+  bin/rename-site              Give a site a new address; the old one becomes a redirect
   bin/site-enforce             Put a site back in order, or report drift; run after every restore
   bin/fleet-update             Nightly updates, canary first, and a report on every site
   bin/fleet-block              Switch one plugin or theme off on every site, reversibly

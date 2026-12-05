@@ -20,6 +20,10 @@ set -Eeuo pipefail
 #         here keep a self-signed certificate so the hop from the proxy is
 #         still encrypted, and no certificate is ever requested from here.
 #
+# --support-email is the hosting team's address.  Every new site's support
+# account is created with it, and it is where WordPress sends that account's
+# notices.  Without it, new sites get a placeholder at their own name.
+#
 # --canary names the site the nightly update tries first.  If that site stops
 # answering after its update, no other site is touched.  Make it one the
 # hosting team owns, such as the guide.
@@ -46,6 +50,7 @@ TLS_MODE=''
 FRONT_DOOR=''
 NEVER_BAN=''
 CANARY=''
+SUPPORT_EMAIL=''
 if [[ -f "${SETTINGS_FILE}" ]]; then
   # shellcheck source=/dev/null
   source "${SETTINGS_FILE}"
@@ -54,12 +59,14 @@ tls_mode=${TLS_MODE}
 front_door=${FRONT_DOOR}
 never_ban=${NEVER_BAN}
 canary=${CANARY}
+support_email=${SUPPORT_EMAIL}
 while (( $# > 0 )); do
   case "$1" in
     --tls) tls_mode=${2:?--tls needs host or edge}; shift 2 ;;
     --front-door) front_door=${2:?--front-door needs an address}; shift 2 ;;
     --never-ban) never_ban=${2:?--never-ban needs addresses}; shift 2 ;;
     --canary) canary=${2:?--canary needs a site name}; shift 2 ;;
+    --support-email) support_email=${2:?--support-email needs an address}; shift 2 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -281,6 +288,7 @@ TLS_MODE=${tls_mode}
 FRONT_DOOR=${front_door}
 NEVER_BAN=${never_ban}
 CANARY=${canary}
+SUPPORT_EMAIL=${support_email}
 SETTINGS
 chmod 0644 "${SETTINGS_FILE}"
 echo "Certificates: ${tls_mode}-terminated."

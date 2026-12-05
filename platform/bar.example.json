@@ -2,6 +2,7 @@
   "label": "Research Group Sites",
   "url": "https://sites.example.edu/",
   "notice": "",
+  "except": [],
   "links": [
     { "text": "All sites", "url": "https://sites.example.edu/" },
     { "text": "Site guide", "url": "https://guide.sites.example.edu/" }

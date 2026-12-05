@@ -290,7 +290,8 @@ def main():
         print("Run this as root.", file=sys.stderr)
         return 2
     catalog = json.loads((PLATFORM_DIR / "catalog.json").read_text(encoding="utf-8"))
-    listing = run(["virtualmin", "list-domains", "--multiline"], check=True)
+    # Aliases are other names for a site, not sites to update twice.
+    listing = run(["virtualmin", "list-domains", "--no-alias", "--multiline"], check=True)
     sites = [site for site in map(Site, parse_domains(listing.stdout)) if site.is_wordpress()]
     address = host_address()
     today = datetime.date.today()

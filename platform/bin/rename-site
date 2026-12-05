@@ -1,0 +1,153 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+# Give a site a new address, and keep the old one working as a redirect.
+#
+#   sudo /opt/research-web-hosting/bin/rename-site OLD-DOMAIN NEW-DOMAIN [--drop-old-name]
+#
+# A group renames itself, moves department, or was given a temporary address
+# while the real one was arranged.  This changes the address everywhere it is
+# recorded and leaves the site's account, home, database and content alone.
+#
+#   1. Virtualmin renames the site: web server, certificate, logs.
+#   2. WordPress is told its new address, and every link and image address it
+#      has stored is rewritten to match.
+#   3. The platform's settings are checked, as after any change.
+#   4. The old address is kept as an alias.  A visitor arriving at it is sent
+#      on to the same page at the new address, so links in the wild, in
+#      papers and in other people's bookmarks keep working.  Virtualmin makes
+#      this a temporary redirect (302), so search engines take their time
+#      noticing the move.
+#
+# --drop-old-name skips step 4, for an address that was never public.
+#
+# The new address has to reach this host before you run this, and before the
+# old one can be retired.  If this stops part-way, run it again with the same
+# two names: finished steps are noticed and skipped.
+
+readonly PLATFORM_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+readonly WP='/usr/local/bin/wp'
+
+old=''
+new=''
+keep_old=1
+while (( $# > 0 )); do
+  case "$1" in
+    --drop-old-name) keep_old=0; shift ;;
+    -h|--help) sed -n '4,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -*) echo "Unknown option: $1" >&2; exit 2 ;;
+    *) if [[ -z "${old}" ]]; then old=$1; elif [[ -z "${new}" ]]; then new=$1; else echo 'Too many names.' >&2; exit 2; fi; shift ;;
+  esac
+done
+
+step='checking the request'
+trap 'echo "STOPPED while ${step}.  Nothing was removed.  Running the same command again picks up where this left off." >&2' ERR
+fail() { echo "$1" >&2; exit 1; }
+
+[[ ${EUID} -eq 0 ]] || fail 'Run this as root (sudo).'
+[[ -n "${old}" && -n "${new}" ]] || fail 'Give the old address and the new one.  See --help.'
+name_pattern='^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'
+[[ "${old}" =~ ${name_pattern} && "${new}" =~ ${name_pattern} ]] || fail 'Those are not both usable domain names.'
+[[ "${old}" != "${new}" ]] || fail 'The two names are the same.'
+
+# What kind of thing a name is right now: a site, an alias of a site, or
+# nothing.  Asked by listing names, because asking Virtualmin about a name it
+# does not know gets an error message where the answer should be.
+kind_of() {
+  local every real
+  every=$(virtualmin list-domains --name-only)
+  real=$(virtualmin list-domains --no-alias --name-only)
+  if grep -Fxq "$1" <<< "${real}"; then
+    echo site
+  elif grep -Fxq "$1" <<< "${every}"; then
+    echo alias
+  else
+    echo none
+  fi
+}
+
+old_kind=$(kind_of "${old}")
+new_kind=$(kind_of "${new}")
+
+step='renaming the site in Virtualmin'
+if [[ "${old_kind}" == site && "${new_kind}" == none ]]; then
+  if ! renamed=$(virtualmin rename-domain --domain "${old}" --new-domain "${new}" 2>&1); then
+    printf 'Virtualmin refused: %s\n' "$(grep -v '^$' <<< "${renamed}" | tail -n 1)" >&2
+    false
+  fi
+elif [[ "${new_kind}" == site && "${old_kind}" != site ]]; then
+  echo "Virtualmin already knows this site as ${new}; carrying on from there."
+else
+  fail "Cannot rename: ${old} is ${old_kind} and ${new} is ${new_kind} on this host."
+fi
+
+details=$(virtualmin list-domains --domain "${new}" --multiline)
+site_user=$(sed -n 's/^ *Username: //p' <<< "${details}" | head -n 1)
+web_root=$(sed -n 's/^ *HTML directory: //p' <<< "${details}" | head -n 1)
+wp() { runuser -u "${site_user}" -- "${WP}" --path="${web_root}" "$@"; }
+
+rewritten='not a WordPress site'
+if [[ -f "${web_root}/wp-config.php" ]]; then
+  step='telling WordPress its new address'
+  # Everything WordPress stored with the old address in it: its own two
+  # settings, links between pages, image addresses inside page content.  The
+  # "guid" column is skipped on purpose; it is an identifier that happens to
+  # look like an address, and feed readers rely on it never changing.
+  first=$(wp search-replace "https://${old}" "https://${new}" --all-tables --skip-columns=guid --report-changed-only --format=count)
+  second=$(wp search-replace "http://${old}" "https://${new}" --all-tables --skip-columns=guid --report-changed-only --format=count)
+  # new-site gives the support account a placeholder address at the site's own
+  # name when the host has no support address set.  That one follows the site.
+  third=$(wp search-replace "support@${old}" "support@${new}" --all-tables --report-changed-only --format=count)
+  rewritten="$(( first + second + third )) stored value(s) rewritten"
+  [[ "$(wp option get home)" == "https://${new}" ]] || wp option update home "https://${new}" --quiet
+  [[ "$(wp option get siteurl)" == "https://${new}" ]] || wp option update siteurl "https://${new}" --quiet
+  wp cache flush --quiet || true
+
+  step='checking the platform settings'
+  "${PLATFORM_DIR}/bin/nginx-site-include" "${new}" >/dev/null
+  "${PLATFORM_DIR}/bin/site-enforce" "${new}" >/dev/null
+fi
+
+old_name='dropped; it no longer answers'
+if (( keep_old )); then
+  step='keeping the old address as a redirect'
+  if [[ "$(kind_of "${old}")" == none ]]; then
+    if ! aliased=$(virtualmin create-domain --domain "${old}" --alias "${new}" \
+        --default-features --acme-never 2>&1); then
+      printf 'Virtualmin refused the alias: %s\n' "$(head -n 1 <<< "${aliased}")" >&2
+      false
+    fi
+  fi
+  # An alias on its own serves the same site under both names.  This makes the
+  # web server send every path on the old name to the same path on the new one.
+  virtualmin modify-web --domain "${old}" --alias-redirect >/dev/null 2>&1 || true
+  server_blocks=$(cat /etc/nginx/nginx.conf)
+  if ! grep -Fq "return 302 \"https://${new}\$request_uri\";" <<< "${server_blocks}"; then
+    fail "The old address was added but is not redirecting.  Check the server block for ${new}."
+  fi
+  old_name="kept; every path on it is sent to the same path on ${new}"
+fi
+
+# Per-site records the platform keeps by address.
+analytics='/etc/research-web-hosting-analytics.json'
+if [[ -f "${analytics}" ]] && jq -e --arg old "${old}" '.sites[$old]' "${analytics}" >/dev/null 2>&1; then
+  step='moving the page-view counter to the new address'
+  moved=$(jq --arg old "${old}" --arg new "${new}" '.sites[$new] = .sites[$old] | del(.sites[$old])' "${analytics}")
+  printf '%s\n' "${moved}" > "${analytics}"
+fi
+if [[ -f /etc/fail2ban/jail.d/research-web-hosting.conf ]]; then
+  systemctl reload fail2ban >/dev/null 2>&1 || true
+fi
+trap - ERR
+
+cat <<SUMMARY
+
+Site renamed.
+  was       https://${old}   (${old_name})
+  is        https://${new}
+  account   ${site_user}   (unchanged)
+  content   ${rewritten}
+
+Still to do by hand: rebuild the directory of sites if this host has one,
+and tell the people who own the site.
+SUMMARY

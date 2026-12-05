@@ -55,6 +55,8 @@ By default, nobody.  That is worth saying plainly, because it is the state a new
 
 When a nightly job fails, or the update job finds something a person should look at, the host hands a subject line and a readable body to one program you provide.  What that program does is your team's business: mail, a chat webhook, a ticket.  Until it exists the failure is in the journal and nowhere else, and the tool that prepares the host says so every time it runs.  Set it up before the first real site, and test it by breaking something on purpose.
 
+There is a second way, and if your campus runs a monitoring system it is the better one.  Give the host that system's address and each nightly job records two numbers where the monitoring can read them: when it last ran, and when it last worked.  From those a rule can tell a job that failed from a job that has silently stopped running, which no message sent on failure can ever do, because a job that never starts never fails.  The host holds no address to send anything to and no secret.  It states what happened in a neutral form, and where that goes — a pager, a ticket queue, a security team's workspace — is decided on your side of the line, by whoever owns that pipe.
+
 ## The levers
 
 Each lever below is one command.  For the person who does not have the commands by heart there is a single one, `sudo sites`, that asks plain questions, shows the command it is about to run, and asks first; the [runbook](runbook.md) is written around it.

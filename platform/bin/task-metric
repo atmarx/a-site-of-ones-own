@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -Euo pipefail
+
+# Record that a nightly task ran, and whether it worked, where a monitoring
+# system can read it.
+#
+#   task-metric TASK                run by systemd when the task's unit stops
+#   task-metric TASK success        by hand, to test what is watching
+#   task-metric TASK failure
+#
+# TASK is update, check or backup.  Each run writes one small file for the
+# Prometheus node exporter's textfile collector:
+#
+#   rwh_task_last_run_timestamp_seconds{task="backup"} 1796482000
+#   rwh_task_last_success_timestamp_seconds{task="backup"} 1796482000
+#
+# "Run" is stamped every time.  "Success" moves only when the task worked,
+# and is otherwise carried over from the file already there.  From those two
+# numbers a rule can tell a task that failed (ran since it last worked) from
+# one that has silently stopped running (has not worked for a day), which a
+# message sent on failure can never do.
+#
+# The platform does not know what watches these files, and should not: it
+# says what happened in a neutral form and each campus points its own
+# monitoring at it.  On a host with no collector directory this does nothing.
+#
+# systemd runs it as ExecStopPost, which sets SERVICE_RESULT.  It never fails
+# loudly: a broken way of reporting must not turn a good run into a bad one.
+
+# The directory can be named in the environment, for the tests.
+readonly DIRECTORY=${TASK_METRIC_DIRECTORY:-/var/lib/node_exporter/textfile_collector}
+task=${1:-}
+result=${2:-${SERVICE_RESULT:-}}
+
+[[ "${task}" =~ ^[a-z][a-z_]{0,30}$ ]] || { echo 'Say which task: update, check or backup.' >&2; exit 0; }
+[[ -d "${DIRECTORY}" ]] || exit 0
+
+file="${DIRECTORY}/rwh_${task}.prom"
+now=$(date +%s)
+success=$(sed -n "s/^rwh_task_last_success_timestamp_seconds{task=\"${task}\"} //p" "${file}" 2>/dev/null | head -n 1)
+[[ "${success}" =~ ^[0-9]+$ ]] || success=0
+[[ "${result}" == success ]] && success=${now}
+
+# Written beside the real file and moved into place, so a scrape never reads half of one.
+temporary=$(mktemp "${DIRECTORY}/.rwh_${task}.XXXXXX") || exit 0
+{
+  echo "rwh_task_last_run_timestamp_seconds{task=\"${task}\"} ${now}"
+  echo "rwh_task_last_success_timestamp_seconds{task=\"${task}\"} ${success}"
+} > "${temporary}"
+chmod 0644 "${temporary}"
+mv -f -- "${temporary}" "${file}" || rm -f -- "${temporary}"
+exit 0

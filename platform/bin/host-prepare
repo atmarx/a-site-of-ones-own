@@ -31,6 +31,13 @@ set -Eeuo pipefail
 # --directory-site names the site that holds the directory of sites.  It is
 # rebuilt every hour and whenever a site is created, renamed or removed.
 #
+# --metrics-from names the address of your monitoring system.  The host then
+# runs the Prometheus node exporter, lets that one address reach it, and has
+# each nightly task record when it last ran and when it last worked (see
+# task-metric).  That is how a task that failed, or silently stopped running,
+# gets noticed without the host holding the address of anything to tell.
+# "none" switches it off.
+#
 # --desk-site names the WordPress site that carries the desk: the page where
 # the web team sees every site and can ask for one to be put on hold.  Who
 # may use it is that site's own list of accounts.  See desk-refresh.
@@ -84,6 +91,7 @@ SUPPORT_EMAIL=''
 STAGING=''
 DIRECTORY_SITE=''
 DESK_SITE=''
+METRICS_FROM=''
 OS_UPDATES=''
 REBOOT_WINDOW=''
 ADMIN_NETWORKS=''
@@ -99,6 +107,7 @@ support_email=${SUPPORT_EMAIL}
 staging=${STAGING}
 directory_site=${DIRECTORY_SITE}
 desk_site=${DESK_SITE}
+metrics_from=${METRICS_FROM}
 os_updates=${OS_UPDATES}
 admin_networks=${ADMIN_NETWORKS}
 reboot_window=${REBOOT_WINDOW:-Sun *-*-* 05:30:00}
@@ -111,6 +120,7 @@ while (( $# > 0 )); do
     --support-email) support_email=${2:?--support-email needs an address}; shift 2 ;;
     --staging) staging=1; shift ;;
     --directory-site) directory_site=${2:?--directory-site needs a site name}; shift 2 ;;
+    --metrics-from) metrics_from=${2:?--metrics-from needs an address, or the word none}; [[ "${metrics_from}" == none ]] && metrics_from=''; shift 2 ;;
     --desk-site) desk_site=${2:?--desk-site needs a site name, or the word none}; [[ "${desk_site}" == none ]] && desk_site=''; shift 2 ;;
     --not-staging) staging=''; shift ;;
     --os-updates)
@@ -310,6 +320,7 @@ OnFailure=research-web-hosting-notify@%n.service
 [Service]
 Type=oneshot
 ExecStart=${PLATFORM_DIR}/bin/site-enforce --all
+ExecStopPost=-${PLATFORM_DIR}/bin/task-metric check
 Nice=10
 UNIT
 cat > /etc/systemd/system/research-web-hosting-enforce.timer <<'UNIT'
@@ -342,6 +353,7 @@ OnFailure=research-web-hosting-notify@%n.service
 [Service]
 Type=oneshot
 ExecStart=${PLATFORM_DIR}/bin/fleet-update${canary_option}
+ExecStopPost=-${PLATFORM_DIR}/bin/task-metric update
 Nice=10
 IOSchedulingClass=best-effort
 IOSchedulingPriority=7
@@ -390,6 +402,65 @@ if [[ -f /etc/systemd/system/virtualmin-offhost-backup.service ]]; then
   install -d -m 0755 /etc/systemd/system/virtualmin-offhost-backup.service.d
   printf '[Unit]\nOnFailure=research-web-hosting-notify@%%n.service\n' \
     > /etc/systemd/system/virtualmin-offhost-backup.service.d/notify.conf
+  printf '[Service]\nExecStopPost=-%s/bin/task-metric backup\n' "${PLATFORM_DIR}" \
+    > /etc/systemd/system/virtualmin-offhost-backup.service.d/metric.conf
+fi
+
+# Monitoring.  The node exporter reports the machine itself and, from one
+# directory, whatever the nightly tasks wrote about themselves.  Only the
+# named address may reach it.
+readonly METRICS_DIR='/var/lib/node_exporter/textfile_collector'
+readonly METRICS_MARK='research-web-hosting metrics'
+readonly NFT_FILE='/etc/sysconfig/nftables.conf'
+metrics_rule_handles() {
+  nft -a list chain inet research_web_hosting input 2>/dev/null \
+    | sed -n "s/.*comment \"${METRICS_MARK}\" # handle \([0-9]*\)$/\1/p"
+}
+if [[ -n "${metrics_from}" ]]; then
+  if ! python3 -c 'import ipaddress, sys; ipaddress.ip_network(sys.argv[1], strict=True)' "${metrics_from}" 2>/dev/null \
+     || [[ "${metrics_from}" == *:* ]]; then
+    echo "Not an IPv4 address or network: ${metrics_from}." >&2
+    exit 1
+  fi
+  echo "Metrics for ${metrics_from} ..."
+  rpm -q node-exporter >/dev/null 2>&1 || dnf install -y -q node-exporter
+  install -d -m 0755 /var/lib/node_exporter "${METRICS_DIR}"
+  install -d -m 0755 /etc/systemd/system/prometheus-node-exporter.service.d
+  cat > /etc/systemd/system/prometheus-node-exporter.service.d/research-web-hosting.conf <<UNIT
+# Written by host-prepare.
+[Service]
+ExecStart=
+ExecStart=/usr/bin/prometheus-node-exporter --web.listen-address=:9100 --collector.textfile.directory=${METRICS_DIR} \$ARGS
+UNIT
+  systemctl daemon-reload
+  systemctl enable prometheus-node-exporter.service >/dev/null 2>&1
+  systemctl restart prometheus-node-exporter.service
+  # The firewall, now and after a restart.  The running rules are changed in
+  # place: reloading the whole file would also throw away every address
+  # fail2ban has shut out.
+  if nft list table inet research_web_hosting >/dev/null 2>&1; then
+    for handle in $(metrics_rule_handles); do
+      nft delete rule inet research_web_hosting input handle "${handle}"
+    done
+    nft add rule inet research_web_hosting input ip saddr "${metrics_from}" tcp dport 9100 accept comment "\"${METRICS_MARK}\""
+    if [[ -f "${NFT_FILE}" ]]; then
+      sed -i "/comment \"${METRICS_MARK}\"/d" "${NFT_FILE}"
+      sed -i "/ip saddr @admin_sources tcp dport/a\\\t\tip saddr ${metrics_from} tcp dport 9100 accept comment \"${METRICS_MARK}\"" "${NFT_FILE}"
+      nft --check --file "${NFT_FILE}"
+    fi
+  else
+    echo "NOTE: this host's firewall was not set up by the bootstrap.  Let ${metrics_from} reach port 9100 yourself."
+  fi
+else
+  if systemctl is-enabled --quiet prometheus-node-exporter.service 2>/dev/null \
+     && [[ -f /etc/systemd/system/prometheus-node-exporter.service.d/research-web-hosting.conf ]]; then
+    systemctl disable --now prometheus-node-exporter.service >/dev/null 2>&1 || true
+    rm -f /etc/systemd/system/prometheus-node-exporter.service.d/research-web-hosting.conf
+  fi
+  for handle in $(metrics_rule_handles); do
+    nft delete rule inet research_web_hosting input handle "${handle}" || true
+  done
+  [[ -f "${NFT_FILE}" ]] && sed -i "/comment \"${METRICS_MARK}\"/d" "${NFT_FILE}"
 fi
 
 # The host's own software.  Off unless asked for, because a host that is
@@ -517,6 +588,7 @@ SUPPORT_EMAIL=${support_email}
 STAGING=${staging}
 DIRECTORY_SITE=${directory_site}
 DESK_SITE=${desk_site}
+METRICS_FROM=${metrics_from}
 OS_UPDATES=${os_updates}
 REBOOT_WINDOW='${reboot_window}'
 ADMIN_NETWORKS=${admin_networks}
@@ -586,7 +658,10 @@ else
   systemctl disable --now research-web-hosting-desk.timer research-web-hosting-desk.path >/dev/null 2>&1 || true
 fi
 
-if [[ ! -x /etc/research-web-hosting-notify ]]; then
+if [[ -n "${metrics_from}" ]]; then
+  echo "Monitoring: ${metrics_from} may read this host's metrics on port 9100."
+fi
+if [[ ! -x /etc/research-web-hosting-notify && -z "${metrics_from}" ]]; then
   echo 'NOTE: nobody is told when a nightly job fails.  Set that up: see notify.example.'
 fi
 echo 'Host is prepared.'

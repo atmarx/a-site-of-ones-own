@@ -123,6 +123,23 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   Proven on the reference host: a site with an old address was removed, both names and the account were gone, the directory dropped it within seconds, and the site was then restored from its final backup with the printed commands and answered again.
 
+- **`bin/task-metric`** and `host-prepare --metrics-from ADDRESS` — how a monitoring system learns that a nightly task failed, or stopped running.
+
+  ```
+  sudo /opt/research-web-hosting/bin/host-prepare --metrics-from 192.0.2.10
+  ```
+
+  That installs the Prometheus node exporter from EPEL, lets that one address reach port 9100 through the guest firewall (now, and in the saved rules), and points the exporter at one directory of small files.  The three nightly units each run `task-metric` as they stop, whatever the outcome, and it writes:
+
+  ```
+  rwh_task_last_run_timestamp_seconds{task="backup"} 1796482000
+  rwh_task_last_success_timestamp_seconds{task="backup"} 1796482000
+  ```
+
+  The tasks are `update` (`research-web-hosting-update.service`), `check` (`research-web-hosting-enforce.service`) and `backup` (`virtualmin-offhost-backup.service`).  "Run" always moves; "success" moves only when the unit succeeded.  A run newer than the last success is a failure.  No success for a day is a task that has stopped.  The rules themselves belong to whoever runs the monitoring; the host only states what happened.
+
+  Proven on the reference host: the exporter running, the port answering on the host and refused from an address that was not the one named, the nightly check run through its unit and its two numbers served by the exporter, and a faked failure leaving the success time alone.  The addresses fail2ban had shut out were still shut out afterwards, because the firewall is changed in place and never reloaded.  Not proven here: the monitoring side receiving an alert from it.
+
 - **`bin/sites`** — the everyday jobs, by answering questions.  `host-prepare` links it to `/usr/sbin/sites`, so the person it is for types `sudo sites` and does not have to know where the tools are kept.
 
   ```

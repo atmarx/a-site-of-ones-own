@@ -321,8 +321,14 @@ def _rules_folder(tree, owner, group, change, now):
                     wrong.append("the rules folder was missing")
                 if not change:
                     return None, wrong
-                os.mkdir("mu-plugins", 0o755, dir_fd=content)
-                made = True
+                try:
+                    os.mkdir("mu-plugins", 0o755, dir_fd=content)
+                    made = True
+                except FileExistsError:
+                    # The site put something there in the moment between looking and
+                    # making.  mkdir follows nothing, so no harm; look again and judge
+                    # whatever it is on the next turn.
+                    pass
                 continue
             except OSError:
                 wrong.append("the rules folder was a link or a file, not a folder")

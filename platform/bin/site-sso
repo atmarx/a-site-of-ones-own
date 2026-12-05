@@ -297,17 +297,16 @@ class Site:
 
     def set_constants(self, constants):
         settings = Path(self.root, "wp-config.php")
-        try:
-            # Opened without following a link: the site's account owns this folder.
-            descriptor = os.open(settings, os.O_RDONLY | os.O_NOFOLLOW)
-            with os.fdopen(descriptor, "rb") as handle:
-                was = hashlib.sha256(handle.read(1024 * 1024)).hexdigest()
-        except OSError:
-            was = None
+        # Read from the account's home down, no link followed anywhere on the way:
+        # the site's account owns every folder between there and this file.
+        home = pwd.getpwnam(self.user).pw_dir
+        with tenant_files.Tree(home, self.root) as tree:
+            before, _ = tree.read("wp-config.php", 1024 * 1024) if tree.fd is not None else (None, None)
+        was = hashlib.sha256(before).hexdigest() if before is not None else None
         self.wp("eval", "--skip-wordpress", SET_CONSTANTS, environment={
             "RWH_CONFIG": str(settings), "RWH_CONSTANTS": json.dumps(constants)})
         # Not os.chmod: that acts on whatever the name points at by now.
-        with tenant_files.Tree(pwd.getpwnam(self.user).pw_dir, self.root) as tree:
+        with tenant_files.Tree(home, self.root) as tree:
             if tree.fd is not None:
                 tenant_files.make_private(tree, "wp-config.php")
         if was:

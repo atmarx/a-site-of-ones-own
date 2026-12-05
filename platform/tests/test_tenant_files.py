@@ -128,6 +128,28 @@ class TheRulesFile(Site):
         self.assertIn("belonged to the site", wrong[0])
         self.assertTrue((made / "theirs.php").exists())
 
+    def test_a_folder_that_appears_between_looking_and_making_is_judged_not_fatal(self):
+        # The site wins the race and plants a link exactly where mkdir is about to make the folder.
+        elsewhere = self.home / "elsewhere"
+        elsewhere.mkdir()
+        real_mkdir, planted = os.mkdir, []
+
+        def mkdir(path, mode=0o777, *, dir_fd=None):
+            if path == "mu-plugins" and not planted:
+                planted.append(True)
+                os.symlink(elsewhere, self.root / "wp-content/mu-plugins")
+            return real_mkdir(path, mode, dir_fd=dir_fd)
+
+        os.mkdir = mkdir
+        try:
+            wrong = self.install()
+        finally:
+            os.mkdir = real_mkdir
+        self.assertEqual(os.listdir(elsewhere), [])
+        self.assertEqual(self.rules().read_bytes(), RULES)
+        self.assertFalse((self.root / "wp-content/mu-plugins").is_symlink())
+        self.assertTrue(any("a link or a file" in sentence for sentence in wrong))
+
     def test_wp_content_itself_a_link_is_refused(self):
         os.rmdir(self.root / "wp-content")
         os.symlink(self.home, self.root / "wp-content")
@@ -166,6 +188,8 @@ class NobodyGoesByPath(unittest.TestCase):
 
     def test_the_python_tools_change_a_site_only_through_what_they_have_open(self):
         self.assertNotIn("os.chmod(settings", self.source("site-sso"))
+        self.assertNotIn("os.open(settings", self.source("site-sso"))
+        self.assertIn('tree.read("wp-config.php", 1024 * 1024)', self.source("site-sso"))
         desk = self.source("desk-refresh")
         self.assertNotIn("shutil.copyfile(PAGE_SOURCE", desk)
         self.assertNotIn("shutil.chown(target", desk)

@@ -29,8 +29,8 @@ keys.  And it reads each site's PHP error log for fatal errors in the last day,
 because the front page answering is not the same as the site working: an
 update can leave the homepage fine and the editor dead.
 Last, it looks at each site's files from outside the site (house-check):
-scripts among the uploads, WordPress's own files changed or added to, and a
-settings file that changed overnight.  Those go in the report every night
+scripts among the uploads, WordPress's own files or a plugin's changed or
+added to, and a settings file that changed overnight.  Those go in the report every night
 they are there, and out as a signal the first time.
 The report is written to the state directory as fleet-report.json and
 fleet-report.txt, and printed.
@@ -516,7 +516,7 @@ def main():
         reported = {domain: house.decide(findings, settings, remembered.get(domain))[1]
                     for domain, (findings, settings) in looked.items()}
     else:
-        reported = house.file_new(looked, state)
+        reported = house.file_new(looked, state, whole_host=True)
     add_house(report, found, reported)
 
     text = render(report)

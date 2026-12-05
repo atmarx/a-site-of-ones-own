@@ -27,6 +27,10 @@ CORE = {"index.php": b"<?php // front\n", "wp-admin/admin.php": b"<?php // admin
         "wp-content/plugins/hello.php": b"<?php // bundled\n"}
 
 
+PLUGIN = {"forms.php": b"<?php\n/*\n * Plugin Name: Forms\n * Version: 2.4.1\n */\n", "includes/send.php": b"<?php // send\n",
+          "readme.txt": b"=== Forms ===\n"}
+
+
 class Site(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
@@ -37,7 +41,8 @@ class Site(unittest.TestCase):
         self.put("wp-config.php", b"<?php // settings\n")
         self.put("wp-content/uploads/2026/12/photo.jpg", b"jpeg")
         self.asked = []
-        self.sums = tool.Checksums(self.state, fetch=self.fetch)
+        self.asked_plugins = []
+        self.sums = tool.Checksums(self.state, fetch=self.fetch, fetch_plugin=self.fetch_plugin)
 
     def tearDown(self):
         self.folder.cleanup()
@@ -50,6 +55,16 @@ class Site(unittest.TestCase):
     def fetch(self, version, locale):
         self.asked.append((version, locale))
         return {path: hashlib.md5(content).hexdigest() for path, content in CORE.items()}
+
+    def fetch_plugin(self, slug, version):
+        self.asked_plugins.append((slug, version))
+        if slug != "forms":
+            return None
+        return {path: hashlib.sha256(content).hexdigest() for path, content in PLUGIN.items()}
+
+    def add_plugin(self, slug="forms", files=None):
+        for path, content in (PLUGIN if files is None else files).items():
+            self.put("wp-content/plugins/%s/%s" % (slug, path), content)
 
     def look(self):
         return tool.look(str(self.root), self.sums)
@@ -126,6 +141,69 @@ class WhatItFinds(Site):
     def test_an_unreadable_version_is_a_note(self):
         self.put("wp-includes/version.php", b"<?php // gone\n")
         self.assertIn("could not read which WordPress version", self.look()[1][0])
+
+
+class Plugins(Site):
+    def test_a_plugin_as_released_has_nothing_to_report(self):
+        self.add_plugin()
+        self.assertEqual(self.look()[:2], ([], []))
+        self.assertEqual(self.asked_plugins, [("forms", "2.4.1")])
+
+    def test_a_changed_plugin_file_is_found(self):
+        self.add_plugin()
+        self.put("wp-content/plugins/forms/includes/send.php", b"<?php // send\nmail($_GET['to']);\n")
+        finding = self.look()[0][0]
+        self.assertEqual((finding["event"], finding["paths"]), ("plugin_changed", ["changed forms/includes/send.php"]))
+        self.assertIn("forms/includes/send.php", finding["sentence"])
+
+    def test_a_file_the_release_never_had_is_found(self):
+        self.add_plugin()
+        self.put("wp-content/plugins/forms/includes/cache.php", b"<?php")
+        self.assertEqual(self.look()[0][0]["paths"], ["added forms/includes/cache.php"])
+
+    def test_a_readme_that_differs_is_not_a_finding(self):
+        self.add_plugin()
+        self.put("wp-content/plugins/forms/readme.txt", b"=== Forms, translated ===\n")
+        self.assertEqual(self.events(), [])
+
+    def test_a_release_with_two_valid_checksums_for_a_file_is_accepted(self):
+        self.add_plugin()
+        good = hashlib.sha256(PLUGIN["includes/send.php"]).hexdigest()
+        sums = {"includes/send.php": ["0" * 64, good]}
+        self.assertEqual(tool.plugin_changes(str(self.root / "wp-content/plugins/forms"), sums)[0], [])
+
+    def test_a_plugin_wordpress_org_does_not_know_is_a_note(self):
+        self.add_plugin("homemade", {"homemade.php": b"<?php\n// Plugin Name: Homemade\n// Version: 1.0\n"})
+        findings, notes, _ = self.look()
+        self.assertEqual(findings, [])
+        self.assertIn("plugin homemade 1.0: WordPress.org has no checksums for it", notes[0])
+
+    def test_checksums_that_could_not_be_fetched_are_said_differently_and_asked_for_again(self):
+        def offline(slug, version):
+            self.asked_plugins.append((slug, version))
+            raise OSError("no network")
+        self.add_plugin()
+        for _ in range(2):
+            notes = tool.look(str(self.root), tool.Checksums(self.state, fetch=self.fetch, fetch_plugin=offline))[1]
+        self.assertIn("its checksums could not be fetched", notes[0])
+        self.assertEqual(len(self.asked_plugins), 2)
+
+    def test_a_plugin_with_no_header_is_a_note(self):
+        self.add_plugin("mystery", {"x.php": b"<?php // nothing\n"})
+        self.assertIn("plugin mystery: no usable name and version", self.look()[1][0])
+
+    def test_a_folder_name_or_version_that_is_not_plain_never_reaches_an_address(self):
+        self.add_plugin("bad name?x=1", {"p.php": b"<?php\n// Plugin Name: P\n// Version: 1.0\n"})
+        self.add_plugin("sly", {"p.php": b"<?php\n// Plugin Name: P\n// Version: 1.0/../../x\n"})
+        notes = self.look()[1]
+        self.assertEqual(len(notes), 2)
+        self.assertEqual(self.asked_plugins, [])
+
+    def test_plugin_checksums_are_kept_between_nights(self):
+        self.add_plugin()
+        self.look()
+        tool.look(str(self.root), tool.Checksums(self.state, fetch=self.fetch, fetch_plugin=self.fetch_plugin))
+        self.assertEqual(self.asked_plugins, [("forms", "2.4.1")])
 
 
 class WhatItSaysAndWhen(Site):
@@ -209,6 +287,14 @@ class WhatItSaysAndWhen(Site):
         self.assertEqual([finding["event"] for finding in reported["lab.example.test"]], ["scripts_in_uploads"])
         self.assertEqual(oct((self.state / "house.json").stat().st_mode & 0o777), "0o600")
 
+    def test_a_whole_host_look_forgets_sites_that_are_gone(self):
+        self.state.mkdir()
+        tool.save_remembered({"gone.example.test": {"settings": "x"}, "lab.example.test": {"settings": "y"}}, self.state)
+        tool.file_new({"other.example.test": ([], "z")}, self.state)
+        self.assertIn("gone.example.test", tool.load_remembered(self.state))
+        tool.file_new({"lab.example.test": ([], "y")}, self.state, whole_host=True)
+        self.assertEqual(sorted(tool.load_remembered(self.state)), ["lab.example.test"])
+
 
 class WhatItDoesNotLookAt(unittest.TestCase):
     def test_it_asks_the_site_nothing(self):
@@ -217,7 +303,7 @@ class WhatItDoesNotLookAt(unittest.TestCase):
             self.assertNotIn(word, SOURCE)
 
     def test_the_events_are_the_three_documented(self):
-        self.assertEqual(tool.EVENTS, ("scripts_in_uploads", "core_changed", "config_changed"))
+        self.assertEqual(tool.EVENTS, ("scripts_in_uploads", "core_changed", "plugin_changed", "config_changed"))
 
     def test_the_updater_only_signals_on_a_real_nightly_run(self):
         updater = (PLATFORM / "bin" / "fleet-update").read_text(encoding="utf-8")

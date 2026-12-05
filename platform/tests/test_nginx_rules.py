@@ -165,5 +165,28 @@ class SitesOfPlainFiles(unittest.TestCase):
         self.assertIn('nginx/static.conf" "${NGINX_RULES_DIR}/static.conf"', (BIN / "host-prepare").read_text(encoding="utf-8"))
 
 
+class VirtualminCanReadThem(unittest.TestCase):
+    """Virtualmin parses every file a site's server block includes, one line at a time.
+
+    Its parser (Webmin's nginx-lib.pl) knows three shapes of line: one that
+    opens a block and ends with "{", one that starts with "}", and a
+    directive ending in ";".  Anything else it reports as invalid on every
+    command that lists sites, and a line it cannot parse is a line it could
+    lose if it ever rewrote the file.  "types { }" on one line was such a line.
+    """
+
+    OPENS = re.compile(r"^\s*\S+.*\{\s*$")
+    CLOSES = re.compile(r"^\s*\}")
+    DIRECTIVE = re.compile(r"""^\s*(\S+)((\s+("([^"]*)"|'([^']*)'|[^ ;]+))*)\s*;""")
+
+    def test_every_line_is_a_shape_its_parser_knows(self):
+        for path in sorted(NGINX.glob("*.conf")):
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if not line.strip() or line.lstrip().startswith("#"):
+                    continue
+                known = self.OPENS.match(line) or self.CLOSES.match(line) or self.DIRECTIVE.match(line)
+                self.assertTrue(known, "%s line %d: %s" % (path.name, number, line))
+
+
 if __name__ == "__main__":
     unittest.main()

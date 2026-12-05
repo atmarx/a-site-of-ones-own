@@ -182,7 +182,7 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   The hosting team's own account is off limits to all of this.  The tool will not revoke it, change its role or hand out a link for it.
 
-  Proven on the reference host: a throwaway person was added to a lab's site and their link opened the choose-a-password form, a made-up key did not, and the three refusals refused.  Not proven: a password actually set through the link, and the link going dead afterwards, which is WordPress's own behaviour.
+  Proven on the reference host: a throwaway person was added to a lab's site and their link opened the choose-a-password form, a made-up key did not, and the three refusals refused.  A second throwaway person then chose a password through their link, the password was the one stored, and the same link opened a second time said it was no longer valid.
 
 - **`bin/build-cast-sheet`** — for a rehearsal host only: one page listing the test cast, the sites each of them can sign in to and as what, and a link to do it.  It is how a tester, a volunteer or an automated walkthrough gets in as somebody without asking anyone.
 

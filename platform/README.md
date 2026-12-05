@@ -113,6 +113,10 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   Proven on the reference host: a site with an old address was removed, both names and the account were gone, the directory dropped it within seconds, and the site was then restored from its final backup with the printed commands and answered again.
 
+- **`bin/list-sites`** — shows what is on the host and changes nothing.  One line per site: address, account, whether it is on campus sign-in, whether its owners have opened it to search engines, space used, and a head count by role.  Give it an address, old or current, for one site in full with everybody on it.  `--people` turns it round: each person, and the sites they can edit and as what.  `--json` is for another program.  Nothing is kept in a list of its own: sites come from Virtualmin and people from each site's WordPress.  The hosting team's own account is left out of `--people`, and a site that has lost it is named.
+
+  Proven on the reference host: seven sites listed, one of them not WordPress; a site asked for by its old address was answered with the site it leads to; five people listed against the sites they hold.
+
 - **`bin/build-directory`** — builds the directory of sites: one static page listing every research group's site by unit, and a page per unit.  Nothing is typed into it.  The list comes from Virtualmin, and each site's name, one-line description and address come from that site's own WordPress settings, so a group that renames itself is renamed in the directory the next time it runs.  A site appears once its owners open it to search engines, which is what launching means here; `--include-unlisted` shows the rest, marked as in preparation, and is for a staging host.  A site's unit is the first part of its account name (`chem_alpha` is in `chem`), and [`directory.example.json`](directory.example.json) shows how to give units their proper names.  The output is plain HTML with no scripts and no login.
 
   ```bash

@@ -1,0 +1,131 @@
+"""The host's roster of sites and people (platform/bin/list-sites)."""
+
+import importlib.machinery
+import importlib.util
+import unittest
+from pathlib import Path
+
+PLATFORM = Path(__file__).resolve().parents[1]
+_loader = importlib.machinery.SourceFileLoader("list_sites", str(PLATFORM / "bin" / "list-sites"))
+_spec = importlib.util.spec_from_loader("list_sites", _loader)
+roster = importlib.util.module_from_spec(_spec)
+_loader.exec_module(roster)
+
+LISTING = """alpha.chem.example.test
+    Type: Top-level server
+    Description: Alpha Lab
+    Username: chem_alpha
+    HTML directory: /home/chem_alpha/public_html
+    Created Unix time: 1796436060
+    Server quota: 2 GiB
+    Server quota used: 193.96 MiB
+    User quota used: 182.33 MiB
+chem-alpha.example.test
+    Type: Alias
+    Real domain: alpha.chem.example.test
+    Username: chem_alpha
+    HTML directory: /home/chem_alpha/public_html
+files.example.test
+    Type: Top-level server
+    Username: files
+    HTML directory: /home/files/public_html
+orphan.example.test
+    Type: Alias
+    Real domain: gone.example.test
+"""
+
+ANSWER = {
+    "title": "Alpha Lab", "address": "https://alpha.chem.example.test/", "public": False, "campus": True,
+    "people": [
+        {"login": "zed", "name": "Zed", "email": "zed@example.test", "roles": ["editor"]},
+        {"login": "platform-support", "name": "Support", "email": "support@example.test", "roles": ["editor", "administrator"]},
+        {"login": "amy", "name": "Amy", "email": "Amy@example.test", "roles": ["editor"]},
+        {"login": "left", "name": "Left", "email": "left@example.test", "roles": []},
+    ],
+}
+
+
+class Listing(unittest.TestCase):
+    def setUp(self):
+        self.sites = roster.parse_listing(LISTING)
+
+    def test_an_alias_is_an_old_name_of_its_site_and_not_a_site(self):
+        self.assertEqual([site["domain"] for site in self.sites], ["alpha.chem.example.test", "files.example.test"])
+        self.assertEqual(self.sites[0]["old_names"], ["chem-alpha.example.test"])
+
+    def test_facts_come_from_virtualmin(self):
+        site = self.sites[0]
+        self.assertEqual((site["user"], site["used"], site["quota"]), ("chem_alpha", "193.96 MiB", "2 GiB"))
+        self.assertRegex(site["created"], r"^2026-12-0[345]$")
+
+    def test_an_alias_of_nothing_is_dropped_quietly(self):
+        self.assertTrue(all("orphan.example.test" not in site["old_names"] for site in self.sites))
+
+
+class Describing(unittest.TestCase):
+    def setUp(self):
+        sites = roster.parse_listing(LISTING)
+        self.entry = roster.describe(sites[0], ANSWER)
+        self.plain = roster.describe(sites[1], None)
+
+    def test_people_are_ordered_by_what_they_can_do_then_by_login(self):
+        self.assertEqual([person["login"] for person in self.entry["people"]], ["platform-support", "amy", "zed", "left"])
+
+    def test_someone_with_two_roles_is_shown_by_the_stronger(self):
+        self.assertEqual(self.entry["people"][0]["role"], "administrator")
+
+    def test_an_account_with_no_role_is_shown_and_named_as_powerless(self):
+        self.assertIsNone(self.entry["people"][-1]["role"])
+        self.assertIn("No role (cannot edit)", roster.render_site(self.entry))
+
+    def test_sign_in_and_public_are_read_from_the_site(self):
+        self.assertEqual((self.entry["sign_in"], self.entry["public"]), ("campus", False))
+
+    def test_a_site_that_is_not_wordpress_is_still_listed(self):
+        self.assertFalse(self.plain["wordpress"])
+        self.assertIn("not a WordPress site", roster.render_table([self.plain]))
+        self.assertIn("not a WordPress site", roster.render_site(self.plain))
+
+    def test_the_table_counts_people_by_role(self):
+        table = roster.render_table([self.entry, self.plain])
+        self.assertIn("1 administrator, 2 editors, 1 no role", table)
+        self.assertIn("2 site(s); 0 public; 1 also answer at an old address.", table)
+
+    def test_one_site_in_full_names_its_old_address(self):
+        text = roster.render_site(self.entry)
+        self.assertIn("chem-alpha.example.test  (sent on to this address)", text)
+        self.assertIn("193.96 MiB of 2 GiB", text)
+
+    def test_a_site_is_found_by_its_old_address(self):
+        self.assertIs(roster.find([self.entry], "chem-alpha.example.test"), self.entry)
+        self.assertIsNone(roster.find([self.entry], "nowhere.example.test"))
+
+
+class People(unittest.TestCase):
+    def test_one_person_on_two_sites_is_one_entry_whatever_the_capitals(self):
+        first = roster.describe(roster.parse_listing(LISTING)[0], ANSWER)
+        second = dict(first, domain="beta.cs.example.test", people=[
+            {"login": "amy2", "name": "Amy", "email": "amy@EXAMPLE.test", "role": "author"}])
+        people = roster.by_person([first, second])
+        self.assertEqual(people[0]["email"], "Amy@example.test")
+        self.assertEqual([place["domain"] for place in people[0]["places"]],
+                         ["alpha.chem.example.test", "beta.cs.example.test"])
+        self.assertEqual(len(people), 3)
+        self.assertIn("3 person(s) with an account on this host, not counting", roster.render_people(people))
+
+    def test_the_hosting_teams_own_account_is_left_out_and_missed_when_gone(self):
+        sites = roster.parse_listing(LISTING)
+        held = roster.describe(sites[0], ANSWER)
+        lost = roster.describe(sites[0], dict(ANSWER, people=ANSWER["people"][:1]))
+        lost["domain"] = "beta.cs.example.test"
+        plain = roster.describe(sites[1], None)
+        people = roster.by_person([held, lost, plain])
+        self.assertNotIn("support@example.test", [record["email"] for record in people])
+        text = roster.render_people(people, [held, lost, plain])
+        self.assertIn("CHECK: beta.cs.example.test has no working platform-support account", text)
+        self.assertNotIn("CHECK: alpha.chem.example.test", text)
+        self.assertNotIn("CHECK: files.example.test", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

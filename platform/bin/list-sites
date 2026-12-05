@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""Show what is on this host: every site, and who can edit it.
+
+    sudo list-sites                one line per site
+    sudo list-sites DOMAIN         everything about one site
+    sudo list-sites --people       one entry per person: which sites, and as what
+    sudo list-sites --json         all of it, for another program
+
+It changes nothing.  Run it as often as you like.
+
+Nothing here is kept in a list of its own.  The sites come from Virtualmin,
+and each site's title, people and sign-in come from its own WordPress, so
+this cannot drift from what is really on the host.
+
+"public" says whether the site's owners have opened it to search engines,
+which is what launching a site means on this platform.  "sign-in" is
+"campus" for a site on the campus sign-in and "passwords" for one that is
+not.  A site given by an old address is answered with the site that
+address now leads to.
+
+--people leaves out the hosting team's own account, which is on every site,
+and names any site that has lost it.
+"""
+
+import argparse
+import datetime
+import json
+import os
+import subprocess
+import sys
+
+WP = "/usr/local/bin/wp"
+# The account new-site gives every site for the hosting team.  It is on every
+# site by design, so the list of people leaves it out and says so.
+SUPPORT_LOGIN = "platform-support"
+
+PROBE = (
+    'echo json_encode(array("title"=>get_option("blogname"),"address"=>home_url("/"),'
+    '"public"=>(bool)get_option("blog_public"),'
+    '"campus"=>defined("RESEARCH_WEB_HOSTING_SSO") && RESEARCH_WEB_HOSTING_SSO,'
+    '"people"=>array_map(function($u){return array("login"=>$u->user_login,"name"=>$u->display_name,'
+    '"email"=>$u->user_email,"roles"=>array_values($u->roles));},get_users(array("orderby"=>"login")))));'
+)
+
+ROLE_ORDER = ["administrator", "editor", "author", "contributor", "subscriber"]
+
+
+def parse_listing(listing):
+    """Turn `virtualmin list-domains --multiline` into sites, each with its old names.
+
+    Returns [{domain, user, web_root, description, created, used, quota, old_names}].
+    """
+    records = []
+    current = None
+    for line in listing.splitlines():
+        if line and not line.startswith(" "):
+            current = {"domain": line.strip()}
+            records.append(current)
+        elif current is not None and ": " in line:
+            key, _, value = line.strip().partition(": ")
+            current.setdefault(key, value)
+
+    sites = {}
+    for record in records:
+        if record.get("Type") == "Alias" or not record.get("Username") or not record.get("HTML directory"):
+            continue
+        created = None
+        if record.get("Created Unix time", "").isdigit():
+            created = datetime.date.fromtimestamp(int(record["Created Unix time"])).isoformat()
+        sites[record["domain"]] = {
+            "domain": record["domain"],
+            "user": record["Username"],
+            "web_root": record["HTML directory"],
+            "description": record.get("Description", ""),
+            "created": created,
+            "used": record.get("Server quota used", ""),
+            "quota": record.get("Server quota", ""),
+            "old_names": [],
+        }
+    for record in records:
+        target = sites.get(record.get("Real domain", ""))
+        if record.get("Type") == "Alias" and target is not None:
+            target["old_names"].append(record["domain"])
+    return sorted(sites.values(), key=lambda site: site["domain"])
+
+
+def probe(site):
+    """Ask one site's WordPress about itself.  None if it is not WordPress or will not answer."""
+    if not os.path.isfile(os.path.join(site["web_root"], "wp-config.php")):
+        return None
+    result = subprocess.run(
+        ["runuser", "-u", site["user"], "--", WP, "--path=%s" % site["web_root"],
+         "--skip-plugins", "--skip-themes", "eval", PROBE],
+        capture_output=True, text=True)
+    if result.returncode != 0:
+        reason = (result.stderr.strip().splitlines() or ["no answer"])[-1]
+        print("%s did not answer: %s" % (site["domain"], reason), file=sys.stderr)
+        return None
+    return json.loads(result.stdout)
+
+
+def describe(site, answer):
+    """One site as this tool reports it: Virtualmin's facts joined with WordPress's."""
+    entry = {key: site[key] for key in ("domain", "user", "description", "created", "used", "quota", "old_names")}
+    entry["account"] = entry.pop("user")
+    if answer is None:
+        entry.update(wordpress=False, title=site["description"], public=None, sign_in=None, people=[])
+        return entry
+    people = []
+    for person in answer["people"]:
+        roles = sorted(person["roles"], key=role_rank)
+        people.append({"login": person["login"], "name": person["name"], "email": person["email"],
+                       "role": roles[0] if roles else None})
+    people.sort(key=lambda person: (role_rank(person["role"]), person["login"].lower()))
+    entry.update(wordpress=True, title=answer["title"], public=bool(answer["public"]),
+                 sign_in="campus" if answer["campus"] else "passwords", people=people)
+    return entry
+
+
+def role_rank(role):
+    return ROLE_ORDER.index(role) if role in ROLE_ORDER else len(ROLE_ORDER)
+
+
+def role_name(role):
+    return role.replace("_", " ").capitalize() if role else "No role (cannot edit)"
+
+
+def find(entries, name):
+    """The site with this address, or the one this old address now leads to."""
+    for entry in entries:
+        if name == entry["domain"] or name in entry["old_names"]:
+            return entry
+    return None
+
+
+def headcount(people):
+    """'1 administrator, 2 editors' for a list of people."""
+    counts = {}
+    for person in people:
+        counts[person["role"]] = counts.get(person["role"], 0) + 1
+    parts = []
+    for role in sorted(counts, key=role_rank):
+        word = role.replace("_", " ") if role else "no role"
+        parts.append("%d %s%s" % (counts[role], word, "s" if counts[role] != 1 and role else ""))
+    return ", ".join(parts) or "nobody"
+
+
+def render_table(entries):
+    rows = [("ADDRESS", "ACCOUNT", "SIGN-IN", "PUBLIC", "USED", "PEOPLE")]
+    for entry in entries:
+        if entry["wordpress"]:
+            rows.append((entry["domain"], entry["account"], entry["sign_in"],
+                         "yes" if entry["public"] else "no", entry["used"] or "-", headcount(entry["people"])))
+        else:
+            rows.append((entry["domain"], entry["account"], "-", "-", entry["used"] or "-", "not a WordPress site"))
+    widths = [max(len(row[column]) for row in rows) for column in range(len(rows[0]) - 1)]
+    lines = []
+    for row in rows:
+        cells = [row[column].ljust(widths[column]) for column in range(len(widths))]
+        lines.append("  ".join(cells + [row[-1]]).rstrip())
+    public = sum(1 for entry in entries if entry["public"])
+    renamed = sum(1 for entry in entries if entry["old_names"])
+    lines.append("")
+    lines.append("%d site(s); %d public; %d also answer at an old address." % (len(entries), public, renamed))
+    return "\n".join(lines)
+
+
+def render_site(entry):
+    quota = " of %s" % entry["quota"] if entry["quota"] else ""
+    lines = [entry["domain"]]
+    facts = [("title", entry["title"] or "-"), ("account", entry["account"]),
+             ("created", entry["created"] or "-"), ("used", (entry["used"] or "-") + quota)]
+    if entry["wordpress"]:
+        facts += [("sign-in", entry["sign_in"]),
+                  ("public", "yes" if entry["public"] else "no; search engines are asked to stay away")]
+    else:
+        facts.append(("kind", "not a WordPress site"))
+    for old in entry["old_names"]:
+        facts.append(("old name", "%s  (sent on to this address)" % old))
+    lines += ["  %-9s %s" % pair for pair in facts]
+    if entry["wordpress"]:
+        lines.append("  people")
+        width = max([len(person["login"]) for person in entry["people"]] or [0])
+        for person in entry["people"]:
+            lines.append("    %s  %-14s %s" % (person["login"].ljust(width), role_name(person["role"]), person["email"]))
+        if not entry["people"]:
+            lines.append("    nobody")
+    return "\n".join(lines)
+
+
+def by_person(entries):
+    """Everyone with an account anywhere, apart from the hosting team's own:
+    [{email, name, places: [{domain, role, login}]}]."""
+    people = {}
+    for entry in entries:
+        for person in entry["people"]:
+            if person["login"] == SUPPORT_LOGIN:
+                continue
+            key = person["email"].lower()
+            record = people.setdefault(key, {"email": person["email"], "name": person["name"], "places": []})
+            record["places"].append({"domain": entry["domain"], "role": person["role"], "login": person["login"]})
+    return sorted(people.values(), key=lambda record: (-len(record["places"]), record["email"].lower()))
+
+
+def without_support(entries):
+    """WordPress sites the hosting team has no Administrator account on."""
+    return [entry["domain"] for entry in entries if entry["wordpress"] and not any(
+        person["login"] == SUPPORT_LOGIN and person["role"] == "administrator" for person in entry["people"])]
+
+
+def render_people(people, entries=()):
+    lines = []
+    for record in people:
+        lines.append("%s  %s" % (record["email"], record["name"]))
+        for place in record["places"]:
+            lines.append("    %-14s %s" % (role_name(place["role"]), place["domain"]))
+    lines.append("")
+    lines.append("%d person(s) with an account on this host, not counting the hosting team's own (%s)."
+                 % (len(people), SUPPORT_LOGIN))
+    for domain in without_support(entries):
+        lines.append("CHECK: %s has no working %s account, so the hosting team cannot get in." % (domain, SUPPORT_LOGIN))
+    return "\n".join(lines)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("domain", nargs="?", help="show one site in full")
+    parser.add_argument("--people", action="store_true", help="list people, and the sites each can edit")
+    parser.add_argument("--json", action="store_true", help="print everything as JSON")
+    arguments = parser.parse_args()
+
+    if os.geteuid() != 0:
+        print("Run this as root (sudo).", file=sys.stderr)
+        return 2
+    listing = subprocess.run(["virtualmin", "list-domains", "--multiline"], capture_output=True, text=True)
+    if listing.returncode != 0:
+        print("Virtualmin would not list its sites: %s" % listing.stderr.strip(), file=sys.stderr)
+        return 1
+    sites = parse_listing(listing.stdout)
+
+    if arguments.domain:
+        wanted = arguments.domain.lower().rstrip("/").replace("https://", "").replace("http://", "")
+        site = find(sites, wanted)
+        if site is None:
+            print("There is no site at %s on this host.  `list-sites` shows them all." % wanted, file=sys.stderr)
+            return 1
+        entry = describe(site, probe(site))
+        print(json.dumps(entry, indent=2) if arguments.json else render_site(entry))
+        return 0
+
+    entries = [describe(site, probe(site)) for site in sites]
+    if arguments.json:
+        print(json.dumps({"sites": entries, "people": by_person(entries)}, indent=2))
+    elif arguments.people:
+        print(render_people(by_person(entries), entries))
+    else:
+        print(render_table(entries))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

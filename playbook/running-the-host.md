@@ -49,6 +49,8 @@ When a nightly job fails, or the update job finds something a person should look
 
 **Switching one thing off everywhere.**  The day a vulnerability is announced with no fix, one command stops a named plugin or theme from loading on every site and makes the web server refuse requests for its files.  Nothing is deleted, each site's own settings are untouched, and lifting the block puts everything back.  Site owners see why on their dashboard.
 
+**Seeing what is there.**  One command lists every site with its address, who can edit it and how they sign in.  Turned round, it lists every person and the sites they hold.  It reads Virtualmin and each site directly, so there is no spreadsheet to fall out of date.
+
 **A site's whole life.**  Creating, renaming and removing a site are one command each.  Renaming keeps the old address as a redirect.  Removing makes a final backup first, checks it exists, and prints the two commands that bring the site back.
 
 **Who may sign in.**  On a host with campus sign-in, a site is connected to it as it is created, and people are added to and removed from a site by email address.

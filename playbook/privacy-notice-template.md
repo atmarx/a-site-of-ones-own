@@ -18,7 +18,7 @@ Checked against the platform: 2026-12-05.
 
 ### If you are visiting a site
 
-**What the web server records.**  Every request to a site is written to that site's access log: your network address, the time, the page asked for, the browser's name, and the page you came from if it said.  The log exists to keep the service running and to refuse people who are attacking it.  It is kept for [N days (verify — set by log rotation on the host)] and is readable by the hosting team.  [Institution Name] does not use it to find out who you are.
+**What the web server records.**  Every request to a site is written to that site's access log: your network address, the time, the page asked for, the browser's name, and the page you came from if it said.  The log exists to keep the service running and to refuse people who are attacking it.  It is kept for about [five to six weeks (verify — this is Virtualmin's own default, weekly rotation keeping five; the platform does not set it)] and is readable by the hosting team.  [Institution Name] does not use it to find out who you are.
 
 **What the platform counts.**  A site may count page views with a self-hosted, cookieless counter.  It sets no cookie, and nothing follows you from one site to another.  It honors the browser's "Do Not Track" setting.  It does not count anyone who is signed in to the site.  It does not record sessions, keystrokes, mouse movement, or heatmaps; those features are turned off and kept off by the platform.  The counts go to the group that owns the site so they can see whether anyone reads it.  They are not sent to anyone's security office.  [Delete this paragraph if the host has no counter.]
 
@@ -50,7 +50,7 @@ The platform is built to watch the house, not the people in it.  It looks at the
 
 **A short-lived record stays on the host.**  So that an incident can be investigated, the host keeps a record of who changed what, for about [30 days], readable only by the hosting team's administrators and opened only when an incident is being investigated.  When the period ends it is deleted.  **(planned)**
 
-**When a site is put on hold.**  The hosting team can switch a single site to a notice page — visitors see a short explanation; the owners can still sign in and fix the problem — when it appears compromised, abusive, or ownerless.  The hold carries a reason the owners can read.  **(verify)** Decide where holds are recorded and for how long; the platform shows current holds but does not keep a history.
+**When a site is put on hold.**  The hosting team can switch a single site to a notice page — visitors see a short explanation; the owners can still sign in and fix the problem — when it appears compromised, abusive, or ownerless.  The hold carries a reason the owners can read.  Every hold, closure and release is also appended, with who asked and why, to a record only the hosting team's administrators can read.  Nothing prunes it, so decide how long it should live.
 
 ### Backups
 
@@ -72,13 +72,13 @@ Every night each site's files and database are copied to a storage account separ
 
 | Record | Kept for |
 |---|---|
-| Web server access logs | [N days (verify)] |
+| Web server access logs | [About five to six weeks (verify)] |
 | Refused-address list | One day, then it expires |
 | Page-view counts | [period — a counter keeps its tallies until told otherwise; decide]  |
 | Short-lived change record | [about 30 days] **(planned)** |
 | Backups | [30 days] |
 | A site's own content and user list | As long as the site exists; see the terms of use for closure |
-| Hold records | [period] |
+| Hold records | [period — the platform never deletes them; decide] |
 
 ### Your choices and rights
 
@@ -94,7 +94,7 @@ Every night each site's files and database are copied to a storage account separ
 
 **Three facts a reviewer should check on a live host before signing off.**  None of these can be settled from the repository.
 
-1. *Access-log retention.*  Virtualmin rotates each site's logs on its own schedule.  Read the real rotation policy on a deployed host and write the number in; do not leave the bracket.
+1. *Access-log retention.*  Virtualmin rotates each site's logs on its own schedule.  On the reference host it is weekly, keeping five, so about five to six weeks.  Read the real rotation policy on your deployed host before you copy that number.
 2. *Whether the contact form keeps entries.*  The platform installs Contact Form 7, which emails by default.  Submit a test form and look for a stored copy anywhere — the database, the uploads, the mail system.
 3. *What the page-view counter keeps and for how long.*  The platform only tells a site which counter and which identifier to use.  Retention, and who can reach the counter's own dashboard, are set in the counter.
 

@@ -28,6 +28,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -84,7 +85,9 @@ def main():
     parser.add_argument("--overwrite", action="store_true", help="replace pages edited on the site")
     parser.add_argument("--drafts", action="store_true", help="create new pages as drafts (front page excepted)")
     parser.add_argument("--dry-run", action="store_true", help="report only; change nothing")
-    parser.add_argument("--wp", default="wp", help="the WP-CLI command")
+    parser.add_argument("--wp", default=shutil.which("wp") or "/usr/local/bin/wp",
+                        help="the WP-CLI command (default: found on the path, else /usr/local/bin/wp, "
+                             "because sudo's own path often leaves /usr/local/bin out)")
     arguments = parser.parse_args()
 
     if os.geteuid() == 0:

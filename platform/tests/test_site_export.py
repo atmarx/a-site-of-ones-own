@@ -103,6 +103,24 @@ class Tree(unittest.TestCase):
         self.assertIsNone(tenant_files.parts_between("/home/a", "/home/a/../b"))
         self.assertEqual(tenant_files.parts_between("/home/a", "/home/a/public_html"), ["public_html"])
 
+    def test_an_anchor_someone_else_could_have_redirected_is_refused(self):
+        # /tmp-style folder: sticky, and this test owns the name in it, so the anchor is sound.
+        self.assertTrue(tenant_files.anchor_is_sound(self.folder.name))
+        # A home nested inside a folder that anyone can write to is not.
+        loose = Path(self.folder.name) / "loose"
+        (loose / "home").mkdir(parents=True)
+        os.chmod(loose, 0o777)
+        self.assertFalse(tenant_files.anchor_is_sound(str(loose / "home")))
+        with tenant_files.Tree(str(loose / "home"), str(loose / "home")) as tree:
+            self.assertIsNone(tree.fd)
+        self.assertFalse(tenant_files.anchor_is_sound("relative/path"))
+        self.assertFalse(tenant_files.anchor_is_sound(str(loose / "no-such")))
+
+    def test_the_host_does_not_leave_link_protection_to_the_image(self):
+        prepare = (PLATFORM / "bin" / "host-prepare").read_text(encoding="utf-8")
+        for needed in ("fs.protected_hardlinks = 1", "fs.protected_symlinks = 1", "sysctl --quiet --load /etc/sysctl.d/60-research-web-hosting.conf"):
+            self.assertIn(needed, prepare)
+
     def test_a_hidden_file_is_left_out(self):
         (self.top / ".htaccess").write_bytes(b"deny from all")
         added, skipped, archive = self.zipped()

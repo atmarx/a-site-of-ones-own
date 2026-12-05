@@ -14,6 +14,18 @@ relative to the folder above it and refused if it is a link.  A folder that
 turns out to be a link is not entered, and is reported, because on this
 platform nothing legitimate makes one.
 
+Two things this cannot see, and what covers them:
+
+  - The anchor itself is opened by its path.  That is safe only if every
+    folder above it belongs to root and only root can write there, so it is
+    checked (anchor_is_sound) and the site is refused if not.  An account's
+    home under /home passes.  A home nested inside another account's folder
+    would not, and should not.
+  - A hard link looks like an ordinary file.  The kernel's own rule
+    (fs.protected_hardlinks) stops an account making one to a file it could
+    not already read; host-prepare sets that rule and does not leave it to
+    the image's default.
+
 Used by house-check and site-export.
 """
 
@@ -35,6 +47,35 @@ def parts_between(anchor, path):
         return None
     parts = path[len(anchor.rstrip(os.sep)) + 1:].split(os.sep)
     return None if any(part in ("", ".", "..") for part in parts) else parts
+
+
+def anchor_is_sound(anchor):
+    """True if nobody but root (or whoever is running this) could have put a link anywhere above anchor.
+
+    Every folder from / down to the one holding anchor must belong to root,
+    or to the user running this, and must not be writable by anyone else.
+    A sticky folder such as /tmp is allowed when the next name in it belongs
+    to root or to that user, since nobody else can then replace that name.
+    """
+    mine = (0, os.geteuid())
+    anchor = os.path.normpath(anchor)
+    if not anchor.startswith(os.sep):
+        return False
+    names = [part for part in anchor.split(os.sep) if part]
+    above = os.sep
+    for name in names:
+        try:
+            folder = os.stat(above, follow_symlinks=False)
+            below = os.stat(os.path.join(above, name), follow_symlinks=False)
+        except OSError:
+            return False
+        if not stat.S_ISDIR(folder.st_mode) or folder.st_uid not in mine:
+            return False
+        if folder.st_mode & 0o022:
+            if not folder.st_mode & stat.S_ISVTX or below.st_uid not in mine:
+                return False
+        above = os.path.join(above, name)
+    return True
 
 
 def _down(fd, parts):
@@ -62,7 +103,7 @@ class Tree:
         """anchor: the account's home.  top: the folder to work in, at or beneath it."""
         self.fd, self.why = None, "missing"
         parts = parts_between(anchor, top)
-        if parts is None:
+        if parts is None or not anchor_is_sound(anchor):
             self.why = "link"
             return
         try:

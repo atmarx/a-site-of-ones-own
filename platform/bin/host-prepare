@@ -195,6 +195,21 @@ if [[ "${installed_sum}" != "${WP_CLI_SHA512}" ]]; then
   rmdir -- "${work_dir}"
 fi
 
+# The tools that read a site's files as root refuse every symbolic link.  A
+# hard link they cannot see: it looks like an ordinary file.  The kernel's own
+# rule stops an account making one to a file it could not already read.  Most
+# images switch that rule on.  This host does not leave it to the image.
+cat > /etc/sysctl.d/60-research-web-hosting.conf <<'EOF'
+# Installed by host-prepare.  Owned by the platform.
+fs.protected_hardlinks = 1
+fs.protected_symlinks = 1
+EOF
+sysctl --quiet --load /etc/sysctl.d/60-research-web-hosting.conf
+if [[ $(sysctl -n fs.protected_hardlinks) != 1 || $(sysctl -n fs.protected_symlinks) != 1 ]]; then
+  echo 'The kernel would not switch on its protection for hard and symbolic links.  Stopping.' >&2
+  exit 1
+fi
+
 echo 'Nginx rules for WordPress sites ...'
 install -d -m 0755 "${NGINX_RULES_DIR}"
 

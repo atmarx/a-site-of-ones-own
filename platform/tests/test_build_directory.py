@@ -1,6 +1,7 @@
 import importlib.machinery
 import importlib.util
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -39,8 +40,8 @@ def settings(**changes):
 class ParseTests(unittest.TestCase):
     def test_reads_account_and_web_root(self):
         self.assertEqual(tool.parse_domains(LISTING), [
-            {"domain": "alpha.chem.example.edu", "user": "chem_alpha", "web_root": "/home/chem_alpha/public_html"},
-            {"domain": "guide.example.edu", "user": "guide", "web_root": "/home/guide/public_html"},
+            {"domain": "alpha.chem.example.edu", "user": "chem_alpha", "web_root": "/home/chem_alpha/public_html", "title": ""},
+            {"domain": "guide.example.edu", "user": "guide", "web_root": "/home/guide/public_html", "title": ""},
         ])
 
 
@@ -152,6 +153,38 @@ class HeldTests(unittest.TestCase):
 
     def test_a_missing_list_means_nothing_is_held(self):
         self.assertEqual(tool.load_held("/nonexistent/held.json"), set())
+
+
+class StaticSiteTests(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.site = {"domain": "docs.unit.example.test", "user": "unit_docs", "web_root": self.root, "title": "The Example Docs"}
+
+    def front(self, text):
+        with open(os.path.join(self.root, "index.html"), "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def test_a_static_site_is_named_by_the_title_the_hosting_team_gave_it(self):
+        self.front("<h1>Our documentation</h1>")
+        answer = tool.probe_static(self.site)
+        self.assertEqual(answer["name"], "The Example Docs")
+        self.assertEqual(answer["address"], "https://docs.unit.example.test/")
+        self.assertTrue(answer["listed"])
+
+    def test_it_is_not_listed_while_it_still_shows_the_placeholder(self):
+        self.front("<!doctype html>\n%s\n<p>being set up</p>" % tool.PLACEHOLDER)
+        self.assertFalse(tool.probe_static(self.site)["listed"])
+
+    def test_an_empty_folder_is_not_a_site_yet(self):
+        self.assertIsNone(tool.probe_static(self.site))
+
+    def test_the_directory_does_not_list_itself(self):
+        self.front("<h1>All sites</h1>")
+        self.assertIsNone(tool.probe_static(self.site, own_output=self.root))
+
+    def test_the_title_is_read_from_the_listing(self):
+        listing = "docs.unit.example.test\n    Description: The Example Docs\n    Username: unit_docs\n    HTML directory: /home/unit_docs/public_html\n"
+        self.assertEqual(tool.parse_domains(listing)[0]["title"], "The Example Docs")
 
 
 if __name__ == "__main__":

@@ -227,6 +227,7 @@ install -m 0644 "${PLATFORM_DIR}/nginx/limits.conf" /etc/nginx/conf.d/research-w
 # The list of shut-out addresses has to exist before Nginx will start.
 [[ -f "${BANNED_MAP}" ]] || install -m 0644 /dev/null "${BANNED_MAP}"
 install -m 0644 "${PLATFORM_DIR}/nginx/wordpress.conf" "${NGINX_RULES_DIR}/wordpress.conf"
+install -m 0644 "${PLATFORM_DIR}/nginx/static.conf" "${NGINX_RULES_DIR}/static.conf"
 
 if [[ "${tls_mode}" == host ]]; then
   rm -f -- "${REAL_IP_FILE}"

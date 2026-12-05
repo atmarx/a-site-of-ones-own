@@ -9,6 +9,14 @@ set -Eeuo pipefail
 #        [--content BUILD_DIR [--drafts]] [--plugins "slug slug"] [--theme slug] [--public]
 #        [--owner EMAIL [--owner-name "Full Name"]]
 #
+#   sudo /opt/research-web-hosting/bin/new-site --kind static \
+#        --domain docs.unit.example.edu --user unit_docs --title "The Example Docs"
+#
+#   --kind     wordpress (the default) or static.  A static site is a folder
+#              of files and nothing else: no WordPress, no PHP, no database,
+#              nobody to sign in.  It is for a group that builds its pages
+#              somewhere else, with a site generator or by hand, and wants a
+#              place to put them.  It takes --domain, --user and --title only.
 #   --domain   the name the site answers to.  It must already reach this host.
 #   --user     the site's Unix account and database name: lowercase letters,
 #              digits and underscores, starting with a letter.  Name it for
@@ -43,6 +51,7 @@ readonly CATALOG="${PLATFORM_DIR}/catalog.json"
 readonly WP='/usr/local/bin/wp'
 readonly SUPPORT_USER='platform-support'
 
+kind='wordpress'
 domain=''
 site_user=''
 title=''
@@ -56,6 +65,7 @@ owner_name=''
 
 while (( $# > 0 )); do
   case "$1" in
+    --kind)    kind=${2:?}; shift 2 ;;
     --domain)  domain=${2:?}; shift 2 ;;
     --user)    site_user=${2:?}; shift 2 ;;
     --title)   title=${2:?}; shift 2 ;;
@@ -92,6 +102,10 @@ fi
 if [[ -n "${content}" && ! -f "${content}/manifest.json" ]]; then
   fail "Not a build directory (no manifest.json): ${content}"
 fi
+[[ "${kind}" == wordpress || "${kind}" == static ]] || fail "Not a kind of site: ${kind}.  Say wordpress or static."
+if [[ "${kind}" == static && ( -n "${content}" || -n "${theme}" || -n "${owner}" || "${plugins}" != '__catalog__' ) ]]; then
+  fail 'A static site has no pages to import, no theme, no plugins and nobody to sign in.  Give it --domain, --user and --title only.'
+fi
 if id -u "${site_user}" >/dev/null 2>&1; then
   fail "The account ${site_user} already exists."
 fi
@@ -125,14 +139,15 @@ chmod 0700 "${secret_dir}"
 # Password logins over SSH are off and the site gets no control-panel login.
 ( umask 077; openssl rand -base64 30 > "${secret_dir}/account" )
 # Virtualmin also wants a "prefix" for the site, and refuses underscores in it.
+database=(--db "${site_user}" --mysql)
+[[ "${kind}" == static ]] && database=()
 if ! created=$(virtualmin create-domain \
     --domain "${domain}" \
     --user "${site_user}" \
-    --db "${site_user}" \
     --prefix "${site_user//_/-}" \
     --passfile "${secret_dir}/account" \
     --desc "${title}" \
-    --unix --dir --logrotate --mysql \
+    --unix --dir --logrotate "${database[@]}" \
     --virtualmin-nginx --virtualmin-nginx-ssl \
     --limits-from-plan --acme-never 2>&1); then
   rm -f -- "${secret_dir}/account"
@@ -154,6 +169,52 @@ if [[ "${TLS_MODE}" == host ]]; then
   else
     certificate="STILL SELF-SIGNED: the request failed.  When ${domain} reaches this host on port 80, run:  virtualmin generate-acme-cert --domain ${domain} --host ${domain} --renew --web"
   fi
+fi
+
+if [[ "${kind}" == static ]]; then
+  step='switching PHP off'
+  virtualmin modify-web --domain "${domain}" --no-webmail --disable-cgi --mode none >/dev/null
+  "${PLATFORM_DIR}/bin/nginx-site-include" "${domain}" --include /etc/nginx/research-web-hosting/static.conf >/dev/null
+
+  step='putting a first page in place'
+  # The marker in this page is how the directory of sites knows the group has
+  # not put anything of its own here yet.
+  sudo -u "${site_user}" -H tee "${web_root}/index.html" >/dev/null <<PAGE
+<!doctype html>
+<!-- research-web-hosting placeholder -->
+<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>$(printf '%s' "${title}" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')</title></head>
+<body style="font:1.1rem/1.6 system-ui,sans-serif;max-width:34rem;margin:18vh auto;padding:0 1.5rem">
+<h1 style="font-size:1.5rem">$(printf '%s' "${title}" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')</h1>
+<p>This site is being set up.  Nothing is here yet.</p>
+</body></html>
+PAGE
+
+  if [[ -f /etc/fail2ban/jail.d/research-web-hosting.conf ]]; then
+    systemctl reload fail2ban >/dev/null 2>&1 || true
+  fi
+  systemctl start --no-block research-web-hosting-directory.service >/dev/null 2>&1 || true
+  systemctl list-units 'fcgiwrap-*.service' --all --state=failed --no-legend --plain 2>/dev/null \
+    | awk '$2 == "not-found" { print $1 }' | xargs -r systemctl reset-failed >/dev/null 2>&1 || true
+
+  step='checking the result'
+  "${PLATFORM_DIR}/bin/site-enforce" "${domain}" --check >/dev/null \
+    || fail "The new site does not pass site-enforce --check.  Run it to see why."
+  trap - ERR
+  cat <<SUMMARY
+
+Site created.
+  address   https://${domain}
+  tls       ${certificate}
+  account   ${site_user}   (home $(dirname "${web_root}"))
+  kind      static: a folder of files.  No WordPress, no PHP, no database, nobody to sign in
+  files go  ${web_root}
+
+It shows a placeholder until the group's own index.html replaces it, and
+joins the directory of sites when it does.  site-hold --closed takes it out
+of view; there is no half-way hold for a site nobody signs in to.
+SUMMARY
+  exit 0
 fi
 
 step='trimming the web server defaults'

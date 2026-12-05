@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 NGINX = Path(__file__).resolve().parents[1] / "nginx"
+BIN = Path(__file__).resolve().parents[1] / "bin"
 LIMITS = (NGINX / "limits.conf").read_text(encoding="utf-8")
 SITE = (NGINX / "wordpress.conf").read_text(encoding="utf-8")
 
@@ -98,6 +99,47 @@ class SitesOnHold(unittest.TestCase):
         for prefix in ("/wp-admin/", "/wp-includes/", "/wp-content/themes/", "/wp-content/plugins/"):
             self.assertIn("\nlocation %s {" % prefix, SITE)
             self.assertNotIn("location ^~ %s {" % prefix, SITE)
+
+
+class SitesOfPlainFiles(unittest.TestCase):
+    STATIC = (NGINX / "static.conf").read_text(encoding="utf-8")
+
+    def test_a_script_left_in_the_folder_is_neither_run_nor_shown(self):
+        pattern = re.search(r"location ~\* (\S+) \{\s+return 404;", self.STATIC).group(1)
+        script = re.compile(pattern, re.I)
+        for path in ("/index.php", "/old/Contact.PHP", "/x.phtml", "/tool.phar"):
+            self.assertTrue(script.search(path), path)
+        for path in ("/index.html", "/data/results.zip", "/code/analysis.py", "/php-tutorial/"):
+            self.assertFalse(script.search(path), path)
+
+    def test_it_never_hands_anything_to_php(self):
+        for word in ("fastcgi", "index.php", "proxy_pass"):
+            self.assertNotIn(word, self.STATIC)
+
+    def test_it_can_be_closed_and_shut_out_like_any_other_site(self):
+        self.assertIn("if ($research_web_hosting_closed) {\n    return 598;", self.STATIC)
+        self.assertIn("if ($research_web_hosting_banned)", self.STATIC)
+
+    def test_both_ways_generators_write_addresses_work_and_nothing_is_listed(self):
+        self.assertIn("try_files $uri $uri/ $uri.html =404;", self.STATIC)
+        self.assertNotIn("autoindex", self.STATIC)
+
+    def test_dotfiles_are_refused_except_the_certificate_folder(self):
+        self.assertIn("location ~ /\\.(?!well-known/) {", self.STATIC)
+
+    def test_a_static_site_is_made_with_no_database_and_php_off_and_gets_these_rules(self):
+        new_site = (BIN / "new-site").read_text(encoding="utf-8")
+        branch = new_site[new_site.index('if [[ "${kind}" == static ]]; then\n  step='):new_site.index("step='trimming the web server defaults'")]
+        self.assertIn("--mode none", branch)
+        self.assertIn("--include /etc/nginx/research-web-hosting/static.conf", branch)
+        self.assertIn("exit 0", branch)
+        self.assertNotIn("wp ", branch)
+        self.assertIn('[[ "${kind}" == static ]] && database=()', new_site)
+
+    def test_the_nightly_check_reattaches_them_and_host_prepare_installs_them(self):
+        enforce = (BIN / "site-enforce").read_text(encoding="utf-8")
+        self.assertIn("include /etc/nginx/research-web-hosting/static.conf;", enforce)
+        self.assertIn('nginx/static.conf" "${NGINX_RULES_DIR}/static.conf"', (BIN / "host-prepare").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

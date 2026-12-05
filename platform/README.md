@@ -60,6 +60,23 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   It corrects Virtualmin's defaults as it goes — no `webmail.` and `admin.` redirects, no CGI, PHP workers started on demand instead of five idling per site.  The site's only account afterwards is a support administrator whose password nobody holds; the command ends by printing how to give the first person a login.  If it stops part-way it says where and removes nothing.
 
+- **`bin/new-site --kind static`** and **`nginx/static.conf`** — a site that is a folder of files and nothing else, for a group that builds its pages somewhere else: a documentation generator, a slide deck, pages written by hand.
+
+  ```
+  sudo /opt/research-web-hosting/bin/new-site --kind static \
+       --domain docs.unit.example.edu --user unit_docs --title "The Example Docs"
+  ```
+
+  It gets its own account, home, certificate, logs and place in the nightly backup, like any site.  It gets no database, no PHP and no WordPress, so there is nothing on it to patch and nobody to sign in.  The platform does not care what made the files.
+
+  Its Nginx rules are short.  Files, then folders, then the page of that name, which covers both ways generators write addresses.  A generator's own `404.html` is used if there is one.  Nothing is listed.  A script left in the folder is neither run nor handed out as text; with PHP off, the panel's own rule would serve it as text, and this one is read first.  Dotfiles are refused.  Archives and data files are served, because a site like this is often where a group publishes them.
+
+  A static site shows a placeholder until the group's own `index.html` replaces it, and joins the directory of sites when it does.  It can be closed with `site-hold --closed`.  There is no half-way hold, because there is nobody to let in.  `site-enforce` attaches the same rules to every site that is not WordPress, the directory included, which is what lets those be closed too.
+
+  **How the files arrive is not built.**  Today they get there the way anything gets into a site's folder: someone on the hosting team puts them there, or the site's account is given an SSH key and uses it from a network the host's firewall allows.  The firewall admits SSH only from the administrators' networks, so a build job on an outside service cannot push to the host as it stands.  Two ways forward are open, and choosing is a decision about your network as much as about this platform: a key that can only transfer files, for a build runner inside the allowed networks; or the host fetching a finished archive from an address the group names, which needs no way in at all.
+
+  Proven on the reference host, through the front door: created with no database and PHP off; the placeholder served; then, with a group's files in place, the front page, a folder, a page asked for with and without `.html`, and an archive all served; a PHP file and a dotfile answered 404 and the generator's own not-found page was shown; a folder with no index was refused, not listed.  It joined the directory, left it when closed, answered 503 in plain text for every path while closed, and came back on release.  Removed with its final backup.
+
 - **`bin/site-enforce`** — puts a site back the way the platform wants it, or with `--check` reports where it has drifted and changes nothing.  It covers the PHP worker settings, the webmail and CGI defaults, the Nginx rules, the permissions on `wp-config.php`, the platform rules file and who owns it, and the ban on installing code from the dashboard.  It only ever tightens, and never touches content, accounts, themes or plugins.
 
   ```bash

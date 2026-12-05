@@ -81,12 +81,12 @@ def load_settings(path):
 
 
 def parse_domains(listing):
-    """Turn `virtualmin list-domains --multiline` into [{domain, user, web_root}]."""
+    """Turn `virtualmin list-domains --multiline` into [{domain, user, web_root, title}]."""
     sites = []
     current = None
     for line in listing.splitlines():
         if line and not line.startswith(" "):
-            current = {"domain": line.strip(), "user": None, "web_root": None}
+            current = {"domain": line.strip(), "user": None, "web_root": None, "title": ""}
             sites.append(current)
         elif current is not None:
             key, _, value = line.strip().partition(": ")
@@ -94,6 +94,8 @@ def parse_domains(listing):
                 current["user"] = value
             elif key == "HTML directory":
                 current["web_root"] = value
+            elif key == "Description":
+                current["title"] = value
     return [site for site in sites if site["user"] and site["web_root"]]
 
 
@@ -111,6 +113,27 @@ def probe(site):
         print("skipped %s: %s" % (site["domain"], reason), file=sys.stderr)
         return None
     return json.loads(result.stdout)
+
+
+PLACEHOLDER = "<!-- research-web-hosting placeholder -->"
+
+
+def probe_static(site, own_output=""):
+    """What a site of plain files says about itself: its title as the hosting team
+    recorded it, and listed once the group has put a front page of its own there.
+
+    None for the directory itself, and for a folder with no front page at all.
+    """
+    if own_output and os.path.realpath(site["web_root"]) == os.path.realpath(own_output):
+        return None
+    front = os.path.join(site["web_root"], "index.html")
+    try:
+        with open(front, encoding="utf-8", errors="replace") as handle:
+            start = handle.read(4096)
+    except OSError:
+        return None
+    return {"name": site.get("title") or site["domain"], "description": "",
+            "address": "https://%s/" % site["domain"], "listed": PLACEHOLDER not in start}
 
 
 def unit_of(user):
@@ -291,6 +314,8 @@ def main():
     sites = []
     for site in parse_domains(listing.stdout):
         answer = probe(site)
+        if answer is None and not os.path.isfile(os.path.join(site["web_root"], "wp-config.php")):
+            answer = probe_static(site, arguments.output)
         if answer:
             site.update(answer)
             sites.append(site)
@@ -302,7 +327,7 @@ def main():
         subprocess.run(["chown", "-R", "%s:%s" % (arguments.owner, arguments.owner), arguments.output], check=True)
 
     listed = sum(len(unit["sites"]) for unit in units)
-    print("%d of %d WordPress sites listed, in %d units" % (listed, len(sites), len(units)))
+    print("%d of %d sites listed, in %d units" % (listed, len(sites), len(units)))
     for site in unassigned:
         print("not in any unit (account name has no unit prefix): %s" % site["domain"])
     return 0

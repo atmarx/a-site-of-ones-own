@@ -52,6 +52,7 @@ def plan_look(what, domain=""):
         "people": [[tool("list-sites"), "--people"]],
         "held": [[tool("site-hold"), "--list"]],
         "off": [[tool("fleet-block"), "--list"]],
+        "night": [[tool("last-night")]],
     }[what]
 
 
@@ -247,6 +248,7 @@ def do_look(runner):
         ("people", "Every person, and the sites each can edit"),
         ("held", "Which sites are on hold, and why"),
         ("off", "Which plugins and themes are switched off everywhere"),
+        ("night", "What the host's own jobs did last night, and what they found"),
     ])
     runner.look(plan_look(what, pick_site() if what == "site" else ""))
 

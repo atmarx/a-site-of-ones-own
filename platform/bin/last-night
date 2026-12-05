@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Say what the host's own jobs did last night, and what they found.
+
+    sudo last-night
+
+The host looks after itself overnight: it patches its own software, copies
+every site to another machine, puts each site's rules back, updates every
+site, and looks at each site's files.  This prints, in order:
+
+  1. Each of those jobs: when it last ran, whether it worked, when it runs next.
+  2. The report the nightly update wrote: every site, what was updated, and
+     anything a person should look at.
+
+It changes nothing.  If a job failed, the line says which command shows why.
+
+Exit status: 0 every job that has run worked and the report asks for nobody,
+1 otherwise.  That makes it usable as a morning check.
+"""
+
+import datetime
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+REPORT = Path("/var/lib/research-web-hosting/fleet-report.txt")
+METRICS = Path("/var/lib/node_exporter/textfile_collector")
+# (what it is in plain words, its unit, the name task-metric records it under)
+JOBS = (
+    ("Security updates for the host itself", "research-web-hosting-os-security", None),
+    ("The weekly maintenance window", "research-web-hosting-os-weekly", None),
+    ("The copy of every site to another machine", "virtualmin-offhost-backup", "backup"),
+    ("Putting each site's rules back", "research-web-hosting-enforce", "check"),
+    ("Updates to every site, and the look at their files", "research-web-hosting-update", "update"),
+)
+OLD_AFTER = 36 * 3600
+
+
+def ago(seconds):
+    seconds = max(0, int(seconds))
+    if seconds < 90:
+        return "a minute ago"
+    if seconds < 90 * 60:
+        return "%d minutes ago" % round(seconds / 60)
+    if seconds < 36 * 3600:
+        return "%d hours ago" % round(seconds / 3600)
+    return "%d days ago" % round(seconds / 86400)
+
+
+def parse_show(text):
+    return dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
+
+
+def metric_times(text, task):
+    """(last run, last success) in seconds since 1970 from one of task-metric's files; None for either if absent."""
+    found = []
+    for name in ("run", "success"):
+        match = re.search(r'^rwh_task_last_%s_timestamp_seconds\{task="%s"\} (\d+)$' % (name, re.escape(task)), text, re.MULTILINE)
+        found.append(int(match.group(1)) if match and int(match.group(1)) > 0 else None)
+    return tuple(found)
+
+
+def describe(label, unit, service, timer, now, kept=(None, None)):
+    """(one line about a job, whether it needs a person).
+
+    service and timer are what systemd says about the unit and its timer.
+    kept is what task-metric recorded, which outlives a restart of the host.
+    """
+    if timer.get("LoadState") != "loaded" or timer.get("UnitFileState") not in ("enabled", "static"):
+        return "%-52s not switched on on this host" % label, False
+    following = timer.get("NextElapseUSecRealtime") or ""
+    following = ("; next %s" % following) if following and following != "n/a" else ""
+    finished, result = service.get("ExecMainExitTimestamp") or "", service.get("Result") or ""
+    kept_run, kept_success = kept
+    if finished and finished != "n/a":
+        if result == "success" and service.get("ExecMainStatus", "0") == "0":
+            return "%-52s worked, %s%s" % (label, finished, following), False
+        return "%-52s FAILED, %s%s\n%52s   why: sudo journalctl -u %s.service -n 40" % (label, finished, following, "", unit), True
+    if kept_run:
+        # systemd forgets when the host restarts; the recorded times do not.
+        if kept_success and kept_success >= kept_run:
+            return "%-52s worked, %s%s" % (label, ago(now - kept_run), following), False
+        return "%-52s FAILED, %s%s\n%52s   why: sudo journalctl -u %s.service -n 40" % (label, ago(now - kept_run), following, "", unit), True
+    return "%-52s has not run since the host last started%s" % (label, following), False
+
+
+def report_part(text, written, now):
+    """(lines to print, whether the report asks for a person)."""
+    if text is None:
+        return ["There is no nightly report yet.  The first one is written when the nightly update first runs."], False
+    lines = []
+    age = now - written
+    if age > OLD_AFTER:
+        lines.append("THIS REPORT IS OLD: it was written %s.  The nightly update has not written one since." % ago(age))
+    else:
+        lines.append("The report below was written %s." % ago(age))
+    lines.append("")
+    lines += text.rstrip("\n").splitlines()
+    summary = re.search(r"(\d+) need a person\.", text)
+    asks = bool(summary and int(summary.group(1))) or "STOPPED EARLY" in text or age > OLD_AFTER
+    return lines, asks
+
+
+def show(unit):
+    return parse_show(subprocess.run(
+        ["systemctl", "show", unit, "--property=LoadState,UnitFileState,Result,ExecMainStatus,ExecMainExitTimestamp,NextElapseUSecRealtime"],
+        capture_output=True, text=True).stdout)
+
+
+def main():
+    if sys.argv[1:]:
+        print(__doc__.strip())
+        return 0 if sys.argv[1] in ("-h", "--help") else 2
+    if os.geteuid() != 0:
+        print("Run this as root (sudo).", file=sys.stderr)
+        return 2
+    now = datetime.datetime.now().timestamp()
+    wrong = False
+    print("The host's own jobs")
+    for label, unit, task in JOBS:
+        kept = (None, None)
+        if task:
+            try:
+                kept = metric_times((METRICS / ("rwh_%s.prom" % task)).read_text(encoding="utf-8"), task)
+            except OSError:
+                pass
+        line, needs = describe(label, unit, show(unit + ".service"), show(unit + ".timer"), now, kept)
+        wrong = wrong or needs
+        print("  " + line)
+    print()
+    try:
+        text, written = REPORT.read_text(encoding="utf-8"), REPORT.stat().st_mtime
+    except OSError:
+        text, written = None, now
+    lines, asks = report_part(text, written, now)
+    print("\n".join(lines))
+    return 1 if wrong or asks else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

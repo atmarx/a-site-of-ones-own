@@ -35,7 +35,9 @@ they are there, and out as a signal the first time.
 The report is written to the state directory as fleet-report.json and
 fleet-report.txt, and printed.
 
---report-only takes stock and changes nothing.
+--report-only takes stock and changes nothing.  It prints its report and
+leaves the one the last nightly run wrote where it is, so a look by hand at
+noon does not replace the record of what happened at night.
 
 Exit status: 0 all well, 1 something needs a person (a site broke, an update
 failed, or something off-catalog or abandoned was found).
@@ -520,9 +522,10 @@ def main():
     add_house(report, found, reported)
 
     text = render(report)
-    state.mkdir(parents=True, exist_ok=True)
-    (state / "fleet-report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    (state / "fleet-report.txt").write_text(text, encoding="utf-8")
+    if not arguments.report_only:
+        state.mkdir(parents=True, exist_ok=True)
+        (state / "fleet-report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        (state / "fleet-report.txt").write_text(text, encoding="utf-8")
     sys.stdout.write(text)
     return 1 if report["stopped"] or any(needs_a_person(site) for site in report["sites"]) else 0
 

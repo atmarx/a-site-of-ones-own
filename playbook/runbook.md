@@ -31,6 +31,28 @@ Choice 1.  Nothing in it changes anything, so use it as often as you like.
 - **One site in full.**  Everything above plus every person on it and what each may do.
 - **Every person.**  Each person once, with every site they can edit.  This is the list for "what does this person have access to", for example when someone leaves.
 - **Which sites are on hold**, and **which plugins and themes are switched off everywhere**, each with the reason someone gave.
+- **What the host's own jobs did last night, and what they found.**  Each overnight job with whether it worked and when it runs next, then the nightly report: every site, what was updated, and anything marked "look at".  This is the one to open first thing in the morning.
+
+## When the nightly report says "look at"
+
+Most "look at" lines are housekeeping: a plugin nobody uses, a theme that is not in the catalog, an update that is waiting.  They can wait for a working day, and the line says what it is.
+
+Five kinds should not wait.  Each means something is on a site that the platform did not put there and the site's owners could not have.
+
+- **Scripts among the uploads.**
+- **WordPress's own files differ, or a file WordPress never shipped.**
+- **Plugin files differ from the release, or were never in it.**
+- **The settings file changed and none of the platform's tools did it.**
+- **The site's account has a scheduled job, or a login key.**
+
+For any of those:
+
+1. **Close the site.**  Choice 5, "close", with a reason.  Closed, not on hold: a hold still serves WordPress's own folders, and you do not yet know what is in them.
+2. **Delete nothing.**  The files are the evidence, and a closed site can do no harm while they sit there.  Do not tidy up, and do not let the site's owners tidy up.
+3. **Tell whoever handles security incidents at your institution**, and the site's owners.  Give them the site's address and the line from the report.  The file names are in the report; the fuller record is in `/var/log/research-web-hosting/audit.log`, which only root can read and which is kept for thirty days.
+4. **Leave the rest to them.**  Whether the site is cleaned or restored from a backup taken before the first sign of trouble is their decision and the owners', not the keyboard's.
+
+If a job is marked FAILED instead, the line under it gives the command that shows why.  A failed update or check is worth a ticket the same morning: these jobs are the only thing patching the sites.
 
 ## Add a site
 

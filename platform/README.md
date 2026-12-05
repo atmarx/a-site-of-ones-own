@@ -179,6 +179,14 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   Proven on the reference host.  Seven sites as built: nothing found, in under six seconds.  Then, on one lab's site, a script was put in uploads, a stray file in `wp-includes/`, a line added to a core file and a line to the settings file.  The first run reported all four and sent three signals; the second reported the three still there and sent none; a report-only run of the updater said the same sentences and sent none.  `--accept` with the wrong before-print was refused and with the right one was taken.  Putting the files back cleared it, at the cost of one more honest signal for the settings file changing back.  Plugins the same way: the five plugins the sites carry matched their releases on every site; a line added to one plugin's file and a file added to each of two were reported as three and signalled once.  And the guide's site was reconnected to campus sign-in, which renews its secret and so rewrites its settings file: the next look found nothing and sent nothing.  Not proven: an unattended night with a finding in it, and a WordPress in a language other than English.
 
+- **`bin/last-night`** — says what the host's own jobs did overnight and what they found, for the person who looks in the morning.  Each job in plain words (the host's security updates, the weekly window, the off-host copy, the rules check, the site updates and the look at their files): whether it worked, when, and when it runs next; a failed one comes with the command that shows why.  Then the nightly report itself, with its age, and a loud line if it is more than a day and a half old.  It changes nothing and exits 1 if anything needs a person, so it can be a morning check.  It is in `sites` under "See what is here".
+
+  What systemd knows about a job is lost when the host restarts, so for the three jobs monitoring watches it falls back to the times `task-metric` recorded.
+
+  A report run by hand (`fleet-update --report-only`) no longer replaces the nightly report on disk.  It did, which meant a look at noon erased the record of what was updated at night.
+
+  Proven on the reference host: with a rehearsal report on disk it said so and exited 1; after the nightly update unit was started by hand it showed that job as worked, a report a minute old, seven sites and nobody needed, and exited 0.  Not seen yet: a morning after a real failure.
+
 - **`bin/task-metric`** and `host-prepare --metrics-from ADDRESS` — how a monitoring system learns that a nightly task failed, or stopped running.
 
   ```

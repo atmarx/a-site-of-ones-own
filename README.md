@@ -84,6 +84,7 @@ platform/
   bin/fleet-block              Switch one plugin or theme off on every site, reversibly
   bin/site-hold                Take one site out of public view, reversibly; its owners can still get in
   bin/desk-refresh             The root-side half of the desk: decide what the web team's page asked for
+  bin/last-night               Say what the host's own jobs did overnight and what they found, in plain words
   bin/task-metric              Record when each nightly task last ran and last worked, for monitoring to read
   bin/event-collect            File what each site reports about role and code changes: what happened, and separately who
   bin/house-check              Look at each site's files from outside it: scripts in uploads, altered core or plugin files, a changed settings file

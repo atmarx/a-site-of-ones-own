@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+# Rebuild the directory of sites, and on a rehearsal host the cast sheet.
+#
+#   sudo /opt/research-web-hosting/bin/refresh-directory
+#
+# The directory is generated from the sites themselves, so it goes stale the
+# moment a site is created, renamed, removed, or opened to the public by its
+# owners.  The first three are the platform's doing and ask for a rebuild
+# when they finish.  The last happens inside WordPress, where nothing here
+# can see it, so a timer runs this every hour as well.
+#
+# Which site holds the directory is set once, with
+# `host-prepare --directory-site DOMAIN`.  On a host with no directory this
+# does nothing and says so.
+
+readonly PLATFORM_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+readonly DIRECTORY_SETTINGS='/etc/research-web-hosting-directory.json'
+readonly CAST='/etc/research-web-hosting-cast.json'
+
+DIRECTORY_SITE=''
+STAGING=''
+if [[ -f /etc/research-web-hosting-platform.conf ]]; then
+  # shellcheck source=/dev/null
+  source /etc/research-web-hosting-platform.conf
+fi
+if [[ ${EUID} -ne 0 ]]; then
+  echo 'Run this as root (sudo).' >&2
+  exit 1
+fi
+if [[ -z "${DIRECTORY_SITE}" ]]; then
+  echo 'This host has no directory of sites.  Name one with: host-prepare --directory-site DOMAIN'
+  exit 0
+fi
+if ! virtualmin list-domains --no-alias --name-only | grep -Fxq "${DIRECTORY_SITE}"; then
+  echo "The directory is meant to live at ${DIRECTORY_SITE}, and there is no such site on this host." >&2
+  exit 1
+fi
+details=$(virtualmin list-domains --domain "${DIRECTORY_SITE}" --multiline)
+owner=$(sed -n 's/^ *Username: //p' <<< "${details}" | head -n 1)
+web_root=$(sed -n 's/^ *HTML directory: //p' <<< "${details}" | head -n 1)
+if [[ -f "${web_root}/wp-config.php" ]]; then
+  echo "${DIRECTORY_SITE} is a WordPress site.  The directory would overwrite its front page; refusing." >&2
+  exit 1
+fi
+
+options=(--output "${web_root}" --owner "${owner}")
+[[ -f "${DIRECTORY_SETTINGS}" ]] && options+=(--settings "${DIRECTORY_SETTINGS}")
+# A rehearsal host shows sites that are still being written, marked as such.
+[[ "${STAGING}" == 1 ]] && options+=(--include-unlisted)
+"${PLATFORM_DIR}/bin/build-directory" "${options[@]}"
+
+if [[ "${STAGING}" == 1 && -f "${CAST}" ]]; then
+  "${PLATFORM_DIR}/bin/build-cast-sheet" --cast "${CAST}" --output "${web_root}/cast" --owner "${owner}"
+fi

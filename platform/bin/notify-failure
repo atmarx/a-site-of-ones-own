@@ -29,6 +29,7 @@ case "${unit}" in
   research-web-hosting-update*)  what='The nightly update needs a person' ;;
   research-web-hosting-enforce*) what='The nightly check could not put a site right' ;;
   virtualmin-offhost-backup*)    what='The nightly backup failed' ;;
+  research-web-hosting-directory*) what='The directory of sites could not be rebuilt' ;;
   *)                             what="${unit} failed" ;;
 esac
 subject="[${host}] ${what}"

@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+# Take a site off the host, keeping one last backup of it.
+#
+#   sudo /opt/research-web-hosting/bin/remove-site DOMAIN --confirm DOMAIN
+#        [--backup-to DIRECTORY] [--no-backup]
+#
+# A group disbands, a project ends, a site was made by mistake.  This removes
+# the site's web server entry, files, database, account and any old addresses
+# kept as redirects, in that one step and no other.
+#
+#   1. A final backup is made first, and checked to exist, before anything is
+#      deleted.  It goes under /home/.virtualmin-data/removed-sites/ unless
+#      --backup-to says otherwise.  It is the whole site: files, database,
+#      accounts.  It is not pruned by anything; decide how long you keep
+#      departed sites and delete them yourself.
+#   2. If the site is on campus sign-in, its registration there is withdrawn.
+#   3. Virtualmin deletes the site.
+#   4. The records the platform keeps by address are tidied, and the
+#      directory of sites is rebuilt.
+#
+# The name has to be given twice, as DOMAIN and after --confirm, because this
+# cannot be undone except from the backup.  --no-backup is for a site that
+# never held anything, and says so in the summary.
+#
+# It refuses to remove the site the nightly update tries first, or the site
+# that holds the directory.  Give those jobs to another site first.
+
+readonly PLATFORM_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+readonly WP='/usr/local/bin/wp'
+readonly REMOVED_ROOT='/home/.virtualmin-data/removed-sites'
+
+domain=''
+confirm=''
+backup_to=''
+backup=1
+while (( $# > 0 )); do
+  case "$1" in
+    --confirm) confirm=${2:?--confirm needs the site name again}; shift 2 ;;
+    --backup-to) backup_to=${2:?--backup-to needs a directory}; shift 2 ;;
+    --no-backup) backup=0; shift ;;
+    -h|--help) sed -n '4,29p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -*) echo "Unknown option: $1" >&2; exit 2 ;;
+    *) if [[ -z "${domain}" ]]; then domain=$1; else echo 'Name one site.' >&2; exit 2; fi; shift ;;
+  esac
+done
+
+step='checking the request'
+trap 'echo "STOPPED while ${step}.  The site has not been deleted unless the line above says so." >&2' ERR
+fail() { echo "$1" >&2; exit 1; }
+
+[[ ${EUID} -eq 0 ]] || fail 'Run this as root (sudo).'
+[[ -n "${domain}" ]] || fail 'Name the site to remove.  See --help.'
+[[ "${confirm}" == "${domain}" ]] || fail "To remove ${domain}, say so twice: add --confirm ${domain}"
+
+CANARY=''
+DIRECTORY_SITE=''
+if [[ -f /etc/research-web-hosting-platform.conf ]]; then
+  # shellcheck source=/dev/null
+  source /etc/research-web-hosting-platform.conf
+fi
+[[ "${domain}" != "${CANARY}" ]] || fail "${domain} is the site the nightly update tries first.  Name another with host-prepare --canary, then remove this one."
+[[ "${domain}" != "${DIRECTORY_SITE}" ]] || fail "${domain} holds the directory of sites.  Move that with host-prepare --directory-site first."
+
+if ! virtualmin list-domains --no-alias --name-only | grep -Fxq "${domain}"; then
+  if virtualmin list-domains --name-only | grep -Fxq "${domain}"; then
+    fail "${domain} is an old address kept as a redirect, not a site.  Remove the site it points to, or drop just the redirect with: virtualmin delete-domain --domain ${domain}"
+  fi
+  fail "There is no site called ${domain} on this host."
+fi
+details=$(virtualmin list-domains --domain "${domain}" --multiline)
+site_user=$(sed -n 's/^ *Username: //p' <<< "${details}" | head -n 1)
+web_root=$(sed -n 's/^ *HTML directory: //p' <<< "${details}" | head -n 1)
+# Old addresses kept as redirects go with the site.  Found by elimination,
+# since they are whatever else disappears from the list of names.
+names_before=$(virtualmin list-domains --name-only | sort)
+
+kept='none was made, as asked'
+if (( backup )); then
+  step='making the final backup'
+  stamp=$(date -u +'%Y%m%dT%H%M%SZ')
+  destination="${backup_to:-${REMOVED_ROOT}}/${domain}-${stamp}"
+  install -d -m 0700 "${destination}"
+  virtualmin backup-domain --domain "${domain}" --dest "${destination}/" --all-features --newformat >/dev/null
+  archive=$(find "${destination}" -maxdepth 1 -type f -name "${domain}*" ! -name '*.info' ! -name '*.dom' -size +1k | head -n 1)
+  [[ -n "${archive}" ]] || fail "The backup at ${destination} holds no archive for ${domain}.  Nothing was deleted."
+  kept="${destination}  ($(du -sh "${destination}" | cut -f1))"
+fi
+
+sign_in='was not on campus sign-in'
+if [[ -f "${web_root}/wp-config.php" ]] \
+   && runuser -u "${site_user}" -- "${WP}" --path="${web_root}" --skip-plugins --skip-themes \
+        config has RESEARCH_WEB_HOSTING_SSO >/dev/null 2>&1; then
+  step='withdrawing the site from campus sign-in'
+  if "${PLATFORM_DIR}/bin/site-sso" "${domain}" --off >/dev/null 2>&1; then
+    sign_in='registration withdrawn'
+  else
+    # Not a reason to keep a site somebody asked to remove.  The leftover
+    # registration opens nothing: its secret is deleted with the site.
+    sign_in="COULD NOT BE WITHDRAWN.  Remove the client named ${domain} from the sign-in service by hand."
+  fi
+fi
+
+step='deleting the site'
+if ! deleted=$(virtualmin delete-domain --domain "${domain}" 2>&1); then
+  printf 'Virtualmin refused: %s\n' "$(grep -v '^$' <<< "${deleted}" | tail -n 1)" >&2
+  false
+fi
+trap - ERR
+went=$(comm -23 <(printf '%s\n' "${names_before}") <(virtualmin list-domains --name-only | sort) | grep -Fxv "${domain}" | paste -sd' ' || true)
+
+# From here the site is gone; nothing below can bring it back or should stop.
+analytics='/etc/research-web-hosting-analytics.json'
+if [[ -f "${analytics}" ]] && jq -e --arg d "${domain}" '.sites[$d]' "${analytics}" >/dev/null 2>&1; then
+  tidied=$(jq --arg d "${domain}" 'del(.sites[$d])' "${analytics}") && printf '%s\n' "${tidied}" > "${analytics}"
+fi
+if [[ -f /etc/fail2ban/jail.d/research-web-hosting.conf ]]; then
+  systemctl reload fail2ban >/dev/null 2>&1 || true
+fi
+systemctl start --no-block research-web-hosting-directory.service >/dev/null 2>&1 || true
+
+cat <<SUMMARY
+
+Site removed.
+  was           https://${domain}
+  account       ${site_user}   (deleted, with its home and database)
+  old addresses ${went:-none}
+  sign-in       ${sign_in}
+  final backup  ${kept}
+SUMMARY
+if (( backup )); then
+  cat <<RESTORE
+
+To bring it back:
+  virtualmin restore-domain --source ${destination}/ --domain ${domain} --all-features
+  ${PLATFORM_DIR}/bin/site-enforce ${domain}
+RESTORE
+fi

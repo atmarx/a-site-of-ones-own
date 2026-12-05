@@ -260,6 +260,8 @@ if [[ -n "${owner}" ]]; then
   "${PLATFORM_DIR}/bin/site-sso" "${domain}" --grant "${owner}" --role editor ${owner_name:+--name "${owner_name}"} >/dev/null
 fi
 
+systemctl start --no-block research-web-hosting-directory.service >/dev/null 2>&1 || true
+
 step='checking the result'
 wp core verify-checksums --quiet
 # The same check a nightly job runs.  A new site that fails it is a bug here.

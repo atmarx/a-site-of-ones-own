@@ -138,6 +138,7 @@ fi
 if [[ -f /etc/fail2ban/jail.d/research-web-hosting.conf ]]; then
   systemctl reload fail2ban >/dev/null 2>&1 || true
 fi
+systemctl start --no-block research-web-hosting-directory.service >/dev/null 2>&1 || true
 trap - ERR
 
 cat <<SUMMARY
@@ -148,6 +149,5 @@ Site renamed.
   account   ${site_user}   (unchanged)
   content   ${rewritten}
 
-Still to do by hand: rebuild the directory of sites if this host has one,
-and tell the people who own the site.
+Still to do by hand: tell the people who own the site.
 SUMMARY

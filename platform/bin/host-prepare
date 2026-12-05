@@ -28,6 +28,9 @@ set -Eeuo pipefail
 # answering after its update, no other site is touched.  Make it one the
 # hosting team owns, such as the guide.
 #
+# --directory-site names the site that holds the directory of sites.  It is
+# rebuilt every hour and whenever a site is created, renamed or removed.
+#
 # --staging marks this host as a rehearsal: its people are a test cast and
 # nothing on it is real.  A few tools that must never run on a real host,
 # such as the one that publishes who can sign in where, check for it.
@@ -57,6 +60,7 @@ NEVER_BAN=''
 CANARY=''
 SUPPORT_EMAIL=''
 STAGING=''
+DIRECTORY_SITE=''
 if [[ -f "${SETTINGS_FILE}" ]]; then
   # shellcheck source=/dev/null
   source "${SETTINGS_FILE}"
@@ -67,6 +71,7 @@ never_ban=${NEVER_BAN}
 canary=${CANARY}
 support_email=${SUPPORT_EMAIL}
 staging=${STAGING}
+directory_site=${DIRECTORY_SITE}
 while (( $# > 0 )); do
   case "$1" in
     --tls) tls_mode=${2:?--tls needs host or edge}; shift 2 ;;
@@ -75,6 +80,7 @@ while (( $# > 0 )); do
     --canary) canary=${2:?--canary needs a site name}; shift 2 ;;
     --support-email) support_email=${2:?--support-email needs an address}; shift 2 ;;
     --staging) staging=1; shift ;;
+    --directory-site) directory_site=${2:?--directory-site needs a site name}; shift 2 ;;
     --not-staging) staging=''; shift ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
@@ -266,6 +272,32 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 UNIT
+# The directory of sites is generated from the sites, and a site is listed
+# once its owners open it to the public, which happens inside WordPress where
+# nothing here sees it.  So it is rebuilt on the hour as well as on demand.
+cat > /etc/systemd/system/research-web-hosting-directory.service <<UNIT
+[Unit]
+Description=Rebuild the directory of sites
+After=mariadb.service
+OnFailure=research-web-hosting-notify@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=${PLATFORM_DIR}/bin/refresh-directory
+Nice=15
+UNIT
+cat > /etc/systemd/system/research-web-hosting-directory.timer <<'UNIT'
+[Unit]
+Description=Hourly rebuild of the directory of sites
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=10m
+Persistent=false
+
+[Install]
+WantedBy=timers.target
+UNIT
 # The backup job belongs to the host template, not to this directory, so it
 # is given the same way of raising its hand without editing its unit.
 if [[ -f /etc/systemd/system/virtualmin-offhost-backup.service ]]; then
@@ -276,6 +308,11 @@ fi
 systemctl daemon-reload
 systemctl enable --now research-web-hosting-enforce.timer >/dev/null 2>&1
 systemctl enable --now research-web-hosting-update.timer >/dev/null 2>&1
+if [[ -n "${directory_site}" ]]; then
+  systemctl enable --now research-web-hosting-directory.timer >/dev/null 2>&1
+else
+  systemctl disable --now research-web-hosting-directory.timer >/dev/null 2>&1 || true
+fi
 
 # Shut out an address that keeps failing to sign in.  Failures are counted
 # across every site together, so twenty guesses spread thinly over twenty sites
@@ -318,6 +355,7 @@ NEVER_BAN=${never_ban}
 CANARY=${canary}
 SUPPORT_EMAIL=${support_email}
 STAGING=${staging}
+DIRECTORY_SITE=${directory_site}
 SETTINGS
 chmod 0644 "${SETTINGS_FILE}"
 echo "Certificates: ${tls_mode}-terminated."

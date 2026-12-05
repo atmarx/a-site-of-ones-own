@@ -95,6 +95,18 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   Proven on the reference host: four sites moved from temporary one-label names to `lab.unit` names in a few seconds each, and every old address still redirects path for path.
 
+- **`bin/remove-site`** — takes a site off the host, keeping one last backup of it.
+
+  ```bash
+  sudo /opt/research-web-hosting/bin/remove-site lab.unit.example.edu --confirm lab.unit.example.edu
+  ```
+
+  The name is given twice because this cannot be undone except from the backup.  The final backup is made and checked before anything is deleted, and the summary prints the two commands that bring the site back.  Then the site's registration with campus sign-in is withdrawn, Virtualmin deletes the site with its account, database and any old addresses kept as redirects, and the directory is rebuilt.  It refuses to remove the site the nightly update tries first or the site that holds the directory, and it tells an old address apart from a site.
+
+  Two things to know.  Final backups go under `/home/.virtualmin-data/removed-sites/` and nothing prunes them: how long a departed group's site is kept is a policy, and the playbook's service offering is where yours is written down.  And an old address is not in the backup; a site brought back answers at its current name only.
+
+  Proven on the reference host: a site with an old address was removed, both names and the account were gone, the directory dropped it within seconds, and the site was then restored from its final backup with the printed commands and answered again.
+
 - **`bin/build-directory`** — builds the directory of sites: one static page listing every research group's site by unit, and a page per unit.  Nothing is typed into it.  The list comes from Virtualmin, and each site's name, one-line description and address come from that site's own WordPress settings, so a group that renames itself is renamed in the directory the next time it runs.  A site appears once its owners open it to search engines, which is what launching means here; `--include-unlisted` shows the rest, marked as in preparation, and is for a staging host.  A site's unit is the first part of its account name (`chem_alpha` is in `chem`), and [`directory.example.json`](directory.example.json) shows how to give units their proper names.  The output is plain HTML with no scripts and no login.
 
   ```bash
@@ -102,7 +114,7 @@ It is being built in the open, one piece at a time.  What is here works and is t
        --output /home/directory/public_html --settings /etc/research-web-hosting-directory.json --owner directory
   ```
 
-  The directory needs somewhere to live: a virtual server at the service's own name with no database and PHP switched off (`virtualmin modify-web --mode none`).  That is one `virtualmin create-domain` typed by hand today.  It is not yet rebuilt on a timer or when a site is created; run it when the list changes.
+  The directory needs somewhere to live: a virtual server at the service's own name with no database and PHP switched off (`virtualmin modify-web --mode none`).  That is one `virtualmin create-domain` typed by hand today.  Tell the host which site it is with `host-prepare --directory-site DOMAIN`, and from then on `bin/refresh-directory` rebuilds it every hour and whenever a site is created, renamed or removed.  The hourly run is there because a site joins the directory when its owners open it to the public, and that happens inside WordPress where the platform cannot see it.
 
 - **`bin/notify-failure`** and **`notify.example`** — how a failed nightly job reaches a person.  The platform does not decide how your team hears bad news.  When the nightly update, the nightly check or the nightly backup ends in failure, systemd runs `notify-failure`, which hands a one-line subject and the details to one program you own: `/etc/research-web-hosting-notify`.  `notify.example` has three ready-made versions: mail, a chat webhook, and a plain-text push service.
 
@@ -140,7 +152,7 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   It refuses to run on a host that has not been marked with `host-prepare --staging`, because on a real host it would be a published list of who can edit what.  The cast file gives only names; which sites hold an account for each person is read from the sites themselves, so the page cannot promise an account that is not there.  It holds no passwords.  A site not yet on campus sign-in is shown as not ready, and a member of the cast with no account anywhere is shown as the person every site should turn away.  The page asks search engines to stay out and says at the top that everyone on it is fictional.
 
-  Proven on the reference host: refused before the host was marked and wrote nothing; built afterwards; survives the directory being rebuilt beside it.  It is rebuilt by running the command, not on a timer.
+  Proven on the reference host: refused before the host was marked and wrote nothing; built afterwards; survives the directory being rebuilt beside it.  On a host with a directory site, `refresh-directory` rebuilds it along with the directory.
 
 - **`mu-plugin/research-web-hosting.php`** — the rules every site carries and no dashboard can switch off: no application passwords, no XML-RPC, no comments, and no listing of account names to strangers.  It also draws two optional things that are set once on the host and appear on every site.  **The common bar** is one quiet line across the top saying whose building this is, read from `/etc/research-web-hosting-bar.json` ([example](bar.example.json)); the directory carries the same bar.  It is drawn by the server, not by a script, and sits in the ordinary flow of the page, so it needs no reverse proxy to inject it and cannot collide with a theme's header.  **Page-view counting** reads `/etc/research-web-hosting-analytics.json` ([example](analytics.example.json)) and adds a self-hosted counter's tag to the sites that file lists, skipping anyone signed in.  With neither file present, neither appears.  It is installed owned by root, so a site's own PHP cannot rewrite the rules it runs under.  A site owner could still move the directory aside, which is why the nightly chores will check for it.
 
@@ -176,4 +188,3 @@ One of the tests builds the guide in this repository, so a page that breaks the 
 
 - Images.  The converter records where each one goes; the importer does not upload them yet.
 - Roles from campus groups.  Who may edit a site is the site's own account list, kept with `site-sso --grant` and `--revoke`.  Nothing yet reads a campus group and adds or removes people to match.
-- Removing a site.

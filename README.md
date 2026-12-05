@@ -75,12 +75,14 @@ platform/
   bin/host-prepare             What a bootstrapped host still needs before it runs WordPress
   bin/new-site                 One command: account, database, WordPress, rules, starting pages
   bin/rename-site              Give a site a new address; the old one becomes a redirect
+  bin/remove-site              Take a site off the host, keeping one last backup
   bin/site-enforce             Put a site back in order, or report drift; run after every restore
   bin/fleet-update             Nightly updates, canary first, and a report on every site
   bin/fleet-block              Switch one plugin or theme off on every site, reversibly
   bin/notify-failure           Hand a failed nightly job to the one program your team uses to hear about it
   bin/site-sso                 Connect a site to the campus sign-in; grant and revoke who may use it
   bin/build-directory          The directory of sites by unit, generated from the sites themselves
+  bin/refresh-directory        Rebuild the directory; run hourly and after a site is made, renamed or removed
   bin/build-cast-sheet         Rehearsal hosts only: who the test cast are and where each can sign in
   mu-plugin/                   The rules every site carries and no dashboard can switch off
   starter/                     The pages a new site arrives with, as markdown

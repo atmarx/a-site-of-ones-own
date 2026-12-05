@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Research Web Hosting platform rules
  * Description: Rules every site on this platform carries.  Installed and updated by the hosting team; it cannot be switched off from the dashboard.
- * Version: 9
+ * Version: 10
  *
  * Each rule here exists because a site owner should not have to know about
  * it, and should not be able to remove it by accident.  Keep this file
@@ -275,6 +275,133 @@ add_action(
 				. '</p><ul style="list-style:disc;margin-left:1.5em"><li>' . implode( '</li><li>', $lines ) . '</li></ul></div>';
 		}
 	}
+);
+
+/*
+ * Signals: watch the house, not the people.
+ *
+ * A few things change how safe a site is: who holds which role, which code
+ * is switched on, which code was changed.  They are rare, and each one is
+ * worth a line.  When one happens the site says so twice, to the host's own
+ * log and nowhere else.
+ *
+ *   - The signal says what happened and nothing about who: "a role was set
+ *     to editor", "a plugin was switched on".  This is the line a security
+ *     team may be sent.
+ *   - The kept line is the same with the accounts involved added.  It stays
+ *     on the host, where only root can read it, for the day an incident has
+ *     to be looked into, and is thrown away after a few weeks.
+ *
+ * Neither line says which site this is.  The host works that out from which
+ * account wrote it, so one site cannot write another's.  See event-collect.
+ *
+ * "origin" is "host" for a change made from the host's command line, which
+ * is where the hosting team's own tools work, and "web" for one made through
+ * the dashboard.  Nothing a site's owners are given can change a role from
+ * the dashboard, so a role change with origin "web" deserves a look.
+ *
+ * What people write, edit and read is not here, and is not to be added.
+ */
+function research_web_hosting_signal( $event, $facts = array(), $kept = array() ) {
+	if ( ! function_exists( 'syslog' ) ) {
+		return;
+	}
+	$line = array(
+		'id'     => bin2hex( random_bytes( 8 ) ),
+		'event'  => $event,
+		'origin' => ( 'cli' === PHP_SAPI ) ? 'host' : 'web',
+	) + $facts;
+	foreach ( array( 'rwh-signal' => $line, 'rwh-audit' => $line + $kept ) as $name => $data ) {
+		openlog( $name, LOG_NDELAY, LOG_USER );
+		syslog( LOG_NOTICE, (string) wp_json_encode( $data ) );
+		closelog();
+	}
+}
+
+// The accounts involved: whose role it was, and who was signed in.  Kept on the host only.
+function research_web_hosting_signal_people( $user_id = 0 ) {
+	$subject = $user_id ? get_userdata( $user_id ) : false;
+	$actor   = function_exists( 'wp_get_current_user' ) ? wp_get_current_user() : false;
+	return array(
+		'account' => $subject ? $subject->user_login : '',
+		'by'      => ( $actor && $actor->exists() ) ? $actor->user_login : '',
+	);
+}
+
+add_action(
+	'set_user_role',
+	function ( $user_id, $role, $old_roles ) {
+		// Also how a new account arrives: a role set where there was none.
+		research_web_hosting_signal(
+			'role_set',
+			array(
+				'role' => (string) $role,
+				'was'  => implode( ',', (array) $old_roles ),
+			),
+			research_web_hosting_signal_people( $user_id )
+		);
+	},
+	10,
+	3
+);
+add_action(
+	'add_user_role',
+	function ( $user_id, $role ) {
+		research_web_hosting_signal( 'role_added', array( 'role' => (string) $role ), research_web_hosting_signal_people( $user_id ) );
+	},
+	10,
+	2
+);
+add_action(
+	'remove_user_role',
+	function ( $user_id, $role ) {
+		research_web_hosting_signal( 'role_removed', array( 'role' => (string) $role ), research_web_hosting_signal_people( $user_id ) );
+	},
+	10,
+	2
+);
+add_action(
+	'delete_user',
+	function ( $user_id ) {
+		$user = get_userdata( $user_id );
+		research_web_hosting_signal( 'account_deleted', array( 'was' => $user ? implode( ',', (array) $user->roles ) : '' ), research_web_hosting_signal_people( $user_id ) );
+	}
+);
+add_action(
+	'activated_plugin',
+	function ( $plugin ) {
+		research_web_hosting_signal( 'plugin_on', array( 'plugin' => strtok( (string) $plugin, '/' ) ), research_web_hosting_signal_people() );
+	}
+);
+add_action(
+	'deactivated_plugin',
+	function ( $plugin ) {
+		research_web_hosting_signal( 'plugin_off', array( 'plugin' => strtok( (string) $plugin, '/' ) ), research_web_hosting_signal_people() );
+	}
+);
+add_action(
+	'switch_theme',
+	function ( $name, $theme ) {
+		research_web_hosting_signal( 'theme_switched', array( 'theme' => is_object( $theme ) ? $theme->get_stylesheet() : (string) $name ), research_web_hosting_signal_people() );
+	},
+	10,
+	2
+);
+add_action(
+	'upgrader_process_complete',
+	function ( $upgrader, $extra ) {
+		// Code installed or updated.  On this platform that is the nightly update, from the host.
+		research_web_hosting_signal(
+			'code_changed',
+			array(
+				'kind'   => isset( $extra['type'] ) ? (string) $extra['type'] : '',
+				'action' => isset( $extra['action'] ) ? (string) $extra['action'] : '',
+			),
+			research_web_hosting_signal_people()
+		);
+	},
+	10,
+	2
 );
 
 /*

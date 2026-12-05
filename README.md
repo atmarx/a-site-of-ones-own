@@ -85,6 +85,7 @@ platform/
   bin/site-hold                Take one site out of public view, reversibly; its owners can still get in
   bin/desk-refresh             The root-side half of the desk: decide what the web team's page asked for
   bin/task-metric              Record when each nightly task last ran and last worked, for monitoring to read
+  bin/event-collect            File what each site reports about role and code changes: what happened, and separately who
   bin/vulnerability-feed       Match what is installed against published vulnerabilities, for the nightly report
   bin/notify-failure           Hand a failed nightly job to the one program your team uses to hear about it
   bin/site-sso                 Connect a site to the campus sign-in; grant and revoke who may use it

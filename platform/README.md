@@ -140,6 +140,25 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   Proven on the reference host: a site with an old address was removed, both names and the account were gone, the directory dropped it within seconds, and the site was then restored from its final backup with the printed commands and answered again.
 
+- **`bin/event-collect`** and the "Signals" section of the platform's rules — the first part of watching the house and not the people in it.
+
+  Each site writes a line to the host's journal when something changes how safe it is: a role set, added or removed (which is also how a new account shows up), an account deleted, a plugin switched on or off, the theme switched, code installed or updated.  Nothing about what anyone wrote, edited or read is sent, and a test fails if a hook for any of that is ever added.
+
+  Every event is written twice.  The **signal** says what happened and not who: `{"event": "role_set", "role": "administrator", "was": "editor", "origin": "web", "site": "lab.unit.example.edu", ...}`.  The **kept line** is the same with the two accounts involved added.  `event-collect`, a small service running as root, reads both from the journal and files them:
+
+  - `/var/log/research-web-hosting/signals.log`, and the same line to the system log under the name `research-web-hosting`.  That name is what a campus points its log shipper at, if it wants its security team to see these.  The platform sends them nowhere itself.
+  - `/var/log/research-web-hosting/audit.log`, readable by root only.  It never leaves the host and is deleted after thirty days.
+
+  The two share an `id`, so someone who has the signal can ask the hosting team for the kept line, and the hosting team can decide.
+
+  A site does not say which site it is.  The journal records which account wrote each line, so the service looks the site up from that; one site cannot report as another, and a line from anything that is not a site's account is dropped.  Lines are also dropped unless they are one of the eight known events with short plain values, and any extra field is left behind.
+
+  `origin` is `host` for a change made at the host's command line, where the hosting team's tools work, and `web` for one made through a dashboard.  Site owners here are Editors and cannot change roles, so a role change with origin `web` should almost never happen.  The nightly update shows up as `code_changed` from `host`, which is how to filter it out.
+
+  Proven on the reference host.  A person added, promoted and removed with `site-sso` produced the expected events with origin `host`, names only in the root-only file.  A temporary administrator then changed someone's role through the dashboard in a real browser, and the signal said `web` while the kept line named both accounts.  Three planted lines were handled as intended: one written by root was dropped, one from a site's account claiming to be a different site was filed under the site that really wrote it with the claimed fields left behind, and one naming an unknown event was dropped.
+
+  Not built: the checks that look at a site from outside (program code in uploads, WordPress's own files failing their checksums, a changed settings file) still report nightly through the update report, not as events.  Counting how much content changed, new outbound connections and mail volume are not built at all.  And a site that has been broken into can stop sending or lie about itself; this is a tripwire for the ordinary case, not a guarantee.
+
 - **`bin/task-metric`** and `host-prepare --metrics-from ADDRESS` — how a monitoring system learns that a nightly task failed, or stopped running.
 
   ```

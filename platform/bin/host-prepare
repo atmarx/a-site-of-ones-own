@@ -605,6 +605,42 @@ else
   echo 'NOTE: this host does not patch itself.  If nothing outside patches it either, turn that on: --os-updates on.'
 fi
 
+# Signals.  Each site writes a line to the journal when a role, an account
+# or its code changes.  This reads those lines for as long as the host is up,
+# works out which site each came from, and files them: what happened, for
+# whoever watches the host, and who was involved, for root alone.
+cat > /etc/systemd/system/research-web-hosting-events.service <<UNIT
+[Unit]
+Description=File what each site reports about changes to its own safety
+After=systemd-journald.service
+
+[Service]
+ExecStart=${PLATFORM_DIR}/bin/event-collect
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+install -d -m 0750 /var/log/research-web-hosting
+cat > /etc/logrotate.d/research-web-hosting-events <<'ROTATE'
+# Written by host-prepare.  The record of who changed what is kept thirty
+# days and then deleted; that number is a promise made to the people on the
+# sites, so change it deliberately.
+/var/log/research-web-hosting/signals.log /var/log/research-web-hosting/audit.log {
+    daily
+    rotate 30
+    missingok
+    notifempty
+    compress
+    delaycompress
+    create 0600 root root
+}
+ROTATE
+systemctl daemon-reload
+systemctl enable research-web-hosting-events.service >/dev/null 2>&1
+systemctl restart research-web-hosting-events.service
+
 # The desk.  The host acts as soon as the web team's page has asked for
 # something, and otherwise keeps the list that page shows no more than an
 # hour old.  The settings file has to be written first: desk-refresh reads it.

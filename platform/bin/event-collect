@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Gather what the sites say has changed about their own safety, check it, and file it.
+
+    event-collect            run by systemd, for as long as the host is up
+    event-collect --once     read what has arrived since last time, then stop
+
+Every site carries rules that write a line to the host's log when a role
+changes, an account is deleted, a plugin or theme is switched, or code is
+installed (see "Signals" in the platform's rules).  This reads those lines
+out of the journal and does three things a site cannot be trusted to do for
+itself.
+
+  1. Says which site it was.  The line does not name its site.  The journal
+     records which account wrote each line, and the kernel vouches for that,
+     so the site is looked up from the account.  One site cannot write
+     another's events, and a line from anything that is not a site's account
+     is dropped.
+  2. Checks the line is one of the few shapes expected: a known event, short
+     plain values, nothing else.  Anything more is dropped, not passed on.
+  3. Files it in two places.
+
+       /var/log/research-web-hosting/signals.log   what happened, no names.
+           Also written to the system log as "research-web-hosting", which
+           is the line a campus forwards to its security team if it wants
+           to: point whatever ships your logs at that name.
+       /var/log/research-web-hosting/audit.log     the same, with the
+           accounts involved.  Root only.  It never leaves the host, and
+           logrotate deletes it after thirty days.
+
+A site that has been broken into can stop sending, or send nonsense about
+itself.  This is a tripwire for the ordinary case, where the change is the
+first thing an intruder does, and not a guarantee.  The nightly checks that
+look at each site from outside are the other half.
+"""
+
+import datetime
+import json
+import os
+import pwd
+import re
+import subprocess
+import sys
+import syslog
+import time
+from pathlib import Path
+
+LOG_DIR = Path("/var/log/research-web-hosting")
+SIGNALS = LOG_DIR / "signals.log"
+AUDIT = LOG_DIR / "audit.log"
+CURSOR = Path("/var/lib/research-web-hosting/events.cursor")
+NAMES = ("rwh-signal", "rwh-audit")
+EVENTS = ("role_set", "role_added", "role_removed", "account_deleted",
+          "plugin_on", "plugin_off", "theme_switched", "code_changed")
+FACTS = ("role", "was", "plugin", "theme", "kind", "action")
+PEOPLE = ("account", "by")
+ID = re.compile(r"^[0-9a-f]{16}$")
+PLAIN = re.compile(r"^[A-Za-z0-9_ .,@+-]{0,100}$")
+LINE_LIMIT = 2000
+
+
+def message_of(entry):
+    """The text of a journal entry.  journalctl gives bytes as a list when they are not plain text."""
+    message = entry.get("MESSAGE")
+    if isinstance(message, list):
+        try:
+            message = bytes(message).decode("utf-8")
+        except (ValueError, UnicodeDecodeError):
+            return None
+    return message if isinstance(message, str) else None
+
+
+def accept(entry, sites):
+    """Check one journal entry.  Returns (name, record) to file it, or (None, why it was dropped).
+
+    sites maps the numeric id of each site's account to the site's address.
+    """
+    name = entry.get("SYSLOG_IDENTIFIER")
+    if name not in NAMES:
+        return None, "not one of ours"
+    try:
+        account = int(entry.get("_UID", ""))
+    except (TypeError, ValueError):
+        return None, "no account recorded"
+    site = sites.get(account)
+    if site is None:
+        return None, "not written by a site's account"
+    message = message_of(entry)
+    if message is None or len(message) > LINE_LIMIT:
+        return None, "unreadable or too long"
+    try:
+        said = json.loads(message)
+    except ValueError:
+        return None, "not a record"
+    if not isinstance(said, dict):
+        return None, "not a record"
+    if not isinstance(said.get("id"), str) or not ID.match(said["id"]):
+        return None, "no usable id"
+    if said.get("event") not in EVENTS:
+        return None, "not a known event"
+    if said.get("origin") not in ("host", "web"):
+        return None, "no usable origin"
+    try:
+        when = datetime.datetime.fromtimestamp(int(entry["__REALTIME_TIMESTAMP"]) / 1e6, datetime.timezone.utc)
+    except (KeyError, TypeError, ValueError):
+        when = datetime.datetime.now(datetime.timezone.utc)
+    record = {"time": when.strftime("%Y-%m-%dT%H:%M:%SZ"), "site": site,
+              "id": said["id"], "event": said["event"], "origin": said["origin"]}
+    # The names stay out of the signal even if a site puts them in it.
+    for key in FACTS + (PEOPLE if name == "rwh-audit" else ()):
+        value = said.get(key)
+        if value is None:
+            continue
+        if not isinstance(value, str) or not PLAIN.match(value):
+            return None, "a value that is not short plain text"
+        record[key] = value
+    return name, record
+
+
+def site_accounts():
+    """{numeric account id: site address} for every site on this host."""
+    listing = subprocess.run(["virtualmin", "list-domains", "--no-alias", "--multiline"], capture_output=True, text=True)
+    sites, domain = {}, None
+    for line in listing.stdout.splitlines():
+        if line and not line.startswith(" "):
+            domain = line.strip()
+        elif domain and line.strip().startswith("Username: "):
+            try:
+                sites[pwd.getpwnam(line.strip().partition(": ")[2]).pw_uid] = domain
+            except KeyError:
+                pass
+    return sites
+
+
+def file_it(name, record):
+    path = SIGNALS if name == "rwh-signal" else AUDIT
+    descriptor = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+    try:
+        os.write(descriptor, (json.dumps(record, sort_keys=True) + "\n").encode("utf-8"))
+    finally:
+        os.close(descriptor)
+    if name == "rwh-signal":
+        syslog.syslog(syslog.LOG_NOTICE, "signal " + json.dumps(record, sort_keys=True))
+
+
+def main():
+    once = sys.argv[1:] == ["--once"]
+    if sys.argv[1:] and not once:
+        print(__doc__.strip().split("\n\n")[0] + "\n\n" + __doc__.strip().split("\n\n")[1])
+        return 0 if sys.argv[1] in ("-h", "--help") else 2
+    if os.geteuid() != 0:
+        print("Run this as root (sudo).", file=sys.stderr)
+        return 2
+    LOG_DIR.mkdir(mode=0o750, exist_ok=True)
+    os.chmod(LOG_DIR, 0o750)
+    syslog.openlog("research-web-hosting", 0, syslog.LOG_LOCAL5)
+
+    command = ["journalctl", "--output=json", "--no-pager", "--quiet"]
+    for name in NAMES:
+        command.append("--identifier=%s" % name)
+    try:
+        command.append("--after-cursor=%s" % CURSOR.read_text(encoding="utf-8").strip())
+    except OSError:
+        # The first run starts from now: a host's past is not news.
+        command.append("--since=now" if not once else "--since=-10min")
+    if not once:
+        command.append("--follow")
+
+    sites, looked = site_accounts(), time.monotonic()
+    kept = dropped = 0
+    reader = subprocess.Popen(command, stdout=subprocess.PIPE, text=True)
+    for line in reader.stdout:
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        name, result = accept(entry, sites)
+        if name is None and result == "not written by a site's account" and time.monotonic() - looked > 30:
+            # A site made since this started.  Look again, but not on every stray line.
+            sites, looked = site_accounts(), time.monotonic()
+            name, result = accept(entry, sites)
+        if name is None:
+            dropped += 1
+            print("dropped a line (%s)" % result, flush=True)
+        else:
+            file_it(name, result)
+            kept += 1
+        if entry.get("__CURSOR"):
+            CURSOR.write_text(entry["__CURSOR"] + "\n", encoding="utf-8")
+    reader.wait()
+    if once:
+        print("%d line(s) filed, %d dropped." % (kept, dropped))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

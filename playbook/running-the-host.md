@@ -57,6 +57,14 @@ When a nightly job fails, or the update job finds something a person should look
 
 There is a second way, and if your campus runs a monitoring system it is the better one.  Give the host that system's address and each nightly job records two numbers where the monitoring can read them: when it last ran, and when it last worked.  From those a rule can tell a job that failed from a job that has silently stopped running, which no message sent on failure can ever do, because a job that never starts never fails.  The host holds no address to send anything to and no secret.  It states what happened in a neutral form, and where that goes — a pager, a ticket queue, a security team's workspace — is decided on your side of the line, by whoever owns that pipe.
 
+## What the host notices about a site
+
+The platform watches the house, not the people in it.  When a role changes on a site, an account is deleted, a plugin or theme is switched, or code is installed, the host records one line saying what happened and on which site.  It records nothing about what anyone wrote, edited or read.
+
+That line carries no names.  A second copy, with the accounts involved, stays on the host where only root can read it and is deleted after thirty days; it exists for the day an incident has to be investigated, and is not for browsing.  If your security team wants the first kind of line, point your log shipper at it.  The platform sends it nowhere by itself, and what your security team may see is their decision and yours, not this repository's.
+
+One of these deserves a rule of its own on day one.  Site owners cannot change roles, so the hosting team's tools are the only ordinary source of a role change, and those are marked as coming from the host.  A role change that came through a dashboard is either the hosting team doing something unusual or someone who should not be there.
+
 ## The levers
 
 Each lever below is one command.  For the person who does not have the commands by heart there is a single one, `sudo sites`, that asks plain questions, shows the command it is about to run, and asks first; the [runbook](runbook.md) is written around it.

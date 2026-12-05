@@ -84,7 +84,7 @@ Who holds the certificates is a choice with two supported answers, set out in [C
 
 1. Set the admin user's Webmin password over SSH and enable Webmin two-factor.
 2. Complete the Virtualmin post-install wizard and run Check Configuration.
-3. Point one site name at the VM, add it in Virtualmin, and request its certificate.
+3. Point the first site names at the VM, install the platform tooling and create those sites with it, following [First sites](../../playbook/first-sites.md).  Do not add sites in Virtualmin by hand: a site made that way has none of the platform's rules on it.
 4. Take a backup and restore it somewhere before any real site moves in.
 
 Then fill in the [acceptance record](../azure/acceptance-record-template.md) and work the [launch gates](../../playbook/governance-and-launch-gates.md).

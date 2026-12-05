@@ -123,6 +123,10 @@ def plan_export(domain):
     return [[tool("site-export"), domain]]
 
 
+def plan_launch(domain, withdraw=False):
+    return [[tool("site-launch"), domain] + (["--withdraw"] if withdraw else [])]
+
+
 def plan_check(put_right=False):
     return [[tool("site-enforce"), "--all"] + ([] if put_right else ["--check"])]
 
@@ -339,6 +343,19 @@ def do_switch(runner):
         runner.change(plan_switch(kind, slug, ask("Why, in a sentence site owners will read")))
 
 
+def do_launch(runner):
+    action = choose("Which?", [
+        ("launch", "Launch a site: search engines may list it, and it joins the directory of sites"),
+        ("withdraw", "Take a launch back: it asks search engines to stay away and leaves the directory"),
+    ])
+    domain = pick_site("Which site?")
+    if action == "launch":
+        print("Do this when the site's group says it is ready.  They cannot do it themselves.")
+    else:
+        print("This hides nothing: the site still answers anyone with its address.  To take it out of view, put it on hold.")
+    runner.change(plan_launch(domain, action == "withdraw"))
+
+
 def do_export(runner):
     domain = pick_site("Which site?")
     print("This makes one zip file of everything the site's people wrote and uploaded, in a form they can use anywhere.")
@@ -363,6 +380,7 @@ MENU = [
     (do_switch, "Switch a plugin or theme off everywhere, or allow it again"),
     (do_check, "Check that every site is in order"),
     (do_export, "Make a take-away copy of a site, for its owners"),
+    (do_launch, "Launch a site, or take a launch back"),
 ]
 
 

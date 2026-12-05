@@ -35,7 +35,7 @@ It then takes stock of every site, updated or not, and writes a report meant to 
 - a scheduled job or a login key in a site's account, which nothing here puts there and an intruder would
 - installed code with a published vulnerability, if you have given the host a feed to check against
 
-**The directory** of sites is rebuilt every hour, since a site joins it when its owners open it to the public and that happens where the platform cannot see.
+**The directory** of sites is rebuilt every hour, since a site joins it when it is launched, and an Administrator can also change that setting from inside WordPress, where the platform cannot see.
 
 **The host's own software** is a separate matter from WordPress's, and something has to patch it: the operating system, the web server, PHP, the database, the hosting panel.  If your cloud provider or configuration manager already does, leave this to them.  If nothing does, the platform will, when you turn it on:
 

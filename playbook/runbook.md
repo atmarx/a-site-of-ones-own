@@ -144,6 +144,12 @@ If your host has a desk, the people who watch the sites have their own page: the
 
 Giving someone that page is choice 3 above, on the desk site: Editor to ask for holds, Subscriber to look only.  Setting a desk up in the first place is in the [platform notes](../platform/README.md).
 
+## Launch a site
+
+Choice 10.  A new site asks search engines to stay away and is left off the directory of sites.  Launching it changes both.  Do it when the site's group tells you they have been through the guide's launch checklist; they cannot do it themselves, because they are Editors and WordPress keeps this setting for Administrators.
+
+The same choice takes a launch back.  That hides nothing: the site still answers anyone who has its address.  To take a site out of view, put it on hold (choice 5).
+
 ## What is not on the list
 
 These are deliberately left to someone who knows the host, because each one deserves a moment's thought:
@@ -155,6 +161,6 @@ These are deliberately left to someone who knows the host, because each one dese
 
 ## What this has been through
 
-Every choice above was run through `sites` on the reference host, by typing the answers: a site added with starter pages and an owner, a second person added, the site held and released, a removal refused because the address was typed wrong the second time, and then the site removed.  The dry run showed each command and ran none.
+Every choice above but the last was run through `sites` on the reference host, by typing the answers: a site added with starter pages and an owner, a second person added, the site held and released, a removal refused because the address was typed wrong the second time, and then the site removed.  The dry run showed each command and ran none.  Launching was proven by running its command directly, and has not yet been typed through `sites`.
 
 It has not been put in front of someone who has never seen the host.  That is the test that matters, and the first person to run it will find the questions that are less plain than they looked to the people who wrote them.

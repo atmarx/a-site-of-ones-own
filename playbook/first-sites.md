@@ -1,0 +1,136 @@
+# First sites: from an empty host to a main site and a directory
+
+The templates build a host.  The [runbook](runbook.md) covers the everyday jobs on a host that is already a service.  This page is the hour in between: a host that has just passed its template's verification, and nothing on it yet.
+
+It ends with three sites that belong to the hosting team, and none that belong to anybody else:
+
+- **the guide**, which the nightly update tries first;
+- **the main site**, the institution's own front page for the service or for its research;
+- **the directory**, the list of every site on the host.
+
+Build those before the first research group arrives.  Everything a group's site depends on gets exercised on sites where the only people inconvenienced are you.
+
+## Before you start
+
+- The host passed its template's verification, and you have set the panel's password and second factor.
+- Three names reach the host: one for the guide, one for the main site, one for the directory.  With certificates held on the host, each name must resolve publicly before its site is created, because that is when the certificate is requested.
+- You know four things: who holds the certificates ([host or front door](certificates-and-front-doors.md)), which networks your editors work from, your campus's own outbound addresses, and the hosting team's email address.
+
+The examples use `guide.example.edu`, `research.example.edu` and `sites.example.edu`.
+
+## 1. Put the tooling on the host
+
+From a checkout of this repository on your own machine:
+
+```bash
+tar --exclude='__pycache__' --exclude='tests' -czf platform.tgz platform
+scp platform.tgz admin@HOST:
+```
+
+On the host:
+
+```bash
+sudo mkdir -p /opt/research-web-hosting
+sudo tar -C /opt/research-web-hosting --strip-components=1 -xzf platform.tgz
+sudo chown -R root:root /opt/research-web-hosting
+sudo chmod -R a+rX,go-w /opt/research-web-hosting
+```
+
+The last two lines are not tidiness.  These programs run as root every night, so anyone who can write to that directory is root.
+
+Updating the tooling later is the same six commands, followed by `host-prepare` with no options.
+
+## 2. Prepare the host
+
+```bash
+sudo /opt/research-web-hosting/bin/host-prepare --tls host \
+     --support-email webhosting@example.edu \
+     --admin-networks 192.0.2.0/24,198.51.100.0/24 \
+     --never-ban 192.0.2.10
+```
+
+- **`--tls`** is `host` when this machine holds the certificates, `edge` with `--front-door ADDRESS` when a proxy in front of it does.
+- **`--support-email`** is where each site's support account sends its notices.
+- **`--admin-networks`** limits the sign-in page and the dashboard, on every site, to the networks you list.  Include the one you are sitting on.  Leave it off and they are reachable from anywhere.
+- **`--never-ban`** lists addresses that are never shut out for failed sign-ins.  A whole building can arrive from one address.
+- **`--os-updates on`** makes the host patch itself nightly and restart in a weekly window.  Add it unless something outside the host already does this, such as a cloud provider's update service.
+
+It remembers what it was told; later runs need no options.  Read what it prints.  It names the things that will be silent until you set them up, and section 6 is that list.
+
+## 3. The guide
+
+The guide is the first site because it is the one you can afford to break.  The nightly update tries one site before all the others and stops if that site no longer answers.  Make that site one your own team reads.
+
+On your own machine, turn the guide's pages into something WordPress can load, and copy the result over:
+
+```bash
+python3 platform/bin/md2blocks.py guide /tmp/guide-build
+scp -r /tmp/guide-build admin@HOST:/tmp/
+```
+
+On the host:
+
+```bash
+sudo /opt/research-web-hosting/bin/new-site --domain guide.example.edu \
+     --user guide --title "Website Guide" --content /tmp/guide-build --public
+sudo /opt/research-web-hosting/bin/host-prepare --canary guide.example.edu
+```
+
+The guide as shipped is generic, with bracketed placeholders where your institution's names go.  Loading it as it is and localizing it afterwards is fine: `import-pages` updates pages it loaded and leaves alone any that someone has since edited on the site.
+
+## 4. The main site
+
+From here on, use the one command.  It asks plain questions, shows the exact command it is about to run, and runs nothing until you say so:
+
+```bash
+sudo sites
+```
+
+Choose "Add a site".  Give it the address, an account name such as `research_main`, the title, and your own campus address as the owner.  Say no to starter pages; those are a research group's pages.
+
+The site starts out asking search engines to stay away, like every new site.  When it is ready, launch it the way you will launch a group's: the last choice in `sites`, "Launch a site".  Owners cannot do that themselves, so it is always the hosting team's hand on the switch.
+
+Do not make this site the canary.  It is the one you least want to be the first to meet a bad update.
+
+## 5. The directory
+
+The directory is a site with no WordPress in it: a folder of pages the host writes.
+
+```bash
+sudo /opt/research-web-hosting/bin/new-site --kind static \
+     --domain sites.example.edu --user directory --title "Research Sites"
+sudo cp /opt/research-web-hosting/directory.example.json /etc/research-web-hosting-directory.json
+sudoedit /etc/research-web-hosting-directory.json
+sudo /opt/research-web-hosting/bin/host-prepare --directory-site sites.example.edu
+sudo /opt/research-web-hosting/bin/refresh-directory
+```
+
+The settings file holds the directory's title, a sentence of introduction, the address of the guide, and your units: the short name each unit's sites carry in their account names, and the name to print for it.  A site's account is named for its unit and its group, `chem_alpha` for the Alpha group in Chemistry, and that first part is how the directory knows where to list it.
+
+Nothing is typed into the directory.  It lists a site once that site has been launched, and it is rebuilt every hour and whenever a site is created, renamed or removed.  On a new host it is correctly empty.
+
+## 6. Look, and then wait a night
+
+```bash
+sudo sites                                                   # "See what is here"
+sudo /opt/research-web-hosting/bin/site-enforce --all --check
+sudo /opt/research-web-hosting/bin/last-night
+```
+
+`last-night` is the morning check: each of the host's own jobs, whether it worked, and the report the nightly update wrote.  Read it the morning after.  A host has not earned a research group's site until it has been through one night with nobody watching.
+
+Before the first site that is not yours, settle the things that are silent by default:
+
+- **Who hears about a failed nightly job.**  Nobody, until `/etc/research-web-hosting-notify` exists (see `notify.example` in the platform directory) or `host-prepare --metrics-from` points a monitoring system at the host.
+- **Known vulnerabilities.**  Not checked until the host has a feed key of its own: `vulnerability-feed --status` says what is missing.
+- **Backups.**  The template's nightly backup has to be pointed somewhere off the host, and one restore from that copy has to have been done.  A backup nobody has restored from is a hope.
+- **Mail.**  The host sends none.  A password reset email will never arrive.  On a site that uses passwords, a person gets a link to choose one from the hosting team: `site-sso DOMAIN --password-link EMAIL`.
+- **Sign-in.**  Sites start on passwords.  [Identity and access](identity-and-access.md) describes connecting them to campus sign-in, after which a new site never has a day with passwords on.
+
+Then the first group's site is "Add a site" again, with starter pages this time.
+
+## What this has been through
+
+Every tool on this page has been run on the reference host, and that host carries exactly this arrangement: the guide as the canary, a directory that is a static site, and the rest added one at a time.  A second host has been rebuilt from backups with the same tooling.  Not every line here has been typed exactly as written, with these options together.
+
+The page itself has not been followed from top to bottom on an empty host by someone who did not write the tools.  The first person to do that should expect to find a step that is less plain than it looked, and should say so.

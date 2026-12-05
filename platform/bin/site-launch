@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Open one site to the public, or take that back.
+
+    sudo site-launch DOMAIN
+    sudo site-launch DOMAIN --withdraw
+
+Every new site starts out asking search engines to stay away, and is left
+off the directory of sites.  Launching is the moment that changes: the site
+stops asking, and the directory lists it from its next rebuild, which this
+asks for.
+
+A site's owners cannot do this themselves.  They are Editors, and WordPress
+keeps the setting for Administrators.  So launching is something the hosting
+team does when a group says its site is ready, which is what the guide's
+launch checklist tells them to expect.
+
+--withdraw puts the site back the way a new one is.  It does not hide
+anything: the pages still answer anyone who has the address, and a search
+engine takes its own time to forget them.  To take a site out of view, use
+site-hold.
+
+A site with no WordPress in it has no such setting, and this says so.
+
+Exit status: 0 done, or it was already so; 1 it could not be done; 2 it could
+not be run.
+"""
+
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+TOOLS = Path(__file__).resolve().parent
+WP = "/usr/local/bin/wp"
+DOMAIN = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+
+
+def parse_details(listing):
+    """(account, web root) from `virtualmin list-domains --domain X --multiline`."""
+    user = root = None
+    for line in listing.splitlines():
+        key, _, value = line.strip().partition(": ")
+        if key == "Username":
+            user = user or value
+        elif key == "HTML directory":
+            root = root or value
+    return user, root
+
+
+def as_site(user, root, *arguments):
+    """Run WordPress's command line as the site's own account, never as root."""
+    return subprocess.run(["runuser", "-u", user, "--", WP, "--path=%s" % root, *arguments],
+                          capture_output=True, text=True)
+
+
+def launch(domain, user, root, withdraw=False, wp=as_site, say=print):
+    """Set the site's answer to search engines.  Returns (exit status, whether anything changed)."""
+    if wp(user, root, "core", "is-installed").returncode != 0:
+        say("%s has no WordPress in it, so it has no such setting.  A site of files is listed in the directory as soon as it has a front page." % domain)
+        return 1, False
+    now = wp(user, root, "option", "get", "blog_public")
+    if now.returncode != 0:
+        say("Could not read the setting on %s: %s" % (domain, (now.stderr or now.stdout).strip()))
+        return 1, False
+    wanted = "0" if withdraw else "1"
+    if now.stdout.strip() == wanted:
+        say("%s is already %s." % (domain, "asking search engines to stay away" if withdraw else "open to search engines"))
+        return 0, False
+    done = wp(user, root, "option", "update", "blog_public", wanted)
+    if done.returncode != 0:
+        say("Could not change the setting on %s: %s" % (domain, (done.stderr or done.stdout).strip()))
+        return 1, False
+    if withdraw:
+        say("%s now asks search engines to stay away, and leaves the directory at its next rebuild." % domain)
+        say("Its pages still answer anyone who has the address.  To take it out of view: site-hold.")
+    else:
+        say("%s is open to search engines, and joins the directory at its next rebuild." % domain)
+    return 0, True
+
+
+def main():
+    arguments = sys.argv[1:]
+    if not arguments or arguments[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0 if arguments else 2
+    withdraw = "--withdraw" in arguments
+    rest = [argument for argument in arguments if argument != "--withdraw"]
+    if len(rest) != 1 or rest[0].startswith("-"):
+        print("Give one site's address, and --withdraw to take a launch back.  See --help.", file=sys.stderr)
+        return 2
+    domain = rest[0].lower()
+    if not DOMAIN.match(domain):
+        print("That is not a site's address.", file=sys.stderr)
+        return 2
+    if os.geteuid() != 0:
+        print("Run this as root (sudo).", file=sys.stderr)
+        return 2
+    listing = subprocess.run(["virtualmin", "list-domains", "--domain", domain, "--multiline"], capture_output=True, text=True)
+    user, root = parse_details(listing.stdout) if listing.returncode == 0 else (None, None)
+    if not user or not root:
+        print("No site of that name is on this host.  list-sites shows the ones that are.", file=sys.stderr)
+        return 2
+    status, changed = launch(domain, user, root, withdraw)
+    if changed:
+        rebuilt = subprocess.run([str(TOOLS / "refresh-directory")], capture_output=True, text=True)
+        if rebuilt.returncode != 0:
+            print("The directory could not be rebuilt just now; it rebuilds itself every hour.", file=sys.stderr)
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main())

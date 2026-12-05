@@ -66,7 +66,8 @@ The wrapper waits up to 90 minutes for Virtualmin bootstrap, runs guest and netw
 1. Set the admin user's Webmin password over SSH and enable Webmin MFA.
 2. Complete the Virtualmin post-install wizard and run Check Configuration.
 3. Create one explicit domain `A` record pointing to the deployment's public IP.
-4. Add the domain in Virtualmin, request its Let's Encrypt certificate using HTTP-01, and test a backup and restore before onboarding customer sites.
+4. Install the platform tooling and create the first sites with it, following [First sites](../../playbook/first-sites.md).  Do not add sites in Virtualmin by hand: a site made that way has none of the platform's rules on it.
+5. Test a backup and restore before onboarding customer sites.
 
 Port 80 must remain publicly reachable for HTTP-01 and redirect traffic.  SSH and TCP 10000 remain restricted to the supplied administrator CIDRs.
 

@@ -9,8 +9,8 @@ list of sites comes from Virtualmin, and each site's name, one-line
 description and address come from that site's own WordPress settings, so a
 group that renames itself is renamed here the next time this runs.
 
-A site appears once its owners have opened it to search engines, which is
-what "launching" means on this platform.  A site still being written is left
+A site appears once it has been opened to search engines, which is what
+"launching" means on this platform (see site-launch).  A site still being written is left
 out, and so is one the hosting team has on hold (see site-hold).  --include-unlisted shows those too, marked as in preparation; that is
 for a staging host, not a public one.
 

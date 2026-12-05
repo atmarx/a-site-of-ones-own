@@ -223,6 +223,12 @@ if [[ -n "${content}" ]]; then
 fi
 rmdir -- "${secret_dir}" 2>/dev/null || true
 
+# A new site has a new error log.  fail2ban reads the list of logs when it
+# starts, so tell it there is one more.
+if [[ -f /etc/fail2ban/jail.d/research-web-hosting.conf ]]; then
+  systemctl reload fail2ban >/dev/null 2>&1 || true
+fi
+
 step='checking the result'
 wp core verify-checksums --quiet
 # The same check a nightly job runs.  A new site that fails it is a bug here.

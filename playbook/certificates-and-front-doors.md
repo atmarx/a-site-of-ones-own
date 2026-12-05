@@ -39,6 +39,8 @@ The front door has to pass three things through unchanged: the `Host` header as 
 
 What you are accepting: a second system in the path of every site.  It is one more thing to patch, it can see all traffic, and when it is down every site is down.  In exchange, the host holds nothing a certificate authority issued, new sites need no inbound path from the internet, and a site can later move to a different host without its address changing.
 
+A front door is also the only sensible place for a web application firewall, if your institution wants one.  The host does not carry one and should not.  What the host does on its own, in either arrangement, is refuse the requests that are never legitimate and slow down password guessing; that covers most of what is actually thrown at a WordPress site.  What a firewall in front adds is time: cover between the day a plugin vulnerability is published and the day your patch lands.  If you add one, run it in detection-only mode first.  General-purpose rule sets are known for rejecting ordinary saves from the editor, which sends HTML for a living.
+
 ## Names that are not sites
 
 Whichever arrangement you use, decide what happens to a request for a name the host does not know.  Left alone, the web server hands it to the first site on the address, and a research group's homepage answers for a stranger's domain.  `host-prepare` installs a default that refuses such requests outright.  Behind a front door the visitor sees the proxy's error page; directly, the connection is simply closed.

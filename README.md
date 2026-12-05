@@ -75,6 +75,7 @@ platform/
   starter/                     The pages a new site arrives with, as markdown
   bin/nginx-site-include       The one edit made to a Virtualmin-managed Nginx server block
   nginx/wordpress.conf         Nginx rules shared by every WordPress site
+  nginx/limits.conf            Sign-in rate limit, host-wide
   catalog.json                 The supported themes and plugins, as data
   bar.example.json             The common top bar every site can carry, set once per host
   analytics.example.json       Optional page-view counting, set once per host

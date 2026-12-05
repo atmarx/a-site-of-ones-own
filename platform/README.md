@@ -24,7 +24,11 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
 - **`bin/nginx-site-include`** — adds one `include` line to a site's Nginx server block.  Virtualmin writes those blocks and has no command for adding an Nginx directive, so this is the single edit the platform makes to them.  It tests the result with `nginx -t` and restores the file if Nginx objects.  Virtualmin leaves the line in place when it later rewrites the block.
 
-- **`nginx/wordpress.conf`** — the file that line points at, installed on the host as `/etc/nginx/research-web-hosting/wordpress.conf`.  Pretty permalinks, no execution of anything uploaded, no XML-RPC, no serving the configuration file or dotfiles.  One file for every site, so a rule changes once.
+- **`nginx/wordpress.conf`** — the file that line points at, installed on the host as `/etc/nginx/research-web-hosting/wordpress.conf`.  Pretty permalinks, no execution of anything uploaded, no XML-RPC, no serving the configuration file, dotfiles, or database dumps and archives left in a web root.  One file for every site, so a rule changes once.
+
+- **`nginx/limits.conf`** — slows password guessing.  Sign-in attempts are counted per visitor across the whole host: ten at once, then one every six seconds, and the rest are refused with a 429.  Nothing else is counted, so an editor at work never meets it.  On a host that faces visitors directly, `host-prepare` also sets up a fail2ban jail that shuts a persistent address out at the firewall for an hour.  Behind a front door it does not: every connection there comes from the proxy, a ban on the host would stop nothing, and shutting people out is the front door's job.  The limit itself works either way.
+
+  This is not a web application firewall, and the platform does not ship one.  The engine that would run a rule set under Nginx is not packaged for Rocky Linux 10, and a firewall built from source is a second thing to keep patched on a host whose virtue is being boring.  A real one belongs in front of the host; see [Certificates: who holds them](../playbook/certificates-and-front-doors.md).
 
 - **`catalog.json`** — the supported themes and plugins as data.  The [catalog page](../playbook/catalog.md) is its human-readable twin, and a test keeps them in agreement.
 

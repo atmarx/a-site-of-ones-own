@@ -96,6 +96,7 @@ fi
 
 echo 'Nginx rules for WordPress sites ...'
 install -d -m 0755 "${NGINX_RULES_DIR}"
+install -m 0644 "${PLATFORM_DIR}/nginx/limits.conf" /etc/nginx/conf.d/research-web-hosting-limits.conf
 install -m 0644 "${PLATFORM_DIR}/nginx/wordpress.conf" "${NGINX_RULES_DIR}/wordpress.conf"
 
 if [[ "${tls_mode}" == host ]]; then
@@ -176,6 +177,30 @@ WantedBy=timers.target
 UNIT
 systemctl daemon-reload
 systemctl enable --now research-web-hosting-enforce.timer >/dev/null 2>&1
+
+# An address that keeps hitting the sign-in limit is shut out at the firewall
+# for an hour.  Only where this host can see and block the visitor: behind a
+# front door every connection comes from the proxy, a ban here would stop
+# nothing, and shutting people out is the front door's job.
+readonly JAIL_FILE='/etc/fail2ban/jail.d/research-web-hosting.conf'
+if systemctl list-unit-files fail2ban.service --no-legend 2>/dev/null | grep -q .; then
+  if [[ "${tls_mode}" == host ]]; then
+    cat > "${JAIL_FILE}" <<'JAIL'
+# Written by host-prepare.
+[research-web-hosting-login]
+enabled  = true
+filter   = nginx-limit-req[ngx_limit_req_zones=rwh_login]
+logpath  = /var/log/virtualmin/*_error_log
+backend  = auto
+maxretry = 20
+findtime = 10m
+bantime  = 1h
+JAIL
+  else
+    rm -f -- "${JAIL_FILE}"
+  fi
+  systemctl reload fail2ban >/dev/null 2>&1 || systemctl restart fail2ban >/dev/null 2>&1 || true
+fi
 
 cat > "${SETTINGS_FILE}" <<SETTINGS
 # Written by host-prepare.  Read by new-site.

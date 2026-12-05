@@ -4,7 +4,7 @@ The platform in the [playbook](../../playbook/index.md) is a Rocky Linux VM, an 
 
 The [host specification](../azure/host-specification.md) remains the architecture document and the acceptance contract.  Read it first.  Everything it says about the guest applies here unchanged; this page covers only what differs.
 
-> **Status: proven once, December 2026.**  A Proxmox VE guest running Rocky Linux 10.3 was bootstrapped with these scripts to Virtualmin 8.3, passed `verify.sh`, was rebooted, and passed again.  The backup script has since been run on that host over SFTP against a local test server: seven sites backed up, copied, counted, and an old run pruned.  It has since run against a real remote account on another machine: an SFTP-only, chrooted account that refuses a shell.  Seven sites and Virtualmin's own settings, 481 MiB in 35 files, were copied in 72 seconds, and one site's archive fetched back was the same size and intact.  Not yet done: a run from the timer with nobody watching, a restore from the far copy, a whole host rebuilt from it, the mounted-directory path, and growing the data disk.
+> **Status: proven once, December 2026.**  A Proxmox VE guest running Rocky Linux 10.3 was bootstrapped with these scripts to Virtualmin 8.3, passed `verify.sh`, was rebooted, and passed again.  The backup script has since been run on that host over SFTP against a local test server: seven sites backed up, copied, counted, and an old run pruned.  It has since run against a real remote account on another machine: an SFTP-only, chrooted account that refuses a shell.  Seven sites and Virtualmin's own settings, 481 MiB in 35 files, were copied in 72 seconds, and one site's archive fetched back was the same size and intact.  A whole host has since been rebuilt from that far copy on an empty VM, in 13 minutes; see [Rebuilding a host from its backups](#rebuilding-a-host-from-its-backups).  Not yet done: a run from the timer with nobody watching, the mounted-directory path, and growing the data disk.
 
 ## What Azure was doing, and what does it here
 
@@ -91,22 +91,43 @@ Then fill in the [acceptance record](../azure/acceptance-record-template.md) and
 
 ## Rebuilding a host from its backups
 
-> **Not rehearsed.**  Every step below has been done on its own.  Nobody has yet done them in a row on an empty machine, so there is no honest figure for how long it takes.  Do it once, with a clock, before you promise anyone a recovery time.
+> **Rehearsed once, December 2026.**  An empty VM became a working copy of the reference host, from the off-host backup alone, in 13 minutes 13 seconds.  That is seven small sites and 482 MB.  The table below says where the time went; yours will differ, and the two steps that grow with the size of the host are marked.
 
 This is the whole of the availability story: one host, and a way to stand up another from what it sent away the night before.  Up to a day of edits is lost.  Readers are without the sites for as long as this takes.
 
-1. Make a new VM and run the bootstrap, exactly as for a first host.
-2. Give it a way to read the backups.  The backup key is deliberately not in the backup it unlocks: make a new one and have the far end accept it, or restore the old one from wherever your team keeps such things.
+1. Make a new VM and run the bootstrap, exactly as for a first host.  The filled-in settings file from the first time is not in the backup; keep a copy with your team's notes, or fill in the nine lines again.
+2. Give it a way to read the backups.  The backup key is deliberately not in the backup it unlocks: make a new one and have the far end accept it, or restore the old one from wherever your team keeps such things.  Start this at the same moment as step 1.  It is the one step that waits on another person, and on the rehearsal it was the slowest thing that happened.
 3. Fetch the newest run from the backup destination into a directory on the data disk.
-4. Put the platform's settings back: `tar -xzf host-settings.tar.gz -C /etc`.  That archive holds every `research-web-hosting*` file from `/etc`: how the host was prepared, the sign-in service's details, the list of switched-off plugins.
+4. Put the platform's settings back: `tar -xzf host-settings.tar.gz -C /etc`.  That archive holds every `research-web-hosting*` file from `/etc`: how the host was prepared, the sign-in service's details, the list of switched-off plugins, the list of sites on hold.
 5. Install the platform directory and run `host-prepare` with no options.  It reads the settings just restored.
 6. Restore the sites: `virtualmin restore-domain --source DIRECTORY/ --all-domains --all-features`.
-7. Run `site-enforce --all`.  A restore brings two things back wrong (each site's PHP worker limits, and who owns its rules file), and this puts them right.
-8. Point the names at the new host, or the front door at its address, and run `list-sites`.
+7. Run `host-prepare` once more, then `site-enforce --all`.  The second `host-prepare` starts the watch on sign-in attempts, which had no site logs to watch the first time.  `site-enforce` puts right the two things a restore brings back wrong: each site's PHP worker limits, and who owns its rules file.
+8. Check the new host before any name points at it.  `list-sites` shows what came back.  `curl --resolve NAME:443:NEW-ADDRESS https://NAME/` asks a site for its front page there, and `dev/identity/prove-browser.py https://NAME --person ID --expect in --at NEW-ADDRESS` signs a person in there, in a real browser.
+9. Point the names at the new host, or the front door at its address.
 
-Sites on campus sign-in need nothing more: each site's credential comes back inside its own configuration file, and the sign-in service still knows it.
+If the old host is still alive, the new one is its twin: the same sign-in secrets, the same database passwords, the same backup destination.  Do not let both run.  Leave the new host's backup timer off (`systemctl disable --now virtualmin-offhost-backup.timer`) until the old one is gone, and give the new host a key that can only read the backups, so that a mistake on it cannot damage them.
 
-What the backup does not hold: the backup key, anything a person changed by hand outside a site's home and the files above, and the operating system itself, which the bootstrap rebuilds.
+What the rehearsal took, with one person doing something else at the same time:
+
+| Step | Took | Grows with size |
+|---|---|---|
+| Bootstrap | 4 min 22 s | no |
+| A new backup key accepted at the far end | about 6½ min, through a person | no |
+| Fetch the newest run | 6 s | yes |
+| Settings back, `host-prepare` | 13 s | no |
+| Restore every site | 2 min 6 s | yes |
+| `site-enforce --all` | 57 s | with the number of sites |
+| **Empty VM to every site answering** | **13 min 13 s** | |
+
+The steps themselves add up to about eight minutes.  The rest was waiting for the key, and not watching.  Not counted: making the VM, and moving the names.
+
+What it showed:
+
+- **Every site's certificate and key come back.**  The rebuilt host served the same certificates as the old one.
+- **Sites on campus sign-in need nothing more.**  Each site's credential comes back inside its own configuration file, and the sign-in service still knows it.  An owner signed in on the rebuilt host with one click, and another site's owner was turned away from it.
+- **Three faults, since fixed and not since re-run on an empty machine.**  A freshly bootstrapped host called itself "degraded" because of a helper the panel's installer starts too early.  The after-boot check ran the moment it was switched on, before any site existed, and failed.  The watch on sign-in attempts did not start until `host-prepare` was run a second time; that one is now step 7.
+
+What the backup does not hold: the backup key, the bootstrap settings file, anything a person changed by hand outside a site's home and the files above, and the operating system itself, which the bootstrap rebuilds.
 
 ## What you now own that Azure was carrying
 

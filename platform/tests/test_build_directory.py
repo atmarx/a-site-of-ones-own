@@ -144,5 +144,15 @@ class BarTests(unittest.TestCase):
         self.assertEqual(tool.load_bar(REPOSITORY / "platform" / "bar.example.json")["label"], "Research Group Sites")
 
 
+class HeldTests(unittest.TestCase):
+    def test_a_site_on_hold_is_left_out_even_on_a_staging_host(self):
+        kept, dropped = site("chem_a", "A Lab"), site("chem_b", "B Lab")
+        units, _ = tool.arrange([kept, dropped], settings(), True, held={dropped["domain"]})
+        self.assertEqual([entry["domain"] for unit in units for entry in unit["sites"]], [kept["domain"]])
+
+    def test_a_missing_list_means_nothing_is_held(self):
+        self.assertEqual(tool.load_held("/nonexistent/held.json"), set())
+
+
 if __name__ == "__main__":
     unittest.main()

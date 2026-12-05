@@ -90,7 +90,7 @@ class Describing(unittest.TestCase):
     def test_the_table_counts_people_by_role(self):
         table = roster.render_table([self.entry, self.plain])
         self.assertIn("1 administrator, 2 editors, 1 no role", table)
-        self.assertIn("2 site(s); 0 public; 1 also answer at an old address.", table)
+        self.assertIn("2 site(s); 0 public; 0 held; 1 also answer at an old address.", table)
 
     def test_one_site_in_full_names_its_old_address(self):
         text = roster.render_site(self.entry)
@@ -148,6 +148,35 @@ class Freshness(unittest.TestCase):
     def test_stale_puts_the_longest_untouched_first_and_other_kinds_of_site_last(self):
         order = [entry["domain"] for entry in roster.stalest_first([self.plain, self.fresh, self.old, self.empty])]
         self.assertEqual(order, ["empty.example.test", "old.example.test", "alpha.chem.example.test", "files.example.test"])
+
+
+class Held(unittest.TestCase):
+    def setUp(self):
+        sites = roster.parse_listing(LISTING)
+        hold = {"alpha.chem.example.test": {"reason": "a picture on the People page", "since": "2026-12-05T15:00:00Z",
+                                            "by": "pat", "closed": False}}
+        self.held = roster.describe(sites[0], dict(ANSWER, public=True), hold)
+        self.free = roster.describe(sites[0], dict(ANSWER, public=True), {})
+        self.closed = roster.describe(sites[1], None, {"files.example.test": {"reason": "broken into", "closed": True}})
+
+    def test_a_held_site_is_not_counted_as_public(self):
+        table = roster.render_table([self.held, self.closed])
+        self.assertIn("0 public; 2 held", table)
+        self.assertIn("1 public; 0 held", roster.render_table([self.free]))
+
+    def test_the_table_says_held_or_closed_where_public_would_be(self):
+        self.assertEqual(roster.in_view(self.held), "held")
+        self.assertEqual(roster.in_view(self.closed), "closed")
+        self.assertEqual(roster.in_view(self.free), "yes")
+
+    def test_one_site_in_full_gives_the_reason_and_who_asked(self):
+        text = roster.render_site(self.held)
+        self.assertIn("a picture on the People page", text)
+        self.assertIn("asked for by pat", text)
+        self.assertNotIn("on hold", roster.render_site(self.free))
+
+    def test_a_missing_or_broken_list_means_nothing_is_held(self):
+        self.assertEqual(roster.load_held("/nonexistent/held.json"), {})
 
 
 if __name__ == "__main__":

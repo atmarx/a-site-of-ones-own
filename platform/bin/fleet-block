@@ -5,6 +5,7 @@
     sudo fleet-block theme  SLUG --reason "..."
     sudo fleet-block --lift plugin SLUG
     sudo fleet-block --list
+    sudo fleet-block --sync
 
 This is for the day a vulnerability is announced and there is no fixed
 version yet.  Nothing is deleted and no site is edited.  One file on the host
@@ -23,6 +24,10 @@ own record of what it had active is never touched.
 
 A blocked theme changes how a site looks until the block is lifted.  Use it
 for the serious cases.
+
+--sync rewrites the web server's copy of the list from the list itself.
+host-prepare runs it, so a host rebuilt from its backups refuses the same
+files the old one did.
 """
 
 import argparse
@@ -105,9 +110,21 @@ def main():
     parser.add_argument("--reason")
     parser.add_argument("--lift", action="store_true")
     parser.add_argument("--list", action="store_true")
+    parser.add_argument("--sync", action="store_true")
     arguments = parser.parse_args()
 
     blocked = load()
+    if arguments.sync:
+        if os.geteuid() != 0:
+            print("Run this as root.", file=sys.stderr)
+            return 2
+        try:
+            apply(blocked)
+        except RuntimeError as error:
+            print(error, file=sys.stderr)
+            return 1
+        print("%d plugin(s) and %d theme(s) switched off." % (len(blocked["plugins"]), len(blocked["themes"])))
+        return 0
     if arguments.list or not arguments.kind:
         if not blocked["plugins"] and not blocked["themes"]:
             print("Nothing is switched off.")

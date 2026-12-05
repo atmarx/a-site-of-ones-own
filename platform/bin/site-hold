@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+"""Take one site out of public view without removing anything.
+
+    sudo site-hold DOMAIN --reason "why, in a sentence the site's owners can read"
+    sudo site-hold DOMAIN --reason "..." --closed
+    sudo site-hold DOMAIN --release
+    sudo site-hold --list
+    sudo site-hold --sync
+
+On hold: visitors get a holding page and a "try again later" answer, which
+is also what tells search engines to wait.  The site's own people can still
+sign in, see the site as it is, and put right whatever was wrong.  Nothing
+uploaded to the site is handed out to anyone while the hold lasts, and nor
+is any loose file in its web root.  The owners see the reason you gave on
+every page of their dashboard.  They cannot release the hold themselves.
+
+Closed (--closed): the site answers nobody, its owners included.  This is
+for a site that has been broken into, or whose owners will not act.  A hold
+depends on the site's own WordPress being in working order and willing; a
+closed site depends on nothing but the web server.
+
+Nothing is deleted and nothing in the site is changed.  One file on the host
+lists what is held, and --release puts the site back exactly as it was.  The
+hold survives a restore of the site, a rebuild of the host, and anything the
+site's owners can do.  A held site leaves the directory of sites until it is
+released.
+
+--by NAME records who asked, when that is not whoever is running this.
+--sync rewrites the web server's copy of the list from the list itself;
+host-prepare runs it, so a rebuilt host comes back with its holds in place.
+"""
+
+import argparse
+import datetime
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+HOLD_FILE = Path("/etc/research-web-hosting-held.json")
+NGINX_FILE = Path("/etc/nginx/research-web-hosting/held.map")
+# One small file per held site, readable by that site and by no other, so the
+# reason for one group's hold is not something every other site can read.
+NOTICE_DIR = Path("/etc/research-web-hosting-held.d")
+HISTORY = Path("/var/lib/research-web-hosting/holds.log")
+DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
+REASON_LIMIT = 500
+
+
+def load(path=HOLD_FILE):
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    sites = data.get("sites") if isinstance(data, dict) else None
+    return {"sites": dict(sites) if isinstance(sites, dict) else {}}
+
+
+def clean_reason(reason):
+    """One line, no control characters, not longer than a person will read."""
+    text = " ".join("".join(c if c.isprintable() else " " for c in (reason or "")).split())
+    return text[:REASON_LIMIT]
+
+
+def change(held, domain, reason=None, by="", closed=False, release=False, now=""):
+    """Return (new list, what happened).  Raises ValueError for a request that makes no sense."""
+    if not DOMAIN.match(domain):
+        raise ValueError("not a site address: %s" % domain)
+    sites = dict(held["sites"])
+    if release:
+        if domain not in sites:
+            return held, "%s was not on hold" % domain
+        del sites[domain]
+        return {"sites": sites}, "%s is released and answers everyone again" % domain
+    reason = clean_reason(reason)
+    if not reason:
+        raise ValueError("give a --reason; the site's owners will read it")
+    sites[domain] = {"reason": reason, "since": now, "by": by, "closed": bool(closed)}
+    if closed:
+        return {"sites": sites}, "%s is closed: it answers nobody" % domain
+    return {"sites": sites}, "%s is on hold: visitors get a holding page, its owners can still sign in" % domain
+
+
+def nginx_map(held):
+    lines = [
+        "# Written by site-hold.  Do not edit; change the list with site-hold.",
+        "# 1 is on hold, 2 is closed.",
+    ]
+    for domain in sorted(held["sites"]):
+        if DOMAIN.match(domain):
+            lines.append("%s %d;" % (domain, 2 if held["sites"][domain].get("closed") else 1))
+    return "\n".join(lines) + "\n"
+
+
+def notice(entry):
+    """What the held site itself is told: why and since when, not who asked."""
+    return {"reason": entry.get("reason", ""), "since": entry.get("since", ""), "closed": bool(entry.get("closed"))}
+
+
+def describe(domain, entry):
+    line = "%-7s %s — %s" % ("closed" if entry.get("closed") else "on hold", domain, entry.get("reason", ""))
+    detail = ", ".join(part for part in (
+        "since %s" % entry["since"] if entry.get("since") else "",
+        "asked for by %s" % entry["by"] if entry.get("by") else "") if part)
+    return line + ("  (%s)" % detail if detail else "")
+
+
+def site_details(domain):
+    """{user, group, web_root} for a site on this host, or None."""
+    listing = subprocess.run(["virtualmin", "list-domains", "--domain", domain, "--multiline"],
+                             capture_output=True, text=True)
+    if listing.returncode != 0:
+        return None
+    fields = {}
+    for line in listing.stdout.splitlines():
+        if line.startswith(" ") and ": " in line:
+            key, _, value = line.strip().partition(": ")
+            fields.setdefault(key, value)
+    if fields.get("Type") == "Alias" or not fields.get("Username") or not fields.get("HTML directory"):
+        return None
+    return {"user": fields["Username"], "group": fields.get("Group name") or fields["Username"],
+            "web_root": fields["HTML directory"]}
+
+
+def write_notices(held, details_of=site_details):
+    """One file per held site, for that site alone to read; none for anyone else."""
+    NOTICE_DIR.mkdir(mode=0o755, exist_ok=True)
+    os.chmod(NOTICE_DIR, 0o755)
+    wanted = set()
+    for domain, entry in held["sites"].items():
+        details = details_of(domain)
+        if details is None:
+            continue
+        path = NOTICE_DIR / ("%s.json" % domain)
+        path.write_text(json.dumps(notice(entry), sort_keys=True) + "\n", encoding="utf-8")
+        subprocess.run(["chown", "root:%s" % details["group"], str(path)], check=True)
+        os.chmod(path, 0o640)
+        wanted.add(path.name)
+    for path in NOTICE_DIR.glob("*.json"):
+        if path.name not in wanted:
+            path.unlink()
+
+
+def apply(held):
+    """Write the list and the web server's copy, test Nginx, and put the old files back if it objects."""
+    previous = {path: (path.read_text(encoding="utf-8") if path.exists() else None) for path in (HOLD_FILE, NGINX_FILE)}
+    HOLD_FILE.write_text(json.dumps(held, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    os.chmod(HOLD_FILE, 0o600)
+    NGINX_FILE.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+    NGINX_FILE.write_text(nginx_map(held), encoding="utf-8")
+    os.chmod(NGINX_FILE, 0o644)
+    test = subprocess.run(["nginx", "-t"], capture_output=True, text=True)
+    if test.returncode != 0:
+        for path, text in previous.items():
+            if text is None:
+                path.unlink(missing_ok=True)
+            else:
+                path.write_text(text, encoding="utf-8")
+        raise RuntimeError("Nginx rejected the change; nothing was applied.\n%s" % test.stderr)
+    write_notices(held)
+    if subprocess.run(["systemctl", "is-active", "--quiet", "nginx"]).returncode == 0:
+        subprocess.run(["systemctl", "reload", "nginx"], check=True)
+
+
+def answer_from(domain):
+    """The status this host gives a stranger asking for the site's front page, or None."""
+    route = subprocess.run(["ip", "-4", "route", "get", "1.1.1.1"], capture_output=True, text=True).stdout.split()
+    if "src" not in route:
+        return None
+    address = route[route.index("src") + 1]
+    result = subprocess.run(
+        ["curl", "--silent", "--insecure", "--max-time", "30", "--output", "/dev/null", "--write-out", "%{http_code}",
+         "--resolve", "%s:443:%s" % (domain, address), "https://%s/" % domain], capture_output=True, text=True)
+    return result.stdout.strip() if result.stdout.strip().isdigit() else None
+
+
+def record(event):
+    try:
+        HISTORY.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with HISTORY.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(event, sort_keys=True) + "\n")
+        os.chmod(HISTORY, 0o600)
+    except OSError as error:
+        print("Could not write the history of holds: %s" % error, file=sys.stderr)
+
+
+def refresh_directory():
+    tool = Path(__file__).resolve().parent / "refresh-directory"
+    if tool.exists():
+        result = subprocess.run([str(tool)], capture_output=True, text=True)
+        if result.returncode != 0:
+            print("The directory of sites was not rebuilt: %s" % result.stderr.strip(), file=sys.stderr)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("domain", nargs="?")
+    parser.add_argument("--reason")
+    parser.add_argument("--closed", action="store_true", help="answer nobody, the owners included")
+    parser.add_argument("--release", action="store_true")
+    parser.add_argument("--by", default="", help="who asked for this, if not you")
+    parser.add_argument("--list", action="store_true")
+    parser.add_argument("--sync", action="store_true", help="rewrite the web server's copy from the list")
+    arguments = parser.parse_args()
+
+    if os.geteuid() != 0:
+        print("Run this as root (sudo).", file=sys.stderr)
+        return 2
+    held = load()
+    if arguments.sync:
+        try:
+            apply(held)
+        except RuntimeError as error:
+            print(error, file=sys.stderr)
+            return 1
+        print("%d site(s) held." % len(held["sites"]))
+        return 0
+    if arguments.list or not arguments.domain:
+        if not held["sites"]:
+            print("No site is on hold.")
+        for domain in sorted(held["sites"]):
+            print(describe(domain, held["sites"][domain]))
+        return 0
+
+    domain = arguments.domain.lower().rstrip("/").replace("https://", "").replace("http://", "")
+    by = arguments.by.strip() or os.environ.get("SUDO_USER") or "root"
+    now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        if not arguments.release:
+            if not DOMAIN.match(domain):
+                raise ValueError("not a site address: %s" % domain)
+            details = site_details(domain)
+            if details is None:
+                raise ValueError("There is no site at %s on this host.  `list-sites` shows them all, "
+                                 "and a site is held by its present address, not an old one." % domain)
+            if not arguments.closed and not os.path.isfile(os.path.join(details["web_root"], "wp-config.php")):
+                raise ValueError("%s is not a WordPress site, so it has nobody to let in while everyone "
+                                 "else waits.  Use --closed to take it out of view." % domain)
+        updated, outcome = change(held, domain, arguments.reason, by, arguments.closed, arguments.release, now)
+        if updated != held:
+            apply(updated)
+    except (ValueError, RuntimeError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    print(outcome + ".")
+    if updated == held:
+        return 0
+
+    record({"at": now, "site": domain, "by": by,
+            "what": "released" if arguments.release else ("closed" if arguments.closed else "held"),
+            "reason": updated["sites"].get(domain, {}).get("reason", "")})
+    refresh_directory()
+
+    # Believe the web server, not the list: ask for the front page as a stranger would.
+    answer = answer_from(domain)
+    if answer is None:
+        print("Could not ask the site for its front page, so this is unchecked.", file=sys.stderr)
+        return 0
+    if arguments.release and answer == "503":
+        print("CHECK: %s still answers 503 to a visitor.  Something other than the hold is wrong with it." % domain,
+              file=sys.stderr)
+        return 1
+    if not arguments.release and answer != "503":
+        print("CHECK: the hold is recorded, but %s still answered a visitor with %s.  Its platform rules are "
+              "missing or out of date: run `site-enforce %s`, or use --closed, which does not depend on them."
+              % (domain, answer, domain), file=sys.stderr)
+        return 1
+    print("Checked: a visitor asking for the front page now gets %s." % answer)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

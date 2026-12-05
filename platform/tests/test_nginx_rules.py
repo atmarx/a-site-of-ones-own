@@ -59,5 +59,46 @@ class WhereTheDashboardIs(unittest.TestCase):
         self.assertIn("default_type text/plain;", SITE)
 
 
+class SitesOnHold(unittest.TestCase):
+    def test_the_site_is_looked_up_by_its_own_name_not_the_one_asked_for(self):
+        self.assertIn("map $server_name $research_web_hosting_held {", LIMITS)
+        self.assertIn("include /etc/nginx/research-web-hosting/held.map;", LIMITS)
+
+    def test_a_closed_site_answers_nothing_but_the_certificate_check(self):
+        self.assertIn('"2:0"   1;', LIMITS)
+        pattern = re.search(r"map \$uri \$research_web_hosting_certificate_check \{.*?~(\S+)\s+1;", LIMITS, re.S).group(1)
+        check = re.compile(pattern)
+        self.assertTrue(check.search("/.well-known/acme-challenge/abc123"))
+        for path in ("/", "/wp-login.php", "/.well-known/other", "/x/.well-known/acme-challenge/abc"):
+            self.assertFalse(check.search(path), path)
+        self.assertIn("if ($research_web_hosting_closed) {\n    return 598;", SITE)
+        self.assertIn('return 503 "This site is temporarily unavailable.\\n";', SITE)
+
+    def test_closed_is_decided_before_anything_else_is_handed_out(self):
+        self.assertLess(SITE.index("if ($research_web_hosting_closed)"), SITE.index("if ($research_web_hosting_admin_refused)"))
+        self.assertLess(SITE.index("if ($research_web_hosting_closed)"), SITE.index("location / {"))
+
+    def test_on_hold_every_page_and_loose_file_goes_to_wordpress(self):
+        block = re.search(r"\nlocation / \{(.*?)\n\}", SITE, re.S).group(1)
+        self.assertIn("if ($research_web_hosting_held) {\n        rewrite ^ /index.php last;", block)
+        self.assertLess(block.index("rewrite"), block.index("try_files"))
+
+    def test_on_hold_nothing_uploaded_is_handed_out(self):
+        block = SITE[SITE.index("location ^~ /wp-content/uploads/ {"):]
+        self.assertLess(block.index("if ($research_web_hosting_held) {\n        return 503;"), block.index("location ~*"))
+
+    def test_the_sign_in_page_keeps_its_stylesheets_on_hold(self):
+        for prefix in ("/wp-admin/", "/wp-includes/", "/wp-content/themes/", "/wp-content/plugins/"):
+            block = re.search(r"\nlocation %s \{(.*?)\n\}" % re.escape(prefix), SITE, re.S).group(1)
+            self.assertNotIn("research_web_hosting_held", block)
+            self.assertIn("try_files $uri $uri/ /index.php?$args;", block)
+
+    def test_none_of_these_prefixes_can_take_php_away_from_the_php_rule(self):
+        # A "^~" or regex location here would serve PHP source as a file.
+        for prefix in ("/wp-admin/", "/wp-includes/", "/wp-content/themes/", "/wp-content/plugins/"):
+            self.assertIn("\nlocation %s {" % prefix, SITE)
+            self.assertNotIn("location ^~ %s {" % prefix, SITE)
+
+
 if __name__ == "__main__":
     unittest.main()

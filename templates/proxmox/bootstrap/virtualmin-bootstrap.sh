@@ -582,6 +582,14 @@ done < <(ss -H -lnt 'sport = :3306' | awk '{ print $4 }')
 virtualmin check-config | tee "${STATE_DIR}/virtualmin-check-config.log" || \
   echo 'Virtualmin reported a configuration warning; review the saved log during handoff.'
 
+# The panel's installer starts one of its own helpers before the program the
+# helper runs has been put in place, and leaves it marked as failed.  A host
+# with any failed unit calls itself "degraded", which would have the
+# after-boot check report a fault on a machine that has none.
+if systemctl is-failed --quiet lookup-domain.service 2>/dev/null; then
+  systemctl restart lookup-domain.service || true
+fi
+
 date --iso-8601=seconds > "${COMPLETE_MARKER}"
 rm -f "${FAILED_MARKER}"
 echo 'Research Web Hosting Virtualmin bootstrap completed successfully.'

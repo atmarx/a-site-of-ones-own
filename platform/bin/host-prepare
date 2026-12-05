@@ -205,6 +205,8 @@ mv -- "${ADMIN_NETWORKS_FILE}.candidate" "${ADMIN_NETWORKS_FILE}"
 install -m 0644 "${PLATFORM_DIR}/nginx/limits.conf" /etc/nginx/conf.d/research-web-hosting-limits.conf
 # So does the list of centrally switched-off plugins and themes.
 [[ -f "${NGINX_RULES_DIR}/blocked.conf" ]] || install -m 0644 /dev/null "${NGINX_RULES_DIR}/blocked.conf"
+# And the list of sites on hold.
+[[ -f "${NGINX_RULES_DIR}/held.map" ]] || install -m 0644 /dev/null "${NGINX_RULES_DIR}/held.map"
 # The list of shut-out addresses has to exist before Nginx will start.
 [[ -f "${BANNED_MAP}" ]] || install -m 0644 /dev/null "${BANNED_MAP}"
 install -m 0644 "${PLATFORM_DIR}/nginx/wordpress.conf" "${NGINX_RULES_DIR}/wordpress.conf"
@@ -258,6 +260,13 @@ if ! nginx -t 2>/dev/null; then
 fi
 systemctl reload nginx
 systemctl restart php-fpm
+
+# Two lists are kept in /etc and copied into Nginx's own files by the tools
+# that change them: what is switched off everywhere, and which sites are on
+# hold.  On a host rebuilt from its backups the lists are back and the copies
+# are not, so make them again here.
+"${PLATFORM_DIR}/bin/fleet-block" --sync >/dev/null
+"${PLATFORM_DIR}/bin/site-hold" --sync >/dev/null
 
 # Every night, put every site back in order and say what had moved.  The
 # platform's rules live outside WordPress so site owners never see them; the
@@ -434,6 +443,13 @@ fi
 systemctl daemon-reload
 for job in security weekly after-boot; do
   if [[ -n "${os_updates}" ]]; then
+    if [[ "${job}" == after-boot ]]; then
+      # Switched on for the next start, not started now: started now, on a
+      # host that has been up a while, it runs at once.  On a host being
+      # rebuilt that is before any site exists, and it reports a failure.
+      systemctl enable "research-web-hosting-os-${job}.timer" >/dev/null 2>&1
+      continue
+    fi
     systemctl enable --now "research-web-hosting-os-${job}.timer" >/dev/null 2>&1
   elif [[ -f "/etc/systemd/system/research-web-hosting-os-${job}.timer" ]]; then
     systemctl disable --now "research-web-hosting-os-${job}.timer" >/dev/null 2>&1 || true

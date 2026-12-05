@@ -50,5 +50,14 @@ class RuleTests(unittest.TestCase):
         self.assertNotIn("location", tool.nginx_rules(EMPTY))
 
 
+class SyncTests(unittest.TestCase):
+    def test_there_is_a_way_to_rebuild_the_web_servers_copy_from_the_list(self):
+        source = Path(_path).read_text(encoding="utf-8")
+        self.assertIn('parser.add_argument("--sync"', source)
+        prepare = (REPOSITORY / "platform" / "bin" / "host-prepare").read_text(encoding="utf-8")
+        self.assertIn('bin/fleet-block" --sync', prepare)
+        self.assertIn('bin/site-hold" --sync', prepare)
+
+
 if __name__ == "__main__":
     unittest.main()

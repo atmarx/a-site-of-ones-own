@@ -4,6 +4,7 @@
     ./prove-browser.py https://SITE --person ID --expect in
     ./prove-browser.py https://SITE --person ID --expect refused
     ./prove-browser.py https://SITE --person ID --expect in --from-sheet https://HOST/cast/
+    ./prove-browser.py https://SITE --person ID --expect in --at ADDRESS
 
 prove-site.py makes the same journey by playing the browser in Python.
 That proves the servers agree with each other.  It cannot prove a browser
@@ -18,6 +19,12 @@ up: in the dashboard under that person's name, or turned away.
 It also counts what the person had to do.  On a host set up to skip the
 sign-in service's own page, that is one click.  Anything more is reported,
 because every extra page is a place for a real person to stop.
+
+--at ADDRESS asks for the site at that address instead of wherever its name
+points.  That is how to prove a host rebuilt from backups, or a standby,
+before any name is moved to it: the browser goes to the new machine for the
+site and to the real sign-in service for everything else.  The new machine's
+certificate is not checked, since it cannot have a proper one yet.
 
 It signs in and looks.  It changes nothing on the site.
 
@@ -57,6 +64,7 @@ def main():
     parser.add_argument("--from-sheet", metavar="URL", help="start at the cast sheet and click the site's sign-in link")
     parser.add_argument("--cast", default=str(HERE / "cast.json"))
     parser.add_argument("--screenshot", metavar="FILE", help="save a picture of where the browser ended up")
+    parser.add_argument("--at", metavar="ADDRESS", help="reach the site at this address, whatever its name points to")
     arguments = parser.parse_args()
 
     site = arguments.site.rstrip("/")
@@ -72,8 +80,11 @@ def main():
         return 2
 
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch()
-        page = browser.new_context().new_page()
+        launch = {}
+        if arguments.at:
+            launch["args"] = ["--host-resolver-rules=MAP %s %s" % (host_of(site), arguments.at)]
+        browser = playwright.chromium.launch(**launch)
+        page = browser.new_context(ignore_https_errors=bool(arguments.at)).new_page()
         hosts = []
         page.on("framenavigated", lambda frame: frame == page.main_frame and (
             not hosts or hosts[-1] != host_of(frame.url)) and hosts.append(host_of(frame.url)))

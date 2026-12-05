@@ -115,6 +115,9 @@ analytics='/etc/research-web-hosting-analytics.json'
 if [[ -f "${analytics}" ]] && jq -e --arg d "${domain}" '.sites[$d]' "${analytics}" >/dev/null 2>&1; then
   tidied=$(jq --arg d "${domain}" 'del(.sites[$d])' "${analytics}") && printf '%s\n' "${tidied}" > "${analytics}"
 fi
+if [[ -f /etc/research-web-hosting-held.json ]] && jq -e --arg d "${domain}" '.sites[$d]' /etc/research-web-hosting-held.json >/dev/null 2>&1; then
+  "${PLATFORM_DIR}/bin/site-hold" "${domain}" --release --by remove-site >/dev/null 2>&1 || true
+fi
 if [[ -f /etc/fail2ban/jail.d/research-web-hosting.conf ]]; then
   systemctl reload fail2ban >/dev/null 2>&1 || true
 fi

@@ -123,6 +123,25 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   Proven on the reference host: a site with an old address was removed, both names and the account were gone, the directory dropped it within seconds, and the site was then restored from its final backup with the printed commands and answered again.
 
+- **`bin/site-hold`** — takes one site out of public view without removing anything.  This is for the day someone finds something on a site that should not be there, and the site's owners need time to put it right.
+
+  ```
+  sudo /opt/research-web-hosting/bin/site-hold DOMAIN --reason "A sentence the site's owners can read."
+  sudo /opt/research-web-hosting/bin/site-hold DOMAIN --reason "..." --closed
+  sudo /opt/research-web-hosting/bin/site-hold DOMAIN --release
+  sudo /opt/research-web-hosting/bin/site-hold --list
+  ```
+
+  On hold, a visitor gets a holding page and a "try again later" answer, which is also what tells search engines to wait.  The site's own people sign in as usual, see the site as it is, and fix it; the reason is on every page of their dashboard and they cannot release the hold themselves.  Nothing uploaded to the site is handed out to anyone while it lasts, and nor is a loose file left in the web root, because the web server cannot tell an owner from a visitor.  The owners' own pictures look broken to them until the release.  That is the cost of not trusting a cookie.
+
+  Two things do the work.  Nginx sends every request for a held site to WordPress and refuses its uploads.  The platform's rules in WordPress, which know who is really signed in, show everyone else the holding page: pages, feeds, the sitemap, the REST interface and comment posting alike.
+
+  A hold depends on the site's own WordPress being in working order and its owners being willing.  Someone with the site's file access can undo the WordPress half.  `--closed` is for that case, and for a site that has been broken into: Nginx alone answers every request with "temporarily unavailable", the owners included, and the only thing still served is the certificate authority's check, so a site closed for a month does not come back with an expired certificate.
+
+  One root-only file in `/etc` holds the list, with who asked and when, so it rides in the nightly backup and `host-prepare` puts it back into force on a rebuilt host.  Each held site can read its own reason and no other site's.  A held site leaves the directory, shows as `held` or `closed` in `list-sites`, cannot be renamed until it is released, and stays held through `site-enforce` and a restore.
+
+  Proven on the reference host, through the front door.  With one lab's site on hold, a visitor got 503 for the front page, a page, the feed, the sitemap, the REST interface, an uploaded file and a loose file in the web root, while the sign-in page and its stylesheets still answered.  A forged sign-in cookie changed nothing.  The other sites were untouched and the directory dropped the held one.  In a real browser the site's owner signed in with one click, read the reason on the dashboard, saw the front page as it is with "On hold" in the toolbar, and listed the pages to edit; an uploaded file was refused to them too.  Another lab's owner was still turned away.  Closed, every path answered 503 as plain text, the sign-in page included, and the certificate check path did not.  Released, everything answered as before and the directory listed the site again.  Not proven: a hold carried across a real rebuild, and a site whose owners are working against the hold.
+
 - **`bin/list-sites`** — shows what is on the host and changes nothing.  One line per site: address, account, whether it is on campus sign-in, whether its owners have opened it to search engines, space used, and a head count by role.  It also shows the day a published page or post was last edited, and `--stale` puts the longest-untouched site first, which is the list of whom to write to.  Give it an address, old or current, for one site in full with everybody on it.  `--people` turns it round: each person, and the sites they can edit and as what.  `--json` is for another program.  Nothing is kept in a list of its own: sites come from Virtualmin and people from each site's WordPress.  The hosting team's own account is left out of `--people`, and a site that has lost it is named.
 
   Proven on the reference host: seven sites listed, one of them not WordPress; a site asked for by its old address was answered with the site it leads to; five people listed against the sites they hold.
@@ -226,7 +245,7 @@ A site was also backed up with Virtualmin, deleted, and restored: its pages, a p
 
 The pages the tools generate were then opened in the block editor in a real browser, with [`dev/editor/check-blocks.py`](../dev/editor/check-blocks.py): the guide's 21 pages, a lab's 8 starter pages, and the build log's 7 entries and about page.  417 blocks, and the editor accepted every one.
 
-The backup job has since copied every site to an account on another machine, and an archive fetched back was intact.  Not yet proven: a restore from that far copy, a whole host rebuilt from it, an update that actually breaks a site, and anything under load.
+The backup job has since copied every site to an account on another machine, and a whole host has been rebuilt from that copy on an empty VM: 13 minutes from nothing to every site answering, with an owner signing in on the rebuilt host in a real browser.  The steps and the clock are in the [Proxmox template notes](../templates/proxmox/README.md#rebuilding-a-host-from-its-backups).  Not yet proven: an update that actually breaks a site, and anything under load.
 
 ## Tests
 

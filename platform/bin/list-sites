@@ -23,6 +23,10 @@ address now leads to.
 It is what tells you whose site has been left to go out of date, and whom
 to write to about it.
 
+A site the hosting team has taken out of view (see site-hold) shows "held"
+or "closed" where "public" would be, with the reason when you ask for that
+site alone.
+
 --people leaves out the hosting team's own account, which is on every site,
 and names any site that has lost it.
 """
@@ -38,6 +42,7 @@ WP = "/usr/local/bin/wp"
 # The account new-site gives every site for the hosting team.  It is on every
 # site by design, so the list of people leaves it out and says so.
 SUPPORT_LOGIN = "platform-support"
+HOLD_FILE = "/etc/research-web-hosting-held.json"
 
 PROBE = (
     'global $wpdb; '
@@ -107,10 +112,21 @@ def probe(site):
     return json.loads(result.stdout)
 
 
-def describe(site, answer):
+def load_held(path=HOLD_FILE):
+    """{address: {reason, since, by, closed}} for sites the hosting team has on hold."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            sites = json.load(handle).get("sites")
+        return dict(sites) if isinstance(sites, dict) else {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def describe(site, answer, held=None):
     """One site as this tool reports it: Virtualmin's facts joined with WordPress's."""
     entry = {key: site[key] for key in ("domain", "user", "description", "created", "used", "quota", "old_names")}
     entry["account"] = entry.pop("user")
+    entry["held"] = (held or {}).get(site["domain"])
     if answer is None:
         entry.update(wordpress=False, title=site["description"], public=None, sign_in=None, people=[], changed=None)
         return entry
@@ -154,24 +170,34 @@ def headcount(people):
     return ", ".join(parts) or "nobody"
 
 
+def in_view(entry):
+    """What the PUBLIC column says: held and closed sites are neither yes nor no."""
+    if entry.get("held"):
+        return "closed" if entry["held"].get("closed") else "held"
+    if not entry["wordpress"]:
+        return "-"
+    return "yes" if entry["public"] else "no"
+
+
 def render_table(entries):
     rows = [("ADDRESS", "ACCOUNT", "SIGN-IN", "PUBLIC", "CHANGED", "USED", "PEOPLE")]
     for entry in entries:
         if entry["wordpress"]:
             rows.append((entry["domain"], entry["account"], entry["sign_in"],
-                         "yes" if entry["public"] else "no", entry["changed"] or "never",
+                         in_view(entry), entry["changed"] or "never",
                          entry["used"] or "-", headcount(entry["people"])))
         else:
-            rows.append((entry["domain"], entry["account"], "-", "-", "-", entry["used"] or "-", "not a WordPress site"))
+            rows.append((entry["domain"], entry["account"], "-", in_view(entry), "-", entry["used"] or "-", "not a WordPress site"))
     widths = [max(len(row[column]) for row in rows) for column in range(len(rows[0]) - 1)]
     lines = []
     for row in rows:
         cells = [row[column].ljust(widths[column]) for column in range(len(widths))]
         lines.append("  ".join(cells + [row[-1]]).rstrip())
-    public = sum(1 for entry in entries if entry["public"])
+    public = sum(1 for entry in entries if entry["public"] and not entry.get("held"))
     renamed = sum(1 for entry in entries if entry["old_names"])
+    held = sum(1 for entry in entries if entry.get("held"))
     lines.append("")
-    lines.append("%d site(s); %d public; %d also answer at an old address." % (len(entries), public, renamed))
+    lines.append("%d site(s); %d public; %d held; %d also answer at an old address." % (len(entries), public, held, renamed))
     return "\n".join(lines)
 
 
@@ -185,6 +211,11 @@ def render_site(entry):
                   ("public", "yes" if entry["public"] else "no; search engines are asked to stay away")]
     else:
         facts.append(("kind", "not a WordPress site"))
+    if entry.get("held"):
+        hold = entry["held"]
+        asked = ", ".join(part for part in ("since %s" % hold["since"] if hold.get("since") else "",
+                                            "asked for by %s" % hold["by"] if hold.get("by") else "") if part)
+        facts.append(("closed" if hold.get("closed") else "on hold", hold.get("reason", "") + ("  (%s)" % asked if asked else "")))
     for old in entry["old_names"]:
         facts.append(("old name", "%s  (sent on to this address)" % old))
     lines += ["  %-9s %s" % pair for pair in facts]
@@ -260,11 +291,12 @@ def main():
         if site is None:
             print("There is no site at %s on this host.  `list-sites` shows them all." % wanted, file=sys.stderr)
             return 1
-        entry = describe(site, probe(site))
+        entry = describe(site, probe(site), load_held())
         print(json.dumps(entry, indent=2) if arguments.json else render_site(entry))
         return 0
 
-    entries = [describe(site, probe(site)) for site in sites]
+    held = load_held()
+    entries = [describe(site, probe(site), held) for site in sites]
     if arguments.stale:
         entries = stalest_first(entries)
     if arguments.json:

@@ -49,6 +49,11 @@ fail() { echo "$1" >&2; exit 1; }
 name_pattern='^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'
 [[ "${old}" =~ ${name_pattern} && "${new}" =~ ${name_pattern} ]] || fail 'Those are not both usable domain names.'
 [[ "${old}" != "${new}" ]] || fail 'The two names are the same.'
+# A hold is kept against the site's address.  Renaming a held site would let
+# it out for as long as the change takes, so it waits.
+if [[ -f /etc/research-web-hosting-held.json ]] && jq -e --arg d "${old}" '.sites[$d]' /etc/research-web-hosting-held.json >/dev/null 2>&1; then
+  fail "${old} is on hold.  Rename it once it has been released (site-hold ${old} --release)."
+fi
 
 # What kind of thing a name is right now: a site, an alias of a site, or
 # nothing.  Asked by listing names, because asking Virtualmin about a name it

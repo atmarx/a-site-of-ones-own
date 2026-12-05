@@ -11,7 +11,7 @@ group that renames itself is renamed here the next time this runs.
 
 A site appears once its owners have opened it to search engines, which is
 what "launching" means on this platform.  A site still being written is left
-out.  --include-unlisted shows those too, marked as in preparation; that is
+out, and so is one the hosting team has on hold (see site-hold).  --include-unlisted shows those too, marked as in preparation; that is
 for a staging host, not a public one.
 
 A site belongs to the unit its account name starts with: the account
@@ -117,12 +117,24 @@ def unit_of(user):
     return user.split("_", 1)[0] if "_" in user else None
 
 
-def arrange(sites, settings, include_unlisted):
+HOLD_FILE = "/etc/research-web-hosting-held.json"
+
+
+def load_held(path=HOLD_FILE):
+    """Addresses of the sites the hosting team has on hold (see site-hold)."""
+    try:
+        data = json.loads(open(path, encoding="utf-8").read())
+        return set(data.get("sites") or {})
+    except (OSError, ValueError, AttributeError):
+        return set()
+
+
+def arrange(sites, settings, include_unlisted, held=()):
     """Group probed sites into units.  Returns (units, unassigned)."""
     units = {}
     unassigned = []
     for site in sites:
-        if site["domain"] in settings["exclude"]:
+        if site["domain"] in settings["exclude"] or site["domain"] in held:
             continue
         if not site["listed"] and not include_unlisted:
             continue
@@ -282,7 +294,7 @@ def main():
         if answer:
             site.update(answer)
             sites.append(site)
-    units, unassigned = arrange(sites, settings, arguments.include_unlisted)
+    units, unassigned = arrange(sites, settings, arguments.include_unlisted, load_held())
     settings["_bar"] = load_bar()
     pages = render(units, settings)
     write(pages, arguments.output)

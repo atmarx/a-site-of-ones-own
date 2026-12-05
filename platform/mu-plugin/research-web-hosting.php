@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Research Web Hosting platform rules
  * Description: Rules every site on this platform carries.  Installed and updated by the hosting team; it cannot be switched off from the dashboard.
- * Version: 8
+ * Version: 9
  *
  * Each rule here exists because a site owner should not have to know about
  * it, and should not be able to remove it by accident.  Keep this file
@@ -275,6 +275,149 @@ add_action(
 				. '</p><ul style="list-style:disc;margin-left:1.5em"><li>' . implode( '</li><li>', $lines ) . '</li></ul></div>';
 		}
 	}
+);
+
+/*
+ * A site on hold.  The hosting team can take one site out of public view
+ * without removing anything from it (see site-hold).  While the hold lasts,
+ * a visitor gets a holding page and a "try again later" answer, and the
+ * site's own people sign in as usual, see the site as it is, and put right
+ * whatever was wrong.  They are told the reason on every dashboard page.
+ *
+ * The decision is made here and not in the web server because only WordPress
+ * knows whether the person asking is really signed in; anything the web
+ * server could check, a visitor could forge.  The web server does its own
+ * half: it hands out nothing uploaded and no loose file while the hold
+ * lasts, and it sends every request this way.
+ *
+ * Which site this is comes from the web server's own name for it, which a
+ * visitor cannot change, not from an address in the request.
+ */
+function research_web_hosting_hold() {
+	static $hold = null;
+	if ( null !== $hold ) {
+		return $hold;
+	}
+	$hold = false;
+	$name = isset( $_SERVER['SERVER_NAME'] ) ? strtolower( (string) $_SERVER['SERVER_NAME'] ) : '';
+	if ( preg_match( '/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/', $name ) ) {
+		$file = '/etc/research-web-hosting-held.d/' . $name . '.json';
+		if ( is_readable( $file ) ) {
+			$data = json_decode( (string) file_get_contents( $file ), true );
+			if ( is_array( $data ) ) {
+				$hold = $data;
+			}
+		}
+	}
+	return $hold;
+}
+
+// Anyone who can write on this site is one of its own people.
+function research_web_hosting_hold_lets_in() {
+	return is_user_logged_in() && current_user_can( 'edit_posts' );
+}
+
+function research_web_hosting_hold_page() {
+	status_header( 503 );
+	nocache_headers();
+	header( 'Retry-After: 3600' );
+	header( 'X-Robots-Tag: noindex' );
+	header( 'Content-Type: text/html; charset=utf-8' );
+	$name = esc_html( wp_specialchars_decode( (string) get_option( 'blogname' ), ENT_QUOTES ) );
+	echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex">'
+		. '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' . $name . ': temporarily unavailable</title>'
+		. '<style>body{font:1.1rem/1.6 system-ui,sans-serif;max-width:34rem;margin:18vh auto;padding:0 1.5rem;color:#222;background:#fff}h1{font-size:1.5rem}</style>'
+		. '</head><body><h1>' . $name . ' is temporarily unavailable</h1>'
+		. '<p>This site has been taken out of view for now.  Nothing has been removed from it.</p>'
+		. '<p>If you help run this site, <a href="' . esc_url( wp_login_url() ) . '">sign in</a> to see why.</p>'
+		. '</body></html>';
+	exit;
+}
+
+add_action(
+	'template_redirect',
+	function () {
+		if ( research_web_hosting_hold() && ! research_web_hosting_hold_lets_in() ) {
+			research_web_hosting_hold_page();
+		}
+	},
+	0 // Before pages, feeds, sitemaps and anything a plugin answers here.
+);
+add_filter(
+	'rest_authentication_errors',
+	function ( $result ) {
+		if ( research_web_hosting_hold() && ! research_web_hosting_hold_lets_in() ) {
+			return new WP_Error( 'site_on_hold', 'This site is temporarily unavailable.', array( 'status' => 503 ) );
+		}
+		return $result;
+	},
+	200 // After WordPress has settled who, if anyone, is signed in.
+);
+add_action(
+	'admin_init',
+	function () {
+		// Requests plugins answer for visitors who are not signed in.  The
+		// one a held site still needs is the return from campus sign-in.
+		if ( wp_doing_ajax() && research_web_hosting_hold() && ! research_web_hosting_hold_lets_in() ) {
+			$action = isset( $_REQUEST['action'] ) ? (string) $_REQUEST['action'] : '';
+			if ( 'openid-connect-authorize' !== $action ) {
+				status_header( 503 );
+				exit;
+			}
+		}
+	},
+	0
+);
+add_action(
+	'pre_comment_on_post',
+	function () {
+		if ( research_web_hosting_hold() && ! research_web_hosting_hold_lets_in() ) {
+			wp_die( 'This site is temporarily unavailable.', '', array( 'response' => 503 ) );
+		}
+	}
+);
+add_filter(
+	'login_message',
+	function ( $message ) {
+		if ( research_web_hosting_hold() ) {
+			$message .= '<p class="message">' . esc_html( 'This site is on hold.  If you help run it, sign in to see why.' ) . '</p>';
+		}
+		return $message;
+	},
+	20
+);
+add_action(
+	'admin_notices',
+	function () {
+		$hold = research_web_hosting_hold();
+		if ( ! $hold ) {
+			return;
+		}
+		$reason = isset( $hold['reason'] ) ? (string) $hold['reason'] : '';
+		echo '<div class="notice notice-error"><p><strong>'
+			. esc_html( 'This site is on hold.' ) . '</strong>  '
+			. esc_html( 'Visitors see a holding page instead of the site.  Nothing has been removed.  Pictures and files uploaded here are not shown to anyone while the hold lasts, so they will look broken to you too.' )
+			. '</p><p>' . esc_html( 'The hosting team gave this reason: ' ) . '<em>' . esc_html( $reason ) . '</em></p><p>'
+			. esc_html( 'When it is put right, write to the hosting team and they will release the site.  You cannot release it from here.' )
+			. '</p></div>';
+	}
+);
+add_action(
+	'admin_bar_menu',
+	function ( $bar ) {
+		// The site looks ordinary to its own people, so say so where they will see it.
+		if ( research_web_hosting_hold() ) {
+			$bar->add_node(
+				array(
+					'id'    => 'research-web-hosting-hold',
+					'title' => esc_html( 'On hold: visitors cannot see this site' ),
+					'href'  => admin_url(),
+					'meta'  => array( 'class' => 'research-web-hosting-hold' ),
+				)
+			);
+		}
+	},
+	100
 );
 
 /*

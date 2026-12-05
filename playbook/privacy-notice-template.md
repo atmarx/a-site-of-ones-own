@@ -40,6 +40,10 @@ People who edit a site — the faculty member who owns it, and anyone they name 
 
 **What happens when you leave.**  When your campus account is closed, you can no longer sign in.  Your name remains on whatever you wrote, because the site's content belongs to the group and outlives its members.  A site owner can ask for your name to be taken off a page; see *What happens to a site when its owner leaves* in the [terms of use](terms-of-use-template.md).
 
+### If a site is limited to certain viewers
+
+*(Proposed — the visibility setting is not built.  Delete this section until it is.)*  A site's owner can limit it to campus networks, or to signed-in people.  For a network limit, the web server compares your network address with a list of ranges the institution maintains; nothing else about you is checked.  For a sign-in limit, the sign-in service tells the site who you are, and the platform does not record which pages a signed-in person reads, does not count their views, and does not list or index the pages.  An outside collaborator who signs in has the name and email address their own institution supplies kept as a site account, for as long as their access lasts.
+
 ### What the hosting team watches — and what it does not
 
 The platform is built to watch the house, not the people in it.  It looks at the state of a site to ask "is this site compromised?"; it does not keep a record of what each person did in order to ask "what was Dr. Selwick doing on Tuesday?"

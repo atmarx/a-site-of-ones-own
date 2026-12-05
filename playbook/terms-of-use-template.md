@@ -26,6 +26,12 @@ A site has one **owner**: a current faculty or staff member of [Institution Name
 
 Owners are responsible for what their delegates publish.  Choose delegates the way you would choose who speaks for your lab.
 
+**Who can see a site.**  An owner chooses whether a site is public, limited to campus networks, or limited to signed-in people, and can narrow the choice at any moment.  Widening to public is a deliberate act.  A "campus networks only" setting keeps casual outsiders away; it is a convenience, not a security control, because guest wifi, visitors and shared addresses can look like campus.  It is never a reason to put restricted data here.  **(proposed — the visibility setting is not built; delete this paragraph until it is.)**
+
+**Outside collaborators.**  An owner may admit a collaborator from another institution through the federated sign-in, by adding them to the site's group.  They are bound by these terms through [the step counsel chooses — see the open question on delegates], their name and email come from their own institution, and their access ends when that account does.  The owner answers for who they have admitted.  **(proposed — not built.)**
+
+**Student listings.**  If the institution offers students a listing on their department's page, it is a separate arrangement with its own short terms, because the owner there is a student, not faculty or staff.  It rests on the student's own informed choice, a revocable licence to display the work, and a lapse twelve months after the last sign-in.  [Write those terms once counsel has settled the open questions on student listings.]
+
 ### 3. What owners agree to
 
 - **Keep the site yours.**  The owner answers for the site's content and its upkeep.  A site with no responsive owner can be put on hold and retired (see section 7).

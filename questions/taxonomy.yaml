@@ -17,6 +17,7 @@ desks:
   - {id: counsel,       label: Counsel,                 side: office}
   - {id: security,      label: Security office,         side: office}
   - {id: service-owner, label: Service owner,           side: office}
+  - {id: registrar,     label: Registrar,               side: office}
   - {id: hosting,       label: Hosting team,            side: operator}
 
 categories:
@@ -35,6 +36,7 @@ categories:
     color: "#e08a3c"
     subcategories:
       - {id: students, title: Students on pages, blurb: "Names, photos and takedown."}
+      - {id: listings, title: Student listings, blurb: "The student pillar: consent, records, and what lapse means."}
       - {id: delegates, title: Delegates, blurb: "People an owner adds, and how the terms reach them."}
       - {id: departure, title: Leaving, blurb: "An owner who departs, or cannot act."}
   - id: rules
@@ -43,6 +45,7 @@ categories:
     color: "#4aa37a"
     subcategories:
       - {id: content, title: Content, blurb: "Copyright, ownership, and accessibility."}
+      - {id: audience, title: Who can see a site, blurb: "Public, campus-only, or signed-in; and who may change it."}
       - {id: conduct, title: Conduct, blurb: "Acceptable use and what may be installed."}
   - id: service
     title: The service

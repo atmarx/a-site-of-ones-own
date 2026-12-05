@@ -9,10 +9,11 @@
 
 On hold: visitors get a holding page and a "try again later" answer, which
 is also what tells search engines to wait.  The site's own people can still
-sign in, see the site as it is, and put right whatever was wrong.  Nothing
-uploaded to the site is handed out to anyone while the hold lasts, and nor
-is any loose file in its web root.  The owners see the reason you gave on
-every page of their dashboard.  They cannot release the hold themselves.
+sign in, see the site as it is, pictures and all, and put right whatever
+was wrong.  Nobody else is handed anything of the site's own while the hold
+lasts: no page, nothing uploaded, no loose file in its web root, no file of
+its themes or plugins.  The owners see the reason you gave on every page of
+their dashboard.  They cannot release the hold themselves.
 
 Closed (--closed): the site answers nobody, its owners included.  This is
 for a site that has been broken into, or whose owners will not act.  A hold
@@ -39,6 +40,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 HOLD_FILE = Path("/etc/research-web-hosting-held.json")
@@ -133,7 +135,8 @@ def site_details(domain):
 
 
 def write_notices(held, details_of=site_details):
-    """One file per held site, for that site alone to read; none for anyone else."""
+    """One file per held site, for that site alone to read.  Returns the files of
+    sites no longer held, for the caller to remove once the web server has caught up."""
     NOTICE_DIR.mkdir(mode=0o755, exist_ok=True)
     os.chmod(NOTICE_DIR, 0o755)
     wanted = set()
@@ -146,9 +149,7 @@ def write_notices(held, details_of=site_details):
         subprocess.run(["chown", "root:%s" % details["group"], str(path)], check=True)
         os.chmod(path, 0o640)
         wanted.add(path.name)
-    for path in NOTICE_DIR.glob("*.json"):
-        if path.name not in wanted:
-            path.unlink()
+    return [path for path in NOTICE_DIR.glob("*.json") if path.name not in wanted]
 
 
 def apply(held):
@@ -167,9 +168,20 @@ def apply(held):
             else:
                 path.write_text(text, encoding="utf-8")
         raise RuntimeError("Nginx rejected the change; nothing was applied.\n%s" % test.stderr)
-    write_notices(held)
+    # The order matters, because Nginx and WordPress each know about a hold
+    # and for a moment after a reload the old Nginx workers still answer.
+    # Placing a hold: WordPress is told first, so pages go dark at once.
+    # Releasing one: Nginx is told first and given a moment, and only then is
+    # WordPress told.  Done the other way round, the old workers would send a
+    # released site's pictures and stylesheets to a WordPress that no longer
+    # holds it, and visitors would get "not found" for a second or two.
+    released = write_notices(held)
     if subprocess.run(["systemctl", "is-active", "--quiet", "nginx"]).returncode == 0:
         subprocess.run(["systemctl", "reload", "nginx"], check=True)
+        if released:
+            time.sleep(2)
+    for path in released:
+        path.unlink(missing_ok=True)
 
 
 def answer_from(domain):

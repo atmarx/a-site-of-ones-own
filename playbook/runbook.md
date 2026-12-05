@@ -66,7 +66,7 @@ A site that is on hold cannot be renamed until it is released.
 
 Choice 5.  This is for the day something is on a site that should not be there.
 
-- **On hold.**  Visitors get a holding page.  The site's own people can still sign in, are shown your reason on every page of their dashboard, and can put it right.  They cannot lift the hold themselves.  Pictures and files uploaded to the site are shown to nobody while the hold lasts, the owners included.
+- **On hold.**  Visitors get a holding page.  The site's own people can still sign in, are shown your reason on every page of their dashboard, and can put it right.  They cannot lift the hold themselves.  While they are signed in they see the site exactly as it is, pictures and all; nobody else sees any of it.
 - **Closed.**  The site answers nobody at all.  Use this for a site that has been broken into, or whose owners are not acting.
 - **Release.**  Puts the site back exactly as it was.
 

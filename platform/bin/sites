@@ -26,6 +26,7 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
 ROLES = ("editor", "author", "contributor", "administrator")
+STARTER_BUILDS = "/var/lib/research-web-hosting-starter"
 DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
 ACCOUNT = re.compile(r"^[a-z][a-z0-9_]{1,30}$")
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -262,7 +263,8 @@ def do_add_site(runner):
     owner_name = ask("Their full name", optional=True) if owner else ""
     starter = ""
     if (TOOLS.parent / "starter").is_dir() and yes("Give it the starter pages, as drafts to fill in?", default=True):
-        starter = "/tmp/starter-pages-%s" % datetime.datetime.now().strftime("%Y%m%d%H%M%S")
+        # Built where only root can write, so nothing can be left in its way.
+        starter = "%s/pages-%s" % (STARTER_BUILDS, datetime.datetime.now().strftime("%Y%m%d%H%M%S"))
     runner.change(plan_add_site(domain, account, title, owner, owner_name, starter))
 
 

@@ -84,15 +84,38 @@ class SitesOnHold(unittest.TestCase):
         self.assertIn("if ($research_web_hosting_held) {\n        rewrite ^ /index.php last;", block)
         self.assertLess(block.index("rewrite"), block.index("try_files"))
 
-    def test_on_hold_nothing_uploaded_is_handed_out(self):
-        block = SITE[SITE.index("location ^~ /wp-content/uploads/ {"):]
-        self.assertLess(block.index("if ($research_web_hosting_held) {\n        return 503;"), block.index("location ~*"))
+    def test_on_hold_uploads_themes_and_plugins_all_go_to_wordpress(self):
+        for prefix in ("^~ /wp-content/uploads/", "/wp-content/themes/", "/wp-content/plugins/"):
+            block = SITE[SITE.index("location %s {" % prefix):]
+            block = block[:block.index("\n}")]
+            self.assertIn("if ($research_web_hosting_held) {\n        rewrite ^ /index.php last;", block, prefix)
 
-    def test_the_sign_in_page_keeps_its_stylesheets_on_hold(self):
-        for prefix in ("/wp-admin/", "/wp-includes/", "/wp-content/themes/", "/wp-content/plugins/"):
+    def test_on_hold_no_folder_of_the_sites_own_is_served_straight_from_disk(self):
+        # Everything Nginx would serve itself on a held site is either WordPress's
+        # own, the same on every site, or reached only by a hand-off.
+        for found in re.finditer(r"\nlocation ([^{]+) \{(.*?)\n\}", SITE, re.S):
+            name, block = found.group(1).strip(), found.group(2)
+            if "try_files" in block and "research_web_hosting_held" not in block:
+                self.assertIn(name, ("/wp-admin/", "/wp-includes/"), name)
+
+    def test_the_sign_in_page_keeps_wordpresss_own_stylesheets_on_hold(self):
+        for prefix in ("/wp-admin/", "/wp-includes/"):
             block = re.search(r"\nlocation %s \{(.*?)\n\}" % re.escape(prefix), SITE, re.S).group(1)
             self.assertNotIn("research_web_hosting_held", block)
             self.assertIn("try_files $uri $uri/ /index.php?$args;", block)
+
+    def test_the_hand_off_address_cannot_be_asked_for_and_never_gives_a_script(self):
+        block = re.search(r"\nlocation \^~ /research-web-hosting-held/ \{(.*?)\n\}", SITE, re.S).group(1)
+        self.assertLess(block.index("internal;"), block.index("rewrite"))
+        self.assertLess(block.index("return 404;"), block.index("rewrite"), "the refusal has to come before the hand-over")
+        pattern = re.compile(re.search(r'if \(\$uri ~\* "(.+)"\) \{', block).group(1), re.I)
+        for path in ("/research-web-hosting-held/wp-config.php", "/research-web-hosting-held/x/.env",
+                     "/research-web-hosting-held/dump.SQL", "/research-web-hosting-held/wp-content/uploads/a.phtml",
+                     "/research-web-hosting-held/.git/config"):
+            self.assertTrue(pattern.search(path), path)
+        for path in ("/research-web-hosting-held/wp-content/uploads/2026/12/photo.jpg",
+                     "/research-web-hosting-held/wp-content/themes/t/style.css"):
+            self.assertFalse(pattern.search(path), path)
 
     def test_none_of_these_prefixes_can_take_php_away_from_the_php_rule(self):
         # A "^~" or regex location here would serve PHP source as a file.

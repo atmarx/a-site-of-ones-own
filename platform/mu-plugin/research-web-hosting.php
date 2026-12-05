@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Research Web Hosting platform rules
  * Description: Rules every site on this platform carries.  Installed and updated by the hosting team; it cannot be switched off from the dashboard.
- * Version: 10
+ * Version: 11
  *
  * Each rule here exists because a site owner should not have to know about
  * it, and should not be able to remove it by accident.  Keep this file
@@ -413,9 +413,12 @@ add_action(
  *
  * The decision is made here and not in the web server because only WordPress
  * knows whether the person asking is really signed in; anything the web
- * server could check, a visitor could forge.  The web server does its own
- * half: it hands out nothing uploaded and no loose file while the hold
- * lasts, and it sends every request this way.
+ * server could check, a visitor could forge.  So while the hold lasts the
+ * web server hands out nothing of the site's own by itself: pages, uploads,
+ * loose files, and the files of its themes and plugins all come this way.
+ * A visitor gets the holding page for every one of them.  For one of the
+ * site's own people, a request for a file is answered by telling the web
+ * server which file to send, and it sends it.
  *
  * Which site this is comes from the web server's own name for it, which a
  * visitor cannot change, not from an address in the request.
@@ -461,11 +464,43 @@ function research_web_hosting_hold_page() {
 	exit;
 }
 
+// The file a request names, as a path inside this site, or '' if it names none
+// that may be handed over.  Never a script, a backup or a dotfile, and never
+// anything outside the site's own folder, whatever a link in it points at.
+function research_web_hosting_hold_file() {
+	$asked = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_parse_url( (string) $_SERVER['REQUEST_URI'], PHP_URL_PATH ) : '';
+	$path  = rawurldecode( $asked );
+	if ( '' === $path || false !== strpos( $path, "\0" ) || preg_match( '#(^|/)\.#', $path ) ) {
+		return '';
+	}
+	if ( preg_match( '/\.(php|phar|phtml|pl|py|cgi|sql|bak|old|orig|swp)$/i', $path ) ) {
+		return '';
+	}
+	$root = realpath( ABSPATH );
+	$file = realpath( ABSPATH . ltrim( $path, '/' ) );
+	if ( ! $root || ! $file || 0 !== strpos( $file, $root . '/' ) || ! is_file( $file ) ) {
+		return '';
+	}
+	return substr( $file, strlen( $root ) );
+}
+
 add_action(
 	'template_redirect',
 	function () {
-		if ( research_web_hosting_hold() && ! research_web_hosting_hold_lets_in() ) {
+		if ( ! research_web_hosting_hold() ) {
+			return;
+		}
+		if ( ! research_web_hosting_hold_lets_in() ) {
 			research_web_hosting_hold_page();
+		}
+		$file = research_web_hosting_hold_file();
+		if ( '' !== $file ) {
+			// Leave the kind of file for the web server to say; it knows them all.
+			ini_set( 'default_mimetype', '' ); // phpcs:ignore
+			header_remove( 'Content-Type' );
+			nocache_headers();
+			header( 'X-Accel-Redirect: /research-web-hosting-held' . implode( '/', array_map( 'rawurlencode', explode( '/', $file ) ) ) );
+			exit;
 		}
 	},
 	0 // Before pages, feeds, sitemaps and anything a plugin answers here.
@@ -473,10 +508,18 @@ add_action(
 add_filter(
 	'rest_authentication_errors',
 	function ( $result ) {
-		if ( research_web_hosting_hold() && ! research_web_hosting_hold_lets_in() ) {
-			return new WP_Error( 'site_on_hold', 'This site is temporarily unavailable.', array( 'status' => 503 ) );
+		if ( ! research_web_hosting_hold() || research_web_hosting_hold_lets_in() ) {
+			return $result;
 		}
-		return $result;
+		// A page one of the site's own people is looking at may ask this
+		// interface a question without the token that would sign the request.
+		// WordPress then answers as it would a stranger, with public things
+		// only.  That is all right here: the cookie shows who is asking.
+		$known = wp_validate_auth_cookie( '', 'logged_in' );
+		if ( $known && user_can( $known, 'edit_posts' ) ) {
+			return $result;
+		}
+		return new WP_Error( 'site_on_hold', 'This site is temporarily unavailable.', array( 'status' => 503 ) );
 	},
 	200 // After WordPress has settled who, if anyone, is signed in.
 );
@@ -523,7 +566,7 @@ add_action(
 		$reason = isset( $hold['reason'] ) ? (string) $hold['reason'] : '';
 		echo '<div class="notice notice-error"><p><strong>'
 			. esc_html( 'This site is on hold.' ) . '</strong>  '
-			. esc_html( 'Visitors see a holding page instead of the site.  Nothing has been removed.  Pictures and files uploaded here are not shown to anyone while the hold lasts, so they will look broken to you too.' )
+			. esc_html( 'Visitors see a holding page instead of the site, and none of its pictures or files.  You still see all of it, as it is, while you are signed in.  Nothing has been removed.' )
 			. '</p><p>' . esc_html( 'The hosting team gave this reason: ' ) . '<em>' . esc_html( $reason ) . '</em></p><p>'
 			. esc_html( 'When it is put right, write to the hosting team and they will release the site.  You cannot release it from here.' )
 			. '</p></div>';

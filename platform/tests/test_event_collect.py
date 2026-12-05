@@ -93,6 +93,18 @@ class WhatIsDropped(unittest.TestCase):
         self.assertTrue(self.dropped(role={"nested": True}))
         self.assertTrue(self.dropped(plugin="<script>"))
 
+    def test_nothing_shaped_like_a_name_or_an_address_passes_as_a_fact(self):
+        for smuggled in ("admin pat@example.test", "pat@example.test", "Pat Example", "editor "):
+            self.assertTrue(self.dropped(role=smuggled), smuggled)
+            self.assertTrue(self.dropped(was=smuggled), smuggled)
+        self.assertTrue(self.dropped(plugin="pat@example.test"))
+        self.assertTrue(self.dropped(kind="Pat Example"))
+        self.assertFalse(self.dropped(role="editor", was="author,contributor", plugin="contact-form-7", theme="twentytwentyfive"))
+
+    def test_the_kept_line_may_carry_an_account_name_with_a_space_or_an_at_sign(self):
+        said = dict(SAID, account="pat example", by="pat@example.test")
+        self.assertEqual(tool.accept(entry(name="rwh-audit", said=said), SITES)[0], "rwh-audit")
+
     def test_anything_that_is_not_one_record(self):
         for message in ("not json", "[]", '"text"', "x" * (tool.LINE_LIMIT + 1)):
             self.assertIsNone(tool.accept(entry(MESSAGE=message), SITES)[0])

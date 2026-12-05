@@ -112,16 +112,51 @@ class TheRulesEverySiteCarries(unittest.TestCase):
         self.assertIn("return is_user_logged_in() && current_user_can( 'edit_posts' );", RULES)
 
     def test_a_visitor_is_told_to_come_back_and_search_engines_to_wait(self):
-        page = RULES[RULES.index("function research_web_hosting_hold_page()"):RULES.index("add_action(\n\t'template_redirect',\n\tfunction () {\n\t\tif ( research_web_hosting_hold()")]
+        page = RULES[RULES.index("function research_web_hosting_hold_page()"):RULES.index("function research_web_hosting_hold_file()")]
         self.assertIn("status_header( 503 );", page)
         self.assertIn("Retry-After", page)
         self.assertIn("noindex", page)
         self.assertNotIn("reason", page, "the reason is for the owners, not for the public page")
 
+    def test_a_visitor_is_turned_away_before_any_file_is_considered(self):
+        handler = RULES[RULES.index("function research_web_hosting_hold_file()"):RULES.index("'rest_authentication_errors'")]
+        self.assertLess(handler.index("research_web_hosting_hold_page();"), handler.index("X-Accel-Redirect"))
+
+    def test_a_file_handed_to_an_owner_is_never_a_script_a_dotfile_or_outside_the_site(self):
+        chooser = RULES[RULES.index("function research_web_hosting_hold_file()"):RULES.index("add_action(\n\t'template_redirect',\n\tfunction () {\n\t\tif ( ! research_web_hosting_hold() )")]
+        self.assertIn("php|phar|phtml|pl|py|cgi|sql|bak|old|orig|swp", chooser)
+        self.assertIn("preg_match( '#(^|/)\\.#', $path )", chooser)
+        self.assertIn("realpath( ABSPATH", chooser)
+        self.assertIn("0 !== strpos( $file, $root . '/' )", chooser)
+        self.assertIn("return substr( $file, strlen( $root ) );", chooser, "the resolved path is what is handed over, not the one asked for")
+
     def test_the_other_ways_of_reading_a_site_are_closed_too(self):
         for hook in ("'rest_authentication_errors'", "'pre_comment_on_post'", "wp_doing_ajax()"):
             self.assertIn(hook, RULES)
         self.assertIn("'openid-connect-authorize' !== $action", RULES, "campus sign-in still has to come back")
+
+
+class TheOrderThingsHappenIn(unittest.TestCase):
+    def test_a_release_tells_the_web_server_before_it_tells_wordpress(self):
+        source = (PLATFORM / "bin" / "site-hold").read_text(encoding="utf-8")
+        apply = source[source.index("def apply(held):"):source.index("def answer_from")]
+        self.assertLess(apply.index("released = write_notices(held)"), apply.index('"reload", "nginx"'),
+                        "a new hold reaches WordPress before the reload")
+        self.assertLess(apply.index('"reload", "nginx"'), apply.index("for path in released:"),
+                        "a released site's notice goes only after the reload")
+
+    def test_writing_notices_removes_nothing_itself(self):
+        import tempfile
+        folder = Path(tempfile.mkdtemp())
+        (folder / "gone.example.test.json").write_text("{}", encoding="utf-8")
+        original = tool.NOTICE_DIR
+        tool.NOTICE_DIR = folder
+        try:
+            stale = tool.write_notices({"sites": {}}, details_of=lambda domain: None)
+        finally:
+            tool.NOTICE_DIR = original
+        self.assertEqual([path.name for path in stale], ["gone.example.test.json"])
+        self.assertTrue((folder / "gone.example.test.json").exists())
 
 
 class TheFileItKeeps(unittest.TestCase):

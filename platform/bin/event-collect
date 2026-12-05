@@ -51,7 +51,14 @@ CURSOR = Path("/var/lib/research-web-hosting/events.cursor")
 NAMES = ("rwh-signal", "rwh-audit")
 EVENTS = ("role_set", "role_added", "role_removed", "account_deleted",
           "plugin_on", "plugin_off", "theme_switched", "code_changed")
-FACTS = ("role", "was", "plugin", "theme", "kind", "action")
+# What each fact may look like.  Role names and the short names of plugins and
+# themes have no spaces and no "@", so nothing shaped like a person's name or
+# address passes as one.  A site that has been broken into can still tell
+# lies about itself in these; it cannot say much.
+SLUGS = re.compile(r"^[a-z0-9_,-]{0,100}$")
+CODE = re.compile(r"^[A-Za-z0-9._-]{0,100}$")
+WORD = re.compile(r"^[a-z_]{0,30}$")
+FACTS = {"role": SLUGS, "was": SLUGS, "plugin": CODE, "theme": CODE, "kind": WORD, "action": WORD}
 PEOPLE = ("account", "by")
 ID = re.compile(r"^[0-9a-f]{16}$")
 PLAIN = re.compile(r"^[A-Za-z0-9_ .,@+-]{0,100}$")
@@ -106,12 +113,12 @@ def accept(entry, sites):
     record = {"time": when.strftime("%Y-%m-%dT%H:%M:%SZ"), "site": site,
               "id": said["id"], "event": said["event"], "origin": said["origin"]}
     # The names stay out of the signal even if a site puts them in it.
-    for key in FACTS + (PEOPLE if name == "rwh-audit" else ()):
+    for key, shape in list(FACTS.items()) + [(key, PLAIN) for key in (PEOPLE if name == "rwh-audit" else ())]:
         value = said.get(key)
         if value is None:
             continue
-        if not isinstance(value, str) or not PLAIN.match(value):
-            return None, "a value that is not short plain text"
+        if not isinstance(value, str) or not shape.match(value):
+            return None, "a value that is not the shape that value has"
         record[key] = value
     return name, record
 

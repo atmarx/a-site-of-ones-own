@@ -289,6 +289,10 @@ systemctl restart php-fpm
 # One short name for the question-asking front door, somewhere sudo looks:
 # the person it is for should not have to know where the tools are kept.
 ln -sfn "${PLATFORM_DIR}/bin/sites" /usr/sbin/sites
+# Where the starter pages for a new site are built.  Only root can write
+# here, so nobody else on the host can leave something in the way; a site's
+# own account can read it, which the import needs.
+install -d -m 0755 -o root -g root /var/lib/research-web-hosting-starter
 
 # Every night, put every site back in order and say what had moved.  The
 # platform's rules live outside WordPress so site owners never see them; the
@@ -423,6 +427,14 @@ if [[ -n "${metrics_from}" ]]; then
     echo "Not an IPv4 address or network: ${metrics_from}." >&2
     exit 1
   fi
+  # The exporter asks nobody who they are: whoever can reach the port can
+  # read it.  The firewall rule is the whole of its protection, so with no
+  # firewall of the bootstrap's to put the rule in, it is not started at all.
+  if ! nft list table inet research_web_hosting >/dev/null 2>&1; then
+    echo "This host's firewall was not set up by the bootstrap, so nothing here can limit who reads the metrics." >&2
+    echo 'Not switched on.  Run the exporter and its firewall rule yourself, or bootstrap the host.' >&2
+    exit 1
+  fi
   echo "Metrics for ${metrics_from} ..."
   rpm -q node-exporter >/dev/null 2>&1 || dnf install -y -q node-exporter
   install -d -m 0755 /var/lib/node_exporter "${METRICS_DIR}"
@@ -431,7 +443,7 @@ if [[ -n "${metrics_from}" ]]; then
 # Written by host-prepare.
 [Service]
 ExecStart=
-ExecStart=/usr/bin/prometheus-node-exporter --web.listen-address=:9100 --collector.textfile.directory=${METRICS_DIR} \$ARGS
+ExecStart=/usr/bin/prometheus-node-exporter --web.listen-address=:9100 --collector.textfile.directory=${METRICS_DIR} \$ARGS --no-collector.systemd
 UNIT
   systemctl daemon-reload
   systemctl enable prometheus-node-exporter.service >/dev/null 2>&1
@@ -439,18 +451,14 @@ UNIT
   # The firewall, now and after a restart.  The running rules are changed in
   # place: reloading the whole file would also throw away every address
   # fail2ban has shut out.
-  if nft list table inet research_web_hosting >/dev/null 2>&1; then
-    for handle in $(metrics_rule_handles); do
-      nft delete rule inet research_web_hosting input handle "${handle}"
-    done
-    nft add rule inet research_web_hosting input ip saddr "${metrics_from}" tcp dport 9100 accept comment "\"${METRICS_MARK}\""
-    if [[ -f "${NFT_FILE}" ]]; then
-      sed -i "/comment \"${METRICS_MARK}\"/d" "${NFT_FILE}"
-      sed -i "/ip saddr @admin_sources tcp dport/a\\\t\tip saddr ${metrics_from} tcp dport 9100 accept comment \"${METRICS_MARK}\"" "${NFT_FILE}"
-      nft --check --file "${NFT_FILE}"
-    fi
-  else
-    echo "NOTE: this host's firewall was not set up by the bootstrap.  Let ${metrics_from} reach port 9100 yourself."
+  for handle in $(metrics_rule_handles); do
+    nft delete rule inet research_web_hosting input handle "${handle}"
+  done
+  nft add rule inet research_web_hosting input ip saddr "${metrics_from}" tcp dport 9100 accept comment "\"${METRICS_MARK}\""
+  if [[ -f "${NFT_FILE}" ]]; then
+    sed -i "/comment \"${METRICS_MARK}\"/d" "${NFT_FILE}"
+    sed -i "/ip saddr @admin_sources tcp dport/a\\\t\tip saddr ${metrics_from} tcp dport 9100 accept comment \"${METRICS_MARK}\"" "${NFT_FILE}"
+    nft --check --file "${NFT_FILE}"
   fi
 else
   if systemctl is-enabled --quiet prometheus-node-exporter.service 2>/dev/null \

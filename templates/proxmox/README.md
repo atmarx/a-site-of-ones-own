@@ -4,7 +4,7 @@ The platform in the [playbook](../../playbook/index.md) is a Rocky Linux VM, an 
 
 The [host specification](../azure/host-specification.md) remains the architecture document and the acceptance contract.  Read it first.  Everything it says about the guest applies here unchanged; this page covers only what differs.
 
-> **Status: proven once, December 2026.**  A Proxmox VE guest running Rocky Linux 10.3 was bootstrapped with these scripts to Virtualmin 8.3, passed `verify.sh`, was rebooted, and passed again.  The backup script has since been run on that host over SFTP against a local test server: seven sites backed up, copied, counted, and an old run pruned.  It has not yet run against a real remote account or from its timer, the mounted-directory path has not run at all, and growing the data disk is untested.
+> **Status: proven once, December 2026.**  A Proxmox VE guest running Rocky Linux 10.3 was bootstrapped with these scripts to Virtualmin 8.3, passed `verify.sh`, was rebooted, and passed again.  The backup script has since been run on that host over SFTP against a local test server: seven sites backed up, copied, counted, and an old run pruned.  It has since run against a real remote account on another machine: an SFTP-only, chrooted account that refuses a shell.  Seven sites and Virtualmin's own settings, 481 MiB in 35 files, were copied in 72 seconds, and one site's archive fetched back was the same size and intact.  Not yet done: a run from the timer with nobody watching, a restore from the far copy, a whole host rebuilt from it, the mounted-directory path, and growing the data disk.
 
 ## What Azure was doing, and what does it here
 

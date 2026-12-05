@@ -216,7 +216,7 @@ A site was also backed up with Virtualmin, deleted, and restored: its pages, a p
 
 The pages the tools generate were then opened in the block editor in a real browser, with [`dev/editor/check-blocks.py`](../dev/editor/check-blocks.py): the guide's 21 pages, a lab's 8 starter pages, and the build log's 7 entries and about page.  417 blocks, and the editor accepted every one.
 
-Not yet proven: the nightly backup job and its off-host copy, an update that actually breaks a site, and anything under load.
+The backup job has since copied every site to an account on another machine, and an archive fetched back was intact.  Not yet proven: a restore from that far copy, a whole host rebuilt from it, an update that actually breaks a site, and anything under load.
 
 ## Tests
 

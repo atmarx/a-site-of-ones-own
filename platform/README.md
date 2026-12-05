@@ -47,6 +47,8 @@ It is being built in the open, one piece at a time.  What is here works and is t
   sudo /opt/research-web-hosting/bin/site-enforce lab.unit.example.edu
   ```
 
+  `host-prepare` installs a nightly timer that runs it across every site and fixes what it finds; `journalctl -u research-web-hosting-enforce` shows what had moved.  The rules live outside WordPress so that site owners see an ordinary dashboard, and the price of that is nothing inside WordPress notices when one is undone.  The timer is what notices.
+
   **Run it after every restore.**  A rehearsal showed why: restoring a site from a Virtualmin backup brings back its content, pages, database and Nginx rules, and silently undoes two things.  The PHP pool returns to Virtualmin's defaults, and the platform rules file comes back owned by the site's own account, which could then rewrite it.  `new-site` runs the check as its last step.
 
 - **`bin/build-directory`** — builds the directory of sites: one static page listing every research group's site by unit, and a page per unit.  Nothing is typed into it.  The list comes from Virtualmin, and each site's name, one-line description and address come from that site's own WordPress settings, so a group that renames itself is renamed in the directory the next time it runs.  A site appears once its owners open it to search engines, which is what launching means here; `--include-unlisted` shows the rest, marked as in preparation, and is for a staging host.  A site's unit is the first part of its account name (`chem_selwick` is in `chem`), and [`directory.example.json`](directory.example.json) shows how to give units their proper names.  The output is plain HTML with no scripts and no login.

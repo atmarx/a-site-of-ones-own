@@ -148,6 +148,35 @@ fi
 systemctl reload nginx
 systemctl restart php-fpm
 
+# Every night, put every site back in order and say what had moved.  The
+# platform's rules live outside WordPress so site owners never see them; the
+# price is that nothing inside WordPress notices when one is undone.  This
+# is what notices.
+cat > /etc/systemd/system/research-web-hosting-enforce.service <<UNIT
+[Unit]
+Description=Put every site back the way the platform wants it
+After=network-online.target mariadb.service nginx.service
+
+[Service]
+Type=oneshot
+ExecStart=${PLATFORM_DIR}/bin/site-enforce --all
+Nice=10
+UNIT
+cat > /etc/systemd/system/research-web-hosting-enforce.timer <<'UNIT'
+[Unit]
+Description=Nightly check that every site still carries the platform's rules
+
+[Timer]
+OnCalendar=*-*-* 04:10:00
+RandomizedDelaySec=20m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now research-web-hosting-enforce.timer >/dev/null 2>&1
+
 cat > "${SETTINGS_FILE}" <<SETTINGS
 # Written by host-prepare.  Read by new-site.
 TLS_MODE=${tls_mode}

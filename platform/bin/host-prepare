@@ -20,6 +20,11 @@ set -Eeuo pipefail
 #         here keep a self-signed certificate so the hop from the proxy is
 #         still encrypted, and no certificate is ever requested from here.
 #
+# --never-ban lists addresses and networks that are never shut out for failed
+# sign-ins, comma-separated.  Put your campus's own outbound addresses here:
+# a whole building can arrive from one address, and one person's bad morning
+# should not lock out the department.
+#
 # --front-door names that proxy.  Nginx will then log and report the visitor's
 # address instead of the proxy's.  Only name addresses you control: whoever
 # is listed here is believed about who the visitor is.
@@ -29,21 +34,25 @@ readonly NGINX_RULES_DIR='/etc/nginx/research-web-hosting'
 readonly REAL_IP_FILE='/etc/nginx/conf.d/research-web-hosting-real-ip.conf'
 readonly DEFAULT_SITE_FILE='/etc/nginx/conf.d/research-web-hosting-default.conf'
 readonly SETTINGS_FILE='/etc/research-web-hosting-platform.conf'
+readonly BANNED_MAP='/etc/nginx/research-web-hosting/banned.map'
 readonly WP_CLI_VERSION='3.0.0'
 readonly WP_CLI_SHA512='52bf45fa89a98f67573a182cad2752a70c116611ea23bc8b086cc34897cf2479f487146ddb211431980f09a9b3df79bb4e32715abed53f5a6b77b1957729f9c2'
 
 TLS_MODE=''
 FRONT_DOOR=''
+NEVER_BAN=''
 if [[ -f "${SETTINGS_FILE}" ]]; then
   # shellcheck source=/dev/null
   source "${SETTINGS_FILE}"
 fi
 tls_mode=${TLS_MODE}
 front_door=${FRONT_DOOR}
+never_ban=${NEVER_BAN}
 while (( $# > 0 )); do
   case "$1" in
     --tls) tls_mode=${2:?--tls needs host or edge}; shift 2 ;;
     --front-door) front_door=${2:?--front-door needs an address}; shift 2 ;;
+    --never-ban) never_ban=${2:?--never-ban needs addresses}; shift 2 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -78,6 +87,16 @@ esac
 echo 'PHP extensions WordPress expects ...'
 dnf install -y -q php-intl php-pecl-zip php-sodium
 
+# Every site's PHP runs as its own account, but all of them share one compiled-
+# code cache.  This makes the cache check that the account asking for a file
+# could have read it from disk.  On this layout other sites' folders are not
+# reachable anyway; this is the second lock, for the day a folder's
+# permissions are loosened by mistake.
+cat > /etc/php.d/99-research-web-hosting.ini <<'PHPINI'
+; Written by host-prepare.
+opcache.validate_permission=1
+PHPINI
+
 echo "WP-CLI ${WP_CLI_VERSION} ..."
 installed_sum=''
 if [[ -x /usr/local/bin/wp ]]; then
@@ -97,6 +116,8 @@ fi
 echo 'Nginx rules for WordPress sites ...'
 install -d -m 0755 "${NGINX_RULES_DIR}"
 install -m 0644 "${PLATFORM_DIR}/nginx/limits.conf" /etc/nginx/conf.d/research-web-hosting-limits.conf
+# The list of shut-out addresses has to exist before Nginx will start.
+[[ -f "${BANNED_MAP}" ]] || install -m 0644 /dev/null "${BANNED_MAP}"
 install -m 0644 "${PLATFORM_DIR}/nginx/wordpress.conf" "${NGINX_RULES_DIR}/wordpress.conf"
 
 if [[ "${tls_mode}" == host ]]; then
@@ -178,34 +199,44 @@ UNIT
 systemctl daemon-reload
 systemctl enable --now research-web-hosting-enforce.timer >/dev/null 2>&1
 
-# An address that keeps hitting the sign-in limit is shut out at the firewall
-# for an hour.  Only where this host can see and block the visitor: behind a
-# front door every connection comes from the proxy, a ban here would stop
-# nothing, and shutting people out is the front door's job.
+# Shut out an address that keeps failing to sign in.  Failures are counted
+# across every site together, so twenty guesses spread thinly over twenty sites
+# are still twenty guesses.  The shut-out is applied by Nginx from a list
+# fail2ban maintains, which works the same in front of visitors or behind a
+# front door, and covers every site at once.
 readonly JAIL_FILE='/etc/fail2ban/jail.d/research-web-hosting.conf'
 if systemctl list-unit-files fail2ban.service --no-legend 2>/dev/null | grep -q .; then
-  if [[ "${tls_mode}" == host ]]; then
-    cat > "${JAIL_FILE}" <<'JAIL'
-# Written by host-prepare.
-[research-web-hosting-login]
-enabled  = true
-filter   = nginx-limit-req[ngx_limit_req_zones=rwh_login]
-logpath  = /var/log/virtualmin/*_error_log
-backend  = auto
-maxretry = 20
-findtime = 10m
-bantime  = 1h
-JAIL
+  install -m 0644 "${PLATFORM_DIR}/fail2ban/research-web-hosting-login.conf" \
+    /etc/fail2ban/filter.d/research-web-hosting-login.conf
+  {
+    echo '# Written by host-prepare.'
+    echo '[research-web-hosting-login]'
+    echo 'enabled  = true'
+    echo 'filter   = research-web-hosting-login'
+    echo 'logpath  = /var/log/virtualmin/*_access_log'
+    echo 'backend  = auto'
+    echo 'maxretry = 20'
+    echo 'findtime = 1h'
+    echo 'bantime  = 1d'
+    echo "action   = nginx-block-map[blck_lst_file=\"${BANNED_MAP}\"]"
+    if [[ -n "${never_ban}" ]]; then
+      echo "ignoreip = 127.0.0.1/8 ::1 ${never_ban//,/ }"
+    fi
+  } > "${JAIL_FILE}"
+  if compgen -G '/var/log/virtualmin/*_access_log' >/dev/null; then
+    systemctl reload fail2ban >/dev/null 2>&1 || systemctl restart fail2ban >/dev/null 2>&1 || true
   else
-    rm -f -- "${JAIL_FILE}"
+    # fail2ban will not start a jail with no log to read.  The first new-site
+    # creates one and reloads it.
+    echo 'No site logs yet; the sign-in jail starts with the first site.'
   fi
-  systemctl reload fail2ban >/dev/null 2>&1 || systemctl restart fail2ban >/dev/null 2>&1 || true
 fi
 
 cat > "${SETTINGS_FILE}" <<SETTINGS
 # Written by host-prepare.  Read by new-site.
 TLS_MODE=${tls_mode}
 FRONT_DOOR=${front_door}
+NEVER_BAN=${never_ban}
 SETTINGS
 chmod 0644 "${SETTINGS_FILE}"
 echo "Certificates: ${tls_mode}-terminated."

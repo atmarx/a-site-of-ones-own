@@ -26,7 +26,11 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
 - **`nginx/wordpress.conf`** — the file that line points at, installed on the host as `/etc/nginx/research-web-hosting/wordpress.conf`.  Pretty permalinks, no execution of anything uploaded, no XML-RPC, no serving the configuration file, dotfiles, or database dumps and archives left in a web root.  One file for every site, so a rule changes once.
 
-- **`nginx/limits.conf`** — slows password guessing.  Sign-in attempts are counted per visitor across the whole host: ten at once, then one every six seconds, and the rest are refused with a 429.  Nothing else is counted, so an editor at work never meets it.  On a host that faces visitors directly, `host-prepare` also sets up a fail2ban jail that shuts a persistent address out at the firewall for an hour.  Behind a front door it does not: every connection there comes from the proxy, a ban on the host would stop nothing, and shutting people out is the front door's job.  The limit itself works either way.
+- **`nginx/limits.conf`** — host-wide rules, installed into Nginx's `conf.d`.  It slows password guessing: sign-in attempts are counted per visitor across the whole host, ten at once, then one every six seconds, and the rest are refused with a 429.  Nothing else is counted, so an editor at work never meets it.
+
+  Persistent offenders are shut out by fail2ban, which reads every site's access log as one: twenty failed or refused sign-ins in an hour, counted across all sites together, and the address is refused by every site on the host for a day.  A guess spread thinly over many sites is still counted as one visitor guessing.  The shut-out is applied by Nginx from a list fail2ban keeps, not by the firewall, so it works the same whether visitors arrive directly or through a front door.  `host-prepare --never-ban` exempts your own campus addresses, where a whole building can share one.
+
+  The same file closes the classic shared-hosting trick of one site planting a link to another site's file and asking the web server to fetch it.  The web server is in every site's group, so without this it will.
 
   This is not a web application firewall, and the platform does not ship one.  The engine that would run a rule set under Nginx is not packaged for Rocky Linux 10, and a firewall built from source is a second thing to keep patched on a host whose virtue is being boring.  A real one belongs in front of the host; see [Certificates: who holds them](../playbook/certificates-and-front-doors.md).
 
@@ -75,6 +79,10 @@ Copy this directory to `/opt/research-web-hosting`, owned by root, and run `bin/
 ## What has been proven, and where
 
 On one Proxmox guest, December 2026: five sites created (one by hand, four by `new-site`) and the directory that lists them, all answering through a reverse proxy with public certificates.  Then, as one site's Unix account, reaching for another's: its configuration file, its home, its uploads, its temporary files, a write into its web root, and a query against its database with the first site's own credentials.  Every one was refused.
+
+The same was then tried from inside one site's PHP, which is where a compromised plugin would actually be standing: reading another site's files, listing its home, and pulling its PHP out of the shared code cache.  All refused.  **One thing was not refused:** a link planted in the first site's web root, pointing at a file in the second, fetched through the web server.  It returned the other site's file.  That is now closed for the whole host and the test repeats as refused.  It is recorded here because the shell-level test above had passed, and would have gone on passing.
+
+What a compromised site can still do, by design of sharing one machine: run commands as its own account, see that other accounts and processes exist, read the web server's configuration and so learn every site's name, and make outbound connections.  Getting from there to another site's data, or to root, needs a flaw in the kernel or in a privileged program.  Patching is what stands in the way, and it is the same exposure any shared host has.  A host with tenants who must not share that risk is the trigger named in the service offering for using a different platform.
 
 A site was also backed up with Virtualmin, deleted, and restored: its pages, a post written just before the backup, its permalinks and its Nginx rules all came back, and `site-enforce` put right what the restore undid.
 

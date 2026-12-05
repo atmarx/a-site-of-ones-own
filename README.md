@@ -88,6 +88,8 @@ platform/
   bar.example.json             The common top bar every site can carry, set once per host
   analytics.example.json       Optional page-view counting, set once per host
   tests/                       Unit tests; one of them builds the guide
+dev/
+  identity/                    A development sign-in stack: Keycloak brokering to a stand-in for Globus, with a proof
 blog/
   README.md                    The build log: how entries are written and dated
   about.md                     Who writes it, and the rules it keeps

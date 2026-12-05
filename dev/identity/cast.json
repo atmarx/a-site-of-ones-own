@@ -1,0 +1,20 @@
+{
+  "about": "A small cast for the development identity stack.  Northwinds University is fictional and so is everyone in it.  Names, addresses, departments and titles are taken from the Northwinds University repository (governance/org/seats.yaml at commit 8d07975), which is published under CC BY-SA 4.0; this file is derived from it and carries the same licence.  Replace it with your own cast.",
+  "institution": {
+    "name": "Northwinds University",
+    "domain": "northwinds.edu"
+  },
+  "people": [
+    { "id": "dorn-pallish", "name": "Dorn Pallish", "email": "dorn.pallish@northwinds.edu", "unit": "Digital Humanities", "title": "Associate Professor" },
+    { "id": "myrna-selwick", "name": "Myrna Selwick", "email": "myrna.selwick@northwinds.edu", "unit": "Chemistry", "title": "Associate Professor" },
+    { "id": "trelvie-bramford", "name": "Trelvie Bramford", "email": "trelvie.bramford@northwinds.edu", "unit": "Environmental Science", "title": "Associate Professor" },
+    { "id": "yev-transom", "name": "Yev Transom", "email": "yev.transom@northwinds.edu", "unit": "Computer Science", "title": "Associate Professor" },
+    { "id": "jort-gobleson", "name": "Jort Gobleson", "email": "jort.gobleson@northwinds.edu", "unit": "Physics and Astronomy", "title": "Professor" }
+  ],
+  "sites": [
+    { "id": "pallish.dh", "name": "Pallish Group", "owner": "dorn-pallish", "members": [] },
+    { "id": "selwick.chem", "name": "Selwick Lab", "owner": "myrna-selwick", "members": [] },
+    { "id": "bramford.envsci", "name": "Bramford Group", "owner": "trelvie-bramford", "members": [] },
+    { "id": "transom.cs", "name": "Transom Group", "owner": "yev-transom", "members": [] }
+  ]
+}

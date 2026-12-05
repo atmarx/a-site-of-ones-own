@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+# Build the Fauxbus seed from the cast and bring the stack up.
+#
+#   ./up            start, or restart with a rebuilt seed
+#   ./up --down     stop and remove the containers (Keycloak's data is kept)
+#
+# Fauxbus re-reads its seed whenever it restarts, so edit cast.json and run
+# this again.  Keycloak imports realm.json only if the realm does not exist
+# yet; it never overwrites one that does.
+
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+
+if [[ "${1:-}" == --down ]]; then
+  exec docker compose down
+fi
+if [[ ! -f .env ]]; then
+  echo 'There is no .env here.  Copy .env.example to .env and fill it in.' >&2
+  exit 1
+fi
+set -a
+# shellcheck source=/dev/null
+source .env
+set +a
+: "${KEYCLOAK_PUBLIC_URL:?set KEYCLOAK_PUBLIC_URL in .env}"
+: "${FAUXBUS_PUBLIC_URL:?set FAUXBUS_PUBLIC_URL in .env}"
+
+mkdir -p generated
+python3 make-seed.py cast.json \
+  --fauxbus-url "${FAUXBUS_PUBLIC_URL}" --keycloak-url "${KEYCLOAK_PUBLIC_URL}" \
+  --realm "${IDENTITY_REALM:-research-sites}" --output generated/seed.json
+chmod 0644 generated/seed.json
+python3 make-seed.py cast.json \
+  --fauxbus-url "${FAUXBUS_PUBLIC_URL}" --keycloak-url "${KEYCLOAK_PUBLIC_URL}" \
+  --realm "${IDENTITY_REALM:-research-sites}" --ids --output generated/identifiers.json
+
+CAMPUS_LOGIN_CLIENT_ID=$(python3 -c 'import json; print(json.load(open("generated/identifiers.json"))["login_client"])')
+export CAMPUS_LOGIN_CLIENT_ID
+
+docker compose up -d --build
+docker compose restart fauxbus >/dev/null
+echo "Keycloak: ${KEYCLOAK_PUBLIC_URL}/realms/${IDENTITY_REALM:-research-sites}"
+echo "Fauxbus:  ${FAUXBUS_PUBLIC_URL}"

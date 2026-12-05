@@ -1,0 +1,83 @@
+{
+  "realm": "${IDENTITY_REALM}",
+  "enabled": true,
+  "displayName": "Research Group Sites",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "rememberMe": false,
+  "sslRequired": "external",
+  "identityProviders": [
+    {
+      "alias": "campus",
+      "displayName": "${CAMPUS_NAME}",
+      "providerId": "oidc",
+      "enabled": true,
+      "trustEmail": true,
+      "storeToken": false,
+      "linkOnly": false,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "issuer": "${FAUXBUS_PUBLIC_URL}",
+        "authorizationUrl": "${FAUXBUS_PUBLIC_URL}/v2/oauth2/authorize",
+        "tokenUrl": "${FAUXBUS_INTERNAL_URL}/v2/oauth2/token",
+        "jwksUrl": "${FAUXBUS_INTERNAL_URL}/jwk.json",
+        "userInfoUrl": "${FAUXBUS_INTERNAL_URL}/v2/oauth2/userinfo",
+        "clientId": "${CAMPUS_LOGIN_CLIENT_ID}",
+        "clientSecret": "${CAMPUS_LOGIN_CLIENT_SECRET}",
+        "clientAuthMethod": "client_secret_basic",
+        "validateSignature": "true",
+        "useJwksUrl": "true",
+        "pkceEnabled": "true",
+        "pkceMethod": "S256",
+        "defaultScope": "openid profile email",
+        "syncMode": "FORCE",
+        "disableUserInfo": "false"
+      }
+    }
+  ],
+  "identityProviderMappers": [
+    {
+      "name": "campus-subject",
+      "identityProviderAlias": "campus",
+      "identityProviderMapper": "oidc-user-attribute-idp-mapper",
+      "config": { "syncMode": "INHERIT", "claim": "sub", "user.attribute": "campus_subject" }
+    },
+    {
+      "name": "campus-identity-set",
+      "identityProviderAlias": "campus",
+      "identityProviderMapper": "oidc-user-attribute-idp-mapper",
+      "config": { "syncMode": "INHERIT", "claim": "identity_set", "user.attribute": "campus_identity_set" }
+    },
+    {
+      "name": "display-name",
+      "identityProviderAlias": "campus",
+      "identityProviderMapper": "oidc-user-attribute-idp-mapper",
+      "config": { "syncMode": "INHERIT", "claim": "name", "user.attribute": "display_name" }
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "site-registrar",
+      "name": "Registers one client per site",
+      "description": "Used by the hosting platform's own tooling, from the web host, to create and remove the client each site signs in through.  It cannot sign anyone in.",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${SITE_REGISTRAR_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-site-registrar",
+      "enabled": true,
+      "serviceAccountClientId": "site-registrar",
+      "clientRoles": {
+        "realm-management": [ "manage-clients", "view-clients", "query-clients" ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+# The development identity stack: a Keycloak that brokers sign-in to a
+# stand-in for Globus.  Nothing in it is real, and Fauxbus has no passwords:
+# its sign-in page lists the cast and you click one.  Keep it off the internet.
+#
+#   cp .env.example .env        # then fill it in; see README.md
+#   ./up
+#
+# The seed Fauxbus starts from is built from cast.json by ./up, into
+# generated/, which is not tracked.
+
+services:
+  fauxbus:
+    build:
+      # Pinned to the release whose brokering example was proven against
+      # Keycloak 26.  Zero runtime dependencies; see its Containerfile.
+      context: https://github.com/atmarx/fauxbus.git#${FAUXBUS_VERSION:-v0.4.0}
+      dockerfile: Containerfile
+    volumes:
+      - ${IDENTITY_SEED_FILE:-./generated/seed.json}:/seed.json:ro
+    ports:
+      - "${FAUXBUS_BIND:-127.0.0.1:9800}:9800"
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:${KEYCLOAK_VERSION:-26.7.4}
+    # "start" behind a proxy that ends TLS; "start-dev" for a laptop.
+    command: ["${KEYCLOAK_MODE:-start}", "--import-realm"]
+    depends_on:
+      fauxbus:
+        condition: service_healthy
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:?set KEYCLOAK_PUBLIC_URL in .env}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: ${KEYCLOAK_PROXY_HEADERS:-xforwarded}
+      KC_HEALTH_ENABLED: "true"
+      # Read by realm.json when the realm is first imported.
+      IDENTITY_REALM: ${IDENTITY_REALM:-research-sites}
+      CAMPUS_NAME: ${CAMPUS_NAME:-Campus sign-in}
+      FAUXBUS_PUBLIC_URL: ${FAUXBUS_PUBLIC_URL:?set FAUXBUS_PUBLIC_URL in .env}
+      FAUXBUS_INTERNAL_URL: http://fauxbus:9800
+      CAMPUS_LOGIN_CLIENT_ID: ${CAMPUS_LOGIN_CLIENT_ID:?run ./up, which fills this in}
+      CAMPUS_LOGIN_CLIENT_SECRET: ${CAMPUS_LOGIN_CLIENT_SECRET:-login-client-secret-not-a-real-one}
+      SITE_REGISTRAR_SECRET: ${SITE_REGISTRAR_SECRET:?set SITE_REGISTRAR_SECRET in .env}
+    volumes:
+      - ./realm.json:/opt/keycloak/data/import/realm.json:ro
+      - keycloak-data:/opt/keycloak/data
+    ports:
+      - "${KEYCLOAK_BIND:-127.0.0.1:8080}:8080"
+    restart: unless-stopped
+
+volumes:
+  keycloak-data:

@@ -1,0 +1,99 @@
+# Bring-Your-Own-VM Reference Implementation (Proxmox)
+
+The platform in the [playbook](../../playbook/index.md) is a Rocky Linux VM, an address, and some DNS.  Azure was simply where it was first built.  This template is the same host with the Azure-only parts taken out: it runs on Proxmox VE, and on anything else that can hand you a Rocky VM with a second disk — Azure Local, OpenStack, VMware, a spare server.
+
+The [host specification](../azure/host-specification.md) remains the architecture document and the acceptance contract.  Read it first.  Everything it says about the guest applies here unchanged; this page covers only what differs.
+
+> **Status: written December 2026, not yet run end to end.**  The scripts are a direct port of the Azure bootstrap, which descends from a real deployment.  The port itself has only been syntax-checked.  This notice comes off when a host built from it passes `verify.sh`.
+
+## What Azure was doing, and what does it here
+
+Only five things in the Azure template were Azure's.  Everything else was already plain Rocky.
+
+| In Azure | Here |
+|---|---|
+| Bicep creates the VM, disks and network | You create the VM by hand or with your own tooling, to the shape below |
+| The data disk is found by its Azure LUN path | You name the disk's stable path in the settings file |
+| Backups go to Blob Storage with AzCopy and the VM's managed identity | Backups go to a directory mounted from another machine |
+| A network security group is the outer firewall | The guest firewall is the only one this template configures; add your own outer layer |
+| `deploy.ps1` and `verify.ps1` drive the VM through the Azure CLI | You copy three scripts to the VM and run them over SSH |
+
+## The VM
+
+| | |
+|---|---|
+| Operating system | Rocky Linux 10, minimal install, nothing else on it.  Virtualmin's installer expects a clean host. |
+| Size | 2 vCPU and 8 GB of memory is the tested starting point |
+| OS disk | 32 GB |
+| Data disk | A second, separate virtual disk, 64 GB to start, left completely raw.  It becomes `/home` and holds MariaDB. |
+| Network | One address.  TCP 80 and 443 reachable by your audience; 22 and 10000 reachable only by administrators. |
+| Account | One sudo user with an SSH public key already in `authorized_keys` |
+
+Keep the two disks separate.  The data disk is the service; the OS disk is replaceable.  The bootstrap will re-attach an existing data disk to a rebuilt VM, and it refuses to touch a disk holding anything it did not put there.
+
+## DNS and certificates
+
+Each site needs a name that resolves to the VM.  The service design calls for one explicit record per site and no wildcard, so that every published name is a decision someone made.  A wildcard under a lab domain is a reasonable shortcut for a test host and a poor one for production.
+
+Certificates come from Let's Encrypt over HTTP-01, requested by Virtualmin on the VM.  That only works if TCP 80 on each site's name reaches the VM from the public internet.  If your VM sits behind a reverse proxy that terminates TLS, the proxy holds the certificates instead and the VM's are self-signed — a real difference from the reference design, and worth writing into your acceptance record.
+
+## Bring it up
+
+1. Build the VM.  Log in as your sudo user and find the data disk's stable name:
+
+   ```bash
+   ls -l /dev/disk/by-id/
+   ```
+
+2. On your own machine, copy `bootstrap/bootstrap.env.example` to `bootstrap.env` and fill it in.  Include the address you connect from in `ADMIN_SOURCE_CIDRS`; the bootstrap closes SSH to everyone else.
+
+3. Copy the `bootstrap/` directory to the VM and start it:
+
+   ```bash
+   scp -r bootstrap/ admin@HOST:
+   ssh admin@HOST 'sudo ./bootstrap/virtualmin-bootstrap.sh ./bootstrap/bootstrap.env'
+   ```
+
+   The script installs itself as a one-time system service and returns at once.  The real work takes a while, most of it the Virtualmin install.  Watch it:
+
+   ```bash
+   ssh admin@HOST 'sudo tail -f /var/log/research-web-hosting-bootstrap.log'
+   ```
+
+   It ends by writing `/var/lib/research-web-hosting/bootstrap-complete`.  On failure it writes `bootstrap-failed` beside it and keeps the log.  Running it again is safe: finished work is detected and skipped, and a completed host refuses a second install.
+
+4. Verify, from the VM and then from outside it:
+
+   ```bash
+   scp scripts/verify.sh admin@HOST:
+   ssh admin@HOST 'sudo ./verify.sh host'
+   ./scripts/verify.sh ports HOST_ADDRESS
+   ```
+
+   Run the port check a second time from a machine outside your administrator networks, adding the word `outside`.  From there SSH and the panel must be closed.
+
+## First handoff
+
+1. Set the admin user's Webmin password over SSH and enable Webmin two-factor.
+2. Complete the Virtualmin post-install wizard and run Check Configuration.
+3. Point one site name at the VM, add it in Virtualmin, and request its certificate.
+4. Take a backup and restore it somewhere before any real site moves in.
+
+Then fill in the [acceptance record](../azure/acceptance-record-template.md) and work the [launch gates](../../playbook/governance-and-launch-gates.md).
+
+## What you now own that Azure was carrying
+
+- **Off-host backups.**  `BACKUP_DIRECTORY` must be a mount from another machine.  The backup script checks that it is, every night, and fails loudly if the share has dropped — otherwise it would fill the data disk with copies that protect nothing.  A host bootstrapped with no backup directory comes up, and fails verification until you give it one.
+- **Whole-VM recovery.**  Hypervisor snapshots or your own VM backup, on your own schedule.
+- **The outer firewall.**  The guest firewall alone admits web traffic from anywhere and administrators from the networks you named.  Most sites will want a second layer in front.
+- **Patch assessment and monitoring.**  Azure Update Manager has no equivalent here.  Bring your own.
+
+## Growing the data disk
+
+Enlarge the virtual disk in the hypervisor, then either reboot or run:
+
+```bash
+sudo systemctl start grow-research-web-data.service
+```
+
+The service extends the partition, the volume and the filesystem, and does nothing if there is nothing to grow.

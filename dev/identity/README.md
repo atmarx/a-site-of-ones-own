@@ -16,6 +16,7 @@ It is the test rig for the design in the playbook's [identity page](../../playbo
 | `compose.yaml` | The two containers. |
 | `up` | Builds the seed from the cast and starts the stack. |
 | `prove.py` | Signs someone in end to end with no browser, and checks the result. |
+| `prove-site.py` | Signs a member of the cast in to a real WordPress site, and checks they were let in or turned away, whichever you said to expect. |
 
 ## Prove it works
 
@@ -34,6 +35,19 @@ It needs Docker and nothing else.  It starts the stack under its own project nam
 Then it checks three things: the site was told the right person; Keycloak tied the new account to that person's campus identity and no other; and the registrar credential, asked for the list of people, was refused.  It removes the client and the stack afterwards.
 
 Last run, December 2026, against Keycloak 26.7.4 and Fauxbus v0.4.0, in both `start-dev` and `start` modes: pass.  One click at the campus sign-in was the whole of what the visitor had to do; Keycloak asked nothing.
+
+## Prove a real site
+
+Once a WordPress site has been connected with the platform's [`site-sso`](../../platform/README.md) tool:
+
+```bash
+./prove-site.py https://lab.unit.example.edu --person myrna-selwick --expect in
+./prove-site.py https://lab.unit.example.edu --person jort-gobleson --expect refused
+```
+
+It asks the site for its sign-in page and follows wherever that leads, clicks the named person at the campus sign-in, and reports whether the site's dashboard opened for them.  The cast includes one person who belongs to no site, so there is always somebody to be turned away.
+
+To give a web host on your own network a stack to test against for an hour, `./prove.py --up-only --address ADDRESS --write-conf FILE` starts one on that address and writes the three lines the host needs; `./prove.py --down` removes it.  That puts a password-free sign-in on that network for as long as it runs.  Take it down when you are done.
 
 ## Run it for real work
 
@@ -56,7 +70,6 @@ Two values are fixtures and are printed in the seed: the secrets of Fauxbus's tw
 
 ## What this does not do yet
 
-- **No WordPress.**  The proof stands in for a site with a few lines of Python.  A real site signing in through the OpenID Connect plugin is the next piece.
-- **Nobody checks the site's group.**  The seed has a group per site and the right people in each, and nothing reads them yet.  Until something does, anyone in the cast can sign in to any site.
-- **`new-site` does not register a client.**  The credential that will let it is in the realm and proven; the tool does not use it yet.
-- **It has only run on one machine**, on local ports over plain http.  Behind a real proxy with https names is the next place it gets tried.
+- **Nobody reads the site groups.**  The seed has a group per site with the right people in each.  The platform does not use them: who may sign in to a site is the site's own account list.  The groups are there for the day roles are driven from them.
+- **No real browser has been through it.**  Both proofs play the browser in Python.  Over plain http on anything but localhost a real browser would refuse Keycloak's cookies; the proofs send them anyway.
+- **It has not run behind a proxy with https names.**  That is the next place it gets tried.

@@ -1,0 +1,411 @@
+#!/usr/bin/env python3
+"""Connect a site to the campus sign-in, and say who may use it.
+
+    sudo site-sso DOMAIN                         connect the site (safe to repeat; renews its secret)
+    sudo site-sso DOMAIN --grant EMAIL [--role editor] [--name "Full Name"]
+    sudo site-sso DOMAIN --revoke EMAIL
+    sudo site-sso DOMAIN --relink EMAIL          let an account be tied to a new campus identity
+    sudo site-sso DOMAIN --off                   disconnect and go back to passwords
+    sudo site-sso DOMAIN --status
+
+The host needs /etc/research-web-hosting-identity.conf, root-only, naming the
+sign-in service and the credential this tool uses to register sites with it:
+
+    IDENTITY_URL=https://login.example.edu
+    IDENTITY_REALM=research-sites
+    SITE_REGISTRAR_SECRET=...
+    IDENTITY_HINT=campus          (optional: skip the service's own page)
+
+Connecting a site does four things.
+
+  1. Registers the site with the sign-in service as its own client, with its
+     own secret.  One site's secret opens nothing on another.
+  2. Installs the sign-in plugin at the version the catalog requires.
+  3. Writes the settings into the site's wp-config.php, which only the site's
+     own account can read.  They are constants, so nobody can change them
+     from the dashboard.
+  4. From then on the platform's rules on that site switch passwords off:
+     no password form, no password reset.  Signing in means the campus
+     sign-in and nothing else.
+
+Who may sign in is decided by the site, not by the sign-in service.  The
+service only proves who someone is.  A person gets in if the site has an
+account with their campus email address, and gets the role that account
+has.  Nobody is created by signing in.  --grant makes that account, with a
+password nobody holds; the first sign-in ties it to the person's campus
+identity, and after that a different identity with the same address is
+refused.  That refusal is the point: an address can be reissued to someone
+else.  When the change is legitimate (the sign-in service was rebuilt, or
+the campus reissued identifiers), --relink forgets the old tie so the next
+sign-in makes a new one.  --revoke takes away an account's role and ends its
+sessions; the person can still prove who they are and can do nothing here.
+
+The break-glass path is this host: WP-CLI as the site's account does not
+sign in at all.
+"""
+
+import argparse
+import base64
+import ipaddress
+import json
+import os
+import re
+import secrets
+import socket
+import subprocess
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+IDENTITY_FILE = Path("/etc/research-web-hosting-identity.conf")
+CATALOG = Path(__file__).resolve().parent.parent / "catalog.json"
+WP = "/usr/local/bin/wp"
+PLUGIN = "daggerhart-openid-connect-generic"
+REGISTRAR = "site-registrar"
+# Where the sign-in plugin records which campus identity an account is tied to.
+IDENTITY_KEYS = ("openid-connect-generic-subject-identity", "openid-connect-generic-last-id-token-claim",
+                 "openid-connect-generic-last-user-claim", "openid-connect-generic-last-token-response")
+ROLES = ("administrator", "editor", "author", "contributor", "subscriber")
+DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
+EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+# Everything this tool writes into wp-config.php, so --off can take it out.
+CONSTANTS = (
+    "RESEARCH_WEB_HOSTING_SSO", "RESEARCH_WEB_HOSTING_SSO_HINT", "RESEARCH_WEB_HOSTING_SSO_PRIVATE",
+    "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ISSUER", "OIDC_ENDPOINT_LOGIN_URL",
+    "OIDC_ENDPOINT_TOKEN_URL", "OIDC_ENDPOINT_USERINFO_URL", "OIDC_ENDPOINT_JWKS_URL",
+    "OIDC_ENDPOINT_LOGOUT_URL", "OIDC_CLIENT_SCOPE", "OIDC_LOGIN_TYPE",
+    "OIDC_CREATE_IF_DOES_NOT_EXIST", "OIDC_LINK_EXISTING_USERS", "OIDC_LINK_UNVERIFIED_USERS",
+    "OIDC_ENABLE_PKCE", "OIDC_REDIRECT_USER_BACK", "OIDC_REDIRECT_ON_LOGOUT",
+)
+
+# Runs inside WP-CLI without loading WordPress.  The values arrive in the
+# environment, not on a command line, because a command line can be read by
+# every account on the host while it runs and one of the values is a secret.
+SET_CONSTANTS = r'''
+$t = new WPConfigTransformer(getenv("RWH_CONFIG"));
+foreach (json_decode(getenv("RWH_CONSTANTS"), true) as $name => $value) {
+    if ($value === null) { if ($t->exists("constant", $name)) { $t->remove("constant", $name); } continue; }
+    $raw = is_bool($value) || is_int($value);
+    $t->update("constant", $name, $raw ? var_export($value, true) : $value, array("raw" => $raw, "normalize" => true));
+}
+'''
+
+
+class Problem(Exception):
+    """Something a person has to fix; the message is for them."""
+
+
+def read_settings(path=IDENTITY_FILE):
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except OSError:
+        raise Problem("This host is not set up for sign-in: %s is missing.  See site-sso --help." % path)
+    settings = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            key, _, value = line.partition("=")
+            settings[key.strip()] = value.strip().strip("'\"")
+    for key in ("IDENTITY_URL", "IDENTITY_REALM", "SITE_REGISTRAR_SECRET"):
+        if not settings.get(key):
+            raise Problem("%s does not set %s." % (path, key))
+    settings["IDENTITY_URL"] = settings["IDENTITY_URL"].rstrip("/")
+    return settings
+
+
+def is_private(url):
+    """Whether the sign-in service answers at an address WordPress refuses by default."""
+    host = urllib.parse.urlsplit(url).hostname or ""
+    try:
+        addresses = {info[4][0] for info in socket.getaddrinfo(host, None)}
+    except OSError:
+        return False
+    return any(not ipaddress.ip_address(address).is_global for address in addresses)
+
+
+def redirect_address(domain):
+    return "https://%s/wp-admin/admin-ajax.php?action=openid-connect-authorize" % domain
+
+
+def client_document(domain, secret):
+    """How a site is described to the sign-in service."""
+    return {
+        "clientId": domain,
+        "name": "Research site: %s" % domain,
+        "enabled": True,
+        "publicClient": False,
+        "secret": secret,
+        "standardFlowEnabled": True,
+        "implicitFlowEnabled": False,
+        "directAccessGrantsEnabled": False,
+        "serviceAccountsEnabled": False,
+        "rootUrl": "https://%s" % domain,
+        "baseUrl": "https://%s/" % domain,
+        "redirectUris": [redirect_address(domain)],
+        "webOrigins": [],
+        "attributes": {
+            "pkce.code.challenge.method": "S256",
+            "post.logout.redirect.uris": "https://%s/*" % domain,
+        },
+    }
+
+
+def constants_for(domain, secret, discovery, settings, private):
+    """The constants a connected site carries in wp-config.php."""
+    return {
+        "RESEARCH_WEB_HOSTING_SSO": True,
+        "RESEARCH_WEB_HOSTING_SSO_HINT": settings.get("IDENTITY_HINT") or None,
+        "RESEARCH_WEB_HOSTING_SSO_PRIVATE": True if private else None,
+        "OIDC_CLIENT_ID": domain,
+        "OIDC_CLIENT_SECRET": secret,
+        "OIDC_ISSUER": discovery["issuer"],
+        "OIDC_ENDPOINT_LOGIN_URL": discovery["authorization_endpoint"],
+        "OIDC_ENDPOINT_TOKEN_URL": discovery["token_endpoint"],
+        "OIDC_ENDPOINT_USERINFO_URL": discovery["userinfo_endpoint"],
+        "OIDC_ENDPOINT_JWKS_URL": discovery["jwks_uri"],
+        "OIDC_ENDPOINT_LOGOUT_URL": discovery.get("end_session_endpoint", ""),
+        "OIDC_CLIENT_SCOPE": "openid profile email",
+        # "auto": the site's sign-in page goes straight to the campus sign-in.
+        "OIDC_LOGIN_TYPE": "auto",
+        # Signing in never makes an account.  The site decides who has one.
+        "OIDC_CREATE_IF_DOES_NOT_EXIST": 0,
+        # An existing account is matched by email address, and only when the
+        # sign-in service vouches that the address is verified.
+        "OIDC_LINK_EXISTING_USERS": 1,
+        "OIDC_LINK_UNVERIFIED_USERS": 0,
+        "OIDC_ENABLE_PKCE": 1,
+        "OIDC_REDIRECT_USER_BACK": 0,
+        "OIDC_REDIRECT_ON_LOGOUT": 1,
+    }
+
+
+def minimum_plugin_version(catalog=CATALOG):
+    try:
+        for plugin in json.loads(Path(catalog).read_text(encoding="utf-8"))["plugins"]:
+            if plugin["slug"] == PLUGIN:
+                return plugin.get("minimum_version", "")
+    except (OSError, ValueError, KeyError):
+        pass
+    return ""
+
+
+def version_tuple(text):
+    return tuple(int(part) for part in re.findall(r"\d+", text)[:4])
+
+
+# ------------------------------------------------------------ the service --
+
+def call(url, method="GET", token=None, document=None, form=None, basic=None):
+    headers = {}
+    data = None
+    if document is not None:
+        data = json.dumps(document).encode()
+        headers["Content-Type"] = "application/json"
+    if form is not None:
+        data = urllib.parse.urlencode(form).encode()
+    if token:
+        headers["Authorization"] = "Bearer %s" % token
+    if basic:
+        headers["Authorization"] = "Basic " + base64.b64encode(("%s:%s" % basic).encode()).decode()
+    request = urllib.request.Request(url, data=data, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            raw = response.read()
+    except urllib.error.HTTPError as error:
+        raise Problem("The sign-in service answered %s to %s %s." % (error.code, method, url.split("?")[0]))
+    except (urllib.error.URLError, OSError) as error:
+        raise Problem("Cannot reach the sign-in service at %s: %s" % (url.split("/realms/")[0], getattr(error, "reason", error)))
+    return json.loads(raw) if raw else None
+
+
+class Service:
+    def __init__(self, settings):
+        self.base = settings["IDENTITY_URL"]
+        self.realm = settings["IDENTITY_REALM"]
+        self.discovery = call("%s/realms/%s/.well-known/openid-configuration" % (self.base, self.realm))
+        self.token = call(self.discovery["token_endpoint"], "POST", form={"grant_type": "client_credentials"},
+                          basic=(REGISTRAR, settings["SITE_REGISTRAR_SECRET"]))["access_token"]
+        self.clients = "%s/admin/realms/%s/clients" % (self.base, self.realm)
+
+    def find(self, domain):
+        found = call("%s?%s" % (self.clients, urllib.parse.urlencode({"clientId": domain})), token=self.token)
+        return found[0]["id"] if found else None
+
+    def register(self, domain, secret):
+        document = client_document(domain, secret)
+        existing = self.find(domain)
+        if existing:
+            call("%s/%s" % (self.clients, existing), "PUT", token=self.token, document=document)
+            return "renewed"
+        call(self.clients, "POST", token=self.token, document=document)
+        return "registered"
+
+    def remove(self, domain):
+        existing = self.find(domain)
+        if existing:
+            call("%s/%s" % (self.clients, existing), "DELETE", token=self.token)
+        return bool(existing)
+
+
+# --------------------------------------------------------------- the site --
+
+class Site:
+    def __init__(self, domain):
+        if not DOMAIN.match(domain):
+            raise Problem("Not a usable domain name: %s" % domain)
+        names = subprocess.run(["virtualmin", "list-domains", "--no-alias", "--name-only"],
+                               capture_output=True, text=True).stdout.split()
+        if domain not in names:
+            raise Problem("There is no site called %s on this host." % domain)
+        details = subprocess.run(["virtualmin", "list-domains", "--domain", domain, "--multiline"],
+                                 capture_output=True, text=True).stdout
+        self.domain = domain
+        self.user = re.search(r"^\s*Username: (.+)$", details, re.M).group(1).strip()
+        self.root = re.search(r"^\s*HTML directory: (.+)$", details, re.M).group(1).strip()
+        if not Path(self.root, "wp-config.php").is_file():
+            raise Problem("%s is not a WordPress site." % domain)
+
+    def wp(self, *arguments, environment=None, check=True):
+        env = dict(os.environ, **(environment or {}))
+        result = subprocess.run(["runuser", "-u", self.user, "--", WP, "--path=%s" % self.root, *arguments],
+                                capture_output=True, text=True, env=env)
+        if check and result.returncode != 0:
+            raise Problem("WP-CLI failed on %s: %s" % (self.domain, (result.stderr or result.stdout).strip()[-400:]))
+        return result.stdout.strip()
+
+    def set_constants(self, constants):
+        self.wp("eval", "--skip-wordpress", SET_CONSTANTS, environment={
+            "RWH_CONFIG": str(Path(self.root, "wp-config.php")), "RWH_CONSTANTS": json.dumps(constants)})
+        os.chmod(Path(self.root, "wp-config.php"), 0o600)
+
+    def succeeds(self, *arguments):
+        return subprocess.run(["runuser", "-u", self.user, "--", WP, "--path=%s" % self.root, *arguments],
+                              capture_output=True).returncode == 0
+
+    def account(self, email):
+        """The id of the account with this email address, or nothing."""
+        return self.wp("user", "get", email, "--field=ID", check=False)
+
+    def connected(self):
+        return self.succeeds("config", "has", "RESEARCH_WEB_HOSTING_SSO")
+
+
+def connect(site, settings):
+    service = Service(settings)
+    minimum = minimum_plugin_version()
+    if not site.succeeds("plugin", "is-installed", PLUGIN):
+        site.wp("plugin", "install", PLUGIN, "--quiet")
+    version = site.wp("plugin", "get", PLUGIN, "--field=version")
+    if minimum and version_tuple(version) < version_tuple(minimum):
+        site.wp("plugin", "update", PLUGIN, "--quiet")
+        version = site.wp("plugin", "get", PLUGIN, "--field=version")
+        if version_tuple(version) < version_tuple(minimum):
+            raise Problem("The sign-in plugin is at %s and the catalog requires %s." % (version, minimum))
+
+    secret = secrets.token_urlsafe(36)
+    private = is_private(settings["IDENTITY_URL"])
+    outcome = service.register(site.domain, secret)
+    site.set_constants(constants_for(site.domain, secret, service.discovery, settings, private))
+    site.wp("plugin", "activate", PLUGIN, "--quiet")
+    accounts = site.wp("user", "list", "--field=user_email").split()
+    print("%s is connected to %s (%s; plugin %s)." % (site.domain, settings["IDENTITY_URL"], outcome, version))
+    print("  Passwords are off on this site.  Sign-in is the campus sign-in only.")
+    if private:
+        print("  The sign-in service is at a private address; the site has been told to allow that.")
+    print("  %d account(s) exist.  People get in only if one carries their campus address;" % len(accounts))
+    print("  add one with: site-sso %s --grant EMAIL --role editor" % site.domain)
+
+
+def disconnect(site, settings):
+    removed = Service(settings).remove(site.domain)
+    site.wp("plugin", "deactivate", PLUGIN, "--quiet", check=False)
+    site.set_constants({name: None for name in CONSTANTS})
+    print("%s is disconnected%s.  Passwords work again." % (
+        site.domain, "" if removed else " (it was not registered with the sign-in service)"))
+
+
+def grant(site, email, role, name):
+    if not EMAIL.match(email):
+        raise Problem("Not an email address: %s" % email)
+    if role not in ROLES:
+        raise Problem("Not a role: %s.  One of: %s" % (role, ", ".join(ROLES)))
+    existing = site.account(email)
+    if existing:
+        site.wp("user", "set-role", existing.split()[0], role)
+        print("%s already had an account on %s; its role is now %s." % (email, site.domain, role))
+        return
+    login = re.sub(r"[^a-z0-9._-]", "", email.split("@")[0].lower()) or "member"
+    arguments = ["user", "create", login, email, "--role=%s" % role, "--porcelain"]
+    if name:
+        arguments.append("--display_name=%s" % name)
+    # No password is given, so WordPress makes a random one and nobody is told it.
+    site.wp(*arguments)
+    print("%s may now sign in to %s as %s." % (email, site.domain, role))
+
+
+def revoke(site, email):
+    existing = site.account(email)
+    if not existing:
+        print("%s has no account on %s." % (email, site.domain))
+        return
+    # The account is kept, with no role, so what the person wrote keeps its author.
+    site.wp("user", "set-role", existing.split()[0], "")
+    site.wp("user", "session", "destroy", existing.split()[0], "--all", check=False)
+    print("%s can no longer do anything on %s.  Their pages and posts are untouched." % (email, site.domain))
+
+
+def relink(site, email):
+    existing = site.account(email)
+    if not existing:
+        raise Problem("%s has no account on %s." % (email, site.domain))
+    for key in IDENTITY_KEYS:
+        site.wp("user", "meta", "delete", existing, key, check=False)
+    site.wp("user", "session", "destroy", existing, "--all", check=False)
+    print("%s on %s will be tied to whichever campus identity next signs in with that address." % (email, site.domain))
+
+
+def status(site):
+    state = "connected" if site.connected() else "not connected; passwords are in use"
+    print("%s: %s" % (site.domain, state))
+    print(site.wp("user", "list", "--fields=user_login,user_email,roles", "--format=table"))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("domain")
+    parser.add_argument("--grant", metavar="EMAIL")
+    parser.add_argument("--role", default="editor")
+    parser.add_argument("--name")
+    parser.add_argument("--revoke", metavar="EMAIL")
+    parser.add_argument("--relink", metavar="EMAIL")
+    parser.add_argument("--off", action="store_true")
+    parser.add_argument("--status", action="store_true")
+    arguments = parser.parse_args()
+    if os.geteuid() != 0:
+        print("Run this as root.", file=sys.stderr)
+        return 2
+    try:
+        site = Site(arguments.domain)
+        if arguments.status:
+            status(site)
+        elif arguments.grant:
+            grant(site, arguments.grant, arguments.role, arguments.name)
+        elif arguments.revoke:
+            revoke(site, arguments.revoke)
+        elif arguments.relink:
+            relink(site, arguments.relink)
+        elif arguments.off:
+            disconnect(site, read_settings())
+        else:
+            connect(site, read_settings())
+    except Problem as problem:
+        print(problem, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

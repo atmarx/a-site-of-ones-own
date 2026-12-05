@@ -104,6 +104,24 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   The directory needs somewhere to live: a virtual server at the service's own name with no database and PHP switched off (`virtualmin modify-web --mode none`).  That is one `virtualmin create-domain` typed by hand today.  It is not yet rebuilt on a timer or when a site is created; run it when the list changes.
 
+- **`bin/site-sso`** — connects a site to the campus sign-in, and says who may use it.  The host needs one root-only file, `/etc/research-web-hosting-identity.conf`, naming the sign-in service and the credential this tool registers sites with.
+
+  ```bash
+  sudo /opt/research-web-hosting/bin/site-sso lab.unit.example.edu
+  sudo /opt/research-web-hosting/bin/site-sso lab.unit.example.edu --grant pi@example.edu --role editor --name "Full Name"
+  sudo /opt/research-web-hosting/bin/site-sso lab.unit.example.edu --revoke former.student@example.edu
+  ```
+
+  Connecting registers the site with the sign-in service as its own client with its own secret, installs the sign-in plugin at the version the catalog requires, and writes the settings into the site's `wp-config.php` as constants, where no dashboard can change them.  From then on the platform's rules switch passwords off on that site: no password form, no reset by email.  On a host that has the file, `new-site` connects every new site before it finishes, so a site never has a day with passwords on.
+
+  **Who may sign in is decided by the site, not by the sign-in service.**  The service only proves who someone is.  A person gets in if the site has an account carrying their campus email address, and gets that account's role.  Signing in never creates an account.  `--grant` makes one, with a password nobody holds.  The first sign-in ties the account to that person's campus identity, and only if the sign-in service vouches the address is verified; after that, a different identity arriving with the same address is refused, because addresses get reissued.  `--relink` forgets the tie when the change is legitimate.  `--revoke` removes the role and ends the sessions, and leaves what the person wrote under their name.
+
+  This is deliberately the simplest rule that is safe: no group lookup, nothing to be out of date, and the list of who can edit a site is the list WordPress already shows its owner.  What it does not do is remove someone when they leave the university's groups; that still takes a `--revoke`.
+
+  The secret never appears on a command line, where every account on the host could read it while the command runs.  It is handed to WP-CLI in the environment.
+
+  Proven on the reference host against the [development identity stack](../dev/identity/README.md): the site's owner signed in with one click; a member of the cast with no account was turned away, as was the owner of another lab; a correct password was refused on the connected site and accepted on an unconnected one beside it; password reset was refused; an account whose recorded identity was swapped for a stranger's was refused until `--relink`; a revoked account signed in to a dashboard that refused it everything.  Not proven: a real browser, a sign-in service behind https, and `new-site` connecting a site as it creates it.
+
 - **`mu-plugin/research-web-hosting.php`** — the rules every site carries and no dashboard can switch off: no application passwords, no XML-RPC, no comments, and no listing of account names to strangers.  It also draws two optional things that are set once on the host and appear on every site.  **The common bar** is one quiet line across the top saying whose building this is, read from `/etc/research-web-hosting-bar.json` ([example](bar.example.json)); the directory carries the same bar.  It is drawn by the server, not by a script, and sits in the ordinary flow of the page, so it needs no reverse proxy to inject it and cannot collide with a theme's header.  **Page-view counting** reads `/etc/research-web-hosting-analytics.json` ([example](analytics.example.json)) and adds a self-hosted counter's tag to the sites that file lists, skipping anyone signed in.  With neither file present, neither appears.  It is installed owned by root, so a site's own PHP cannot rewrite the rules it runs under.  A site owner could still move the directory aside, which is why the nightly chores will check for it.
 
 - **`starter/`** — the pages a new site arrives with: a homepage, research, people, publications, equipment, the principal investigator, join us, and contact.  Each is a short set of bracketed prompts drawn from the [guide's](../guide/index.md) own advice for that page.  They are scaffolding, not prose; the words want a writer's pass.  `order.txt` sets the menu order.
@@ -135,6 +153,6 @@ One of the tests builds the guide in this repository, so a page that breaks the 
 ## Not here yet
 
 - Images.  The converter records where each one goes; the importer does not upload them yet.
-- Accounts.  `new-site` leaves a site nobody can log in to, on purpose; creating people is still a WP-CLI command typed by hand.
+- Roles from campus groups.  Who may edit a site is the site's own account list, kept with `site-sso --grant` and `--revoke`.  Nothing yet reads a campus group and adds or removes people to match.
 - Removing a site.
-- The nightly fleet chores: updates, inventory, and the sweep for plugins that have gone bad.
+- A check in `site-enforce` that a connected site is still connected the way the platform left it.

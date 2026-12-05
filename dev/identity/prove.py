@@ -45,6 +45,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 PROJECT = "sooo-identity-proof"
 KC_PORT, FX_PORT = 19810, 19811
+ADDRESS = "localhost"
 KC = "http://localhost:%d" % KC_PORT
 FX = "http://localhost:%d" % FX_PORT
 REALM = "research-sites"
@@ -191,9 +192,30 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--keep", action="store_true", help="leave the stack running")
     parser.add_argument("--person", default="dorn-pallish", help="who signs in (an id from cast.json)")
+    parser.add_argument("--address", default="localhost",
+                        help="the name or address to publish on and to use in every URL; "
+                             "anything but localhost exposes a password-free sign-in to that network")
+    parser.add_argument("--up-only", action="store_true",
+                        help="start the stack, write its settings with --write-conf, and leave it running")
+    parser.add_argument("--write-conf", metavar="FILE",
+                        help="with --up-only: write the three lines a web host needs, mode 0600")
+    parser.add_argument("--down", action="store_true", help="remove a stack left by --up-only or --keep")
     parser.add_argument("--mode", default="start-dev", choices=("start-dev", "start"),
                         help="how Keycloak is started; 'start' is what a deployment behind a proxy uses")
     arguments = parser.parse_args()
+
+    global ADDRESS, KC, FX
+    ADDRESS = arguments.address
+    KC = "http://%s:%d" % (ADDRESS, KC_PORT)
+    FX = "http://%s:%d" % (ADDRESS, FX_PORT)
+    bind = "127.0.0.1" if ADDRESS == "localhost" else ADDRESS
+    if arguments.down:
+        placeholders = {name: "x" for name in (
+            "KEYCLOAK_PUBLIC_URL", "FAUXBUS_PUBLIC_URL", "KEYCLOAK_ADMIN_PASSWORD",
+            "SITE_REGISTRAR_SECRET", "CAMPUS_LOGIN_CLIENT_ID")}
+        compose(dict(os.environ, **placeholders), "down", "--volumes", check=False)
+        log("stack removed")
+        return 0
 
     sys.path.insert(0, str(HERE))
     import importlib.util
@@ -207,7 +229,13 @@ def main():
     account = ids["people"][person["id"]]
     admin_password, registrar_secret = secrets.token_hex(16), secrets.token_hex(24)
 
-    with tempfile.TemporaryDirectory(prefix="sooo-identity-proof-") as temporary:
+    holder = None
+    if arguments.up_only:
+        # A stack left running needs its seed to outlive this script.
+        holder = str(HERE / "generated" / "proof")
+        os.makedirs(holder, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="sooo-identity-proof-") as scratch:
+        temporary = holder or scratch
         seed_file = Path(temporary) / "seed.json"
         seed_file.write_text(json.dumps(make_seed.build(cast, FX, KC, REALM)), encoding="utf-8")
         os.chmod(temporary, 0o755)
@@ -215,7 +243,7 @@ def main():
         environment = dict(os.environ, **{
             "IDENTITY_SEED_FILE": str(seed_file), "KEYCLOAK_MODE": arguments.mode,
             "KEYCLOAK_PUBLIC_URL": KC, "FAUXBUS_PUBLIC_URL": FX,
-            "KEYCLOAK_BIND": "127.0.0.1:%d" % KC_PORT, "FAUXBUS_BIND": "127.0.0.1:%d" % FX_PORT,
+            "KEYCLOAK_BIND": "%s:%d" % (bind, KC_PORT), "FAUXBUS_BIND": "%s:%d" % (bind, FX_PORT),
             "KEYCLOAK_ADMIN_PASSWORD": admin_password, "SITE_REGISTRAR_SECRET": registrar_secret,
             "CAMPUS_LOGIN_CLIENT_ID": ids["login_client"], "CAMPUS_NAME": cast["institution"]["name"],
             "IDENTITY_REALM": REALM,
@@ -226,6 +254,15 @@ def main():
             compose(environment, "up", "-d", "--build")
             wait_for("%s/_fauxbus/" % FX, "fauxbus")
             wait_for("%s/realms/%s" % (KC, REALM), "keycloak with the imported realm")
+            if arguments.up_only:
+                if arguments.write_conf:
+                    descriptor = os.open(arguments.write_conf, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                    with os.fdopen(descriptor, "w") as handle:
+                        handle.write("IDENTITY_URL=%s\nIDENTITY_REALM=%s\nSITE_REGISTRAR_SECRET=%s\n" % (
+                            KC, REALM, registrar_secret))
+                    log("settings for a web host written to %s" % arguments.write_conf)
+                log("left running at %s and %s; remove with: ./prove.py --down" % (KC, FX))
+                return 0
 
             registrar = post_form("%s/realms/%s/protocol/openid-connect/token" % (KC, REALM),
                                   {"grant_type": "client_credentials"}, basic=("site-registrar", registrar_secret))
@@ -276,8 +313,9 @@ def main():
                 print(compose(environment, "logs", "--tail", "30", service, check=False), file=sys.stderr)
             raise
         finally:
-            compose(environment, "down", "--volumes", check=False)
-            log("stack removed")
+            if not arguments.up_only:
+                compose(environment, "down", "--volumes", check=False)
+                log("stack removed")
     return 0
 
 

@@ -7,6 +7,7 @@ set -Eeuo pipefail
 #   sudo /opt/research-web-hosting/bin/new-site \
 #        --domain lab.unit.example.edu --user unit_lab --title "The Example Lab" \
 #        [--content BUILD_DIR [--drafts]] [--plugins "slug slug"] [--theme slug] [--public]
+#        [--owner EMAIL [--owner-name "Full Name"]]
 #
 #   --domain   the name the site answers to.  It must already reach this host.
 #   --user     the site's Unix account and database name: lowercase letters,
@@ -24,10 +25,15 @@ set -Eeuo pipefail
 #   --theme    a catalog theme.  Default: the catalog's default.
 #   --public   let search engines index the site.  Default: ask them not to,
 #              which is right until the group says the site is ready.
+#   --owner    the campus email address of the person who will run the site.
+#              They get an Editor account.
 #
-# The site's only account afterwards is a support administrator whose password
-# nobody holds.  Give people their own accounts; that is the next step, not
-# this one.
+# The site's only other account is a support administrator whose password
+# nobody holds.
+#
+# On a host set up for campus sign-in (see site-sso), the new site is
+# connected to it before this finishes, so it never has a day with passwords
+# on.  The owner signs in with their campus account and nothing else.
 #
 # If this stops part-way, it says where.  It never deletes anything: a
 # half-built site is removed deliberately, with `virtualmin delete-domain`.
@@ -45,6 +51,8 @@ theme=''
 plugins='__catalog__'
 content_flags=''
 public=0
+owner=''
+owner_name=''
 
 while (( $# > 0 )); do
   case "$1" in
@@ -56,6 +64,8 @@ while (( $# > 0 )); do
     --theme)   theme=${2:?}; shift 2 ;;
     --plugins) plugins=${2-}; shift 2 ;;
     --public)  public=1; shift ;;
+    --owner)   owner=${2:?}; shift 2 ;;
+    --owner-name) owner_name=${2:?}; shift 2 ;;
     -h|--help) sed -n '4,33p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
@@ -239,6 +249,17 @@ if [[ -f /etc/fail2ban/jail.d/research-web-hosting.conf ]]; then
   systemctl reload fail2ban >/dev/null 2>&1 || true
 fi
 
+sign_in='passwords'
+if [[ -f /etc/research-web-hosting-identity.conf ]]; then
+  step='connecting the site to the campus sign-in'
+  "${PLATFORM_DIR}/bin/site-sso" "${domain}" >/dev/null
+  sign_in='campus sign-in only; passwords are off'
+fi
+if [[ -n "${owner}" ]]; then
+  step='giving the owner an account'
+  "${PLATFORM_DIR}/bin/site-sso" "${domain}" --grant "${owner}" --role editor ${owner_name:+--name "${owner_name}"} >/dev/null
+fi
+
 step='checking the result'
 wp core verify-checksums --quiet
 # The same check a nightly job runs.  A new site that fails it is a bug here.
@@ -255,7 +276,13 @@ Site created.
   theme     ${theme}
   plugins   ${plugins:-none}
   indexed   $([[ ${public} -eq 1 ]] && echo yes || echo 'no (search engines asked to stay away)')
+  sign-in   ${sign_in}
+  owner     ${owner:-nobody yet}
 
-Nobody can log in yet.  Give the first person an account:
-  sudo -u ${site_user} -H ${WP} --path=${web_root} user create LOGIN EMAIL --role=editor --prompt=user_pass
+To let someone else in:
+  sudo ${PLATFORM_DIR}/bin/site-sso ${domain} --grant EMAIL --role editor
 SUMMARY
+if [[ "${sign_in}" == passwords && -n "${owner}" ]]; then
+  echo "This host has no campus sign-in, so ${owner} needs a password.  Send them a reset link:"
+  echo "  sudo -u ${site_user} -H ${WP} --path=${web_root} user reset-password ${owner}"
+fi

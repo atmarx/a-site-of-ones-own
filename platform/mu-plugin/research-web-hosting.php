@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Research Web Hosting platform rules
  * Description: Rules every site on this platform carries.  Installed and updated by the hosting team; it cannot be switched off from the dashboard.
- * Version: 6
+ * Version: 7
  *
  * Each rule here exists because a site owner should not have to know about
  * it, and should not be able to remove it by accident.  Keep this file
@@ -276,3 +276,51 @@ add_action(
 		}
 	}
 );
+
+/*
+ * Campus sign-in.  A site connected by the platform's site-sso tool carries
+ * this constant in wp-config.php, and from then on has one way in.
+ *
+ * Passwords are switched off here rather than in the sign-in plugin, so the
+ * rule holds even if that plugin is deactivated, blocked or broken: the site
+ * then has no way in at all until the hosting team fixes it from the host,
+ * which is the safe way to fail.  Nobody holds a password to these accounts
+ * anyway; this makes sure guessing one, or resetting one by email, cannot
+ * become a second door.
+ */
+if ( defined( 'RESEARCH_WEB_HOSTING_SSO' ) && RESEARCH_WEB_HOSTING_SSO ) {
+	remove_filter( 'authenticate', 'wp_authenticate_username_password', 20 );
+	remove_filter( 'authenticate', 'wp_authenticate_email_password', 20 );
+	add_filter( 'allow_password_reset', '__return_false' );
+
+	/*
+	 * The sign-in plugin keeps a few settings only in the database, where a
+	 * site administrator could change them.  These are pinned.
+	 */
+	function research_web_hosting_sso_settings( $settings ) {
+		$settings = is_array( $settings ) ? $settings : array();
+		// Match an account by its email address, never by a username the person chose.
+		$settings['identify_with_username'] = 0;
+		$settings['no_sslverify']           = 0;
+		$settings['alternate_redirect_uri'] = 0;
+		// Only where the sign-in service really is on a private address.
+		$settings['allow_internal_idp'] = ( defined( 'RESEARCH_WEB_HOSTING_SSO_PRIVATE' ) && RESEARCH_WEB_HOSTING_SSO_PRIVATE ) ? 1 : 0;
+		return $settings;
+	}
+	add_filter( 'option_openid_connect_generic_settings', 'research_web_hosting_sso_settings' );
+	add_filter( 'default_option_openid_connect_generic_settings', 'research_web_hosting_sso_settings' );
+
+	/*
+	 * Where the sign-in service has a page of its own in front of the campus
+	 * one, skip it.  That page offers a password form nobody has a password for.
+	 */
+	add_filter(
+		'openid-connect-generic-auth-url',
+		function ( $url ) {
+			if ( defined( 'RESEARCH_WEB_HOSTING_SSO_HINT' ) && RESEARCH_WEB_HOSTING_SSO_HINT ) {
+				$url .= '&kc_idp_hint=' . rawurlencode( RESEARCH_WEB_HOSTING_SSO_HINT );
+			}
+			return $url;
+		}
+	);
+}

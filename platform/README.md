@@ -40,6 +40,15 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   It corrects Virtualmin's defaults as it goes — no `webmail.` and `admin.` redirects, no CGI, PHP workers started on demand instead of five idling per site.  The site's only account afterwards is a support administrator whose password nobody holds; the command ends by printing how to give the first person a login.  If it stops part-way it says where and removes nothing.
 
+- **`bin/site-enforce`** — puts a site back the way the platform wants it, or with `--check` reports where it has drifted and changes nothing.  It covers the PHP worker settings, the webmail and CGI defaults, the Nginx rules, the permissions on `wp-config.php`, the platform rules file and who owns it, and the ban on installing code from the dashboard.  It only ever tightens, and never touches content, accounts, themes or plugins.
+
+  ```bash
+  sudo /opt/research-web-hosting/bin/site-enforce --all --check    # nightly: exits non-zero on drift
+  sudo /opt/research-web-hosting/bin/site-enforce lab.unit.example.edu
+  ```
+
+  **Run it after every restore.**  A rehearsal showed why: restoring a site from a Virtualmin backup brings back its content, pages, database and Nginx rules, and silently undoes two things.  The PHP pool returns to Virtualmin's defaults, and the platform rules file comes back owned by the site's own account, which could then rewrite it.  `new-site` runs the check as its last step.
+
 - **`bin/build-directory`** — builds the directory of sites: one static page listing every research group's site by unit, and a page per unit.  Nothing is typed into it.  The list comes from Virtualmin, and each site's name, one-line description and address come from that site's own WordPress settings, so a group that renames itself is renamed in the directory the next time it runs.  A site appears once its owners open it to search engines, which is what launching means here; `--include-unlisted` shows the rest, marked as in preparation, and is for a staging host.  A site's unit is the first part of its account name (`chem_selwick` is in `chem`), and [`directory.example.json`](directory.example.json) shows how to give units their proper names.  The output is plain HTML with no scripts and no login.
 
   ```bash
@@ -61,7 +70,9 @@ Copy this directory to `/opt/research-web-hosting`, owned by root, and run `bin/
 
 On one Proxmox guest, December 2026: five sites created (one by hand, four by `new-site`) and the directory that lists them, all answering through a reverse proxy with public certificates.  Then, as one site's Unix account, reaching for another's: its configuration file, its home, its uploads, its temporary files, a write into its web root, and a query against its database with the first site's own credentials.  Every one was refused.
 
-Not yet proven: the block editor accepting every generated block, a site rename, backup and restore of a site, and anything under load.
+A site was also backed up with Virtualmin, deleted, and restored: its pages, a post written just before the backup, its permalinks and its Nginx rules all came back, and `site-enforce` put right what the restore undid.
+
+Not yet proven: the block editor accepting every generated block, a site rename, the nightly backup job and its off-host copy, and anything under load.
 
 ## Tests
 

@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+set -Euo pipefail
+
+# Put a site back the way the platform wants it, or report where it has drifted.
+#
+#   sudo /opt/research-web-hosting/bin/site-enforce DOMAIN [DOMAIN...]
+#   sudo /opt/research-web-hosting/bin/site-enforce --all
+#   sudo /opt/research-web-hosting/bin/site-enforce --all --check
+#
+# A site picks up the platform's settings when new-site creates it.  It can
+# lose some of them afterwards: a restore from backup brings back Virtualmin's
+# default PHP settings and hands the platform's rules file to the site's own
+# account; a migration brings a site that never had them.  This command is
+# what new-site, a restore and a nightly check all have in common.
+#
+# Without --check it fixes what it finds and says so.  With --check it changes
+# nothing and exits non-zero if any site has drifted, which is the form a
+# nightly job wants.
+#
+# It only ever tightens.  It does not touch content, accounts, themes or
+# plugins.
+
+readonly PLATFORM_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+readonly WP='/usr/local/bin/wp'
+readonly RULES="${PLATFORM_DIR}/mu-plugin/research-web-hosting.php"
+readonly PHP_CHILDREN=6
+
+check_only=0
+all_sites=0
+domains=()
+while (( $# > 0 )); do
+  case "$1" in
+    --check) check_only=1; shift ;;
+    --all)   all_sites=1; shift ;;
+    -h|--help) sed -n '4,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -*) echo "Unknown option: $1" >&2; exit 2 ;;
+    *) domains+=("$1"); shift ;;
+  esac
+done
+
+if [[ ${EUID} -ne 0 ]]; then
+  echo 'Run this as root (sudo).' >&2
+  exit 2
+fi
+if (( all_sites )); then
+  mapfile -t domains < <(virtualmin list-domains --name-only)
+fi
+if (( ${#domains[@]} == 0 )); then
+  echo 'Name a site, or pass --all.' >&2
+  exit 2
+fi
+
+drifted=0
+failed=0
+
+# report LABEL: called when something was wrong.  Prints what happened to it.
+report() {
+  drifted=$((drifted + 1))
+  if (( check_only )); then
+    printf '  drift   %s\n' "$1"
+  else
+    printf '  fixed   %s\n' "$1"
+  fi
+}
+problem() {
+  failed=$((failed + 1))
+  printf '  FAILED  %s\n' "$1"
+}
+
+enforce_site() {
+  local domain=$1
+  local details site_user web_root pool_file pool server_block
+  if ! details=$(virtualmin list-domains --domain "${domain}" --multiline 2>/dev/null) || [[ -z "${details}" ]]; then
+    problem "${domain} is not a site on this host"
+    return
+  fi
+  site_user=$(sed -n 's/^ *Username: //p' <<< "${details}" | head -n 1)
+  web_root=$(sed -n 's/^ *HTML directory: //p' <<< "${details}" | head -n 1)
+  pool_file=$(sed -n 's/^ *PHP FPM config file: //p' <<< "${details}" | head -n 1)
+  printf '%s\n' "${domain}"
+
+  # --- web server: no webmail or control-panel redirects, no CGI
+  server_block=$(awk -v name="${domain}" '
+    $1 == "server_name" && ($2 == name || $2 == (name ";")) { inside = 1 }
+    inside { print }
+    inside && /^    }/ { exit }' /etc/nginx/nginx.conf)
+  if grep -Eq 'webmail\.|/cgi-bin/' <<< "${server_block}"; then
+    report 'webmail redirect or CGI was enabled'
+    if (( ! check_only )); then
+      virtualmin modify-web --domain "${domain}" --no-webmail --disable-cgi >/dev/null 2>&1 \
+        || problem 'could not turn off webmail redirects and CGI'
+    fi
+  fi
+
+  # A site that is not WordPress (the directory, for one) stops here.
+  if [[ ! -f "${web_root}/wp-config.php" ]]; then
+    printf '  not a WordPress site; nothing more to check\n'
+    return
+  fi
+
+  # --- PHP workers start on demand, a few at most
+  pool=''
+  if [[ -n "${pool_file}" && -f "${pool_file}" ]]; then
+    pool=$(grep -E '^pm( |=|\.max_children)' "${pool_file}" | tr -d ' ' | paste -sd' ')
+  fi
+  if [[ "${pool}" != *'pm=ondemand'* || "${pool}" != *"pm.max_children=${PHP_CHILDREN}"* ]]; then
+    report "PHP workers were not on demand with a limit of ${PHP_CHILDREN} (${pool:-no pool})"
+    if (( ! check_only )); then
+      virtualmin modify-web --domain "${domain}" --php-fpm-mode ondemand --php-children "${PHP_CHILDREN}" >/dev/null 2>&1 || true
+      pool=$(grep -E '^pm( |=|\.max_children)' "${pool_file}" | tr -d ' ' | paste -sd' ')
+      if [[ "${pool}" != *"pm.max_children=${PHP_CHILDREN}"* ]]; then
+        # Virtualmin skips the change when its own record already holds the
+        # number asked for, even if the pool file says otherwise.  A restore
+        # leaves exactly that disagreement.  Asking for a different number and
+        # then the right one makes it write the file.
+        virtualmin modify-web --domain "${domain}" --php-children $((PHP_CHILDREN + 1)) >/dev/null 2>&1 || true
+        virtualmin modify-web --domain "${domain}" --php-children "${PHP_CHILDREN}" >/dev/null 2>&1 || true
+        pool=$(grep -E '^pm( |=|\.max_children)' "${pool_file}" | tr -d ' ' | paste -sd' ')
+      fi
+      if [[ "${pool}" != *'pm=ondemand'* || "${pool}" != *"pm.max_children=${PHP_CHILDREN}"* ]]; then
+        problem "the PHP pool would not take the settings (${pool})"
+      fi
+    fi
+  fi
+
+  # --- the platform's Nginx rules are attached
+  if ! grep -q 'include /etc/nginx/research-web-hosting/wordpress.conf;' <<< "${server_block}"; then
+    report 'the platform Nginx rules were not attached'
+    if (( ! check_only )); then
+      "${PLATFORM_DIR}/bin/nginx-site-include" "${domain}" >/dev/null || problem 'could not attach the Nginx rules'
+    fi
+  fi
+
+  # --- the configuration file is the owner's alone
+  if [[ $(stat -c '%a' "${web_root}/wp-config.php") != 600 ]]; then
+    report 'wp-config.php was readable beyond its owner'
+    (( check_only )) || chmod 0600 "${web_root}/wp-config.php"
+  fi
+
+  # --- the rules file is current and the site cannot rewrite it
+  local rules_dir="${web_root}/wp-content/mu-plugins"
+  local rules_file="${rules_dir}/research-web-hosting.php"
+  if [[ ! -f "${rules_file}" ]] || ! cmp -s "${RULES}" "${rules_file}"; then
+    report 'the platform rules file was missing or out of date'
+    if (( ! check_only )); then
+      install -d -m 0755 -o root -g "${site_user}" "${rules_dir}"
+      install -m 0644 -o root -g "${site_user}" "${RULES}" "${rules_file}"
+    fi
+  fi
+  if [[ -e "${rules_file}" && $(stat -c '%U' "${rules_file}") != root ]] \
+     || [[ -d "${rules_dir}" && $(stat -c '%U' "${rules_dir}") != root ]]; then
+    report 'the platform rules were owned by the site, which could rewrite them'
+    if (( ! check_only )); then
+      chown root:"${site_user}" "${rules_dir}" "${rules_file}"
+      chmod 0755 "${rules_dir}"
+      chmod 0644 "${rules_file}"
+    fi
+  fi
+
+  # --- nobody installs or edits code from the dashboard
+  local setting
+  setting=$(runuser -u "${site_user}" -- "${WP}" --path="${web_root}" --skip-plugins --skip-themes \
+              config get DISALLOW_FILE_MODS 2>/dev/null || true)
+  if [[ "${setting}" != 1 && "${setting}" != true ]]; then
+    report 'plugins and themes could be installed or edited from the dashboard'
+    if (( ! check_only )); then
+      runuser -u "${site_user}" -- "${WP}" --path="${web_root}" --skip-plugins --skip-themes \
+        config set DISALLOW_FILE_MODS true --raw --quiet || problem 'could not set DISALLOW_FILE_MODS'
+      chmod 0600 "${web_root}/wp-config.php"
+    fi
+  fi
+}
+
+before=0
+for domain in "${domains[@]}"; do
+  before=${drifted}
+  enforce_site "${domain}"
+  if (( drifted == before )); then
+    printf '  in order\n'
+  fi
+done
+
+printf '\n%d site(s) looked at, %d thing(s) %s, %d failure(s).\n' \
+  "${#domains[@]}" "${drifted}" "$( (( check_only )) && echo 'out of place' || echo 'put right')" "${failed}"
+if (( failed > 0 )); then
+  exit 1
+fi
+if (( check_only && drifted > 0 )); then
+  exit 1
+fi
+exit 0

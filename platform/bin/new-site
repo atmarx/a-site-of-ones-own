@@ -225,6 +225,9 @@ rmdir -- "${secret_dir}" 2>/dev/null || true
 
 step='checking the result'
 wp core verify-checksums --quiet
+# The same check a nightly job runs.  A new site that fails it is a bug here.
+"${PLATFORM_DIR}/bin/site-enforce" "${domain}" --check >/dev/null \
+  || fail "The new site does not pass site-enforce --check.  Run it to see why."
 trap - ERR
 
 cat <<SUMMARY

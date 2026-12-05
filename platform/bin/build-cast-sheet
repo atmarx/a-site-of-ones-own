@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Build the cast sheet for a rehearsal host: who the test people are, which
+sites each can sign in to, and a link to do it.
+
+    sudo build-cast-sheet --cast cast.json --output /home/directory/public_html/cast [--owner directory]
+
+A rehearsal host is tried out by people playing its users: the hosting
+team, a volunteer, an automated walkthrough.  They all need the same thing,
+which is to know who exists and to get in as one of them without asking
+anybody.  This page is that.
+
+It refuses to run on a host that has not been marked as a rehearsal with
+`host-prepare --staging`, because on a real host it would be a published
+list of who can edit what.
+
+Nothing is typed into it beyond the cast's names.  Which sites a person can
+sign in to, and as what, is read from each site's own account list, so the
+page cannot promise an account that is not there.  Someone in the cast with
+no account anywhere is shown as exactly that: the person every site should
+turn away.
+
+The page holds no passwords, because on a host with campus sign-in there
+are none.  A site still on passwords is shown as not ready.
+"""
+
+import argparse
+import html
+import importlib.machinery
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+PLATFORM_SETTINGS = "/etc/research-web-hosting-platform.conf"
+WP = "/usr/local/bin/wp"
+
+_loader = importlib.machinery.SourceFileLoader("build_directory", str(Path(__file__).resolve().parent / "build-directory"))
+_spec = importlib.util.spec_from_loader("build_directory", _loader)
+directory = importlib.util.module_from_spec(_spec)
+_loader.exec_module(directory)
+
+PROBE = (
+    'echo json_encode(array("name"=>get_option("blogname"),"address"=>home_url("/"),'
+    '"connected"=>defined("RESEARCH_WEB_HOSTING_SSO") && RESEARCH_WEB_HOSTING_SSO,'
+    '"accounts"=>array_map(function($u){return array("email"=>$u->user_email,"roles"=>array_values($u->roles));},get_users())));'
+)
+
+EXTRA_STYLE = """
+.banner { border: 1px solid var(--rule); border-left: .4rem solid #b7791f; padding: .75rem 1rem; margin: 1.25rem 0 0; }
+.who { color: var(--quiet); margin: 0; }
+li em { font-style: normal; color: var(--quiet); font-weight: 400; }
+ol.how { padding-left: 1.25rem; }
+ol.how li { padding: .15rem 0; border: 0; list-style: decimal; }
+"""
+
+ROLE_NAMES = {"administrator": "Administrator", "editor": "Editor", "author": "Author",
+              "contributor": "Contributor", "subscriber": "Subscriber"}
+
+
+def is_staging(path=PLATFORM_SETTINGS):
+    try:
+        lines = Path(path).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return False
+    return any(line.strip() in ("STAGING=1", "STAGING='1'", 'STAGING="1"') for line in lines)
+
+
+def probe(site):
+    if not os.path.isfile(os.path.join(site["web_root"], "wp-config.php")):
+        return None
+    result = subprocess.run(
+        ["runuser", "-u", site["user"], "--", WP, "--path=%s" % site["web_root"],
+         "--skip-plugins", "--skip-themes", "eval", PROBE],
+        capture_output=True, text=True)
+    if result.returncode != 0:
+        print("skipped %s: %s" % (site["domain"], (result.stderr.strip().splitlines() or ["no answer"])[-1]), file=sys.stderr)
+        return None
+    return json.loads(result.stdout)
+
+
+def arrange(cast, sites):
+    """For each person in the cast, the sites that hold an account for them."""
+    people = []
+    for person in cast["people"]:
+        places = []
+        for site in sites:
+            for account in site["accounts"]:
+                if account["email"].lower() == person["email"].lower():
+                    role = account["roles"][0] if account["roles"] else None
+                    places.append({"name": site["name"], "address": site["address"],
+                                   "role": role, "connected": bool(site["connected"])})
+        people.append(dict(person, places=sorted(places, key=lambda place: place["name"].lower())))
+    return people
+
+
+def place_item(place):
+    name = html.escape(place["name"])
+    address = html.escape(place["address"], quote=True)
+    if place["role"] is None:
+        return '<li><a href="%s">%s</a> <em>— has an account with no role.  Signing in works; nothing else should.</em></li>' % (address, name)
+    role = ROLE_NAMES.get(place["role"], place["role"])
+    if not place["connected"]:
+        return ('<li><a href="%s">%s</a> <em>— %s, but this site is not on campus sign-in yet, '
+                'and nobody holds a password for the account.</em></li>' % (address, name, html.escape(role)))
+    return '<li><a href="%swp-login.php">Sign in to %s</a> <em>— as %s</em><span><a href="%s">or just visit it</a></span></li>' % (
+        address, name, html.escape(role), address)
+
+
+def render(cast, people, bar=None):
+    institution = html.escape(cast["institution"]["name"])
+    body = [
+        "<h1>The cast</h1>",
+        '<p class="lede">The people this rehearsal host is tried out with, and where each of them can sign in.</p>',
+        '<p class="banner"><strong>%s is fictional, and so is everyone on this page.</strong>  '
+        "This page exists only because this host is a rehearsal.  A real host has no such page.</p>" % institution,
+        '<ol class="how"><li>Pick a person below and follow their sign-in link.</li>'
+        "<li>The campus sign-in page lists the same cast.  Choose the same name.</li>"
+        "<li>There is no password.  That is what signing in with a campus account looks like from here.</li></ol>",
+    ]
+    for person in people:
+        about = ", ".join(part for part in (person.get("title"), person.get("unit")) if part)
+        body.append('<h2 id="%s">%s</h2>' % (html.escape(person["id"], quote=True), html.escape(person["name"])))
+        body.append('<p class="who">%s%s<code>%s</code></p>' % (
+            html.escape(about), " · " if about else "", html.escape(person["email"])))
+        if person["places"]:
+            body.append("<ul>\n%s\n</ul>" % "\n".join(place_item(place) for place in person["places"]))
+        else:
+            body.append('<p class="note">Has no account on any site.  Try any sign-in link on this page as this '
+                        "person: every site should turn them away.</p>")
+    return (
+        "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+        "<meta name=\"robots\" content=\"noindex, nofollow\">\n"
+        "<title>The cast — %s (fictional)</title>\n<style>%s%s%s</style>\n</head>\n<body>\n%s<main>\n%s\n</main>\n</body>\n</html>\n"
+        % (institution, directory.STYLE, EXTRA_STYLE, directory.BAR_STYLE if bar else "",
+           directory.render_bar(bar), "\n".join(body))
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--cast", required=True, help="the cast file the identity stack was seeded from")
+    parser.add_argument("--output", required=True, help="the directory to write index.html into")
+    parser.add_argument("--owner", help="give the written file to this account")
+    arguments = parser.parse_args()
+
+    if os.geteuid() != 0:
+        print("Run this as root: it has to read every site's account list.", file=sys.stderr)
+        return 2
+    if not is_staging():
+        print("This host is not marked as a rehearsal, so no cast sheet will be built.\n"
+              "If it really is one, mark it: host-prepare --staging", file=sys.stderr)
+        return 1
+    try:
+        cast = json.loads(Path(arguments.cast).read_text(encoding="utf-8"))
+        cast["institution"]["name"], cast["people"]
+    except (OSError, ValueError, KeyError) as error:
+        print("cast: %s" % error, file=sys.stderr)
+        return 1
+
+    listing = subprocess.run(["virtualmin", "list-domains", "--no-alias", "--multiline"],
+                             capture_output=True, text=True, check=True)
+    sites = []
+    for site in directory.parse_domains(listing.stdout):
+        answer = probe(site)
+        if answer:
+            sites.append(answer)
+    people = arrange(cast, sites)
+
+    output = Path(arguments.output)
+    output.mkdir(parents=True, exist_ok=True)
+    temporary = output / "index.html.new"
+    temporary.write_text(render(cast, people, directory.load_bar()), encoding="utf-8")
+    os.replace(temporary, output / "index.html")
+    if arguments.owner:
+        subprocess.run(["chown", "-R", "%s:%s" % (arguments.owner, arguments.owner), str(output)], check=True)
+
+    ready = sum(1 for person in people for place in person["places"] if place["connected"] and place["role"])
+    print("%d people, %d sign-in links that work, %d with no account anywhere" % (
+        len(people), ready, sum(1 for person in people if not person["places"])))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

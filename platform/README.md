@@ -122,6 +122,18 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   Proven on the reference host against the [development identity stack](../dev/identity/README.md): the site's owner signed in with one click; a member of the cast with no account was turned away, as was the owner of another lab; a correct password was refused on the connected site and accepted on an unconnected one beside it; password reset was refused; an account whose recorded identity was swapped for a stranger's was refused until `--relink`; a revoked account signed in to a dashboard that refused it everything.  Not proven: a real browser, a sign-in service behind https, and `new-site` connecting a site as it creates it.
 
+- **`bin/build-cast-sheet`** — for a rehearsal host only: one page listing the test cast, the sites each of them can sign in to and as what, and a link to do it.  It is how a tester, a volunteer or an automated walkthrough gets in as somebody without asking anyone.
+
+  ```bash
+  sudo /opt/research-web-hosting/bin/host-prepare --staging
+  sudo /opt/research-web-hosting/bin/build-cast-sheet \
+       --cast /etc/research-web-hosting-cast.json --output /home/directory/public_html/cast --owner directory
+  ```
+
+  It refuses to run on a host that has not been marked with `host-prepare --staging`, because on a real host it would be a published list of who can edit what.  The cast file gives only names; which sites hold an account for each person is read from the sites themselves, so the page cannot promise an account that is not there.  It holds no passwords.  A site not yet on campus sign-in is shown as not ready, and a member of the cast with no account anywhere is shown as the person every site should turn away.  The page asks search engines to stay out and says at the top that everyone on it is fictional.
+
+  Proven on the reference host: refused before the host was marked and wrote nothing; built afterwards; survives the directory being rebuilt beside it.  It is rebuilt by running the command, not on a timer.
+
 - **`mu-plugin/research-web-hosting.php`** — the rules every site carries and no dashboard can switch off: no application passwords, no XML-RPC, no comments, and no listing of account names to strangers.  It also draws two optional things that are set once on the host and appear on every site.  **The common bar** is one quiet line across the top saying whose building this is, read from `/etc/research-web-hosting-bar.json` ([example](bar.example.json)); the directory carries the same bar.  It is drawn by the server, not by a script, and sits in the ordinary flow of the page, so it needs no reverse proxy to inject it and cannot collide with a theme's header.  **Page-view counting** reads `/etc/research-web-hosting-analytics.json` ([example](analytics.example.json)) and adds a self-hosted counter's tag to the sites that file lists, skipping anyone signed in.  With neither file present, neither appears.  It is installed owned by root, so a site's own PHP cannot rewrite the rules it runs under.  A site owner could still move the directory aside, which is why the nightly chores will check for it.
 
 - **`starter/`** — the pages a new site arrives with: a homepage, research, people, publications, equipment, the principal investigator, join us, and contact.  Each is a short set of bracketed prompts drawn from the [guide's](../guide/index.md) own advice for that page.  They are scaffolding, not prose; the words want a writer's pass.  `order.txt` sets the menu order.

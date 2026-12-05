@@ -28,6 +28,11 @@ set -Eeuo pipefail
 # answering after its update, no other site is touched.  Make it one the
 # hosting team owns, such as the guide.
 #
+# --staging marks this host as a rehearsal: its people are a test cast and
+# nothing on it is real.  A few tools that must never run on a real host,
+# such as the one that publishes who can sign in where, check for it.
+# --not-staging takes the mark off.
+#
 # --never-ban lists addresses and networks that are never shut out for failed
 # sign-ins, comma-separated.  Put your campus's own outbound addresses here:
 # a whole building can arrive from one address, and one person's bad morning
@@ -51,6 +56,7 @@ FRONT_DOOR=''
 NEVER_BAN=''
 CANARY=''
 SUPPORT_EMAIL=''
+STAGING=''
 if [[ -f "${SETTINGS_FILE}" ]]; then
   # shellcheck source=/dev/null
   source "${SETTINGS_FILE}"
@@ -60,6 +66,7 @@ front_door=${FRONT_DOOR}
 never_ban=${NEVER_BAN}
 canary=${CANARY}
 support_email=${SUPPORT_EMAIL}
+staging=${STAGING}
 while (( $# > 0 )); do
   case "$1" in
     --tls) tls_mode=${2:?--tls needs host or edge}; shift 2 ;;
@@ -67,6 +74,8 @@ while (( $# > 0 )); do
     --never-ban) never_ban=${2:?--never-ban needs addresses}; shift 2 ;;
     --canary) canary=${2:?--canary needs a site name}; shift 2 ;;
     --support-email) support_email=${2:?--support-email needs an address}; shift 2 ;;
+    --staging) staging=1; shift ;;
+    --not-staging) staging=''; shift ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -289,6 +298,7 @@ FRONT_DOOR=${front_door}
 NEVER_BAN=${never_ban}
 CANARY=${canary}
 SUPPORT_EMAIL=${support_email}
+STAGING=${staging}
 SETTINGS
 chmod 0644 "${SETTINGS_FILE}"
 echo "Certificates: ${tls_mode}-terminated."

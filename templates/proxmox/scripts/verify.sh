@@ -141,7 +141,7 @@ verify_host() {
   fi
 
   note "$(grep -E '^PRETTY_NAME=' /etc/os-release | cut -d= -f2- | tr -d '"'), kernel $(uname -r)"
-  note "sites on this host: $(virtualmin list-domains --name-only 2>/dev/null | grep -c . || true)"
+  note "sites on this host: $(virtualmin list-domains --no-alias --name-only 2>/dev/null | grep -c . || true)"
 }
 
 port_open() {

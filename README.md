@@ -80,6 +80,7 @@ platform/
   bin/fleet-block              Switch one plugin or theme off on every site, reversibly
   bin/site-sso                 Connect a site to the campus sign-in; grant and revoke who may use it
   bin/build-directory          The directory of sites by unit, generated from the sites themselves
+  bin/build-cast-sheet         Rehearsal hosts only: who the test cast are and where each can sign in
   mu-plugin/                   The rules every site carries and no dashboard can switch off
   starter/                     The pages a new site arrives with, as markdown
   bin/nginx-site-include       The one edit made to a Virtualmin-managed Nginx server block

@@ -104,5 +104,91 @@ class SmallThings(unittest.TestCase):
         self.assertTrue(site_sso.minimum_plugin_version())
 
 
+class FakeSite:
+    """A site that remembers what it was asked to do."""
+
+    def __init__(self, connected, accounts=None):
+        self.domain = "alpha.chem.example.test"
+        self.is_connected = connected
+        self.accounts = dict(accounts or {})          # email -> (id, login)
+        self.commands = []
+        self.links = 0
+
+    def connected(self):
+        return self.is_connected
+
+    def account(self, email):
+        return self.accounts.get(email, ("", ""))[0]
+
+    def login_of(self, identifier):
+        return next((login for number, login in self.accounts.values() if number == identifier), "")
+
+    def new_password_link(self, email):
+        self.links += 1
+        return "https://alpha.chem.example.test/wp-login.php?action=rp&key=KEY&login=someone"
+
+    def wp(self, *arguments, environment=None, check=True):
+        self.commands.append(arguments)
+        if arguments[:2] == ("user", "create"):
+            self.accounts[arguments[3]] = ("7", arguments[2])
+        return ""
+
+
+def said(function, *arguments):
+    import contextlib
+    import io
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        function(*arguments)
+    return out.getvalue()
+
+
+class PeopleOnASiteWithPasswords(unittest.TestCase):
+    def test_a_new_person_gets_a_link_to_choose_their_own_password(self):
+        site = FakeSite(connected=False)
+        text = said(site_sso.grant, site, "new.person@example.test", "editor", "New Person")
+        self.assertIn("no password yet", text)
+        self.assertIn("wp-login.php?action=rp", text)
+        self.assertEqual(site.links, 1)
+
+    def test_no_password_is_ever_chosen_for_them(self):
+        site = FakeSite(connected=False)
+        said(site_sso.grant, site, "new.person@example.test", "editor", None)
+        created = [command for command in site.commands if command[:2] == ("user", "create")][0]
+        self.assertFalse(any(part.startswith("--user_pass") for part in created))
+
+    def test_on_campus_sign_in_there_is_no_link_and_asking_for_one_is_refused(self):
+        site = FakeSite(connected=True)
+        text = said(site_sso.grant, site, "new.person@example.test", "editor", None)
+        self.assertIn("may now sign in", text)
+        self.assertEqual(site.links, 0)
+        with self.assertRaises(site_sso.Problem):
+            site_sso.password_link(site, "new.person@example.test")
+
+    def test_changing_a_role_does_not_hand_out_a_new_link(self):
+        site = FakeSite(connected=False, accounts={"here@example.test": ("5", "here")})
+        said(site_sso.grant, site, "here@example.test", "author", None)
+        self.assertEqual(site.links, 0)
+        self.assertIn(("user", "set-role", "5", "author"), site.commands)
+
+    def test_a_link_for_someone_with_no_account_is_refused(self):
+        with self.assertRaises(site_sso.Problem):
+            site_sso.password_link(FakeSite(connected=False), "stranger@example.test")
+
+
+class TheHostingTeamsOwnAccount(unittest.TestCase):
+    def setUp(self):
+        self.site = FakeSite(connected=False, accounts={"support@example.test": ("1", "platform-support")})
+
+    def test_it_cannot_be_revoked_demoted_or_given_a_password_link(self):
+        for attempt in (lambda: site_sso.revoke(self.site, "support@example.test"),
+                        lambda: site_sso.grant(self.site, "support@example.test", "subscriber", None),
+                        lambda: site_sso.password_link(self.site, "support@example.test")):
+            with self.assertRaises(site_sso.Problem):
+                attempt()
+        self.assertEqual(self.site.commands, [])
+        self.assertEqual(self.site.links, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

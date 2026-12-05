@@ -174,6 +174,12 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   Not proven: a real browser, and a sign-in service behind https.
 
+  **On a site still on passwords,** `--grant` and `--revoke` work the same way, and a new person is given a link instead of a password: the one-time link WordPress would have emailed, printed for whoever is running the command to pass on.  The person chooses their own password and nobody on the hosting team ever sees it.  `--password-link EMAIL` makes another.  This is what a host with no campus sign-in and no outgoing mail needs; before it, a new account there had a random password nobody knew.
+
+  The hosting team's own account is off limits to all of this.  The tool will not revoke it, change its role or hand out a link for it.
+
+  Proven on the reference host: a throwaway person was added to a lab's site and their link opened the choose-a-password form, a made-up key did not, and the three refusals refused.  Not proven: a password actually set through the link, and the link going dead afterwards, which is WordPress's own behaviour.
+
 - **`bin/build-cast-sheet`** — for a rehearsal host only: one page listing the test cast, the sites each of them can sign in to and as what, and a link to do it.  It is how a tester, a volunteer or an automated walkthrough gets in as somebody without asking anyone.
 
   ```bash

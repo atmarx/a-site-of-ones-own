@@ -53,7 +53,7 @@ When a nightly job fails, or the update job finds something a person should look
 
 **A site's whole life.**  Creating, renaming and removing a site are one command each.  Renaming keeps the old address as a redirect.  Removing makes a final backup first, checks it exists, and prints the two commands that bring the site back.
 
-**Who may sign in.**  On a host with campus sign-in, a site is connected to it as it is created, and people are added to and removed from a site by email address.
+**Who may sign in.**  On a host with campus sign-in, a site is connected to it as it is created, and people are added to and removed from a site by email address.  On a host without campus sign-in the same command adds a person and prints a one-time link for them to choose their own password, so nobody on the hosting team ever handles one.
 
 ## What sharing one machine means
 

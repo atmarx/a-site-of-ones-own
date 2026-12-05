@@ -290,6 +290,6 @@ To let someone else in:
   sudo ${PLATFORM_DIR}/bin/site-sso ${domain} --grant EMAIL --role editor
 SUMMARY
 if [[ "${sign_in}" == passwords && -n "${owner}" ]]; then
-  echo "This host has no campus sign-in, so ${owner} needs a password.  Send them a reset link:"
-  echo "  sudo -u ${site_user} -H ${WP} --path=${web_root} user reset-password ${owner}"
+  echo "This host has no campus sign-in, so ${owner} needs a password.  Get a link to send them:"
+  echo "  sudo ${PLATFORM_DIR}/bin/site-sso ${domain} --password-link ${owner}"
 fi

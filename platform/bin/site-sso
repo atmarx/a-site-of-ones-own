@@ -4,6 +4,7 @@
     sudo site-sso DOMAIN                         connect the site (safe to repeat; renews its secret)
     sudo site-sso DOMAIN --grant EMAIL [--role editor] [--name "Full Name"]
     sudo site-sso DOMAIN --revoke EMAIL
+    sudo site-sso DOMAIN --password-link EMAIL   on a site still on passwords: a link to choose one
     sudo site-sso DOMAIN --relink EMAIL          let an account be tied to a new campus identity
     sudo site-sso DOMAIN --off                   disconnect and go back to passwords
     sudo site-sso DOMAIN --renamed-from OLD      after a rename: register the new address, withdraw the old
@@ -69,6 +70,18 @@ REGISTRAR = "site-registrar"
 IDENTITY_KEYS = ("openid-connect-generic-subject-identity", "openid-connect-generic-last-id-token-claim",
                  "openid-connect-generic-last-user-claim", "openid-connect-generic-last-token-response")
 ROLES = ("administrator", "editor", "author", "contributor", "subscriber")
+# The account new-site gives every site for the hosting team.  It is how the
+# team gets in when a site's owners cannot, so this tool will not weaken it.
+SUPPORT_LOGIN = "platform-support"
+
+# Makes the same one-time link WordPress would have emailed.  The address is
+# handed over in the environment so it never appears on a command line.
+PASSWORD_LINK = (
+    '$user = get_user_by("email", getenv("RWH_EMAIL")); if (!$user) { exit(3); } '
+    '$key = get_password_reset_key($user); '
+    'if (is_wp_error($key)) { fwrite(STDERR, $key->get_error_message()); exit(4); } '
+    'echo network_site_url("wp-login.php?action=rp&key=" . $key . "&login=" . rawurlencode($user->user_login), "login");'
+)
 DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -293,6 +306,12 @@ class Site:
     def connected(self):
         return self.succeeds("config", "has", "RESEARCH_WEB_HOSTING_SSO")
 
+    def login_of(self, identifier):
+        return self.wp("user", "get", identifier, "--field=user_login", check=False)
+
+    def new_password_link(self, email):
+        return self.wp("eval", PASSWORD_LINK, environment={"RWH_EMAIL": email})
+
 
 def connect(site, settings):
     service = Service(settings)
@@ -349,6 +368,7 @@ def grant(site, email, role, name):
         raise Problem("Not a role: %s.  One of: %s" % (role, ", ".join(ROLES)))
     existing = site.account(email)
     if existing:
+        refuse_support(site, existing)
         site.wp("user", "set-role", existing.split()[0], role)
         print("%s already had an account on %s; its role is now %s." % (email, site.domain, role))
         return
@@ -358,7 +378,30 @@ def grant(site, email, role, name):
         arguments.append("--display_name=%s" % name)
     # No password is given, so WordPress makes a random one and nobody is told it.
     site.wp(*arguments)
-    print("%s may now sign in to %s as %s." % (email, site.domain, role))
+    if site.connected():
+        print("%s may now sign in to %s as %s." % (email, site.domain, role))
+        return
+    print("%s now has an account on %s as %s, and no password yet." % (email, site.domain, role))
+    password_link(site, email)
+
+
+def refuse_support(site, identifier):
+    if site.login_of(identifier.split()[0]) == SUPPORT_LOGIN:
+        raise Problem("That is the hosting team's own account on %s.  This tool leaves it alone." % site.domain)
+
+
+def password_link(site, email):
+    """Print a one-time link at which the person chooses their own password."""
+    if site.connected():
+        raise Problem("%s is on the campus sign-in.  There are no passwords to set." % site.domain)
+    existing = site.account(email)
+    if not existing:
+        raise Problem("%s has no account on %s.  Give them one with --grant." % (email, site.domain))
+    refuse_support(site, existing)
+    link = site.new_password_link(email)
+    print("Send them this link.  It works once, for a day, and lets them choose their own password:")
+    print("  %s" % link)
+    print("Nobody on the hosting team sees the password.  For another link: --password-link %s" % email)
 
 
 def revoke(site, email):
@@ -366,6 +409,7 @@ def revoke(site, email):
     if not existing:
         print("%s has no account on %s." % (email, site.domain))
         return
+    refuse_support(site, existing)
     # The account is kept, with no role, so what the person wrote keeps its author.
     site.wp("user", "set-role", existing.split()[0], "")
     site.wp("user", "session", "destroy", existing.split()[0], "--all", check=False)
@@ -395,6 +439,7 @@ def main():
     parser.add_argument("--role", default="editor")
     parser.add_argument("--name")
     parser.add_argument("--revoke", metavar="EMAIL")
+    parser.add_argument("--password-link", metavar="EMAIL")
     parser.add_argument("--relink", metavar="EMAIL")
     parser.add_argument("--off", action="store_true")
     parser.add_argument("--renamed-from", metavar="OLD-DOMAIN")
@@ -411,6 +456,8 @@ def main():
             grant(site, arguments.grant, arguments.role, arguments.name)
         elif arguments.revoke:
             revoke(site, arguments.revoke)
+        elif arguments.password_link:
+            password_link(site, arguments.password_link)
         elif arguments.relink:
             relink(site, arguments.relink)
         elif arguments.off:

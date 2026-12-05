@@ -50,6 +50,7 @@ import importlib.util
 import datetime
 import json
 import os
+import pwd
 import re
 import stat
 import subprocess
@@ -58,6 +59,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import tenant_files  # noqa: E402  (beside this file)
 
 WP = "/usr/local/bin/wp"
 PLATFORM_DIR = Path(__file__).resolve().parent.parent
@@ -134,6 +138,13 @@ class Site:
         # Where Virtualmin points each site's PHP: logs/ beside the web root.
         return os.path.join(os.path.dirname(self.web_root.rstrip("/")), "logs", "php_log")
 
+    def home(self):
+        """The account's home: the one folder of the site's that the site cannot swap for a link."""
+        try:
+            return pwd.getpwnam(self.user).pw_dir
+        except KeyError:
+            return os.path.dirname(self.web_root.rstrip("/"))
+
     def is_wordpress(self):
         return os.path.isfile(os.path.join(self.web_root, "wp-config.php"))
 
@@ -181,6 +192,19 @@ def read_log_tail(path, limit=LOG_TAIL_BYTES):
         if facts.st_size > limit:
             handle.seek(facts.st_size - limit)
         return handle.read().decode("utf-8", "replace").splitlines()
+
+
+def read_site_tail(home, path, limit=LOG_TAIL_BYTES):
+    """The end of a file inside a site's account, entered from its home with no link followed anywhere on the way.
+
+    read_log_tail above refuses a link on the file itself.  The folders
+    leading to it (logs, .ssh) are the site's too, and could be links.
+    """
+    parts = tenant_files.parts_between(home, path)
+    if not parts:
+        return []
+    with tenant_files.Tree(home, home) as tree:
+        return tenant_files.tail(tree, "/".join(parts), limit).decode("utf-8", "replace").splitlines()
 
 
 def recent_fatals(lines, now, home="", hours=24):
@@ -231,7 +255,7 @@ def footholds(user, home, cron_spool=CRON_SPOOL):
         found.append("this site's account has %d scheduled job(s) of its own, which nothing on this platform creates; "
                      "the first is: %s" % (len(jobs), jobs[0].strip()[:120]))
     for name in ("authorized_keys", "authorized_keys2"):
-        keys = meaningful_lines(read_log_tail(os.path.join(home, ".ssh", name)))
+        keys = meaningful_lines(read_site_tail(home, os.path.join(home, ".ssh", name)))
         if keys:
             found.append("%d login key(s) are installed for this site's account in .ssh/%s, which nothing on this platform does"
                          % (len(keys), name))
@@ -307,11 +331,11 @@ def take_stock(site, catalog, today, themes_known=None, blocked=None, feed=None)
     administrators = site.wp_json("user", "list", "--role=administrator", "--fields=user_login") or []
     stock["administrators"] = sorted(user["user_login"] for user in administrators)
     stock["concerns"] = concerns(stock, catalog, today, themes_known, blocked)
-    fatals = recent_fatals(read_log_tail(site.php_log()), datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None), home=site.web_root)
+    fatals = recent_fatals(read_site_tail(site.home(), site.php_log()), datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None), home=site.web_root)
     stock["php_fatals"] = sum(fatals.values())
     if fatals:
         stock["concerns"].insert(0, fatal_concern(fatals))
-    planted = footholds(site.user, os.path.dirname(site.web_root.rstrip("/")))
+    planted = footholds(site.user, site.home())
     stock["footholds"] = len(planted)
     stock["concerns"] = planted + stock["concerns"]
     if feed:

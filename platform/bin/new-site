@@ -239,7 +239,7 @@ wp config set DISALLOW_FILE_MODS true --raw --quiet
 wp config set FORCE_SSL_ADMIN true --raw --quiet
 # The web server is in every site's group so it can serve their files.  It has
 # no business reading database passwords, so this file is the owner's alone.
-chmod 0600 "${web_root}/wp-config.php"
+"${PLATFORM_DIR}/bin/site-files" settings "${site_user}" "${web_root}" >/dev/null || [[ $? == 3 ]]
 wp db check --quiet >/dev/null
 openssl rand -base64 30 \
   | as_site "${WP}" --path="${web_root}" core install \
@@ -249,10 +249,9 @@ openssl rand -base64 30 \
 
 step='installing the platform rules'
 # Owned by root so the site's own PHP cannot rewrite the rules it runs under.
-install -d -m 0755 -o root -g "${site_user}" "${web_root}/wp-content/mu-plugins"
-install -m 0644 -o root -g "${site_user}" \
-  "${PLATFORM_DIR}/mu-plugin/research-web-hosting.php" \
-  "${web_root}/wp-content/mu-plugins/research-web-hosting.php"
+# Put there by site-files and not by install: see that tool for why.
+"${PLATFORM_DIR}/bin/site-files" rules "${site_user}" "${web_root}" \
+  "${PLATFORM_DIR}/mu-plugin/research-web-hosting.php" >/dev/null || [[ $? == 3 ]]
 
 step='clearing the sample content'
 sample_ids=$(wp post list --post_type=post,page --post_status=any --format=ids)

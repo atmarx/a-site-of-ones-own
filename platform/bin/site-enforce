@@ -143,30 +143,29 @@ enforce_site() {
     fi
   fi
 
+  # Both of the next two change things inside folders the site's account
+  # owns.  chmod, chown and install act on whatever a name points at, and the
+  # site chooses what its names point at, so neither is done by path:
+  # site-files goes down from the account's home refusing links.
+  local said status only_look=()
+  (( check_only )) && only_look=(--check)
+
   # --- the configuration file is the owner's alone
-  if [[ $(stat -c '%a' "${web_root}/wp-config.php") != 600 ]]; then
-    report 'wp-config.php was readable beyond its owner'
-    (( check_only )) || chmod 0600 "${web_root}/wp-config.php"
+  status=0
+  said=$("${PLATFORM_DIR}/bin/site-files" settings "${site_user}" "${web_root}" "${only_look[@]}" 2>&1) || status=$?
+  if (( status == 3 )); then
+    report "${said}"
+  elif (( status != 0 )); then
+    problem "${said:-could not look at wp-config.php}"
   fi
 
   # --- the rules file is current and the site cannot rewrite it
-  local rules_dir="${web_root}/wp-content/mu-plugins"
-  local rules_file="${rules_dir}/research-web-hosting.php"
-  if [[ ! -f "${rules_file}" ]] || ! cmp -s "${RULES}" "${rules_file}"; then
-    report 'the platform rules file was missing or out of date'
-    if (( ! check_only )); then
-      install -d -m 0755 -o root -g "${site_user}" "${rules_dir}"
-      install -m 0644 -o root -g "${site_user}" "${RULES}" "${rules_file}"
-    fi
-  fi
-  if [[ -e "${rules_file}" && $(stat -c '%U' "${rules_file}") != root ]] \
-     || [[ -d "${rules_dir}" && $(stat -c '%U' "${rules_dir}") != root ]]; then
-    report 'the platform rules were owned by the site, which could rewrite them'
-    if (( ! check_only )); then
-      chown root:"${site_user}" "${rules_dir}" "${rules_file}"
-      chmod 0755 "${rules_dir}"
-      chmod 0644 "${rules_file}"
-    fi
+  status=0
+  said=$("${PLATFORM_DIR}/bin/site-files" rules "${site_user}" "${web_root}" "${RULES}" "${only_look[@]}" 2>&1) || status=$?
+  if (( status == 3 )); then
+    while IFS= read -r line; do [[ -n "${line}" ]] && report "${line}"; done <<< "${said}"
+  elif (( status != 0 )); then
+    while IFS= read -r line; do [[ -n "${line}" ]] && problem "${line}"; done <<< "${said:-could not look at the rules folder}"
   fi
 
   # --- nobody installs or edits code from the dashboard
@@ -178,7 +177,7 @@ enforce_site() {
     if (( ! check_only )); then
       runuser -u "${site_user}" -- "${WP}" --path="${web_root}" --skip-plugins --skip-themes \
         config set DISALLOW_FILE_MODS true --raw --quiet || problem 'could not set DISALLOW_FILE_MODS'
-      chmod 0600 "${web_root}/wp-config.php"
+      "${PLATFORM_DIR}/bin/site-files" settings "${site_user}" "${web_root}" >/dev/null || true
     fi
   fi
 

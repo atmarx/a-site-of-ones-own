@@ -52,6 +52,7 @@ import hashlib
 import ipaddress
 import json
 import os
+import pwd
 import re
 import secrets
 import socket
@@ -61,6 +62,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import tenant_files  # noqa: E402  (beside this file)
 
 IDENTITY_FILE = Path("/etc/research-web-hosting-identity.conf")
 CATALOG = Path(__file__).resolve().parent.parent / "catalog.json"
@@ -302,7 +306,10 @@ class Site:
             was = None
         self.wp("eval", "--skip-wordpress", SET_CONSTANTS, environment={
             "RWH_CONFIG": str(settings), "RWH_CONSTANTS": json.dumps(constants)})
-        os.chmod(settings, 0o600)
+        # Not os.chmod: that acts on whatever the name points at by now.
+        with tenant_files.Tree(pwd.getpwnam(self.user).pw_dir, self.root) as tree:
+            if tree.fd is not None:
+                tenant_files.make_private(tree, "wp-config.php")
         if was:
             # Tell the nightly look at this site's files that this change was ours.
             subprocess.run([str(Path(__file__).resolve().parent / "house-check"), "--accept", self.domain, "--was", was],

@@ -27,9 +27,13 @@ import argparse
 import html
 import json
 import os
+import pwd
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import tenant_files  # noqa: E402  (beside this file)
 
 WP = "/usr/local/bin/wp"
 
@@ -126,12 +130,24 @@ def probe_static(site, own_output=""):
     """
     if own_output and os.path.realpath(site["web_root"]) == os.path.realpath(own_output):
         return None
-    front = os.path.join(site["web_root"], "index.html")
+    # The group's own file, read as root: entered from the account's home, no
+    # link followed, and nothing but an ordinary file opened.  A pipe left in
+    # its place would otherwise stop this job for good.
     try:
-        with open(front, encoding="utf-8", errors="replace") as handle:
-            start = handle.read(4096)
-    except OSError:
+        home = pwd.getpwnam(site["user"]).pw_dir
+    except KeyError:
+        home = os.path.dirname(site["web_root"].rstrip("/"))
+    content = None
+    with tenant_files.Tree(home, site["web_root"]) as tree:
+        descriptor, _ = tree.open_file("index.html")
+        if descriptor is not None:
+            try:
+                content = os.read(descriptor, 4096)
+            finally:
+                os.close(descriptor)
+    if content is None:
         return None
+    start = content.decode("utf-8", "replace")
     return {"name": site.get("title") or site["domain"], "description": "",
             "address": "https://%s/" % site["domain"], "listed": PLACEHOLDER not in start}
 

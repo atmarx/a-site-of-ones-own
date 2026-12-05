@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Put two things right inside a site's folder, as root, without being led anywhere else.
+
+    site-files settings ACCOUNT WEB_ROOT [--check]
+        The settings file, wp-config.php, readable by its owner alone.
+
+    site-files rules ACCOUNT WEB_ROOT SOURCE [--check]
+        The platform's rules file SOURCE present in the site's rules folder,
+        exactly, in a folder only root can write to.
+
+For the shell tools (new-site, site-enforce).  They used to do this with
+chmod, chown and install, by path.  Those act on whatever a name points at,
+and the names are inside folders the site's account owns: a site could aim a
+root job at any file on the host.  This goes down from the account's home
+one name at a time, refuses links, and changes things only through what it
+has open (see tenant_files.py).
+
+A rules folder that is a link, or that the site made, is never adopted.  It
+is moved aside as mu-plugins.set-aside.DATE inside wp-content, nothing is
+deleted, and a fresh one is made.
+
+Prints one line for each thing that was wrong.  --check changes nothing.
+
+Exit status: 0 nothing was wrong, 3 something was (and has been put right,
+unless --check), 1 it could not be put right, 2 it could not run.
+"""
+
+import grp
+import os
+import pwd
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import tenant_files  # noqa: E402  (beside this file)
+
+
+def main():
+    arguments = [word for word in sys.argv[1:] if word != "--check"]
+    change = "--check" not in sys.argv[1:]
+    if len(arguments) not in (3, 4) or arguments[0] not in ("settings", "rules") \
+            or (arguments[0] == "settings") != (len(arguments) == 3):
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    if os.geteuid() != 0:
+        print("Run this as root (sudo).", file=sys.stderr)
+        return 2
+    try:
+        account = pwd.getpwnam(arguments[1])
+    except KeyError:
+        print("No such account: %s" % arguments[1], file=sys.stderr)
+        return 2
+    with tenant_files.Tree(account.pw_dir, arguments[2]) as tree:
+        if tree.fd is None:
+            print("the site's folder is %s; nothing in it was touched" % ("a link to somewhere else" if tree.why == "link" else "missing"))
+            return 1
+        if arguments[0] == "settings":
+            found = tenant_files.make_private(tree, "wp-config.php") if change else tenant_files.is_private(tree, "wp-config.php")
+            if found == "ok":
+                return 0
+            if found in ("fixed", "wrong"):
+                print("wp-config.php was readable beyond its owner")
+                return 3
+            print("wp-config.php is %s; it was left alone" % ("a link or not an ordinary file" if found == "link" else "missing"))
+            return 1
+        try:
+            content = Path(arguments[3]).read_bytes()
+        except OSError as problem:
+            print("Cannot read %s: %s" % (arguments[3], problem), file=sys.stderr)
+            return 2
+        try:
+            wrong = tenant_files.install_rules(tree, Path(arguments[3]).name, content, grp.getgrgid(account.pw_gid).gr_gid, change=change)
+        except OSError as problem:
+            print("could not put the rules in place: %s" % problem)
+            return 1
+    for sentence in wrong:
+        print(sentence)
+    if any("kept changing" in sentence or sentence.startswith("wp-content is") for sentence in wrong):
+        return 1
+    return 3 if wrong else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

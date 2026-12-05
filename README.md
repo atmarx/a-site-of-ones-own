@@ -89,6 +89,7 @@ platform/
   bin/task-metric              Record when each nightly task last ran and last worked, for monitoring to read
   bin/event-collect            File what each site reports about role and code changes: what happened, and separately who
   bin/tenant_files.py          How root reads files a site's account owns without being led anywhere else
+  bin/site-files               Set a site's settings-file permissions and install its rules file as root, never by path
   bin/house-check              Look at each site's files from outside it: scripts in uploads, altered core or plugin files, a changed settings file
   bin/vulnerability-feed       Match what is installed against published vulnerabilities, for the nightly report
   bin/notify-failure           Hand a failed nightly job to the one program your team uses to hear about it

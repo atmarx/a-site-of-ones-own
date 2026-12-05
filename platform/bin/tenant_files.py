@@ -256,3 +256,169 @@ def open_plain(name, folder_descriptor):
         os.close(descriptor)
         return None, "other"
     return descriptor, None
+
+
+# --- Changing things inside a site's folder, as root, on the same terms. ---
+#
+# Reading through a link leaks.  Writing through one is worse: chmod, chown
+# and "install" all act on whatever a name points at, so a root job that
+# tidies a site by path can be aimed at any file on the host by the site it
+# is tidying.  Everything below acts on an open descriptor, never on a name
+# that could have been swapped.
+
+RULES_FOLDER = "wp-content/mu-plugins"
+
+
+def make_private(tree, relative, mode=0o600):
+    """See that an ordinary file in a site is readable by its owner alone.
+
+    Returns "ok", "fixed", "missing", or "link" (it is a link or not an
+    ordinary file, and was left alone).  check_only never changes anything:
+    see is_private.
+    """
+    descriptor, why = tree.open_file(relative)
+    if descriptor is None:
+        return "missing" if why == "missing" else "link"
+    try:
+        if stat.S_IMODE(os.fstat(descriptor).st_mode) == mode:
+            return "ok"
+        os.fchmod(descriptor, mode)
+        return "fixed"
+    finally:
+        os.close(descriptor)
+
+
+def is_private(tree, relative, mode=0o600):
+    """"ok", "wrong", "missing" or "link", changing nothing."""
+    descriptor, why = tree.open_file(relative)
+    if descriptor is None:
+        return "missing" if why == "missing" else "link"
+    try:
+        return "ok" if stat.S_IMODE(os.fstat(descriptor).st_mode) == mode else "wrong"
+    finally:
+        os.close(descriptor)
+
+
+def _rules_folder(tree, owner, group, change, now):
+    """(an open descriptor for the site's rules folder, what was wrong with it).
+
+    The folder sits inside wp-content, which the site's account owns, so the
+    account can rename it away and put anything in its place.  A link, a
+    file, or a folder the site made is never adopted: whatever is in it is
+    the site's.  It is moved aside under a dated name, nothing is deleted,
+    and a fresh folder that only root can write to is made.
+    """
+    content, why = tree.folder("wp-content")
+    if content is None:
+        return None, ["wp-content is %s" % ("a link" if why == "link" else "missing")]
+    wrong, made = [], False
+    try:
+        for attempt in range(4):
+            try:
+                folder = os.open("mu-plugins", _DIR, dir_fd=content)
+            except FileNotFoundError:
+                if not made:
+                    wrong.append("the rules folder was missing")
+                if not change:
+                    return None, wrong
+                os.mkdir("mu-plugins", 0o755, dir_fd=content)
+                made = True
+                continue
+            except OSError:
+                wrong.append("the rules folder was a link or a file, not a folder")
+                if not change:
+                    return None, wrong
+                os.rename("mu-plugins", "mu-plugins.set-aside.%s" % now, src_dir_fd=content, dst_dir_fd=content)
+                made = True
+                continue
+            facts = os.fstat(folder)
+            if facts.st_uid != owner:
+                os.close(folder)
+                wrong.append("the rules folder belonged to the site, which could rewrite what is in it")
+                if not change:
+                    return None, wrong
+                os.rename("mu-plugins", "mu-plugins.set-aside.%s" % now, src_dir_fd=content, dst_dir_fd=content)
+                made = True
+                continue
+            if stat.S_IMODE(facts.st_mode) != 0o755 or facts.st_gid != group:
+                if not made:
+                    # A folder made a moment ago is not news for having been made.
+                    wrong.append("the rules folder had the wrong group or permissions")
+                if change:
+                    os.fchown(folder, owner, group)
+                    os.fchmod(folder, 0o755)
+            return folder, wrong
+        return None, wrong + ["the rules folder kept changing while it was being put right"]
+    finally:
+        os.close(content)
+
+
+def install_rules(tree, name, content, group, owner=0, change=True, now=None):
+    """See that a site carries one of the platform's rules files, exactly, where the site cannot rewrite it.
+
+    Returns a list of sentences about what was wrong (empty if nothing
+    was).  With change=False it reports and touches nothing.  owner is who
+    the folder and file must belong to: root, except in the tests.
+    """
+    import time
+    now = now or time.strftime("%Y%m%d%H%M%S")
+    folder, wrong = _rules_folder(tree, owner, group, change, now)
+    if folder is None:
+        return wrong
+    try:
+        current = None
+        descriptor, why = open_plain(name, folder)
+        if descriptor is not None:
+            try:
+                facts = os.fstat(descriptor)
+                good = facts.st_uid == owner and facts.st_gid == group and stat.S_IMODE(facts.st_mode) == 0o644
+                if good and facts.st_size == len(content):
+                    current = os.read(descriptor, len(content) + 1)
+            finally:
+                os.close(descriptor)
+        if current == content:
+            return wrong
+        wrong.append("the platform rules file %s was missing, out of date, or not root's" % name)
+        if not change:
+            return wrong
+        # A new file, moved into place: whatever was there before, and anyone
+        # still holding it open, is left with the old one.
+        partial = ".%s.%s.new" % (name, now)
+        try:
+            os.unlink(partial, dir_fd=folder)
+        except OSError:
+            pass
+        made = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=folder)
+        try:
+            os.write(made, content)
+            os.fchown(made, owner, group)
+            os.fchmod(made, 0o644)
+        finally:
+            os.close(made)
+        os.rename(partial, name, src_dir_fd=folder, dst_dir_fd=folder)
+        return wrong
+    finally:
+        os.close(folder)
+
+
+def tail(tree, relative, limit):
+    """The last `limit` bytes of an ordinary file in a site, or b"" for anything else."""
+    descriptor, _ = tree.open_file(relative)
+    if descriptor is None:
+        return b""
+    try:
+        size = os.fstat(descriptor).st_size
+        if size > limit:
+            os.lseek(descriptor, size - limit, os.SEEK_SET)
+        pieces, left = [], limit
+        while left > 0:
+            piece = os.read(descriptor, min(left, 1 << 20))
+            if not piece:
+                break
+            pieces.append(piece)
+            left -= len(piece)
+        return b"".join(pieces)
+    except OSError:
+        return b""
+    finally:
+        os.close(descriptor)

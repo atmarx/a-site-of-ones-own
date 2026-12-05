@@ -45,6 +45,7 @@ hour, each one reported, and the release of holds the desk itself placed.
 """
 
 import datetime
+import grp
 import json
 import os
 import pwd
@@ -54,6 +55,9 @@ import stat
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import tenant_files  # noqa: E402  (beside this file)
 
 TOOLS = Path(__file__).resolve().parent
 SETTINGS = Path("/etc/research-web-hosting-platform.conf")
@@ -210,14 +214,18 @@ def write_for_desk(path, data, group):
 
 
 def install_page(details):
-    folder = Path(details["web_root"]) / "wp-content" / "mu-plugins"
-    target = folder / PAGE_SOURCE.name
-    if not folder.is_dir():
-        raise RuntimeError("the desk site has no rules folder yet; run site-enforce on it first")
-    if not target.exists() or target.read_bytes() != PAGE_SOURCE.read_bytes():
-        shutil.copyfile(PAGE_SOURCE, target)
-    shutil.chown(target, "root", details["group"])
-    os.chmod(target, 0o644)
+    """Put the desk's page into the desk site's rules folder.
+
+    Not by path: the folder sits inside wp-content, which the desk site's own
+    account owns and could point anywhere.  See tenant_files.py.
+    """
+    account = pwd.getpwnam(details["user"])
+    with tenant_files.Tree(account.pw_dir, details["web_root"]) as tree:
+        if tree.fd is None:
+            raise RuntimeError("the desk site's folder is not an ordinary folder inside its account's home")
+        wrong = tenant_files.install_rules(tree, PAGE_SOURCE.name, PAGE_SOURCE.read_bytes(), grp.getgrnam(details["group"]).gr_gid)
+    if any("kept changing" in sentence or sentence.startswith("wp-content is") for sentence in wrong):
+        raise RuntimeError("; ".join(wrong))
 
 
 def may_ask(details):

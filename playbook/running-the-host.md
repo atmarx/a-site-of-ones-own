@@ -37,6 +37,16 @@ It then takes stock of every site, updated or not, and writes a report meant to 
 
 **The directory** of sites is rebuilt every hour, since a site joins it when its owners open it to the public and that happens where the platform cannot see.
 
+**The host's own software** is a separate matter from WordPress's, and something has to patch it: the operating system, the web server, PHP, the database, the hosting panel.  If your cloud provider or configuration manager already does, leave this to them.  If nothing does, the platform will, when you turn it on:
+
+- Every night, security updates are applied and nothing else.  A published hole in PHP or OpenSSL is closed by morning.  Nothing restarts.
+- Once a week, in a window you choose (Sunday before dawn unless you say otherwise), the host restarts if anything updated since its last start needs that to take effect, a new kernel above all.  If nothing does, it stays up.
+- In the same window, software from any source that does not say which of its updates are security fixes is updated in full.  The hosting panel's own repository is the usual one.  A rule of "security only" would otherwise skip it for ever without telling anyone.
+- Updates that are not security fixes are counted, logged and left for a person.
+- A few minutes after every start, the host checks that everything it should be running is running and that the canary site answers, and raises its hand if not.
+
+Tell site owners the window exists.  And keep the right to patch outside it: a serious fix does not wait for Sunday, and nothing here stops a person applying one by hand at noon.
+
 A fourth job, the nightly backup to somewhere that is not this machine, belongs to the [host template](../templates/proxmox/README.md) and raises its hand the same way when it fails.
 
 ## Who gets told
@@ -52,6 +62,8 @@ When a nightly job fails, or the update job finds something a person should look
 **Seeing what is there.**  One command lists every site with its address, who can edit it and how they sign in.  Turned round, it lists every person and the sites they hold.  It reads Virtualmin and each site directly, so there is no spreadsheet to fall out of date.
 
 **A site's whole life.**  Creating, renaming and removing a site are one command each.  Renaming keeps the old address as a redirect.  Removing makes a final backup first, checks it exists, and prints the two commands that bring the site back.
+
+**Where the dashboard can be reached from.**  Given a list of networks, the host refuses the sign-in page and the dashboard of every site to anyone arriving from elsewhere, and says why in a sentence.  Readers notice nothing.  Editors need the campus network or its VPN, which is the cost: weigh it against who your editors are.  What it buys is narrower than it feels and still worth having.  Password guessing is already impossible on a site with campus sign-in.  What this closes is the larger class of flaw: code on the administrative side of WordPress or a plugin that can be reached without signing in.  From outside your networks it is no longer there to reach.  One file under the dashboard's address stays open, because WordPress itself routes signed-out visitors' requests through it; and the interface the editor uses to save pages is a different address that this does not cover.
 
 **Who may sign in.**  On a host with campus sign-in, a site is connected to it as it is created, and people are added to and removed from a site by email address.  On a host without campus sign-in the same command adds a person and prints a one-time link for them to choose their own password, so nobody on the hosting team ever handles one.
 

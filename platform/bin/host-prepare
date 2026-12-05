@@ -41,6 +41,23 @@ set -Eeuo pipefail
 # a whole building can arrive from one address, and one person's bad morning
 # should not lock out the department.
 #
+# --admin-networks lists the networks the sign-in page and the dashboard may
+# be reached from, comma-separated: 10.20.0.0/16,192.0.2.0/24.  From anywhere
+# else those two places are refused on every site, and the public pages are
+# untouched.  It means editors need the campus network or its VPN.  Behind a
+# front door the list is only as good as the front door's word about who the
+# visitor is.  --admin-networks any takes the limit off, which is the default.
+#
+# --os-updates on makes this host patch itself: security updates every
+# night, and once a week a window in which the host restarts if anything
+# needs it.  See bin/host-patch for exactly what happens when.  Leave it off
+# (the default) on a host that something outside already patches, such as a
+# cloud provider's update service.  --os-updates off stops it again.
+#
+# --reboot-window says when that weekly window is, as a systemd calendar
+# time.  The default is "Sun *-*-* 05:30:00": Sunday before dawn, after the
+# night's backup and site updates have finished.
+#
 # --front-door names that proxy.  Nginx will then log and report the visitor's
 # address instead of the proxy's.  Only name addresses you control: whoever
 # is listed here is believed about who the visitor is.
@@ -51,6 +68,7 @@ readonly REAL_IP_FILE='/etc/nginx/conf.d/research-web-hosting-real-ip.conf'
 readonly DEFAULT_SITE_FILE='/etc/nginx/conf.d/research-web-hosting-default.conf'
 readonly SETTINGS_FILE='/etc/research-web-hosting-platform.conf'
 readonly BANNED_MAP='/etc/nginx/research-web-hosting/banned.map'
+readonly ADMIN_NETWORKS_FILE='/etc/nginx/research-web-hosting/admin-networks.geo'
 readonly WP_CLI_VERSION='3.0.0'
 readonly WP_CLI_SHA512='52bf45fa89a98f67573a182cad2752a70c116611ea23bc8b086cc34897cf2479f487146ddb211431980f09a9b3df79bb4e32715abed53f5a6b77b1957729f9c2'
 
@@ -61,6 +79,9 @@ CANARY=''
 SUPPORT_EMAIL=''
 STAGING=''
 DIRECTORY_SITE=''
+OS_UPDATES=''
+REBOOT_WINDOW=''
+ADMIN_NETWORKS=''
 if [[ -f "${SETTINGS_FILE}" ]]; then
   # shellcheck source=/dev/null
   source "${SETTINGS_FILE}"
@@ -72,6 +93,9 @@ canary=${CANARY}
 support_email=${SUPPORT_EMAIL}
 staging=${STAGING}
 directory_site=${DIRECTORY_SITE}
+os_updates=${OS_UPDATES}
+admin_networks=${ADMIN_NETWORKS}
+reboot_window=${REBOOT_WINDOW:-Sun *-*-* 05:30:00}
 while (( $# > 0 )); do
   case "$1" in
     --tls) tls_mode=${2:?--tls needs host or edge}; shift 2 ;;
@@ -82,6 +106,18 @@ while (( $# > 0 )); do
     --staging) staging=1; shift ;;
     --directory-site) directory_site=${2:?--directory-site needs a site name}; shift 2 ;;
     --not-staging) staging=''; shift ;;
+    --os-updates)
+      case "${2:-}" in
+        on) os_updates=1 ;;
+        off) os_updates='' ;;
+        *) echo '--os-updates needs on or off.' >&2; exit 2 ;;
+      esac
+      shift 2 ;;
+    --admin-networks)
+      admin_networks=${2:?--admin-networks needs a list of networks, or the word any}
+      [[ "${admin_networks}" == any ]] && admin_networks=''
+      shift 2 ;;
+    --reboot-window) reboot_window=${2:?--reboot-window needs a time, such as "Sun *-*-* 05:30:00"}; shift 2 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -144,6 +180,28 @@ fi
 
 echo 'Nginx rules for WordPress sites ...'
 install -d -m 0755 "${NGINX_RULES_DIR}"
+
+# The networks the sign-in page and dashboard may be reached from.  Written
+# before the rules that include it.  With no list, the one line allows
+# everybody, and the rules that read it never refuse anyone.
+{
+  echo '# Written by host-prepare (--admin-networks).  1 means allowed.'
+  if [[ -z "${admin_networks}" ]]; then
+    echo 'default 1;'
+  else
+    echo 'default 0;'
+    IFS=',' read -r -a admin_network_list <<< "${admin_networks}"
+    for network in "${admin_network_list[@]}"; do
+      # Python knows what a network is, in both address families, better than a pattern does.
+      if ! python3 -c 'import ipaddress, sys; ipaddress.ip_network(sys.argv[1], strict=True)' "${network}" 2>/dev/null; then
+        echo "Not a network: ${network}.  Write it like 10.20.0.0/16, or 192.0.2.7 for one address." >&2
+        exit 1
+      fi
+      echo "${network} 1;"
+    done
+  fi
+} > "${ADMIN_NETWORKS_FILE}.candidate"
+mv -- "${ADMIN_NETWORKS_FILE}.candidate" "${ADMIN_NETWORKS_FILE}"
 install -m 0644 "${PLATFORM_DIR}/nginx/limits.conf" /etc/nginx/conf.d/research-web-hosting-limits.conf
 # So does the list of centrally switched-off plugins and themes.
 [[ -f "${NGINX_RULES_DIR}/blocked.conf" ]] || install -m 0644 /dev/null "${NGINX_RULES_DIR}/blocked.conf"
@@ -313,7 +371,74 @@ if [[ -f /etc/systemd/system/virtualmin-offhost-backup.service ]]; then
   printf '[Unit]\nOnFailure=research-web-hosting-notify@%%n.service\n' \
     > /etc/systemd/system/virtualmin-offhost-backup.service.d/notify.conf
 fi
+
+# The host's own software.  Off unless asked for, because a host that is
+# patched from outside must not also patch itself.
+if [[ -n "${os_updates}" ]]; then
+  if ! systemd-analyze calendar "${reboot_window}" >/dev/null 2>&1; then
+    echo "Not a time systemd understands for --reboot-window: ${reboot_window}" >&2
+    exit 1
+  fi
+  for job in security weekly after-boot; do
+    case "${job}" in
+      security)   what='--nightly';    about='Apply security updates to the host' ;;
+      weekly)     what='--weekly';     about='Weekly maintenance window: remaining updates, and a restart if one is owed' ;;
+      after-boot) what='--after-boot'; about='Check the host started in working order' ;;
+    esac
+    cat > "/etc/systemd/system/research-web-hosting-os-${job}.service" <<UNIT
+[Unit]
+Description=${about}
+After=network-online.target
+Wants=network-online.target
+OnFailure=research-web-hosting-notify@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=${PLATFORM_DIR}/bin/host-patch ${what}
+UNIT
+  done
+  cat > /etc/systemd/system/research-web-hosting-os-security.timer <<'UNIT'
+[Unit]
+Description=Apply security updates to the host every night
+
+[Timer]
+OnCalendar=*-*-* 02:10:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+  cat > /etc/systemd/system/research-web-hosting-os-weekly.timer <<UNIT
+[Unit]
+Description=Weekly maintenance window for the host
+
+[Timer]
+OnCalendar=${reboot_window}
+Persistent=false
+
+[Install]
+WantedBy=timers.target
+UNIT
+  cat > /etc/systemd/system/research-web-hosting-os-after-boot.timer <<'UNIT'
+[Unit]
+Description=Check the host a few minutes after every start
+
+[Timer]
+OnBootSec=4min
+
+[Install]
+WantedBy=timers.target
+UNIT
+fi
 systemctl daemon-reload
+for job in security weekly after-boot; do
+  if [[ -n "${os_updates}" ]]; then
+    systemctl enable --now "research-web-hosting-os-${job}.timer" >/dev/null 2>&1
+  elif [[ -f "/etc/systemd/system/research-web-hosting-os-${job}.timer" ]]; then
+    systemctl disable --now "research-web-hosting-os-${job}.timer" >/dev/null 2>&1 || true
+  fi
+done
 systemctl enable --now research-web-hosting-enforce.timer >/dev/null 2>&1
 systemctl enable --now research-web-hosting-update.timer >/dev/null 2>&1
 if [[ -n "${directory_site}" ]]; then
@@ -364,9 +489,20 @@ CANARY=${canary}
 SUPPORT_EMAIL=${support_email}
 STAGING=${staging}
 DIRECTORY_SITE=${directory_site}
+OS_UPDATES=${os_updates}
+REBOOT_WINDOW='${reboot_window}'
+ADMIN_NETWORKS=${admin_networks}
 SETTINGS
 chmod 0644 "${SETTINGS_FILE}"
 echo "Certificates: ${tls_mode}-terminated."
+if [[ -n "${admin_networks}" ]]; then
+  echo "Sign-in and dashboard: reachable only from ${admin_networks}."
+fi
+if [[ -n "${os_updates}" ]]; then
+  echo "Host patching: security updates nightly; maintenance window ${reboot_window}."
+else
+  echo 'NOTE: this host does not patch itself.  If nothing outside patches it either, turn that on: --os-updates on.'
+fi
 
 if [[ ! -x /etc/research-web-hosting-notify ]]; then
   echo 'NOTE: nobody is told when a nightly job fails.  Set that up: see notify.example.'

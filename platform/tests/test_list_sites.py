@@ -36,6 +36,7 @@ orphan.example.test
 
 ANSWER = {
     "title": "Alpha Lab", "address": "https://alpha.chem.example.test/", "public": False, "campus": True,
+    "changed": "2026-11-30 14:02:11",
     "people": [
         {"login": "zed", "name": "Zed", "email": "zed@example.test", "roles": ["editor"]},
         {"login": "platform-support", "name": "Support", "email": "support@example.test", "roles": ["editor", "administrator"]},
@@ -125,6 +126,28 @@ class People(unittest.TestCase):
         self.assertIn("CHECK: beta.cs.example.test has no working platform-support account", text)
         self.assertNotIn("CHECK: alpha.chem.example.test", text)
         self.assertNotIn("CHECK: files.example.test", text)
+
+
+class Freshness(unittest.TestCase):
+    def setUp(self):
+        sites = roster.parse_listing(LISTING)
+        self.fresh = roster.describe(sites[0], ANSWER)
+        self.old = dict(roster.describe(sites[0], dict(ANSWER, changed="2024-03-01 09:00:00")), domain="old.example.test")
+        self.empty = dict(roster.describe(sites[0], dict(ANSWER, changed=None)), domain="empty.example.test")
+        self.plain = roster.describe(sites[1], None)
+
+    def test_the_day_of_the_last_edit_is_shown(self):
+        self.assertEqual(self.fresh["changed"], "2026-11-30")
+        self.assertIn("2026-11-30", roster.render_table([self.fresh]))
+
+    def test_a_site_with_nothing_published_says_so(self):
+        self.assertIsNone(self.empty["changed"])
+        self.assertIn("never", roster.render_table([self.empty]))
+        self.assertIn("nothing published yet", roster.render_site(self.empty))
+
+    def test_stale_puts_the_longest_untouched_first_and_other_kinds_of_site_last(self):
+        order = [entry["domain"] for entry in roster.stalest_first([self.plain, self.fresh, self.old, self.empty])]
+        self.assertEqual(order, ["empty.example.test", "old.example.test", "alpha.chem.example.test", "files.example.test"])
 
 
 if __name__ == "__main__":

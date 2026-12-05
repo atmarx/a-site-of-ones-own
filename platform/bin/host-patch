@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+# Keep the host's own software patched: the operating system, the web server,
+# PHP, the database, the hosting panel.  (WordPress and its plugins are
+# fleet-update's job, not this one's.)
+#
+#   sudo host-patch --nightly      apply security updates now
+#   sudo host-patch --weekly       the maintenance window: see below
+#   sudo host-patch --after-boot   check the host came back in working order
+#   sudo host-patch --status       what is waiting, and whether a restart is owed
+#
+# host-prepare --os-updates on puts the first three on timers.  A host whose
+# patching is done for it from outside, by a cloud provider's update service
+# or a configuration manager, should leave this off: two things patching one
+# host is how a reboot happens at noon.
+#
+# Every night, security updates are applied and nothing else.  That is what
+# keeps a published PHP or OpenSSL hole from sitting open until someone has
+# time.  No restart happens at night.
+#
+# Once a week, in the window, three things happen in order.
+#
+#   1. Software from sources that never say which of their updates are
+#      security fixes is updated in full.  The hosting panel's own repository
+#      is the usual one.  "Security only" would otherwise skip it for ever,
+#      and nobody would be told.
+#   2. Whatever else is waiting is counted and logged, for a person to apply
+#      when they choose.  It is not applied.
+#   3. If anything updated since the last restart needs one to take effect, a
+#      new kernel above all, the host restarts.  If nothing does, it does not.
+#
+# A few minutes after any start, the host checks itself: every service it
+# should be running is running, and the canary site answers.  If not, the
+# hosting team is told through the same hook as any failed nightly job.
+#
+# None of this stops a person patching by hand, at once, when a fix cannot
+# wait for the night.
+
+readonly STATE_DIR='/var/lib/research-web-hosting'
+readonly SETTINGS_FILE='/etc/research-web-hosting-platform.conf'
+# Jobs a restart must not interrupt.
+readonly BUSY_UNITS=(virtualmin-offhost-backup.service research-web-hosting-update.service research-web-hosting-enforce.service)
+
+say() { printf '%s\n' "$*"; }
+fail() { echo "$1" >&2; exit 1; }
+
+# Repositories that publish no advisory about anything installed here.  For
+# those there is no telling a security fix from any other update.
+unadvised_repositories() {
+  local repository count
+  while read -r repository; do
+    [[ -n "${repository}" ]] || continue
+    count=$(dnf -q --disablerepo='*' --enablerepo="${repository}" updateinfo list --all 2>/dev/null | wc -l)
+    (( count == 0 )) && printf '%s\n' "${repository}"
+  done < <(dnf -q repolist --enabled | awk 'NR > 1 { print $1 }')
+  return 0
+}
+
+waiting_count() {
+  # check-update exits 100 when updates are waiting; that is an answer, not an error.
+  { dnf -q check-update 2>/dev/null || true; } | grep -c -E '^[A-Za-z0-9]' || true
+}
+
+restart_owed() {
+  # needs-restarting -r exits 1 when a restart is needed.
+  ! dnf -q needs-restarting -r >/dev/null 2>&1
+}
+
+nightly() {
+  say "Applying security updates."
+  dnf -y upgrade --security
+  date -u +'%Y-%m-%dT%H:%M:%SZ' > "${STATE_DIR}/last-security-update"
+  if restart_owed; then
+    say "A restart is owed.  It will happen in the weekly window, or sooner if a person chooses."
+  fi
+}
+
+weekly() {
+  local repository waiting waited=0 unit busy
+  while read -r repository; do
+    [[ -n "${repository}" ]] || continue
+    say "Updating everything from ${repository}: it does not say which updates are security fixes."
+    dnf -y upgrade --repo "${repository}"
+  done < <(unadvised_repositories)
+
+  waiting=$(waiting_count)
+  say "${waiting} other update(s) are waiting.  They are not security fixes and were left for a person."
+
+  if ! restart_owed; then
+    say "Nothing needs a restart.  The host stays up."
+    return 0
+  fi
+  # Give a running backup or update up to half an hour to finish.
+  while (( waited < 1800 )); do
+    busy=''
+    for unit in "${BUSY_UNITS[@]}"; do
+      systemctl is-active --quiet "${unit}" && busy=${unit}
+    done
+    [[ -z "${busy}" ]] && break
+    say "Waiting for ${busy} to finish before restarting."
+    sleep 60
+    waited=$(( waited + 60 ))
+  done
+  [[ -z "${busy:-}" ]] || fail "A restart is owed, but ${busy} was still running after half an hour.  Nothing was restarted."
+  date -u +'%Y-%m-%dT%H:%M:%SZ' > "${STATE_DIR}/last-window-restart"
+  say "Restarting the host: something updated since the last start needs it."
+  systemctl reboot
+}
+
+after_boot() {
+  local state canary='' address code
+  # Waits for start-up to finish, then says how it went.
+  state=$(systemctl is-system-running --wait 2>/dev/null || true)
+  if [[ "${state}" != running ]]; then
+    systemctl --failed --no-legend >&2 || true
+    fail "The host started in the state '${state}', not 'running'.  The units above did not start."
+  fi
+  if [[ -r "${SETTINGS_FILE}" ]]; then
+    canary=$(sed -n "s/^CANARY=//p" "${SETTINGS_FILE}" | tr -d "'\"" | head -n 1)
+  fi
+  if [[ -n "${canary}" ]]; then
+    address=$(ip -4 route get 1.1.1.1 | awk '{ for (i = 1; i <= NF; i++) if ($i == "src") { print $(i + 1); exit } }')
+    code=$(curl --silent --insecure --max-time 30 --output /dev/null --write-out '%{http_code}' \
+      --resolve "${canary}:443:${address}" "https://${canary}/" || true)
+    if ! [[ "${code}" =~ ^[0-9]+$ ]] || (( code < 200 || code >= 500 )); then
+      fail "The host started, but ${canary} answered '${code:-nothing}'.  Sites may be down."
+    fi
+    say "The host started cleanly and ${canary} answers (${code})."
+  else
+    say "The host started cleanly.  No canary site is set, so no site was asked."
+  fi
+}
+
+status() {
+  local repository
+  say "security updates last applied: $(cat "${STATE_DIR}/last-security-update" 2>/dev/null || echo 'never, by this tool')"
+  say "last restart in the window:    $(cat "${STATE_DIR}/last-window-restart" 2>/dev/null || echo 'never')"
+  say "host up since:                 $(uptime -s)"
+  say "security updates waiting:      $({ dnf -q upgrade --security --assumeno 2>/dev/null || true; } | grep -c -E '^ +[A-Za-z0-9][^ ]+ +(x86_64|aarch64|noarch|i686) ' || true)"
+  say "all updates waiting:           $(waiting_count)"
+  if restart_owed; then say "restart owed:                  yes"; else say "restart owed:                  no"; fi
+  while read -r repository; do
+    [[ -n "${repository}" ]] && say "updated in full each week:     ${repository}  (publishes no security advisories)"
+  done < <(unadvised_repositories)
+  for unit in research-web-hosting-os-security.timer research-web-hosting-os-weekly.timer; do
+    say "$(printf '%-30s' "${unit#research-web-hosting-}:") $(systemctl is-enabled "${unit}" 2>/dev/null || echo 'not installed'), next $(systemctl show "${unit}" -p NextElapseUSecRealtime --value 2>/dev/null || true)"
+  done
+}
+
+[[ ${EUID} -eq 0 ]] || fail 'Run this as root (sudo).'
+case "${1:-}" in
+  --nightly) nightly ;;
+  --weekly) weekly ;;
+  --after-boot) after_boot ;;
+  --status) status ;;
+  -h|--help) sed -n '4,36p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) fail 'Say which: --nightly, --weekly, --after-boot or --status.  See --help.' ;;
+esac

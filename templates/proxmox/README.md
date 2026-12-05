@@ -94,7 +94,8 @@ Then fill in the [acceptance record](../azure/acceptance-record-template.md) and
 - **Off-host backups.**  Two kinds of destination are supported.  `BACKUP_DIRECTORY` is a mount from another machine; the backup script checks every night that it really is one, and fails loudly if the share has dropped — otherwise it would fill the data disk with copies that protect nothing.  `BACKUP_SFTP` is an account on another machine, written `user@host:/path`; the script uses only file transfer, never a remote shell, so it works against an account locked to SFTP inside a chroot, which is the kind of account a backup target ought to hand out.  Either way the backup is made locally, copied, counted at the far end, and only then is the local copy removed and anything older than the retention period pruned.  A host bootstrapped with no destination comes up, and fails verification until you give it one.
 - **Whole-VM recovery.**  Hypervisor snapshots or your own VM backup, on your own schedule.
 - **The outer firewall.**  The guest firewall alone admits web traffic from anywhere and administrators from the networks you named.  Most sites will want a second layer in front.
-- **Patch assessment and monitoring.**  Azure Update Manager has no equivalent here.  Bring your own.
+- **Patching.**  Azure Update Manager has no equivalent here, so the platform can do it: `host-prepare --os-updates on` applies security updates nightly and restarts the host in a weekly window only when something needs it.  See `bin/host-patch` in the [platform notes](../../platform/README.md).  Leave it off if your own tooling already patches the host.
+- **Monitoring.**  Bring your own.
 
 ## Growing the data disk
 

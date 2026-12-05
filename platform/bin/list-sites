@@ -3,6 +3,7 @@
 
     sudo list-sites                one line per site
     sudo list-sites DOMAIN         everything about one site
+    sudo list-sites --stale        the same list, longest-untouched site first
     sudo list-sites --people       one entry per person: which sites, and as what
     sudo list-sites --json         all of it, for another program
 
@@ -17,6 +18,10 @@ which is what launching a site means on this platform.  "sign-in" is
 "campus" for a site on the campus sign-in and "passwords" for one that is
 not.  A site given by an old address is answered with the site that
 address now leads to.
+
+"changed" is the day a published page or post on the site was last edited.
+It is what tells you whose site has been left to go out of date, and whom
+to write to about it.
 
 --people leaves out the hosting team's own account, which is on every site,
 and names any site that has lost it.
@@ -35,7 +40,10 @@ WP = "/usr/local/bin/wp"
 SUPPORT_LOGIN = "platform-support"
 
 PROBE = (
+    'global $wpdb; '
     'echo json_encode(array("title"=>get_option("blogname"),"address"=>home_url("/"),'
+    '"changed"=>$wpdb->get_var("SELECT MAX(post_modified_gmt) FROM {$wpdb->posts} '
+    'WHERE post_status = \'publish\' AND post_type IN (\'page\', \'post\')"),'
     '"public"=>(bool)get_option("blog_public"),'
     '"campus"=>defined("RESEARCH_WEB_HOSTING_SSO") && RESEARCH_WEB_HOSTING_SSO,'
     '"people"=>array_map(function($u){return array("login"=>$u->user_login,"name"=>$u->display_name,'
@@ -104,7 +112,7 @@ def describe(site, answer):
     entry = {key: site[key] for key in ("domain", "user", "description", "created", "used", "quota", "old_names")}
     entry["account"] = entry.pop("user")
     if answer is None:
-        entry.update(wordpress=False, title=site["description"], public=None, sign_in=None, people=[])
+        entry.update(wordpress=False, title=site["description"], public=None, sign_in=None, people=[], changed=None)
         return entry
     people = []
     for person in answer["people"]:
@@ -112,6 +120,7 @@ def describe(site, answer):
         people.append({"login": person["login"], "name": person["name"], "email": person["email"],
                        "role": roles[0] if roles else None})
     people.sort(key=lambda person: (role_rank(person["role"]), person["login"].lower()))
+    entry["changed"] = (answer.get("changed") or "")[:10] or None
     entry.update(wordpress=True, title=answer["title"], public=bool(answer["public"]),
                  sign_in="campus" if answer["campus"] else "passwords", people=people)
     return entry
@@ -146,13 +155,14 @@ def headcount(people):
 
 
 def render_table(entries):
-    rows = [("ADDRESS", "ACCOUNT", "SIGN-IN", "PUBLIC", "USED", "PEOPLE")]
+    rows = [("ADDRESS", "ACCOUNT", "SIGN-IN", "PUBLIC", "CHANGED", "USED", "PEOPLE")]
     for entry in entries:
         if entry["wordpress"]:
             rows.append((entry["domain"], entry["account"], entry["sign_in"],
-                         "yes" if entry["public"] else "no", entry["used"] or "-", headcount(entry["people"])))
+                         "yes" if entry["public"] else "no", entry["changed"] or "never",
+                         entry["used"] or "-", headcount(entry["people"])))
         else:
-            rows.append((entry["domain"], entry["account"], "-", "-", entry["used"] or "-", "not a WordPress site"))
+            rows.append((entry["domain"], entry["account"], "-", "-", "-", entry["used"] or "-", "not a WordPress site"))
     widths = [max(len(row[column]) for row in rows) for column in range(len(rows[0]) - 1)]
     lines = []
     for row in rows:
@@ -171,7 +181,7 @@ def render_site(entry):
     facts = [("title", entry["title"] or "-"), ("account", entry["account"]),
              ("created", entry["created"] or "-"), ("used", (entry["used"] or "-") + quota)]
     if entry["wordpress"]:
-        facts += [("sign-in", entry["sign_in"]),
+        facts += [("changed", entry["changed"] or "nothing published yet"), ("sign-in", entry["sign_in"]),
                   ("public", "yes" if entry["public"] else "no; search engines are asked to stay away")]
     else:
         facts.append(("kind", "not a WordPress site"))
@@ -186,6 +196,11 @@ def render_site(entry):
         if not entry["people"]:
             lines.append("    nobody")
     return "\n".join(lines)
+
+
+def stalest_first(entries):
+    """WordPress sites by when they were last edited, longest ago first; the rest after."""
+    return sorted(entries, key=lambda entry: (not entry["wordpress"], entry["changed"] or "", entry["domain"]))
 
 
 def by_person(entries):
@@ -225,6 +240,7 @@ def render_people(people, entries=()):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("domain", nargs="?", help="show one site in full")
+    parser.add_argument("--stale", action="store_true", help="longest-untouched site first")
     parser.add_argument("--people", action="store_true", help="list people, and the sites each can edit")
     parser.add_argument("--json", action="store_true", help="print everything as JSON")
     arguments = parser.parse_args()
@@ -249,6 +265,8 @@ def main():
         return 0
 
     entries = [describe(site, probe(site)) for site in sites]
+    if arguments.stale:
+        entries = stalest_first(entries)
     if arguments.json:
         print(json.dumps({"sites": entries, "people": by_person(entries)}, indent=2))
     elif arguments.people:

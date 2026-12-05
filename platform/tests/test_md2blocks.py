@@ -180,5 +180,41 @@ class GuideTests(unittest.TestCase):
                 self.assertTrue((Path(directory) / name).stat().st_size > 0, name)
 
 
+
+
+class OrderTests(unittest.TestCase):
+    def build(self, files):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        source = Path(directory.name) / "source"
+        for name, text in files.items():
+            (source / name).parent.mkdir(parents=True, exist_ok=True)
+            (source / name).write_text(text, encoding="utf-8")
+        return md2blocks.build(source, Path(directory.name) / "output")
+
+    def test_front_page_comes_first(self):
+        manifest = self.build({"index.md": "# Home\n\nHi.\n", "about.md": "# About\n\nA.\n"})
+        self.assertEqual([page["path"] for page in manifest], ["", "about"])
+
+    def test_order_file_beats_front_page_links(self):
+        manifest = self.build({
+            "index.md": "# Home\n\n[a](a.md) [b](b.md)\n",
+            "a.md": "# A\n\nA.\n",
+            "b.md": "# B\n\nB.\n",
+            "order.txt": "# menu order\nb.md\na.md\n",
+        })
+        self.assertEqual([page["path"] for page in manifest], ["", "b", "a"])
+
+    def test_order_file_naming_a_missing_page_stops_the_build(self):
+        with self.assertRaises(md2blocks.ConversionError):
+            self.build({"index.md": "# Home\n\nHi.\n", "order.txt": "gone.md\n"})
+
+    def test_the_starter_pages_build(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = md2blocks.build(REPOSITORY / "platform" / "starter", directory)
+            self.assertTrue(manifest[0]["front_page"])
+            self.assertEqual(manifest[1]["path"], "research")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -28,14 +28,31 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
 - **`catalog.json`** — the supported themes and plugins as data.  The [catalog page](../playbook/catalog.md) is its human-readable twin, and a test keeps them in agreement.
 
-## What a site needs that the host bootstrap does not install
+- **`bin/host-prepare`** — run once on a bootstrapped host, and again after updating this directory.  Installs the three PHP extensions WordPress expects and a minimal Virtualmin host lacks, WP-CLI at a pinned and checksummed version, and the Nginx rules.  It also makes the host refuse requests for names that are not sites: without that, Nginx hands any stray name to the first site on the address, and somebody's lab answers for a stranger's domain.  `--front-door` names a reverse proxy to trust for the visitor's real address.
 
-Found while building the first site by hand.  These become the site-creation command; until then they are steps.
+- **`bin/new-site`** — one command from nothing to a working site: Unix account, home, database, PHP pool, Nginx block, WordPress, the platform's rules, the catalog's theme and plugins, and the starting pages.  About seventy seconds on a two-core host.
 
-- Three PHP extensions WordPress wants and the minimal Virtualmin install lacks: `php-intl`, `php-pecl-zip`, `php-sodium`.
-- WP-CLI at `/usr/local/bin/wp`, checked against its published checksum.
-- Virtualmin's defaults for a new site, corrected with `virtualmin modify-web`: `--no-webmail` (no `webmail.` and `admin.` redirects), `--disable-cgi`, and `--php-fpm-mode ondemand` with a small `--php-children`.  The default starts five idle PHP workers per site and allows twenty-three, which is a great deal of memory across a fleet of quiet sites.
-- WordPress installed by WP-CLI as the site's own user, with `DISALLOW_FILE_MODS` set, the bundled plugins and spare themes removed, and comments and pingbacks closed.
+  ```bash
+  sudo /opt/research-web-hosting/bin/new-site \
+       --domain lab.unit.example.edu --user unit_lab --title "The Example Lab" \
+       --content /tmp/starter-build --drafts
+  ```
+
+  It corrects Virtualmin's defaults as it goes — no `webmail.` and `admin.` redirects, no CGI, PHP workers started on demand instead of five idling per site.  The site's only account afterwards is a support administrator whose password nobody holds; the command ends by printing how to give the first person a login.  If it stops part-way it says where and removes nothing.
+
+- **`mu-plugin/research-web-hosting.php`** — the rules every site carries and no dashboard can switch off: no application passwords, no XML-RPC, no comments, and no listing of account names to strangers.  It is installed owned by root, so a site's own PHP cannot rewrite the rules it runs under.  A site owner could still move the directory aside, which is why the nightly chores will check for it.
+
+- **`starter/`** — the pages a new site arrives with: a homepage, research, people, publications, equipment, the principal investigator, join us, and contact.  Each is a short set of bracketed prompts drawn from the [guide's](../guide/index.md) own advice for that page.  They are scaffolding, not prose; the words want a writer's pass.  `order.txt` sets the menu order.
+
+## Installing on a host
+
+Copy this directory to `/opt/research-web-hosting`, owned by root, and run `bin/host-prepare`.  Build the starter pages once with `bin/md2blocks.py starter /some/build/dir`, and hand that directory to `new-site`.
+
+## What has been proven, and where
+
+On one Proxmox guest, December 2026: five sites created (one by hand, four by `new-site`), all answering through a reverse proxy with public certificates.  Then, as one site's Unix account, reaching for another's: its configuration file, its home, its uploads, its temporary files, a write into its web root, and a query against its database with the first site's own credentials.  Every one was refused.
+
+Not yet proven: the block editor accepting every generated block, a site rename, backup and restore of a site, and anything under load.
 
 ## Tests
 
@@ -47,7 +64,7 @@ One of the tests builds the guide in this repository, so a page that breaks the 
 
 ## Not here yet
 
-- Site creation as one command.  Every step has now been done by hand on a real host; the command that strings them together is next.
 - Images.  The converter records where each one goes; the importer does not upload them yet.
-- The platform's must-use plugin.
+- Accounts.  `new-site` leaves a site nobody can log in to, on purpose; creating people is still a WP-CLI command typed by hand.
+- Removing a site, and renaming one.
 - The nightly fleet chores: updates, inventory, and the sweep for plugins that have gone bad.

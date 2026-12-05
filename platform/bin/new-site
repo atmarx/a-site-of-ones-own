@@ -1,0 +1,222 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+# Create one WordPress site: its own Unix account, home, database, PHP pool
+# and Nginx server block, hardened and ready to edit.
+#
+#   sudo /opt/research-web-hosting/bin/new-site \
+#        --domain lab.unit.example.edu --user unit_lab --title "The Example Lab" \
+#        [--content BUILD_DIR [--drafts]] [--plugins "slug slug"] [--theme slug] [--public]
+#
+#   --domain   the name the site answers to.  It must already reach this host.
+#   --user     the site's Unix account and database name: lowercase letters,
+#              digits and underscores, starting with a letter.  Name it for
+#              the unit and the group so two groups with the same initials
+#              cannot collide.
+#   --title    the site's title, as visitors will see it.
+#   --content  a directory built by md2blocks, imported as the starting pages.
+#   --drafts   import those pages as drafts (the front page excepted), to be
+#              filled in before anyone sees them.
+#   --plugins  catalog plugins to install.  Default: every plugin the catalog
+#              marks for every site.  Pass "" for none.  A plugin a site does
+#              not use should not be on it: its files answer requests whether
+#              or not it is switched on.
+#   --theme    a catalog theme.  Default: the catalog's default.
+#   --public   let search engines index the site.  Default: ask them not to,
+#              which is right until the group says the site is ready.
+#
+# The site's only account afterwards is a support administrator whose password
+# nobody holds.  Give people their own accounts; that is the next step, not
+# this one.
+#
+# If this stops part-way, it says where.  It never deletes anything: a
+# half-built site is removed deliberately, with `virtualmin delete-domain`.
+
+readonly PLATFORM_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+readonly CATALOG="${PLATFORM_DIR}/catalog.json"
+readonly WP='/usr/local/bin/wp'
+readonly SUPPORT_USER='platform-support'
+
+domain=''
+site_user=''
+title=''
+content=''
+theme=''
+plugins='__catalog__'
+content_flags=''
+public=0
+
+while (( $# > 0 )); do
+  case "$1" in
+    --domain)  domain=${2:?}; shift 2 ;;
+    --user)    site_user=${2:?}; shift 2 ;;
+    --title)   title=${2:?}; shift 2 ;;
+    --content) content=${2:?}; shift 2 ;;
+    --drafts)  content_flags='--drafts'; shift ;;
+    --theme)   theme=${2:?}; shift 2 ;;
+    --plugins) plugins=${2-}; shift 2 ;;
+    --public)  public=1; shift ;;
+    -h|--help) sed -n '4,33p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "Unknown option: $1" >&2; exit 2 ;;
+  esac
+done
+
+step='checking the request'
+trap 'echo "STOPPED while ${step}.  Nothing has been removed; look before you retry." >&2' ERR
+
+fail() { echo "$1" >&2; exit 1; }
+
+[[ ${EUID} -eq 0 ]] || fail 'Run this as root (sudo).'
+[[ -n "${domain}" && -n "${site_user}" && -n "${title}" ]] || fail 'Needed: --domain, --user and --title.  See --help.'
+[[ "${domain}" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] || fail "Not a usable domain name: ${domain}"
+[[ "${site_user}" =~ ^[a-z][a-z0-9_]{1,30}$ ]] || fail "Not a usable account name: ${site_user}"
+[[ -x "${WP}" && -f /etc/nginx/research-web-hosting/wordpress.conf ]] || fail 'Run host-prepare on this host first.'
+[[ -f "${CATALOG}" ]] || fail "The catalog is missing: ${CATALOG}"
+if [[ -n "${content}" && ! -f "${content}/manifest.json" ]]; then
+  fail "Not a build directory (no manifest.json): ${content}"
+fi
+if id -u "${site_user}" >/dev/null 2>&1; then
+  fail "The account ${site_user} already exists."
+fi
+existing_domains=$(virtualmin list-domains --name-only)
+if grep -Fxq "${domain}" <<< "${existing_domains}"; then
+  fail "The site ${domain} already exists."
+fi
+
+if [[ -z "${theme}" ]]; then
+  theme=$(jq -r '.themes[] | select(.default) | .slug' "${CATALOG}")
+fi
+jq -e --arg slug "${theme}" '.themes[] | select(.slug == $slug)' "${CATALOG}" >/dev/null \
+  || fail "Not a catalog theme: ${theme}"
+if [[ "${plugins}" == '__catalog__' ]]; then
+  plugins=$(jq -r '[.plugins[] | select(.install == "every-site") | .slug] | join(" ")' "${CATALOG}")
+fi
+for plugin in ${plugins}; do
+  jq -e --arg slug "${plugin}" '.plugins[] | select(.slug == $slug and .install != "platform")' "${CATALOG}" >/dev/null \
+    || fail "Not a catalog plugin: ${plugin}"
+done
+
+home="/home/${site_user}"
+web_root="${home}/public_html"
+as_site() { sudo -u "${site_user}" -H "$@"; }
+wp() { as_site "${WP}" --path="${web_root}" "$@"; }
+
+step='creating the virtual server'
+secret_dir=$(mktemp -d)
+chmod 0700 "${secret_dir}"
+# The account password is random and thrown away: nobody logs in with it.
+# Password logins over SSH are off and the site gets no control-panel login.
+( umask 077; openssl rand -base64 30 > "${secret_dir}/account" )
+# Virtualmin also wants a "prefix" for the site, and refuses underscores in it.
+if ! created=$(virtualmin create-domain \
+    --domain "${domain}" \
+    --user "${site_user}" \
+    --db "${site_user}" \
+    --prefix "${site_user//_/-}" \
+    --passfile "${secret_dir}/account" \
+    --desc "${title}" \
+    --unix --dir --logrotate --mysql \
+    --virtualmin-nginx --virtualmin-nginx-ssl \
+    --limits-from-plan --acme-never 2>&1); then
+  rm -f -- "${secret_dir}/account"
+  # Virtualmin answers a refused request with its reason and then its whole
+  # usage text.  The reason is the first line.
+  printf 'Virtualmin refused: %s\n' "$(head -n 1 <<< "${created}")" >&2
+  false
+fi
+rm -f -- "${secret_dir}/account"
+
+step='trimming the web server defaults'
+# Virtualmin's defaults suit a general hosting box: redirects for webmail and
+# a control panel, CGI on, and five idle PHP workers per site.  A fleet of
+# quiet research sites wants none of it.
+virtualmin modify-web --domain "${domain}" \
+  --no-webmail --disable-cgi --php-fpm-mode ondemand --php-children 6 >/dev/null || true
+pool_mode=$(virtualmin list-domains --domain "${domain}" --multiline | sed -n 's/^ *PHP FPM config file: //p' | xargs -r grep -E '^pm *=' || true)
+[[ "${pool_mode}" == *ondemand* ]] || fail "The PHP pool did not switch to on-demand: ${pool_mode:-unknown}"
+"${PLATFORM_DIR}/bin/nginx-site-include" "${domain}" >/dev/null
+
+step='installing WordPress'
+as_site rm -f "${web_root}/index.html"
+wp core download --locale=en_US --quiet
+virtualmin list-domains --domain "${domain}" --multiline \
+  | sed -n 's/^ *Password for mysql: //p' \
+  | as_site "${WP}" --path="${web_root}" config create \
+      --dbname="${site_user}" --dbuser="${site_user}" --dbhost=localhost \
+      --prompt=dbpass --skip-check --quiet
+wp config set DISALLOW_FILE_MODS true --raw --quiet
+wp config set FORCE_SSL_ADMIN true --raw --quiet
+# The web server is in every site's group so it can serve their files.  It has
+# no business reading database passwords, so this file is the owner's alone.
+chmod 0600 "${web_root}/wp-config.php"
+wp db check --quiet >/dev/null
+openssl rand -base64 30 \
+  | as_site "${WP}" --path="${web_root}" core install \
+      --url="https://${domain}" --title="${title}" \
+      --admin_user="${SUPPORT_USER}" --admin_email="support@${domain}" \
+      --prompt=admin_password --skip-email --quiet
+
+step='installing the platform rules'
+# Owned by root so the site's own PHP cannot rewrite the rules it runs under.
+install -d -m 0755 -o root -g "${site_user}" "${web_root}/wp-content/mu-plugins"
+install -m 0644 -o root -g "${site_user}" \
+  "${PLATFORM_DIR}/mu-plugin/research-web-hosting.php" \
+  "${web_root}/wp-content/mu-plugins/research-web-hosting.php"
+
+step='clearing the sample content'
+sample_ids=$(wp post list --post_type=post,page --post_status=any --format=ids)
+if [[ -n "${sample_ids}" ]]; then
+  # shellcheck disable=SC2086
+  wp post delete ${sample_ids} --force --quiet
+fi
+wp option update default_comment_status closed --quiet
+wp option update default_ping_status closed --quiet
+wp option update default_pingback_flag 0 --quiet
+wp option update blogdescription '' --quiet
+wp option update blog_public "${public}" --quiet
+
+step='installing the theme and plugins'
+bundled_plugins=$(wp plugin list --status=inactive --field=name)
+if [[ -n "${bundled_plugins}" ]]; then
+  # shellcheck disable=SC2086
+  wp plugin delete ${bundled_plugins} --quiet
+fi
+wp theme install "${theme}" --activate --quiet
+spare_themes=$(wp theme list --status=inactive --field=name)
+if [[ -n "${spare_themes}" ]]; then
+  # shellcheck disable=SC2086
+  wp theme delete ${spare_themes} --quiet
+fi
+if [[ -n "${plugins}" ]]; then
+  # shellcheck disable=SC2086
+  wp plugin install ${plugins} --activate --quiet
+fi
+
+if [[ -n "${content}" ]]; then
+  step='importing the starting pages'
+  staged=$(mktemp -d)
+  cp -r -- "${content}/." "${staged}/"
+  chown -R "${site_user}:${site_user}" "${staged}"
+  as_site "${PLATFORM_DIR}/bin/import-pages" "${staged}" --path "${web_root}" --wp "${WP}" ${content_flags} | tail -n 1
+  case "${staged}" in
+    /tmp/*) rm -rf -- "${staged}" ;;
+  esac
+fi
+rmdir -- "${secret_dir}" 2>/dev/null || true
+
+step='checking the result'
+wp core verify-checksums --quiet
+trap - ERR
+
+cat <<SUMMARY
+
+Site created.
+  address   https://${domain}
+  account   ${site_user}   (home ${home})
+  theme     ${theme}
+  plugins   ${plugins:-none}
+  indexed   $([[ ${public} -eq 1 ]] && echo yes || echo 'no (search engines asked to stay away)')
+
+Nobody can log in yet.  Give the first person an account:
+  sudo -u ${site_user} -H ${WP} --path=${web_root} user create LOGIN EMAIL --role=editor --prompt=user_pass
+SUMMARY

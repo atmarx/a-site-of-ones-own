@@ -15,6 +15,11 @@ alone and reported.  The person who edited it meant to.  Pass --overwrite
 when the markdown is the source of truth and the site should be made to
 match it.
 
+--drafts creates new pages as drafts, except the front page, which has to be
+published to be a front page.  It is how a new site gets its starting pages:
+there to be filled in, not yet on show.  Pages that already exist keep
+whatever status they have.
+
 --dry-run reports what would happen and changes nothing.
 """
 
@@ -77,6 +82,7 @@ def main():
     parser.add_argument("build")
     parser.add_argument("--path", required=True, help="the site's WordPress directory")
     parser.add_argument("--overwrite", action="store_true", help="replace pages edited on the site")
+    parser.add_argument("--drafts", action="store_true", help="create new pages as drafts (front page excepted)")
     parser.add_argument("--dry-run", action="store_true", help="report only; change nothing")
     parser.add_argument("--wp", default="wp", help="the WP-CLI command")
     arguments = parser.parse_args()
@@ -122,7 +128,8 @@ def main():
                         handle.write(markup)
                         handle.flush()
                         created = site.run(
-                            "post", "create", handle.name, "--post_type=page", "--post_status=publish",
+                            "post", "create", handle.name, "--post_type=page",
+                            "--post_status=%s" % ("draft" if arguments.drafts and not page["front_page"] else "publish"),
                             "--post_name=%s" % (page["slug"] or "home"), "--porcelain", *fields,
                         )
                     ids[path] = int(created.strip())

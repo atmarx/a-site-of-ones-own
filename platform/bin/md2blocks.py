@@ -19,6 +19,10 @@ to "####" headings, paragraphs, flat bulleted and numbered lists, task
 lists, block quotes, pipe tables, images on their own line, and inline bold,
 italic, code and links.  Anything else stops the build with the file and
 line, rather than guessing.
+
+Pages are ordered front page first, then as the front page links to them.
+An optional order.txt in the source directory, one page per line, takes
+precedence; menus follow this order.
 """
 
 import html
@@ -265,8 +269,18 @@ def make_resolver(page_relative, known_pages):
 
 
 def reading_order(source, pages):
-    """Order pages the way the front page introduces them, then by name."""
-    order = {}
+    """Order pages: the front page first, then as order.txt lists them if it
+    exists, then the way the front page introduces them, then by name."""
+    order = {"index.md": 0}
+    listing = source / "order.txt"
+    if listing.exists():
+        for line in listing.read_text(encoding="utf-8").splitlines():
+            name = line.strip()
+            if not name or name.startswith("#"):
+                continue
+            if name not in pages:
+                raise ConversionError("order.txt names a page that does not exist: %s" % name)
+            order.setdefault(name, len(order))
     front = source / "index.md"
     if front.exists():
         for target in re.findall(r"\]\(([^)\s#]+\.md)", front.read_text(encoding="utf-8")):

@@ -172,7 +172,11 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   Renaming needed a fix to get there.  The sign-in service knows a site by its address and will only send people back to that address, so a renamed site that is not registered again has no way in.  `rename-site` now does that as part of the rename.
 
-  Not proven: a real browser, and a sign-in service behind https.
+  Then proven again with the sign-in service deployed on another machine behind a reverse proxy with https names, and in a real browser with [`dev/identity/prove-browser.py`](../dev/identity/prove-browser.py): five sites connected, each of four owners let in to their own with one click, and turned away from the others along with a member of the cast who has no account anywhere.
+
+  **What a turned-away person sees** came out of that browser run.  The sign-in plugin printed an error code and whatever text was in the address; WordPress added "Invalid username, email address or incorrect password" and a link to reset one.  The platform plugin now says one plain sentence instead: the campus sign-in worked, this site has no account for you, ask its owners.  The words come from the plugin and never from the address, so nobody can make a link that puts their own sentence on a site's sign-in page.  A password posted to a connected site is answered with "This site does not use passwords."
+
+  Not proven: a real campus sign-in in place of the stand-in.
 
   **On a site still on passwords,** `--grant` and `--revoke` work the same way, and a new person is given a link instead of a password: the one-time link WordPress would have emailed, printed for whoever is running the command to pass on.  The person chooses their own password and nobody on the hosting team ever sees it.  `--password-link EMAIL` makes another.  This is what a host with no campus sign-in and no outgoing mail needs; before it, a new account there had a random password nobody knew.
 

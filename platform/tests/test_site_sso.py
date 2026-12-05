@@ -190,5 +190,21 @@ class TheHostingTeamsOwnAccount(unittest.TestCase):
         self.assertEqual(self.site.links, 0)
 
 
+class WhatATurnedAwayPersonIsShown(unittest.TestCase):
+    def setUp(self):
+        self.plugin = (PLATFORM / "mu-plugin" / "research-web-hosting.php").read_text(encoding="utf-8")
+
+    def test_the_words_never_come_from_the_address(self):
+        self.assertNotIn("$_GET['message']", self.plugin)
+
+    def test_having_no_account_is_said_in_plain_words(self):
+        self.assertIn("'cannot-authorize'", self.plugin)
+        self.assertIn("this site has no account for you", self.plugin)
+
+    def test_a_site_without_passwords_does_not_offer_to_reset_one(self):
+        self.assertIn("add_filter( 'lost_password_html_link', '__return_empty_string' );", self.plugin)
+        self.assertIn("This site does not use passwords.", self.plugin)
+
+
 if __name__ == "__main__":
     unittest.main()

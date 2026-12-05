@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Research Web Hosting platform rules
  * Description: Rules every site on this platform carries.  Installed and updated by the hosting team; it cannot be switched off from the dashboard.
- * Version: 7
+ * Version: 8
  *
  * Each rule here exists because a site owner should not have to know about
  * it, and should not be able to remove it by accident.  Keep this file
@@ -321,6 +321,59 @@ if ( defined( 'RESEARCH_WEB_HOSTING_SSO' ) && RESEARCH_WEB_HOSTING_SSO ) {
 				$url .= '&kc_idp_hint=' . rawurlencode( RESEARCH_WEB_HOSTING_SSO_HINT );
 			}
 			return $url;
+		}
+	);
+
+	/*
+	 * What someone is shown when the campus sign-in worked and the site still
+	 * turned them away.  The sign-in plugin prints an error code and whatever
+	 * text is in the address, and WordPress adds a line about a wrong password
+	 * and a link to reset one, on a site with no passwords.  A person reading
+	 * that cannot tell what happened or what to do.  These say it plainly, and
+	 * take their words from here and never from the address, so nobody can
+	 * make a link that puts their own sentence on a site's sign-in page.
+	 */
+	function research_web_hosting_sso_refusal( $code ) {
+		if ( in_array( $code, array( 'cannot-authorize', 'identity-not-map-existing-user' ), true ) ) {
+			return 'Your campus sign-in worked, but this site has no account for you.  Only people its owners have added can edit it.  Ask them to add you.';
+		}
+		if ( 0 === strpos( $code, 'link-' ) ) {
+			return 'This site has an account that looks like yours, but could not tie it to your campus sign-in.  The hosting team can put that right.';
+		}
+		return 'Signing in did not finish.  Try again, and if it keeps happening tell the hosting team.';
+	}
+	add_filter(
+		'login_message',
+		function ( $message ) {
+			if ( ! isset( $_GET['login-error'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+				return $message;
+			}
+			$code  = sanitize_key( wp_unslash( $_GET['login-error'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
+			$plain = '<div id="login_error" class="notice notice-error"><p>' . esc_html( research_web_hosting_sso_refusal( $code ) ) . '</p></div>';
+			$count = 0;
+			$told  = preg_replace( '#<div id="login_error">.*?</div>#s', $plain, (string) $message, 1, $count );
+			return $count ? $told : $plain . $message;
+		},
+		1000
+	);
+	add_filter(
+		'openid-connect-generic-login-button-text',
+		function () {
+			return 'Sign in with your campus account';
+		}
+	);
+	add_filter( 'lost_password_html_link', '__return_empty_string' );
+	add_filter(
+		'wp_login_errors',
+		function ( $errors ) {
+			if ( is_wp_error( $errors ) && in_array( 'authentication_failed', $errors->get_error_codes(), true ) ) {
+				// With passwords off, WordPress reports a wrong password to anyone who merely opens this page.
+				$errors->remove( 'authentication_failed' );
+				if ( 'POST' === ( isset( $_SERVER['REQUEST_METHOD'] ) ? $_SERVER['REQUEST_METHOD'] : '' ) ) {
+					$errors->add( 'campus_only', 'This site does not use passwords.  Sign in with your campus account.' );
+				}
+			}
+			return $errors;
 		}
 	);
 }

@@ -71,5 +71,16 @@ Two values are fixtures and are printed in the seed: the secrets of Fauxbus's tw
 ## What this does not do yet
 
 - **Nobody reads the site groups.**  The seed has a group per site with the right people in each.  The platform does not use them: who may sign in to a site is the site's own account list.  The groups are there for the day roles are driven from them.
-- **No real browser has been through it.**  Both proofs play the browser in Python.  Over plain http on anything but localhost a real browser would refuse Keycloak's cookies; the proofs send them anyway.
-- **It has not run behind a proxy with https names.**  That is the next place it gets tried.
+## In a real browser, behind a proxy
+
+The stack has since been deployed on a second machine behind a reverse proxy, with https names for the sign-in service and the stand-in campus, and five sites on the reference host connected to it.
+
+- `prove-site.py`, which plays the browser in Python, signed each of four owners in to their own site and saw them, and a member of the cast with no account anywhere, turned away from every other.
+- `prove-browser.py` then made the same journeys in Chromium.  It starts where a tester would, at the cast sheet or a site's sign-in page, and reports the hostnames the browser went through and how many clicks the person was asked for.  With `IDENTITY_HINT` set on the host that is one click, on the person's own name.  Without it, the sign-in service shows a page of its own first, with a password form nobody has a password for.
+
+```bash
+./prove-browser.py https://lab.unit.example.edu --person some-person --expect in
+./prove-browser.py https://lab.unit.example.edu --person someone-else --expect refused
+```
+
+The browser run found something the Python one could not: what a turned-away person is shown.  It was an error code, a line about a wrong password and a link to reset one, on a site with no passwords.  The platform plugin now replaces all three with one sentence that says what happened and whom to ask.

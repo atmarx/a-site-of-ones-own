@@ -61,6 +61,18 @@ After reviewing the `what-if`, repeat the command with `-Deploy`:
 
 The wrapper waits up to 90 minutes for Virtualmin bootstrap, runs guest and network verification, and prints the SSH command and Virtualmin URL.  A failed bootstrap retains its log at `/var/log/research-web-hosting-bootstrap.log` and does not write the completion marker.
 
+## Rebuilding a Host That Already Exists
+
+The bootstrap reaches the VM as custom data, and Azure does not let a single VM's custom data be changed after the VM is created ([Microsoft's note on this](https://learn.microsoft.com/en-us/azure/virtual-machines/custom-data)).  So a host deployed from an older copy of this template cannot be given a newer bootstrap by deploying again, and reimaging it in place will not pick one up.
+
+To start a host over on the current template:
+
+1. Delete the VM and its OS disk.  Leave the public IP, the network, and the storage account: the template finds them by name, and every DNS record that points at the address stays right.
+2. Decide what happens to the data disk before you deploy.  The bootstrap formats only an empty disk and stops at one with anything on it, on purpose.  To keep the sites, do not use this procedure: restore them onto the new host from the backups instead.  To start clean, wipe the old disk deliberately or delete it and let the template make a new one.  The deletion locks on the disk and the address have to be lifted for either, and put back afterwards.
+3. Run the `what-if`, then deploy, exactly as for a first host.
+
+This has not been rehearsed on Azure.  The equivalent on the bring-your-own-VM template has: [a whole host rebuilt from its backups](../proxmox/README.md#rebuilding-a-host-from-its-backups).
+
 ## First Handoff
 
 1. Set the admin user's Webmin password over SSH and enable Webmin MFA.

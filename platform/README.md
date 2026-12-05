@@ -116,6 +116,24 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   The directory needs somewhere to live: a virtual server at the service's own name with no database and PHP switched off (`virtualmin modify-web --mode none`).  That is one `virtualmin create-domain` typed by hand today.  Tell the host which site it is with `host-prepare --directory-site DOMAIN`, and from then on `bin/refresh-directory` rebuilds it every hour and whenever a site is created, renamed or removed.  The hourly run is there because a site joins the directory when its owners open it to the public, and that happens inside WordPress where the platform cannot see it.
 
+- **`bin/vulnerability-feed`** — checks what is installed against a feed of published vulnerabilities, so the nightly report can say which sites still carry a known hole after updates have run.  That is the list a person has to act on: either no fix is out yet, or an update did not go in.
+
+  ```
+  selwick.chem.example.edu
+    look at   KNOWN HOLE in plugin some-forms 2.3.0: Some Forms <= 2.4.1 - Stored XSS (CVE-2026-0000, CVSS 8.8 high).  fixed in 2.4.2, which this site does not have
+  ...
+  Known vulnerabilities: checked against tonight's Wordfence Intelligence feed.
+    plugin some-forms has a known hole on 14 site(s)
+  ```
+
+  Where no fixed version exists, the sentence ends with the `fleet-block` command that would switch the thing off everywhere.  The tool itself only reads; what to do is a person's decision.
+
+  The feed is Wordfence Intelligence's vulnerability data feed, version 3.  It is free and needs an account and key of your own, kept in `/etc/research-web-hosting-vulnerability-feed.conf`, root-only.  **Read Wordfence's terms before you use it; they are yours to accept, not this project's**, and this project's authors were not able to read the current text when this was written.  The feed's copyright notices are kept with every match in the report's data.  Without the key nothing is checked, and the report says so every night in as many words.  The feed is fetched at most once a day and a slim copy kept, so a night when the download fails is still checked against yesterday's, and says how old it was; a copy more than a week old is not trusted.
+
+  Versions are compared the way PHP's `version_compare` does, because that is what the feed's ranges are written for.  The tests hold 23 pairs with the answers PHP 8.3 itself gave.
+
+  Proven on the reference host with a made-up feed naming two plugins the sites really have: every site carrying them was flagged, the unfixed one was offered the off-switch, the job exited asking for a person, and the summary counted sites.  **Not proven: the real feed.**  The record format was taken from Wordfence's own open-source command-line tool, not from a download, because nobody here holds a key yet.
+
 - **`bin/notify-failure`** and **`notify.example`** — how a failed nightly job reaches a person.  The platform does not decide how your team hears bad news.  When the nightly update, the nightly check or the nightly backup ends in failure, systemd runs `notify-failure`, which hands a one-line subject and the details to one program you own: `/etc/research-web-hosting-notify`.  `notify.example` has three ready-made versions: mail, a chat webhook, and a plain-text push service.
 
   For the update job the details are its own report, which is written to be read.  For the others they are what the failed run printed, without the log noise.  If the program does not exist, nobody is told, the unit still shows as failed, and `host-prepare` says so every time it runs.  A broken way of sending bad news never becomes a second failure.

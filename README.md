@@ -79,6 +79,7 @@ platform/
   bin/site-enforce             Put a site back in order, or report drift; run after every restore
   bin/fleet-update             Nightly updates, canary first, and a report on every site
   bin/fleet-block              Switch one plugin or theme off on every site, reversibly
+  bin/vulnerability-feed       Match what is installed against published vulnerabilities, for the nightly report
   bin/notify-failure           Hand a failed nightly job to the one program your team uses to hear about it
   bin/site-sso                 Connect a site to the campus sign-in; grant and revoke who may use it
   bin/build-directory          The directory of sites by unit, generated from the sites themselves

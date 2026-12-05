@@ -33,6 +33,8 @@ failed, or something off-catalog or abandoned was found).
 """
 
 import argparse
+import importlib.machinery
+import importlib.util
 import datetime
 import json
 import os
@@ -146,7 +148,34 @@ def host_address():
     return words[words.index("src") + 1] if "src" in words else "127.0.0.1"
 
 
-def take_stock(site, catalog, today, themes_known=None, blocked=None):
+def load_feed_tool():
+    """The vulnerability matcher that lives beside this file."""
+    loader = importlib.machinery.SourceFileLoader("vulnerability_feed", str(Path(__file__).resolve().parent / "vulnerability-feed"))
+    spec = importlib.util.spec_from_loader("vulnerability_feed", loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+def known_holes(stock, feed_tool, index):
+    """Sentences, and the data behind them, for every installed thing with a published hole."""
+    sentences, data = [], []
+    if not index:
+        return sentences, data
+    installed = [("core", "wordpress", stock.get("wordpress"))]
+    installed += [("plugin", plugin["name"], plugin.get("version")) for plugin in stock["plugins"]]
+    installed += [("theme", theme["name"], theme.get("version")) for theme in stock["themes"]]
+    for kind, slug, version in installed:
+        found = feed_tool.holes(index, kind, slug, version)
+        if found:
+            sentences.append(feed_tool.describe(kind, slug, version, found))
+            data.append({"kind": kind, "slug": slug, "version": version, "vulnerabilities": [
+                {key: entry[key] for key in ("id", "title", "cve", "score", "rating", "link", "fixed_in", "copyrights")}
+                for entry in found]})
+    return sentences, data
+
+
+def take_stock(site, catalog, today, themes_known=None, blocked=None, feed=None):
     """Everything worth knowing about one site.  Changes nothing."""
     stock = {"domain": site.domain, "account": site.user, "concerns": []}
     stock["wordpress"] = site.wp("core", "version").stdout.strip()
@@ -158,6 +187,10 @@ def take_stock(site, catalog, today, themes_known=None, blocked=None):
     administrators = site.wp_json("user", "list", "--role=administrator", "--fields=user_login") or []
     stock["administrators"] = sorted(user["user_login"] for user in administrators)
     stock["concerns"] = concerns(stock, catalog, today, themes_known, blocked)
+    if feed:
+        sentences, stock["known_holes"] = known_holes(stock, *feed)
+        # First in the list: a published hole outranks an untidy plugin folder.
+        stock["concerns"] = sentences + stock["concerns"]
     return stock
 
 
@@ -270,6 +303,15 @@ def render(report):
         sum(1 for site in report["sites"] if site.get("updated")),
         sum(1 for site in report["sites"] if needs_a_person(site)),
     ))
+    if report.get("vulnerability_check"):
+        lines.append(report["vulnerability_check"])
+    # One hole in one plugin is one decision, however many sites carry it.
+    carried = {}
+    for site in report["sites"]:
+        for hole in site.get("known_holes", []):
+            carried.setdefault((hole["kind"], hole["slug"]), set()).add(site["domain"])
+    for (kind, slug), domains in sorted(carried.items(), key=lambda item: (-len(item[1]), item[0])):
+        lines.append("  %s %s has a known hole on %d site(s)" % (kind, slug, len(domains)))
     if report.get("stopped"):
         lines.append("STOPPED EARLY: %s" % report["stopped"])
     return "\n".join(lines) + "\n"
@@ -304,9 +346,12 @@ def main():
             installed_themes.add(theme["name"])
     themes_known = theme_facts(installed_themes)
     report["themes_checked"] = sorted(themes_known)
+    feed_tool = load_feed_tool()
+    index, report["vulnerability_check"] = feed_tool.open_feed()
+    feed = (feed_tool, index)
 
     for site in order_sites(sites, arguments.canary):
-        stock = take_stock(site, catalog, today, themes_known, blocked)
+        stock = take_stock(site, catalog, today, themes_known, blocked, feed)
         waiting = ["%s %s -> %s" % item for item in pending(stock)]
         if arguments.report_only or report["stopped"]:
             stock["waiting"] = waiting
@@ -317,7 +362,7 @@ def main():
         before = {plugin["name"]: plugin["version"] for plugin in stock["plugins"]}
         core_before = stock["wordpress"]
         failures = update(site)
-        after = take_stock(site, catalog, today, themes_known, blocked)
+        after = take_stock(site, catalog, today, themes_known, blocked, feed)
         after["failures"] = failures
         after["updated"] = [
             "%s %s -> %s" % (plugin["name"], before[plugin["name"]], plugin["version"])

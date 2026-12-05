@@ -321,7 +321,10 @@ def connect(site, settings):
 
 def disconnect(site, settings):
     removed = Service(settings).remove(site.domain)
+    # Removed, not just switched off: a plugin's files answer requests whether
+    # or not it is active, and the nightly report flags code nobody is using.
     site.wp("plugin", "deactivate", PLUGIN, "--quiet", check=False)
+    site.wp("plugin", "delete", PLUGIN, "--quiet", check=False)
     site.set_constants({name: None for name in CONSTANTS})
     print("%s is disconnected%s.  Passwords work again." % (
         site.domain, "" if removed else " (it was not registered with the sign-in service)"))

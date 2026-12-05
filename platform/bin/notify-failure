@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+set -Euo pipefail
+
+# Tell the hosting team that one of the platform's nightly jobs failed.
+#
+#   notify-failure UNIT
+#
+# systemd runs this when a nightly job ends in failure.  The platform does
+# not know how your team wants to hear about it, and should not: mail, a chat
+# webhook, a ticket, a pager.  So it hands the news to one program you own:
+#
+#   /etc/research-web-hosting-notify
+#
+# If that file exists and can be run, it is called with a one-line subject as
+# its only argument and the details on standard input.  See
+# notify.example for two ready-made versions.  If it does not exist, the
+# failure is still in the journal and the job's unit still shows as failed,
+# and that is all: nobody is told.  host-prepare says so every time it runs.
+#
+# This never fails loudly.  A broken way of sending bad news must not become
+# a second failure that hides the first.
+
+readonly HOOK='/etc/research-web-hosting-notify'
+readonly REPORT='/var/lib/research-web-hosting/fleet-report.txt'
+unit=${1:-unknown}
+host=$(hostname -f 2>/dev/null || hostname)
+
+case "${unit}" in
+  research-web-hosting-update*)  what='The nightly update needs a person' ;;
+  research-web-hosting-enforce*) what='The nightly check could not put a site right' ;;
+  virtualmin-offhost-backup*)    what='The nightly backup failed' ;;
+  *)                             what="${unit} failed" ;;
+esac
+subject="[${host}] ${what}"
+
+if [[ ! -x "${HOOK}" ]]; then
+  echo "${subject}.  Nobody was told: ${HOOK} does not exist or cannot be run."
+  exit 0
+fi
+
+{
+  echo "${what} on ${host}."
+  echo
+  if [[ "${unit}" == research-web-hosting-update* && -r "${REPORT}" ]]; then
+    # The update job writes a report made to be read.  Send that, not its log.
+    if (( $(wc -l < "${REPORT}") <= 150 )); then
+      cat "${REPORT}"
+    else
+      echo "What needs looking at (the full report is on the host at ${REPORT}):"
+      grep -B1 -E '^  (look at|STOPPED|FAILED)' "${REPORT}" | grep -v '^--$'
+      echo
+      tail -n 1 "${REPORT}"
+    fi
+  else
+    echo "What the job said (most recent last):"
+    # Each command run as a site's account logs a session opening and closing.
+    # Those lines are most of the journal and none of the news.
+    # Only the run that just failed, not last night's as well.
+    started=$(systemctl show -p ExecMainStartTimestamp --value "${unit}" 2>/dev/null)
+    journalctl -u "${unit}" ${started:+--since "${started}"} -n 400 --no-pager -o cat 2>/dev/null \
+      | grep -v -E '^pam_unix\(|: Triggering OnFailure=' | tail -n 60 | sed 's/^/  /'
+  fi
+} | timeout 60 "${HOOK}" "${subject}" \
+  && echo "Told the hosting team: ${subject}" \
+  || echo "Tried to tell the hosting team and ${HOOK} failed.  The news was: ${subject}"
+exit 0

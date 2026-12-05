@@ -199,10 +199,21 @@ systemctl restart php-fpm
 # platform's rules live outside WordPress so site owners never see them; the
 # price is that nothing inside WordPress notices when one is undone.  This
 # is what notices.
+# A nightly job that fails has to reach a person.  How is the hosting team's
+# business, so the news goes to one program they own; see bin/notify-failure.
+cat > /etc/systemd/system/research-web-hosting-notify@.service <<UNIT
+[Unit]
+Description=Tell the hosting team that %i failed
+
+[Service]
+Type=oneshot
+ExecStart=${PLATFORM_DIR}/bin/notify-failure %i
+UNIT
 cat > /etc/systemd/system/research-web-hosting-enforce.service <<UNIT
 [Unit]
 Description=Put every site back the way the platform wants it
 After=network-online.target mariadb.service nginx.service
+OnFailure=research-web-hosting-notify@%n.service
 
 [Service]
 Type=oneshot
@@ -234,6 +245,7 @@ cat > /etc/systemd/system/research-web-hosting-update.service <<UNIT
 Description=Update every WordPress site and report on the fleet
 After=network-online.target mariadb.service nginx.service research-web-hosting-enforce.service
 Wants=network-online.target
+OnFailure=research-web-hosting-notify@%n.service
 
 [Service]
 Type=oneshot
@@ -254,6 +266,13 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 UNIT
+# The backup job belongs to the host template, not to this directory, so it
+# is given the same way of raising its hand without editing its unit.
+if [[ -f /etc/systemd/system/virtualmin-offhost-backup.service ]]; then
+  install -d -m 0755 /etc/systemd/system/virtualmin-offhost-backup.service.d
+  printf '[Unit]\nOnFailure=research-web-hosting-notify@%%n.service\n' \
+    > /etc/systemd/system/virtualmin-offhost-backup.service.d/notify.conf
+fi
 systemctl daemon-reload
 systemctl enable --now research-web-hosting-enforce.timer >/dev/null 2>&1
 systemctl enable --now research-web-hosting-update.timer >/dev/null 2>&1
@@ -303,4 +322,7 @@ SETTINGS
 chmod 0644 "${SETTINGS_FILE}"
 echo "Certificates: ${tls_mode}-terminated."
 
+if [[ ! -x /etc/research-web-hosting-notify ]]; then
+  echo 'NOTE: nobody is told when a nightly job fails.  Set that up: see notify.example.'
+fi
 echo 'Host is prepared.'

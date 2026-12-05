@@ -78,6 +78,7 @@ platform/
   bin/site-enforce             Put a site back in order, or report drift; run after every restore
   bin/fleet-update             Nightly updates, canary first, and a report on every site
   bin/fleet-block              Switch one plugin or theme off on every site, reversibly
+  bin/notify-failure           Hand a failed nightly job to the one program your team uses to hear about it
   bin/site-sso                 Connect a site to the campus sign-in; grant and revoke who may use it
   bin/build-directory          The directory of sites by unit, generated from the sites themselves
   bin/build-cast-sheet         Rehearsal hosts only: who the test cast are and where each can sign in
@@ -89,6 +90,7 @@ platform/
   catalog.json                 The supported themes and plugins, as data
   bar.example.json             The common top bar every site can carry, set once per host
   analytics.example.json       Optional page-view counting, set once per host
+  notify.example               Three ways to be told a nightly job failed: mail, chat webhook, push
   tests/                       Unit tests; one of them builds the guide
 dev/
   editor/check-blocks.py       Open every page in the block editor, in a real browser, and report what it rejects

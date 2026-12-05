@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# How this host tells the hosting team that a nightly job failed.
+#
+# Copy to /etc/research-web-hosting-notify, owned by root, mode 0700, and keep
+# ONE of the versions below.  It is called with a one-line subject as its only
+# argument and the details on standard input.  Test it:
+#
+#   echo "This is a test." | sudo /etc/research-web-hosting-notify "Test from $(hostname)"
+#
+# Mode 0700 matters if you use a webhook: its address is a password.
+
+subject=$1
+
+# --- Version 1: mail, on a host that can send it ---------------------------
+# mail -s "${subject}" hosting-team@example.edu
+
+# --- Version 2: a chat webhook that takes {"text": "..."} -------------------
+# Slack, Mattermost and Rocket.Chat incoming webhooks all accept this shape.
+# body=$(jq -Rs --arg subject "${subject}" '{text: ("*" + $subject + "*\n```\n" + . + "\n```")}')
+# curl -fsS -m 20 -H 'Content-Type: application/json' -d "${body}" 'https://chat.example.edu/hooks/REPLACE-ME' >/dev/null
+
+# --- Version 3: a plain-text push service such as ntfy ----------------------
+# curl -fsS -m 20 -H "Title: ${subject}" --data-binary @- 'https://ntfy.example.edu/REPLACE-ME' >/dev/null
+
+echo "No way of sending is switched on in /etc/research-web-hosting-notify." >&2
+exit 1

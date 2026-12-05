@@ -171,6 +171,23 @@ enforce_site() {
       chmod 0600 "${web_root}/wp-config.php"
     fi
   fi
+
+  # --- a site on campus sign-in still has its one way in
+  # Passwords are off on a connected site whether or not the sign-in plugin
+  # is running.  That is deliberate, and it means a plugin somebody switched
+  # off leaves the site with no way in at all.
+  if runuser -u "${site_user}" -- "${WP}" --path="${web_root}" --skip-plugins --skip-themes \
+       config has RESEARCH_WEB_HOSTING_SSO >/dev/null 2>&1; then
+    if ! runuser -u "${site_user}" -- "${WP}" --path="${web_root}" --skip-plugins --skip-themes \
+         plugin is-active daggerhart-openid-connect-generic >/dev/null 2>&1; then
+      report 'the site is on campus sign-in, but its sign-in plugin was switched off: nobody could get in'
+      if (( ! check_only )); then
+        runuser -u "${site_user}" -- "${WP}" --path="${web_root}" --skip-plugins --skip-themes \
+          plugin activate daggerhart-openid-connect-generic --quiet >/dev/null 2>&1 \
+          || problem 'could not switch the sign-in plugin back on; nobody can sign in to this site'
+      fi
+    fi
+  fi
 }
 
 before=0

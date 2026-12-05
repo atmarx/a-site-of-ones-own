@@ -104,6 +104,12 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   The directory needs somewhere to live: a virtual server at the service's own name with no database and PHP switched off (`virtualmin modify-web --mode none`).  That is one `virtualmin create-domain` typed by hand today.  It is not yet rebuilt on a timer or when a site is created; run it when the list changes.
 
+- **`bin/notify-failure`** and **`notify.example`** — how a failed nightly job reaches a person.  The platform does not decide how your team hears bad news.  When the nightly update, the nightly check or the nightly backup ends in failure, systemd runs `notify-failure`, which hands a one-line subject and the details to one program you own: `/etc/research-web-hosting-notify`.  `notify.example` has three ready-made versions: mail, a chat webhook, and a plain-text push service.
+
+  For the update job the details are its own report, which is written to be read.  For the others they are what the failed run printed, without the log noise.  If the program does not exist, nobody is told, the unit still shows as failed, and `host-prepare` says so every time it runs.  A broken way of sending bad news never becomes a second failure.
+
+  Proven on the reference host with a hook that wrote to a file: an update run that needed a person and a check that could not repair a site each delivered a subject and a readable body.  Not proven: any real way of sending.
+
 - **`bin/site-sso`** — connects a site to the campus sign-in, and says who may use it.  The host needs one root-only file, `/etc/research-web-hosting-identity.conf`, naming the sign-in service and the credential this tool registers sites with.
 
   ```bash
@@ -119,6 +125,8 @@ It is being built in the open, one piece at a time.  What is here works and is t
   This is deliberately the simplest rule that is safe: no group lookup, nothing to be out of date, and the list of who can edit a site is the list WordPress already shows its owner.  What it does not do is remove someone when they leave the university's groups; that still takes a `--revoke`.
 
   The secret never appears on a command line, where every account on the host could read it while the command runs.  It is handed to WP-CLI in the environment.
+
+  `site-enforce` watches for the one way this goes wrong on its own: a connected site whose sign-in plugin has been switched off has no way in at all, because passwords stay off.  The nightly check switches it back on, and fails loudly if it cannot.
 
   Proven on the reference host against the [development identity stack](../dev/identity/README.md): the site's owner signed in with one click; a member of the cast with no account was turned away, as was the owner of another lab; a correct password was refused on the connected site and accepted on an unconnected one beside it; password reset was refused; an account whose recorded identity was swapped for a stranger's was refused until `--relink`; a revoked account signed in to a dashboard that refused it everything.  Not proven: a real browser, a sign-in service behind https, and `new-site` connecting a site as it creates it.
 
@@ -169,4 +177,3 @@ One of the tests builds the guide in this repository, so a page that breaks the 
 - Images.  The converter records where each one goes; the importer does not upload them yet.
 - Roles from campus groups.  Who may edit a site is the site's own account list, kept with `site-sso --grant` and `--revoke`.  Nothing yet reads a campus group and adds or removes people to match.
 - Removing a site.
-- A check in `site-enforce` that a connected site is still connected the way the platform left it.

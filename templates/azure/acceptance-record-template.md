@@ -68,4 +68,4 @@ Carry the unresolved items from the [governance and launch gates](../../playbook
 - [ ] Central monitoring, log forwarding, alert routing, and an incident-isolation exercise completed.
 - [ ] Approved backup retention tiers reconciled with Blob lifecycle automation.
 - [ ] Representative backup and isolated restore completed with recorded RPO/RTO evidence.
-- [ ] Operating runbooks complete; MainWP approved or explicitly deferred.
+- [ ] Operating runbooks complete; host-side fleet tooling installed and one unattended night observed.

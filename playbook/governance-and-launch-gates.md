@@ -44,7 +44,7 @@ Create a versioned, non-secret record of approved production values and who appr
 - Maintenance cadence, notice period, support hours, availability language, RPO, RTO, and backup retention.
 - Update-management maintenance window, update classifications, reboot policy, and exception path.
 - Central logging destination, log retention, monitoring alerts, vulnerability scanning, and response targets.
-- MainWP owner, private hosting location, administrators, MFA, stable outbound identity, backup, recovery, audit logging, connection-key rotation, and update authority.
+- Fleet-management authority: who may apply centralized WordPress updates, switch a plugin or theme off across all sites, hold a site, and change the supported catalog; and where the nightly report goes.
 - Annual review, non-emergency remediation, suspension, archival, redirect, final-backup, and deletion timelines.
 
 No secrets and no raw privileged review material belong in the register.
@@ -56,7 +56,7 @@ Create a versioned schema or operational integration covering, at minimum:
 - Stable site ID, title, purpose, state, site owner, technical contact, and review date.
 - Canonical hostname, aliases, DNS owner/provider, expected target, certificate state, and redirect state.
 - Data classification, authentication, user-submitted-data flag, approved application type, runtime, quota, and exception references.
-- Site administrators, MainWP enrollment and authority, backup state, last successful backup, and restore-test reference.
+- Site administrators, sign-in arrangement, backup state, last successful backup, and restore-test reference.
 - Onboarding, launch, renewal, suspension, owner-transfer, retirement, archive, redirect-expiration, and deletion dates.
 
 The inventory is the source of truth for names.  Provisioning and verification should reject or flag a Virtualmin domain or served hostname that is absent from it, and unknown hostnames must never fall through to another tenant's site.
@@ -81,16 +81,16 @@ The specification names the desired monitoring; the template does not implement 
 
 - Alerts for host unavailability, resource exhaustion, storage pressure and latency, public HTTP/HTTPS failure, certificate expiry, bootstrap failure, backup failure or staleness, and unexpected infrastructure or network drift.
 - Approved forwarding and retention for authentication, administrative, web, database, backup, and security-relevant logs.
-- Vulnerability scanning and severity-based remediation targets for the host, Virtualmin, WordPress, plugins, themes, and the MainWP management plane.
+- Vulnerability scanning and severity-based remediation targets for the host, Virtualmin, WordPress, plugins, themes, and the host-side management tooling.
 - A site-isolation and incident-escalation runbook that preserves evidence and invokes the institutional security-incident process.
 
 Exercise at least one alert and the isolation handoff before launch.
 
 ## Priority 1: Complete the Operable Service
 
-### Build the MainWP management plane, or defer it explicitly
+### Prove the fleet-management tooling on your own host
 
-MainWP is part of the proposed service but is not implemented by the Azure template.  Either create a separately governed implementation and runbook, or record a launch decision to defer it.  Before enablement, verify private administration, MFA, least privilege, audit logs, backup and recovery, patching, connection-key rotation, dedicated child-site identities, required Unique Security IDs, certificate verification, and explicit fleet-update authority.
+WordPress sites are managed from the host by the tooling under `platform/`: nightly updates, an inventory, a file check, and a central off-switch.  Nothing is installed on the sites and there is no separate dashboard.  The tooling has been proven on one reference host, and the platform notes say with what; your host is a different host.  Before launch, watch at least one unattended night end to end, confirm that a failed job reaches a person, supply a vulnerability feed or record the decision to run without one, and decide who has authority to switch a plugin off for everyone.  Because sites cannot update themselves, a nightly job that silently stops is a fleet that silently stops being patched.
 
 ### Operational runbooks
 
@@ -112,7 +112,7 @@ Exact commands, identifiers, and topology belong in these runbooks — not in go
 
 ### Extended verification
 
-Preserve the template's infrastructure checks and add evidence for: unknown-hostname isolation; cross-site filesystem, runtime, database, and credential separation; enforced default quotas; HTTPS issuance and renewal monitoring; Webmin MFA and the current administrator roster; backup execution, freshness, object integrity, and failure alerting; representative restoration; inventory-to-Virtualmin and inventory-to-DNS reconciliation; MainWP connection rejection when required controls are missing; and drift checks for routes, ingress, unnecessary listeners, role assignments, resource locks, and retention policies.
+Preserve the template's infrastructure checks and add evidence for: unknown-hostname isolation; cross-site filesystem, runtime, database, and credential separation; enforced default quotas; HTTPS issuance and renewal monitoring; Webmin MFA and the current administrator roster; backup execution, freshness, object integrity, and failure alerting; representative restoration; inventory-to-Virtualmin and inventory-to-DNS reconciliation; the nightly update stopping when a site stops answering, a centrally switched-off plugin staying off, and a failed nightly job reaching a person; and drift checks for routes, ingress, unnecessary listeners, role assignments, resource locks, and retention policies.
 
 ## Evidence to Return to Governance
 
@@ -124,7 +124,7 @@ Preserve the template's infrastructure checks and add evidence for: unknown-host
 | Administrator MFA, review, and offboarding evidence | Control profile |
 | Monitoring/logging source inventory and a tested alert | Control profile |
 | Backup success, retention configuration, and isolated restore record | Backup/restore procedure and control profile |
-| MainWP operating decision and acceptance evidence | Platform profile and stewardship model |
+| Fleet-management authority decision and one unattended night's report | Platform profile and stewardship model |
 | Incident-isolation exercise result | Control profile |
 | First site onboarding record, secrets removed | Onboarding procedure |
 | First annual review or retirement record | Lifecycle procedure |
@@ -141,7 +141,7 @@ The service is ready for customer onboarding when:
 - Administrator identity, MFA, access review, and offboarding are operational.
 - Monitoring, logging, vulnerability response, and incident routing are tested.
 - Approved retention is implemented and a representative isolated restore has succeeded.
-- MainWP is either production-ready under an approved operating model or explicitly deferred.
+- The nightly update, inventory, and file check have run unattended on this host, and a failure reaches a person.
 - Site intake, onboarding, migration, renewal, suspension, retirement, and recovery runbooks are usable by another operator.
 - Governance receives the sanitized evidence references needed to move the service documents through review.
 

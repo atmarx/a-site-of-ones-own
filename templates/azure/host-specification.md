@@ -2,7 +2,7 @@
 
 Status: Infrastructure baseline implemented; service not production-approved  
 Version: 0.2  
-Last updated: 2026-08-05  
+Last updated: 2026-12-05  
 Owner: Research Web Hosting
 
 ## 1. Purpose
@@ -26,8 +26,9 @@ no route to campus private networks.
 - Give the host a stable Azure Standard public IPv4 address.
 - Publish websites by manually creating an explicit `A` record for each managed
   service hostname, bring-your-own domain, and alias. No wildcard DNS is used.
-- Provide central WordPress fleet visibility through a MainWP Dashboard hosted
-  separately on a campus RFC1918 subnet.
+- Manage the WordPress fleet from the host itself, with the tooling under
+  `platform/` in this repository, and with nothing installed on the sites to
+  make them manageable.
 - Keep website files and MariaDB data on a dedicated, initially 64 GiB Azure
   managed disk that can be expanded without rebuilding the host.
 - Prevent private connectivity to campus networks and limit the effect of a compromised
@@ -42,8 +43,8 @@ no route to campus private networks.
 - FTP access.
 - Connectivity to campus networks through VPN, ExpressRoute, VNet peering, or private IP
   routing.
-- Hosting the MainWP Dashboard on this VM or exposing its administration
-  interface to the public Internet.
+- A separate fleet-management dashboard, on this VM or anywhere else, or a
+  management plugin on the hosted sites.
 - Automatic management of each hosted domain's external DNS zone.
 - Multi-VM high availability, zero-downtime maintenance, or automatic failover.
 - Treating Bicep as the source of truth for Virtualmin domains or website
@@ -62,7 +63,7 @@ no route to campus private networks.
 | Public ingress | Standard SKU static IPv4 directly on the VM NIC | Simple, stable DNS target; Standard public IPs require explicit NSG allows. |
 | Hostname | Azure-managed public-IP FQDN | It resolves as soon as the public IP exists and is separate from all customer domains. |
 | Customer DNS | One manually managed `A` record per managed service hostname, bring-your-own domain or subdomain, and alias | Makes each published name an explicit approval and inventory event; no wildcard DNS is used in release 1. |
-| WordPress fleet management | MainWP Dashboard on a separate campus RFC1918 subnet, connecting outbound through NAT to each public site's MainWP Child plugin over HTTPS | Provides a private single pane of glass without adding a route from the Azure host to campus private networks. |
+| WordPress fleet management | Host-side tooling (`platform/`) run by root as each site's own Unix account, on nightly timers | Updates, inventory, and a central off-switch with no management plugin on the sites, no dashboard to host, and no connection key that reaches every site. |
 | Private networking | Dedicated VNet and subnet with no peering, VPN, ExpressRoute, or campus DNS | Removes direct private network paths. |
 | Persistent data | Separate 64 GiB managed disk using LVM, with its XFS logical volume mounted directly at `/home` | Starts economically, keeps web data off the OS disk, supports quotas, and can grow online later. |
 | MariaDB data | `/home/.virtualmin-data/mysql` bind-mounted at `/var/lib/mysql` | Keeps databases on the expandable data volume without sacrificing a direct `/home` quota mount. |
@@ -95,24 +96,11 @@ Rocky Linux VM in isolated Azure VNet
 Off-host Azure Blob backups
 ```
 
-For WordPress fleet management, a separate connection originates outside this
-Azure deployment:
-
-```text
-Private campus MainWP Dashboard
-          |
-   outbound campus NAT
-          |
-   public HTTPS/443
-          |
-          v
-Azure public IP -> WordPress MainWP Child plugins
-```
-
-The MainWP Dashboard has no private connection to the Azure VNet, and the Azure
-host has no route to the Dashboard's RFC1918 address. Core Dashboard-to-Child
-traffic is initiated by the Dashboard over the same public TCP 443 endpoint as
-normal site traffic, so no additional Azure NSG rule or public port is needed.
+WordPress fleet management adds no connection at all. The tooling runs on the
+host as each site's own Unix account, on systemd timers, and reaches out only
+over HTTPS: to WordPress.org for updates and checksums, and to a vulnerability
+feed if one is configured. No Azure NSG rule, public port, or route to campus
+is needed for it.
 
 The VNet must not be peered to another VNet and must not contain a virtual
 network gateway. Its effective routes must show no path to campus RFC1918
@@ -277,10 +265,9 @@ VNet peering or gateway may be added without revisiting this specification.
 - Treat Nginx configuration as platform-managed. Nginx does not process
   `.htaccess`; test WordPress permalinks and every approved plugin for rewrite,
   redirect, header, access-control, and caching requirements before launch.
-- Install MainWP Child only on approved WordPress sites. Connect each child to
-  the approved private Dashboard using HTTPS certificate verification, a
-  dedicated MainWP administrator identity, and the MainWP Unique Security ID.
-  The Unique Security ID is mandatory during enrollment.
+- Create WordPress sites with the platform's `new-site`, which forbids code
+  changes from the dashboard and installs the platform's rules where a site
+  cannot switch them off. Install no fleet-management plugin on any site.
 - Enable Webmin multi-factor authentication for administrator accounts during
   production handoff.
 - Do not install an Azure extension, package repository, or site-level software
@@ -523,11 +510,10 @@ database to an isolated temporary host and record elapsed time and findings.
   credentials or website secrets in logs.
 - Review Virtualmin administrators, Unix users, hosted domains, TLS expiry,
   package updates, NSG rules, effective routes, and backup success monthly.
-- Use the private MainWP Dashboard for WordPress inventory and update
-  visibility. Keeping the Dashboard private does not remove the public MainWP
-  Child plugin from each site's attack surface; keep the Dashboard, Child
-  plugin, WordPress core, themes, and plugins patched under the approved change
-  policy.
+- Use the host-side tooling for WordPress inventory and updates. Sites cannot
+  update themselves, so the nightly update job is the only thing that patches
+  WordPress core, themes, and plugins: monitor that it ran and that it
+  worked, and read its report.
 - Record all manually created DNS entries in the domain inventory before a site
   is considered supported.
 
@@ -577,8 +563,9 @@ never be copied into this structure or committed.
 9. Configure and test off-host backup before adding a customer domain.
 10. Add one test domain `A` record, create its Virtualmin virtual server, issue
     TLS, and run functional and restore tests.
-11. For a test WordPress site, install MainWP Child, require a Unique Security
-    ID, and verify that the private MainWP Dashboard can connect through campus NAT using public HTTPS without an additional Azure ingress rule.
+11. Install the platform tooling, create a test WordPress site with it, and
+    run the nightly update and the rules check by hand. Confirm the report
+    lists the site and that a deliberately outdated plugin is updated.
 12. Record the deployment outputs, owner, recovery point, DNS entry, and
     operational handoff.
 
@@ -596,9 +583,8 @@ never be copied into this structure or committed.
   publicly reachable.
 - The VM identity has no Azure role broader than its documented backup and
   monitoring needs.
-- The MainWP Dashboard has no public inbound listener or NAT rule and no private
-  network connection to the Azure VNet. Its only required path to hosted sites
-  is outbound through campus NAT to public TCP 443.
+- No fleet-management plugin is installed on any hosted site, and no system
+  outside the VM holds a credential that acts on the sites.
 
 ### 15.2 Guest and storage
 
@@ -630,11 +616,12 @@ never be copied into this structure or committed.
   valid certificate, executes PHP, and reaches only its own test database.
 - A test WordPress site serves post-name permalinks, the REST API, media
   uploads, and approved plugin routes without relying on `.htaccess`.
-- The private MainWP Dashboard can synchronize a test WordPress site through
-  campus NAT and the site's public HTTPS endpoint with certificate verification
-  enabled and no additional Azure ingress port.
-- MainWP enrollment fails with a missing or mismatched Unique Security ID and
-  succeeds only when the Child plugin and approved Dashboard use the same ID.
+- The nightly update job updates a deliberately outdated plugin on a test
+  WordPress site, lists the site in its report, and stops the run when a site
+  that answered before its update no longer answers.
+- A plugin switched off for the whole host stays off on the test site until
+  the block is lifted, and the WordPress dashboard cannot install or update
+  code.
 - A nightly domain backup is visible off-host and a representative restore has
   succeeded.
 
@@ -644,7 +631,7 @@ never be copied into this structure or committed.
 | --- | --- |
 | Single VM or zone failure causes an outage | Accept for release 1; monitor, back up, document recovery, and measure RTO. |
 | Shared-host compromise crosses site boundaries | Use per-domain users and PHP-FPM pools, patch promptly, restrict administrators, and move higher-risk workloads to separate hosts. |
-| MainWP compromise gives an attacker privileged reach across WordPress sites | Keep the Dashboard on a private RFC1918 subnet, require MFA and least administrative membership, patch and back it up, protect and rotate connection keys, log actions, and require the Unique Security ID for every Child enrollment. |
+| Root on the host has privileged reach across every WordPress site, and sites cannot patch themselves | Restrict and review administrators, require MFA, and limit administrative sources. Monitor that the nightly update ran and worked, and alert a person when it did not. Keep the tooling's root-run jobs from trusting anything inside a site's own files. |
 | Direct public origin has no WAF | Keep software current and logs monitored; evaluate Azure Front Door or Application Gateway WAF when risk or traffic justifies it. |
 | Manual DNS can drift or slow recovery | Keep a versioned domain inventory and use a low migration TTL. Protect the public IP from deletion. |
 | A 64 GiB Standard SSD may run out of capacity or IOPS | Alert early, measure I/O and utilization, and expand the disk/LV or change SKU through the reviewed runbook. |
@@ -661,9 +648,9 @@ cannot be finalized without them:
 - Azure subscription, resource group naming convention, and deployment region.
 - Approved managed service parent domain and ownership of its per-site DNS
   request process.
-- MainWP Dashboard owner, private hosting location, administrator and MFA
-  policy, stable NAT egress identity, backup/recovery procedure, and authority
-  for centralized WordPress changes.
+- Authority for centralized WordPress changes: who may apply updates, switch
+  a plugin or theme off across all sites, and change the supported catalog,
+  and where the nightly report and its alerts are sent.
 - Approved public CIDRs for SSH and Virtualmin administration.
 - Administrator username and SSH public key source.
 - Confirmation of production quota for `Standard_D2as_v7`; availability and
@@ -688,9 +675,9 @@ cannot be finalized without them:
    successful isolated restore test.
 5. **Pilot domain:** manual DNS, TLS, PHP/database test, monitoring, and owner
    handoff.
-6. **WordPress fleet management:** connect a pilot WordPress site to the private
-   MainWP Dashboard using outbound NAT, HTTPS verification, and the mandatory
-   Unique Security ID.
+6. **WordPress fleet management:** install the platform tooling, create a
+   pilot WordPress site with it, and watch one unattended night: update,
+   rules check, and report.
 7. **Production readiness:** resolve every decision in Section 17 and capture
    the approved parameter set and runbooks.
 
@@ -716,6 +703,5 @@ cannot be finalized without them:
 - [Azure Disk Backup](https://learn.microsoft.com/en-us/azure/backup/disk-backup-overview)
 - [Let's Encrypt HTTP-01 challenge](https://letsencrypt.org/docs/challenge-types/)
 - [Let's Encrypt guidance for port 80](https://letsencrypt.org/docs/allow-port-80/)
-- [MainWP introduction](https://docs.mainwp.com/getting-started/mainwp-introduction)
-- [MainWP connection security](https://docs.mainwp.com/advanced/miscellaneous/mainwp-connection-security)
-- [MainWP ports and user agent](https://mainwp.com/kb/what-port-and-user-agent-does-mainwp-use/)
+- [Platform tooling](../../platform/README.md)
+- [Running the Host](../../playbook/running-the-host.md)

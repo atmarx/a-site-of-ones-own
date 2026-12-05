@@ -2,7 +2,7 @@
 
 Status: Draft for discussion  
 Version: 0.1  
-Last updated: 2026-12-04  
+Last updated: 2026-12-05  
 Service owner: Research Web Hosting
 
 ## 1. Service Summary
@@ -109,13 +109,16 @@ The baseline offering includes:
   recovery-point, and recovery-time commitments remain to be approved before
   production launch.
 - Platform health and backup monitoring.
+- For WordPress sites: a supported catalog of themes and plugins, and
+  WordPress, plugin, and theme updates applied centrally by the hosting team
+  (see Section 3.1).
 
 The baseline does not include:
 
 - Website design, content creation, application development, or routine CMS
   content administration.
-- A guarantee that the hosting team will maintain third-party themes, plugins,
-  or custom application code.
+- Maintenance of custom application code, or of themes and plugins outside
+  the supported catalog.
 - Domain registration fees or ownership of a requester's external domain.
 - Authoritative DNS service on the Virtualmin host.
 - Email boxes, email relaying, mailing lists, or DNS mail records.
@@ -124,51 +127,52 @@ The baseline does not include:
 - A web application firewall, automatic failover, or zero-downtime
   maintenance.
 
-### 3.1 WordPress fleet visibility
+### 3.1 WordPress fleet management
 
-Every service-managed WordPress site should be enrolled in a MainWP Dashboard
-to provide the hosting team with a single pane of glass for inventory, health,
-version, and update visibility. MainWP may also perform approved maintenance
-actions, but enrollment does not by itself transfer responsibility for
-application code, plugins, themes, or content from the site owner.
+WordPress sites are managed from the host itself. The hosting team's tooling
+runs on the host as each site's own Unix account, below WordPress's sign-in.
+Nothing is installed on a site to make it manageable: there is no management
+plugin, no separate dashboard to host and guard, and no connection key that
+reaches every site at once. The tooling is in this repository under
+[`platform/`](../platform/README.md), and
+[Running the Host](running-the-host.md) explains the arrangement and what it
+costs.
 
-The MainWP Dashboard is a separate management-plane system and will not run on
-the public Azure web-hosting VM. It will run on a campus RFC1918 subnet and will
-be reachable only through approved private administrative access. The Dashboard
-initiates outbound HTTPS connections through campus NAT to the MainWP Child
-plugin on each public WordPress site:
+Sites on this service cannot install or update code from the WordPress
+dashboard. Themes and plugins come from the [supported catalog](catalog.md),
+and the host applies updates. That makes the nightly job the only thing that
+patches a site, so its health is a service commitment and not a convenience.
 
-```text
-Campus private administrator
-          |
-          v
-MainWP Dashboard on RFC1918 subnet
-          |
-   outbound NAT and HTTPS/443
-          |
-          v
-Public WordPress site with MainWP Child
-```
+Each night the host:
 
-This design does not add VNet peering, VPN, private routing, or an inbound path
-from the Azure host to campus networks. The Azure sites remain reachable through their
-normal public HTTPS endpoints; MainWP needs no additional public port.
+- Applies minor WordPress releases and every plugin and theme update, one site
+  at a time, starting with a site the hosting team owns. A site that answered
+  before its update and does not answer after it stops the run. Major
+  WordPress versions are scheduled by a person.
+- Records an inventory of every site: versions, who holds the Administrator
+  role, anything installed that is not in the catalog, and anything
+  WordPress.org has withdrawn or that has gone a year without a release.
+- Looks at each site's files from outside the site, for program code among
+  the uploads and for changes to WordPress's own files.
+- Puts each site's platform rules back if they have drifted.
+- Checks installed versions against a vulnerability feed, when the adopting
+  institution has supplied a key for one.
 
-The Dashboard is a high-value administrative system because its connection
-keys can authorize actions across many sites. It must be patched and backed up,
-use MFA for administrators, restrict administrative membership, retain audit
-logs, and have a documented recovery and key-rotation procedure.
+The hosting team can also switch a named plugin or theme off on every site at
+once, reversibly, and can put a single site behind a holding page while its
+owners still sign in to fix it.
 
-During enrollment, the MainWP Child plugin's Unique Security ID (the security
-code) is mandatory and must match the value entered in the approved Dashboard.
-Each child site should use a dedicated MainWP administrator identity, verify its
-HTTPS certificate, and be connected only to that Dashboard.
+The management plane is therefore the host's own administrative access, and
+it is protected the way the host is: approved networks, named administrators,
+and multi-factor authentication. Two consequences are accepted knowingly:
 
-Keeping the Dashboard private protects its login and administration interface,
-but it does not remove the MainWP Child plugin from each public WordPress site's
-attack surface. The Child plugin and WordPress must remain patched and
-monitored. MainWP extensions that require an unsolicited Internet callback to
-the private Dashboard are outside the baseline unless separately reviewed.
+- A person with root on the host can act on every site. The administrator
+  roster and its review are controls on the whole fleet, not only on the
+  server.
+- A site's files belong to that site's account, and that account may one day
+  be under someone else's control. The tooling treats everything inside a site
+  as untrusted input, and the platform notes say what that has been tested
+  against.
 
 ## 4. Hostnames and Domains
 
@@ -360,7 +364,7 @@ The hosting team will:
 | --- | --- | --- |
 | Infrastructure | Operate Azure VM, storage, network controls, and backups. | Provide funding or approval if a request needs exceptional capacity. |
 | Platform | Patch and maintain the OS and baseline hosting stack. | Use only approved site-level software and report compatibility needs. |
-| Application | Provide site-scoped runtime and access; operate the private MainWP Dashboard for WordPress fleet visibility. | Maintain application code, CMS core, plugins, themes, dependencies, and content unless another support agreement says otherwise. |
+| Application | Provide site-scoped runtime and access. For WordPress sites, maintain the supported catalog and apply WordPress, plugin, and theme updates centrally. | Maintain content and the site's accounts. Choose themes and plugins from the catalog. For anything that is not catalog WordPress, maintain the application code and its dependencies unless another support agreement says otherwise. |
 | Security | Harden and monitor the host; respond to platform incidents. | Protect credentials, remove stale administrators, remediate vulnerable site code, and report incidents promptly. |
 | DNS and TLS | Provide DNS targets, coordinate the managed namespace, and automate certificate renewal. | Maintain domain registration and authorize records for bring-your-own domains. |
 | Data | Back up supported site files, databases, and Virtualmin configuration. | Classify data, avoid unapproved sensitive data, and validate restored application behavior. |
@@ -416,7 +420,7 @@ retirement notice period.
 | How are certificates issued? | Let's Encrypt through Virtualmin using ACME HTTP-01 after explicit DNS resolves to the service. An institutional certificate service is not the baseline because service-wide ACME authority is not available across all possible DNS zones. |
 | Does every site still need an FQDN? | Yes. Every site is hostname-based, and every approved hostname or alias must have its own DNS record before activation. |
 | Are independently managed path-based sites offered? | No. URL paths may be components of one site, not separate service tenants. Legacy path trees may be retained as redirect-only compatibility endpoints. |
-| How are WordPress sites viewed centrally? | Enroll them in a MainWP Dashboard hosted on a campus RFC1918 subnet. The Dashboard reaches public child sites through outbound NAT and HTTPS; it is not hosted on or privately connected to the Azure VM. A MainWP Unique Security ID is required for every enrollment. |
+| How are WordPress sites managed centrally? | From the host itself. Tooling on the host updates every site nightly, records an inventory, and can switch a plugin or theme off everywhere. Nothing is installed on the sites for this and there is no separate dashboard. |
 
 Before production launch, the service owner must still approve:
 
@@ -424,9 +428,9 @@ Before production launch, the service owner must still approve:
 - The request form, review authority, support channel, and escalation path.
 - Default storage, database, administrator, and bandwidth limits.
 - Supported PHP versions and the policy for CMS/application maintenance.
-- MainWP Dashboard ownership, private hosting location, administrator policy,
-  NAT egress identity, backup and recovery procedure, and authority to apply
-  centralized updates.
+- Authority to apply centralized WordPress updates and to switch a plugin or
+  theme off across all sites, the supported catalog and who may change it,
+  and where the nightly report and its alerts are sent.
 - Site-administrator network access and authentication requirements.
 - Backup retention, RPO, RTO, uptime language, and maintenance notice periods.
 - Annual review, suspension, archival, and final-deletion timelines.
@@ -437,7 +441,7 @@ Before production launch, the service owner must still approve:
 - [Virtualmin: `create-domain`](https://www.virtualmin.com/docs/development/api-programs/create-domain/)
 - [Virtualmin: Uploading and Editing Website Data](https://www.virtualmin.com/docs/server-components/uploading-and-editing-website-data/)
 - [Virtualmin: `create-proxy`](https://www.virtualmin.com/docs/development/api-programs/create-proxy/)
-- [MainWP: Introduction](https://docs.mainwp.com/getting-started/mainwp-introduction)
-- [MainWP: Connection Security](https://docs.mainwp.com/advanced/miscellaneous/mainwp-connection-security)
-- [MainWP: Ports and User Agent](https://mainwp.com/kb/what-port-and-user-agent-does-mainwp-use/)
+- [Platform tooling](../platform/README.md)
+- [Running the Host](running-the-host.md)
+- [Supported catalog](catalog.md)
 - [Azure Virtualmin Research Web Host Specification](../templates/azure/host-specification.md)

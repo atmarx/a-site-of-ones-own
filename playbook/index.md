@@ -28,7 +28,7 @@ The cost of the platform is real and visible.  The value is larger, but only if 
 
 ## The shape of the platform
 
-One cloud VM running Virtualmin GPL (the open-source web hosting control panel) with Nginx, PHP-FPM, and MariaDB.  Each research site is a Virtualmin virtual server: its own Unix account, home directory, PHP-FPM pool, and database.  Sites get explicit DNS records (no wildcards), Let's Encrypt certificates, nightly off-host backups, and platform patching.  WordPress sites are enrolled in a MainWP dashboard hosted privately on campus, reaching the public sites outbound over HTTPS — a single pane of glass with no private route between campus and the host.
+One cloud VM running Virtualmin GPL (the open-source web hosting control panel) with Nginx, PHP-FPM, and MariaDB.  Each research site is a Virtualmin virtual server: its own Unix account, home directory, PHP-FPM pool, and database.  Sites get explicit DNS records (no wildcards), Let's Encrypt certificates, nightly off-host backups, and platform patching.  WordPress sites are managed from the host itself: tooling there updates every site nightly, keeps an inventory, and can switch a plugin off everywhere, with nothing installed on the sites and no separate dashboard to guard.
 
 The design deliberately favors a small, understandable system over a high-availability platform: one VM, explicit names, boring components, guarded automation, and recovery through backups rather than redundancy.  For a fleet of research group brochure sites, that trade is the right one — and it is a trade, stated honestly in the documents rather than discovered during an outage.
 

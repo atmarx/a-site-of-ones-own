@@ -79,7 +79,7 @@ Register one confidential OpenID Connect client per site rather than one shared 
 
 Keep one local WordPress administrator account per site, outside the SSO path, so an identity-provider outage cannot lock the operator out.  Generate the password at site creation and escrow it — and the client secret — in a shared password-manager vault the platform team controls.  That vault is now fleet crown jewels *and* the first page of your recovery runbook; give it a line in the decision register (who holds access, how it's reviewed).
 
-The management plane is unaffected either way: MainWP children connect on their own keys, and `wp` command-line administration runs as the site's Unix user on the host, below WordPress authentication entirely.
+The management plane is unaffected either way: `wp` command-line administration runs as the site's Unix user on the host, below WordPress authentication entirely.
 
 ### The day the campus identity changes underneath you
 

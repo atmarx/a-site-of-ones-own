@@ -6,7 +6,7 @@ The deployment deliberately has no Front Door, Application Gateway, reverse prox
 
 Virtualmin is installed as a minimal LEMP stack: Nginx, PHP-FPM, and MariaDB.  Apache is not an active service.  Nginx has no per-directory `.htaccess` facility, so redirects, rewrites, access controls, and plugin-specific web server directives must be reviewed and managed in the Nginx virtual-server configuration.
 
-> **Known issue, December 2026: a fresh deployment will stop at the firewall step.**  The Virtualmin installer now delivers version 8, which removes firewalld and installs nftables.  This template's bootstrap still configures firewalld, so it fails after Virtualmin is installed and before the host is locked down.  The network security group still restricts SSH and the panel in the meantime.  The corrected step is proven in the [Proxmox template](../proxmox/README.md); it has not been ported here because nobody has been able to run it on Azure yet.  Hosts built before the change are not affected by this note, but check which firewall yours is actually running.
+> **Changed December 2026, and not yet run on Azure.**  The Virtualmin installer now delivers version 8, which removes firewalld and installs nftables.  The bootstrap's firewall step was rewritten to match, by carrying over the step proven on the [Proxmox template](../proxmox/README.md): one nftables table that is the whole guest firewall.  Nobody has deployed this template since the change.  The first person who does should run `scripts/verify.ps1` and read the firewall with `nft list ruleset` before trusting it.  Hosts built before the change still run firewalld and are not touched by this.
 
 ## Resources
 

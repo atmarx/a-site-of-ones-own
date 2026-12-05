@@ -197,7 +197,11 @@ if [[ ! -b "${data_partition}" ]]; then
     echo "The data disk has an unexpected partition layout; refusing to modify ${data_disk}." >&2
     exit 1
   fi
-  if wipefs --noheadings "${data_disk}" | grep -q .; then
+  # Captured first, then tested: with pipefail, a reader that stops at the
+  # first line can make the whole pipeline look as if it found nothing, and
+  # "found nothing" here means "safe to format".
+  existing_signatures=$(wipefs --noheadings "${data_disk}")
+  if [[ -n "${existing_signatures//[[:space:]]/}" ]]; then
     echo "The data disk contains an unexpected signature; refusing to format ${data_disk}." >&2
     wipefs "${data_disk}"
     exit 1
@@ -360,7 +364,8 @@ for unwanted_service in \
   spamd.service \
   clamd.service \
   clamav-daemon.service; do
-  if systemctl list-unit-files "${unwanted_service}" --no-legend 2>/dev/null | grep -q .; then
+  unit_listed=$(systemctl list-unit-files "${unwanted_service}" --no-legend 2>/dev/null || true)
+  if [[ -n "${unit_listed//[[:space:]]/}" ]]; then
     systemctl disable --now "${unwanted_service}" || true
   fi
 done
@@ -411,7 +416,8 @@ fi
 if ! rpm -q nftables >/dev/null 2>&1; then
   dnf install -y nftables
 fi
-if systemctl list-unit-files firewalld.service --no-legend 2>/dev/null | grep -q .; then
+firewalld_listed=$(systemctl list-unit-files firewalld.service --no-legend 2>/dev/null || true)
+if [[ -n "${firewalld_listed//[[:space:]]/}" ]]; then
   systemctl disable --now firewalld.service || true
 fi
 

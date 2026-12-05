@@ -124,7 +124,7 @@ rpm -q webmin-virtual-server >/dev/null
 rpm -q webmin-virtualmin-nginx webmin-virtualmin-nginx-ssl >/dev/null
 command -v azcopy >/dev/null
 nginx -t
-for service in nginx mariadb php-fpm webmin firewalld; do
+for service in nginx mariadb php-fpm webmin nftables; do
   systemctl is-active --quiet "$service"
 done
 systemctl is-enabled --quiet virtualmin-blob-backup.timer

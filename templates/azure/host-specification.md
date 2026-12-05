@@ -266,10 +266,11 @@ VNet peering or gateway may be added without revisiting this specification.
 - Keep SELinux enabled in Virtualmin's supported Permissive baseline, with
   labels and audit logging intact; treat Enforcing as a separate policy project.
 - Disable SSH password authentication and direct root login.
-- Configure `firewalld` to mirror the NSG: public 80/443 and source-restricted
-  22/10000 only.
-- Remove installer-added guest firewall openings for DNS, mail, FTP, and broad
-  passive-port or Webmin ranges.
+- Replace the installer's guest firewall outright with one nftables table that
+  mirrors the NSG: public 80/443, source-restricted 22/10000, everything else
+  dropped.  Virtualmin 8 removes firewalld and installs nftables with openings
+  for DNS, mail, FTP and broad passive-port and Webmin ranges; none of those
+  survive.
 - Bind MariaDB to loopback only. Do not publish TCP 3306.
 - Use a separate Unix account, home directory, PHP-FPM pool, and database
   credentials for each Virtualmin virtual server.

@@ -133,6 +133,19 @@ virtualmin backup-domain \
   --newformat \
   --all-virtualmin
 
+# The host's own settings: everything this platform keeps in /etc.  Virtualmin
+# knows nothing about these files, so its backup leaves them out, and a host
+# rebuilt without them has its sites back but not its sign-in service, its
+# list of switched-off plugins, or any memory of how it was set up.  They ride
+# along as one more file.  Two of them hold secrets; so does every site's
+# archive.  Whoever can read the backups can read both.
+settings_list=$(find /etc -maxdepth 1 -type f -name 'research-web-hosting*' -printf '%P\n' | sort)
+if [[ -n "${settings_list}" ]]; then
+  # shellcheck disable=SC2086
+  tar -czf "${staging_directory}/host-settings.tar.gz" -C /etc ${settings_list}
+  chmod 0600 "${staging_directory}/host-settings.tar.gz"
+fi
+
 staged_count=$(find "${staging_directory}" -type f | wc -l)
 if [[ "${staged_count}" -eq 0 ]]; then
   echo 'The backup produced no files.' >&2
@@ -206,5 +219,5 @@ if [[ "${BACKUP_RETENTION_DAYS}" =~ ^[0-9]+$ ]] && (( BACKUP_RETENTION_DAYS > 0 
 fi
 
 date --iso-8601=seconds > "${STATE_DIR}/last-backup-success"
-rm -f "${STATE_DIR}/last-backup-failed" "${STATE_DIR}/last-backup-empty"
+rm -f "${STATE_DIR}/last-backup-failed" "${STATE_DIR}/last-backup-empty" "${STATE_DIR}/backup-not-configured"
 echo "Virtualmin backup copied to ${destination} (${copied_count} files)"

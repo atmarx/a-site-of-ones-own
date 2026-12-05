@@ -89,9 +89,28 @@ Who holds the certificates is a choice with two supported answers, set out in [C
 
 Then fill in the [acceptance record](../azure/acceptance-record-template.md) and work the [launch gates](../../playbook/governance-and-launch-gates.md).
 
+## Rebuilding a host from its backups
+
+> **Not rehearsed.**  Every step below has been done on its own.  Nobody has yet done them in a row on an empty machine, so there is no honest figure for how long it takes.  Do it once, with a clock, before you promise anyone a recovery time.
+
+This is the whole of the availability story: one host, and a way to stand up another from what it sent away the night before.  Up to a day of edits is lost.  Readers are without the sites for as long as this takes.
+
+1. Make a new VM and run the bootstrap, exactly as for a first host.
+2. Give it a way to read the backups.  The backup key is deliberately not in the backup it unlocks: make a new one and have the far end accept it, or restore the old one from wherever your team keeps such things.
+3. Fetch the newest run from the backup destination into a directory on the data disk.
+4. Put the platform's settings back: `tar -xzf host-settings.tar.gz -C /etc`.  That archive holds every `research-web-hosting*` file from `/etc`: how the host was prepared, the sign-in service's details, the list of switched-off plugins.
+5. Install the platform directory and run `host-prepare` with no options.  It reads the settings just restored.
+6. Restore the sites: `virtualmin restore-domain --source DIRECTORY/ --all-domains --all-features`.
+7. Run `site-enforce --all`.  A restore brings two things back wrong (each site's PHP worker limits, and who owns its rules file), and this puts them right.
+8. Point the names at the new host, or the front door at its address, and run `list-sites`.
+
+Sites on campus sign-in need nothing more: each site's credential comes back inside its own configuration file, and the sign-in service still knows it.
+
+What the backup does not hold: the backup key, anything a person changed by hand outside a site's home and the files above, and the operating system itself, which the bootstrap rebuilds.
+
 ## What you now own that Azure was carrying
 
-- **Off-host backups.**  Two kinds of destination are supported.  `BACKUP_DIRECTORY` is a mount from another machine; the backup script checks every night that it really is one, and fails loudly if the share has dropped — otherwise it would fill the data disk with copies that protect nothing.  `BACKUP_SFTP` is an account on another machine, written `user@host:/path`; the script uses only file transfer, never a remote shell, so it works against an account locked to SFTP inside a chroot, which is the kind of account a backup target ought to hand out.  Either way the backup is made locally, copied, counted at the far end, and only then is the local copy removed and anything older than the retention period pruned.  A host bootstrapped with no destination comes up, and fails verification until you give it one.
+- **Off-host backups.**  Besides every site and Virtualmin's own settings, each run carries `host-settings.tar.gz`: the platform's files from `/etc`, which Virtualmin does not know about and a rebuilt host needs.  Two kinds of destination are supported.  `BACKUP_DIRECTORY` is a mount from another machine; the backup script checks every night that it really is one, and fails loudly if the share has dropped — otherwise it would fill the data disk with copies that protect nothing.  `BACKUP_SFTP` is an account on another machine, written `user@host:/path`; the script uses only file transfer, never a remote shell, so it works against an account locked to SFTP inside a chroot, which is the kind of account a backup target ought to hand out.  Either way the backup is made locally, copied, counted at the far end, and only then is the local copy removed and anything older than the retention period pruned.  A host bootstrapped with no destination comes up, and fails verification until you give it one.
 - **Whole-VM recovery.**  Hypervisor snapshots or your own VM backup, on your own schedule.
 - **The outer firewall.**  The guest firewall alone admits web traffic from anywhere and administrators from the networks you named.  Most sites will want a second layer in front.
 - **Patching.**  Azure Update Manager has no equivalent here, so the platform can do it: `host-prepare --os-updates on` applies security updates nightly and restarts the host in a weekly window only when something needs it.  See `bin/host-patch` in the [platform notes](../../platform/README.md).  Leave it off if your own tooling already patches the host.

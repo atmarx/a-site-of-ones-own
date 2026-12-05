@@ -45,6 +45,19 @@ virtualmin backup-domain \
   --newformat \
   --all-virtualmin
 
+# The host's own settings: everything this platform keeps in /etc.  Virtualmin
+# knows nothing about these files, so its backup leaves them out, and a host
+# rebuilt without them has its sites back but not its sign-in service, its
+# list of switched-off plugins, or any memory of how it was set up.  They ride
+# along as one more file.  Two of them hold secrets; so does every site's
+# archive.  Whoever can read the backups can read both.
+settings_list=$(find /etc -maxdepth 1 -type f -name 'research-web-hosting*' -printf '%P\n' | sort)
+if [[ -n "${settings_list}" ]]; then
+  # shellcheck disable=SC2086
+  tar -czf "${staging_directory}/host-settings.tar.gz" -C /etc ${settings_list}
+  chmod 0600 "${staging_directory}/host-settings.tar.gz"
+fi
+
 export AZCOPY_AUTO_LOGIN_TYPE=MSI
 azcopy copy "${staging_directory}" "${destination}" --recursive=true
 azcopy list "${destination}"

@@ -6,6 +6,7 @@
     sudo site-sso DOMAIN --revoke EMAIL
     sudo site-sso DOMAIN --relink EMAIL          let an account be tied to a new campus identity
     sudo site-sso DOMAIN --off                   disconnect and go back to passwords
+    sudo site-sso DOMAIN --renamed-from OLD      after a rename: register the new address, withdraw the old
     sudo site-sso DOMAIN --status
 
 The host needs /etc/research-web-hosting-identity.conf, root-only, naming the
@@ -319,6 +320,17 @@ def connect(site, settings):
     print("  add one with: site-sso %s --grant EMAIL --role editor" % site.domain)
 
 
+def moved(site, old_domain, settings):
+    """A connected site has a new address.  The sign-in service knows a site by
+    its address and will only send people back to that address, so the old
+    registration is useless from the moment of the rename."""
+    if not DOMAIN.match(old_domain):
+        raise Problem("Not a usable domain name: %s" % old_domain)
+    connect(site, settings)
+    if Service(settings).remove(old_domain):
+        print("  The registration for %s has been withdrawn." % old_domain)
+
+
 def disconnect(site, settings):
     removed = Service(settings).remove(site.domain)
     # Removed, not just switched off: a plugin's files answer requests whether
@@ -385,6 +397,7 @@ def main():
     parser.add_argument("--revoke", metavar="EMAIL")
     parser.add_argument("--relink", metavar="EMAIL")
     parser.add_argument("--off", action="store_true")
+    parser.add_argument("--renamed-from", metavar="OLD-DOMAIN")
     parser.add_argument("--status", action="store_true")
     arguments = parser.parse_args()
     if os.geteuid() != 0:
@@ -402,6 +415,8 @@ def main():
             relink(site, arguments.relink)
         elif arguments.off:
             disconnect(site, read_settings())
+        elif arguments.renamed_from:
+            moved(site, arguments.renamed_from, read_settings())
         else:
             connect(site, read_settings())
     except Problem as problem:

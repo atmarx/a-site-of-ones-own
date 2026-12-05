@@ -164,7 +164,11 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   `site-enforce` watches for the one way this goes wrong on its own: a connected site whose sign-in plugin has been switched off has no way in at all, because passwords stay off.  The nightly check switches it back on, and fails loudly if it cannot.
 
-  Proven on the reference host against the [development identity stack](../dev/identity/README.md): the site's owner signed in with one click; a member of the cast with no account was turned away, as was the owner of another lab; a correct password was refused on the connected site and accepted on an unconnected one beside it; password reset was refused; an account whose recorded identity was swapped for a stranger's was refused until `--relink`; a revoked account signed in to a dashboard that refused it everything.  Not proven: a real browser, a sign-in service behind https, and `new-site` connecting a site as it creates it.
+  Proven on the reference host against the [development identity stack](../dev/identity/README.md): the site's owner signed in with one click; a member of the cast with no account was turned away, as was the owner of another lab; a correct password was refused on the connected site and accepted on an unconnected one beside it; password reset was refused; an account whose recorded identity was swapped for a stranger's was refused until `--relink`; a revoked account signed in to a dashboard that refused it everything.  A throwaway site was then taken through its whole life on a host set up for sign-in: created already connected, with its owner able to sign in and a stranger turned away; renamed, after which the sign-in service knew the new address and had forgotten the old one and the owner still got in; repaired by the nightly check after its sign-in plugin was switched off; and removed, after which the sign-in service no longer knew it.
+
+  Renaming needed a fix to get there.  The sign-in service knows a site by its address and will only send people back to that address, so a renamed site that is not registered again has no way in.  `rename-site` now does that as part of the rename.
+
+  Not proven: a real browser, and a sign-in service behind https.
 
 - **`bin/build-cast-sheet`** — for a rehearsal host only: one page listing the test cast, the sites each of them can sign in to and as what, and a link to do it.  It is how a tester, a volunteer or an automated walkthrough gets in as somebody without asking anyone.
 

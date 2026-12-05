@@ -86,6 +86,7 @@ site_user=$(sed -n 's/^ *Username: //p' <<< "${details}" | head -n 1)
 web_root=$(sed -n 's/^ *HTML directory: //p' <<< "${details}" | head -n 1)
 wp() { runuser -u "${site_user}" -- "${WP}" --path="${web_root}" "$@"; }
 
+sign_in='not on campus sign-in'
 rewritten='not a WordPress site'
 if [[ -f "${web_root}/wp-config.php" ]]; then
   step='telling WordPress its new address'
@@ -106,6 +107,14 @@ if [[ -f "${web_root}/wp-config.php" ]]; then
   step='checking the platform settings'
   "${PLATFORM_DIR}/bin/nginx-site-include" "${new}" >/dev/null
   "${PLATFORM_DIR}/bin/site-enforce" "${new}" >/dev/null
+
+  # The campus sign-in knows a site by its address and sends people back only
+  # to that address.  A renamed site that is not registered again has no way in.
+  if wp config has RESEARCH_WEB_HOSTING_SSO >/dev/null 2>&1; then
+    step='registering the new address with the campus sign-in'
+    "${PLATFORM_DIR}/bin/site-sso" "${new}" --renamed-from "${old}" >/dev/null
+    sign_in='registered at the new address'
+  fi
 fi
 
 old_name='dropped; it no longer answers'
@@ -148,6 +157,7 @@ Site renamed.
   is        https://${new}
   account   ${site_user}   (unchanged)
   content   ${rewritten}
+  sign-in   ${sign_in}
 
 Still to do by hand: tell the people who own the site.
 SUMMARY

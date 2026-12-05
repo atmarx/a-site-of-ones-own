@@ -1,0 +1,103 @@
+# Privacy Notice — Template
+
+This is the notice a hosting team publishes about the research group sites it runs: what the platform collects, why, who can see it, and how long it is kept.  Adapt it, have your counsel read it, and publish it where visitors and site owners can find it — the platform's [top bar](../platform/README.md) is one place to link it from.
+
+It is a draft from people who run this, not legal advice.  Nothing here was written by a lawyer, and what your institution owes — to students, to visitors, to the state — depends on where you are and what you are.  Counsel decides.  What this page can do is make sure counsel is reviewing what the platform *actually does*, rather than what a brochure says it does.
+
+**How to read it.**  Everything outside square brackets describes what the platform as built in this repository does, and was checked against the code on the date below.  Everything inside `[square brackets]` is yours to supply.  Lines marked **(planned)** describe something ruled but not yet built; delete them until it is, or a notice will promise what the host does not do.  Lines marked **(verify)** are facts about your deployment that the repository cannot know.  `grep '\['` finds every placeholder.
+
+Checked against the platform: 2026-12-05.
+
+---
+
+## Privacy Notice for [Service Name]
+
+[Institution Name] runs websites for research groups on a shared hosting service.  This notice covers the service itself — the machines, the software, and the small team that looks after them.  It does not cover what a research group chooses to publish on its own site; the group's principal investigator is responsible for that, and for telling you if they collect anything beyond what is described here.
+
+**Questions:** [privacy contact, address, and phone].  **In effect since:** [date].  **Replaces:** [earlier notice, or "none"].
+
+### If you are visiting a site
+
+**What the web server records.**  Every request to a site is written to that site's access log: your network address, the time, the page asked for, the browser's name, and the page you came from if it said.  The log exists to keep the service running and to refuse people who are attacking it.  It is kept for [N days (verify — set by log rotation on the host)] and is readable by the hosting team.  [Institution Name] does not use it to find out who you are.
+
+**What the platform counts.**  A site may count page views with a self-hosted, cookieless counter.  It sets no cookie, and nothing follows you from one site to another.  It honors the browser's "Do Not Track" setting.  It does not count anyone who is signed in to the site.  It does not record sessions, keystrokes, mouse movement, or heatmaps; those features are turned off and kept off by the platform.  The counts go to the group that owns the site so they can see whether anyone reads it.  They are not sent to anyone's security office.  [Delete this paragraph if the host has no counter.]
+
+**What the platform sets and loads.**  Sites do not take comments, so no one is asked for a name or email to leave one.  The platform adds no advertising, no social-media buttons, and no third-party tracking code.  A site owner can embed outside material — a video, a map — and that material may do what its own provider says it does.  The platform does not stop this and the faculty guide does not yet address it.  **(verify)** Look at your own sites before you keep the sentence above it, and decide whether the terms should require owners to disclose embeds.
+
+**Contact forms.**  A site may have a contact form.  What you type is emailed to the site's contact person.  The form plugin the platform ships does not keep a copy on the host **(verify — confirm the plugin's storage setting on your deployment, and that no add-on keeps entries)**.  The contact person's mailbox is theirs and [Institution Name]'s mail policy covers it, not this notice.
+
+**Refused addresses.**  If an address fails to sign in [twenty] times in an hour, across all sites together, every site on the host refuses it for a day.  The list is held on the host, by address and time, and expires on its own.
+
+### If you sign in to a site
+
+People who edit a site — the faculty member who owns it, and anyone they name as a maintainer, editor, or author — sign in with their [Institution Name] campus account.
+
+**What the site receives.**  Your name, your campus email address, and a stable identifier that the campus sign-in service issues for you.  It does not receive your campus password; on a site connected to campus sign-in, the platform has switched off WordPress's own passwords entirely.  **(verify — this describes the optional [identity design](identity-and-access.md); if your deployment uses local WordPress accounts, say so here and describe those instead.)**
+
+**What is recorded about your role.**  The site records which role you hold: owner, editor, author, and so on.  Because a role is the way a site's safety can change, the platform reports every grant and removal of a role to [Institution Name]'s security office, including a student being made a maintainer.  **(planned)**
+
+**Who sees your sign-ins.**  The campus sign-in service logs that you signed in, as it does for every other service you use, and [Institution Name]'s security office reads those logs under the rules that already apply to them.  The hosting platform adds nothing to that picture.
+
+**What happens when you leave.**  When your campus account is closed, you can no longer sign in.  Your name remains on whatever you wrote, because the site's content belongs to the group and outlives its members.  A site owner can ask for your name to be taken off a page; see *What happens to a site when its owner leaves* in the [terms of use](terms-of-use-template.md).
+
+### What the hosting team watches — and what it does not
+
+The platform is built to watch the house, not the people in it.  It looks at the state of a site to ask "is this site compromised?"; it does not keep a record of what each person did in order to ask "what was Dr. Selwick doing on Tuesday?"
+
+- **Reported individually, to the security office:** a role granted or removed; a plugin or theme installed or switched on; program code appearing in a site's uploads; a failed check of WordPress's own files; a change to a site's settings file or the platform's rules; a site's code opening new outbound connections; a sudden rise in outgoing mail.  **(planned — the platform checks several of these nightly today; sending each one out as an event is not yet built.)**
+- **Reported as counts only:** how much a site's content changed in an hour, compared with that site's own usual rate — "340 posts changed against a usual two."  No titles, no text, no names.  **(planned)**
+- **Not reported at all:** what anyone read, which pages were visited, or what a visitor did.
+
+**A short-lived record stays on the host.**  So that an incident can be investigated, the host keeps a record of who changed what, for about [30 days], readable only by the hosting team's administrators and opened only when an incident is being investigated.  When the period ends it is deleted.  **(planned)**
+
+**When a site is put on hold.**  The hosting team can switch a single site to a notice page — visitors see a short explanation; the owners can still sign in and fix the problem — when it appears compromised, abusive, or ownerless.  The hold carries a reason the owners can read.  **(verify)** Decide where holds are recorded and for how long; the platform shows current holds but does not keep a history.
+
+### Backups
+
+Every night each site's files and database are copied to a storage account separate from the host.  Backups are kept for [30 days] and then deleted.  A backup contains everything the site contained, including the names and email addresses of people with accounts.  Content removed from a site on request stays in backups until they expire; it is not restored from them except to rebuild after a failure.
+
+### Who can see what
+
+| Who | What they can see |
+|---|---|
+| The group that owns the site | Its own content, its own user list, its own page-view counts |
+| The hosting team's administrators | Everything on the host, because they run it.  They are [named roles, bound by (policy name)] |
+| [Institution Name]'s security office | The campus sign-in logs, and the signals listed above |
+| The campus's outside monitoring service, if any [vSOC or equivalent] | The signals the security office chooses to forward |
+| Anyone else | Nothing, unless [Institution Name] is legally required to disclose it |
+
+[Institution Name] does not sell this information and does not share it for advertising.
+
+### Kept for how long
+
+| Record | Kept for |
+|---|---|
+| Web server access logs | [N days (verify)] |
+| Refused-address list | One day, then it expires |
+| Page-view counts | [period — a counter keeps its tallies until told otherwise; decide]  |
+| Short-lived change record | [about 30 days] **(planned)** |
+| Backups | [30 days] |
+| A site's own content and user list | As long as the site exists; see the terms of use for closure |
+| Hold records | [period] |
+
+### Your choices and rights
+
+[This section is the most jurisdiction-dependent in the template and the one counsel should write.  Things it usually has to address: how a person asks what is held about them, or to correct or remove it; whether student education-record law (in the US, FERPA) reaches anything the service holds, and how a student's directory-information opt-out applies to a lab page; any state or foreign privacy law that applies to visitors from those places; and whether the institution is a public body subject to open-records requests.]
+
+### Changes to this notice
+
+[How changes are announced, and where earlier versions are kept.]
+
+---
+
+## Notes for the person adapting this
+
+**Three facts a reviewer should check on a live host before signing off.**  None of these can be settled from the repository.
+
+1. *Access-log retention.*  Virtualmin rotates each site's logs on its own schedule.  Read the real rotation policy on a deployed host and write the number in; do not leave the bracket.
+2. *Whether the contact form keeps entries.*  The platform installs Contact Form 7, which emails by default.  Submit a test form and look for a stored copy anywhere — the database, the uploads, the mail system.
+3. *What the page-view counter keeps and for how long.*  The platform only tells a site which counter and which identifier to use.  Retention, and who can reach the counter's own dashboard, are set in the counter.
+
+**Where this template does not reach.**  A group that builds its own forms, embeds outside services, collects survey responses, or holds data about research participants has left the data story told here.  The service offering already says the host [must not store regulated or restricted research data without separate review](service-offering.md); this notice assumes that rule holds.  If it is relaxed for any site, that site needs its own notice and its own review.
+
+**Keep it true.**  The sentences marked **(planned)** are promises the platform has not yet kept.  The honest alternative to a notice that is slightly ahead of the build is one that is slightly behind it.  When a planned item ships, move it out of the bracket and change the date at the top.

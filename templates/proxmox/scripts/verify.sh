@@ -70,9 +70,29 @@ verify_host() {
   check 'Virtualmin Nginx modules installed' rpm -q webmin-virtualmin-nginx webmin-virtualmin-nginx-ssl
   check 'nginx configuration is valid' nginx -t
 
-  for service in nginx mariadb php-fpm webmin firewalld; do
+  for service in nginx mariadb php-fpm webmin nftables; do
     check "service active: ${service}" systemctl is-active --quiet "${service}"
   done
+  check 'nftables loads at boot' systemctl is-enabled --quiet nftables.service
+  check 'the guest firewall table is loaded' nft list table inet research_web_hosting
+  # Capture first, then search.  With pipefail, a search that stops reading at
+  # its first match can make the command feeding it look like it failed.
+  local tables input_chain listeners
+  if tables=$(nft list tables 2>/dev/null); then
+    if grep -q 'webmin_profile' <<< "${tables}"; then
+      fail "Virtualmin's wide-open hosting firewall profile is loaded"
+    else
+      pass "Virtualmin's hosting firewall profile is not loaded"
+    fi
+  else
+    fail 'the firewall tables could not be listed'
+  fi
+  input_chain=$(nft list chain inet research_web_hosting input 2>/dev/null || true)
+  if grep -q 'policy drop' <<< "${input_chain}"; then
+    pass 'inbound traffic is dropped unless a rule admits it'
+  else
+    fail 'the inbound firewall chain does not default to drop'
+  fi
   for service in httpd.service cockpit.service cockpit.socket postfix dovecot named proftpd spamassassin spamd clamd; do
     if systemctl is-active --quiet "${service}"; then
       fail "unwanted service is active: ${service}"
@@ -80,10 +100,14 @@ verify_host() {
   done
   pass 'no mail, DNS, FTP, Apache or Cockpit service is active'
 
-  if ss -lntup | grep -Eq ':(21|25|53|110|143|465|587|993|995|9090)[[:space:]]'; then
-    fail 'an unwanted service port is listening'
+  if listeners=$(ss -lntup); then
+    if grep -Eq ':(21|25|53|110|143|465|587|993|995|9090)[[:space:]]' <<< "${listeners}"; then
+      fail 'an unwanted service port is listening'
+    else
+      pass 'no unwanted service port is listening'
+    fi
   else
-    pass 'no unwanted service port is listening'
+    fail 'listening ports could not be listed'
   fi
 
   while IFS= read -r listener; do
@@ -144,7 +168,13 @@ verify_ports() {
     if port_open "${address}" "${port}"; then
       if [[ "${expected}" == open ]]; then pass "TCP ${port} reachable"; else fail "TCP ${port} is reachable and should not be"; fi
     else
-      if [[ "${expected}" == closed ]]; then pass "TCP ${port} blocked"; else fail "TCP ${port} is not reachable and should be"; fi
+      if [[ "${expected}" == closed ]]; then
+        pass "TCP ${port} blocked"
+      elif [[ "${port}" == 443 ]]; then
+        fail 'TCP 443 is not reachable and should be (expected on a host with no sites yet: nothing listens there until the first one exists)'
+      else
+        fail "TCP ${port} is not reachable and should be"
+      fi
     fi
   done
 }

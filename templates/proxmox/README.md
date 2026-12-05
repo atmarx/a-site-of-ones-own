@@ -4,7 +4,7 @@ The platform in the [playbook](../../playbook/index.md) is a Rocky Linux VM, an 
 
 The [host specification](../azure/host-specification.md) remains the architecture document and the acceptance contract.  Read it first.  Everything it says about the guest applies here unchanged; this page covers only what differs.
 
-> **Status: written December 2026, not yet run end to end.**  The scripts are a direct port of the Azure bootstrap, which descends from a real deployment.  The port itself has only been syntax-checked.  This notice comes off when a host built from it passes `verify.sh`.
+> **Status: proven once, December 2026.**  A Proxmox VE guest running Rocky Linux 10.3 was bootstrapped with these scripts to Virtualmin 8.3, passed `verify.sh`, was rebooted, and passed again.  Two things on that run were not exercised: the nightly backup, because the host was brought up with no backup directory, and growing the data disk.  Treat both as written and untested.
 
 ## What Azure was doing, and what does it here
 
@@ -30,6 +30,12 @@ Only five things in the Azure template were Azure's.  Everything else was alread
 | Account | One sudo user with an SSH public key already in `authorized_keys` |
 
 Keep the two disks separate.  The data disk is the service; the OS disk is replaceable.  The bootstrap will re-attach an existing data disk to a rebuilt VM, and it refuses to touch a disk holding anything it did not put there.
+
+## The guest firewall
+
+Virtualmin 8 removes firewalld and installs nftables with a "hosting" profile that admits mail, DNS, FTP, SSH and the control panel from every address.  This host runs none of the first three and wants the last two closed to the world, so the bootstrap replaces that profile outright.  `/etc/sysconfig/nftables.conf` becomes the whole guest firewall: web traffic from anywhere, SSH and the panel from the networks you named, everything else dropped.  The file Virtualmin wrote is kept beside the bootstrap's state as `nftables.conf.before-bootstrap`.
+
+If you later manage the firewall through Webmin's own screens, you are editing that same file.  `verify.sh` fails if the wide profile ever comes back.
 
 ## DNS and certificates
 
@@ -71,6 +77,8 @@ Certificates come from Let's Encrypt over HTTP-01, requested by Virtualmin on th
    ```
 
    Run the port check a second time from a machine outside your administrator networks, adding the word `outside`.  From there SSH and the panel must be closed.
+
+   On a host with no sites yet, the port check reports 443 as unreachable.  Nothing listens there until the first site exists.
 
 ## First handoff
 

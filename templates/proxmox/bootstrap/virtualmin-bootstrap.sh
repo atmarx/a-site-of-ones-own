@@ -139,7 +139,6 @@ fi
 dnf install -y \
   cloud-utils-growpart \
   curl \
-  firewalld \
   jq \
   lvm2 \
   nvme-cli \
@@ -369,34 +368,82 @@ bind-address=127.0.0.1
 EOF
 systemctl restart mariadb
 
-systemctl enable --now firewalld
-for unwanted_firewall_service in \
-  cockpit dns dns-over-tls ftp imap imaps pop3 pop3s smtp smtp-submission smtps ssh; do
-  firewall-cmd --permanent --zone=public --remove-service="${unwanted_firewall_service}" || true
-done
-for unwanted_port in \
-  20/tcp 21/tcp 25/tcp 53/tcp 53/udp 110/tcp 143/tcp 465/tcp 587/tcp \
-  993/tcp 995/tcp 2222/tcp 3306/tcp 9090/tcp 10000-10100/tcp 20000/tcp \
-  49152-65535/tcp; do
-  firewall-cmd --permanent --zone=public --remove-port="${unwanted_port}" || true
-done
-firewall-cmd --permanent --zone=public --add-service=http
-firewall-cmd --permanent --zone=public --add-service=https
-
+# Virtualmin 8 removes firewalld and installs nftables with a "hosting" profile
+# that opens mail, DNS, FTP, SSH and the panel to every address.  This host runs
+# none of the first three and admits the last two only from named networks, so
+# the profile is replaced outright.  This file is the whole guest firewall.
+admin_elements=''
 IFS=',' read -r -a administrator_cidrs <<< "${ADMIN_SOURCE_CIDRS}"
 for administrator_cidr in "${administrator_cidrs[@]}"; do
   if [[ ! "${administrator_cidr}" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}/[0-9]{1,2}$ ]]; then
     echo "Invalid IPv4 administrator CIDR: ${administrator_cidr}" >&2
     exit 1
   fi
-  for admin_port in 22 10000; do
-    rich_rule="rule family=\"ipv4\" source address=\"${administrator_cidr}\" port port=\"${admin_port}\" protocol=\"tcp\" accept"
-    if ! firewall-cmd --permanent --zone=public --query-rich-rule="${rich_rule}"; then
-      firewall-cmd --permanent --zone=public --add-rich-rule="${rich_rule}"
-    fi
-  done
+  admin_elements+="${admin_elements:+, }${administrator_cidr}"
 done
-firewall-cmd --reload
+
+if ! rpm -q nftables >/dev/null 2>&1; then
+  dnf install -y nftables
+fi
+if systemctl list-unit-files firewalld.service --no-legend 2>/dev/null | grep -q .; then
+  systemctl disable --now firewalld.service || true
+fi
+
+nftables_file='/etc/sysconfig/nftables.conf'
+nftables_candidate="${STATE_DIR}/nftables.conf.candidate"
+if [[ -f "${nftables_file}" && ! -f "${STATE_DIR}/nftables.conf.before-bootstrap" ]]; then
+  cp -a "${nftables_file}" "${STATE_DIR}/nftables.conf.before-bootstrap"
+fi
+cat > "${nftables_candidate}" <<NFT
+# Written by the Research Web Hosting bootstrap.  This is the whole guest
+# firewall: web traffic from anywhere, SSH and the Virtualmin panel only from
+# the administrator networks, everything else dropped.
+flush ruleset
+
+table inet research_web_hosting {
+	set admin_sources {
+		type ipv4_addr
+		flags interval
+		elements = { ${admin_elements} }
+	}
+
+	chain input {
+		type filter hook input priority filter; policy drop;
+		ct state established,related accept
+		ct state invalid drop
+		iif "lo" accept
+		meta l4proto { icmp, ipv6-icmp } accept
+		tcp dport { 80, 443 } accept
+		ip saddr @admin_sources tcp dport { 22, 10000 } accept
+		ip6 daddr fe80::/64 udp dport 546 accept
+	}
+
+	chain forward {
+		type filter hook forward priority filter; policy drop;
+	}
+
+	chain output {
+		type filter hook output priority filter; policy accept;
+	}
+}
+NFT
+# Check the file before it replaces anything; a syntax error here must not
+# leave the host with no rules or the wrong ones.
+nft --check --file "${nftables_candidate}"
+install -m 0600 "${nftables_candidate}" "${nftables_file}"
+rm -f "${nftables_candidate}"
+systemctl enable nftables.service
+nft --file "${nftables_file}"
+systemctl restart nftables.service
+if ! nft list table inet research_web_hosting >/dev/null; then
+  echo 'The guest firewall table did not load.' >&2
+  exit 1
+fi
+# Banning addresses needs a running fail2ban to re-create its own table after
+# the flush above.
+if systemctl is-enabled --quiet fail2ban.service 2>/dev/null; then
+  systemctl restart fail2ban.service || true
+fi
 
 cat > /etc/research-web-hosting.conf <<SETTINGS
 DATA_DISK=${DATA_DISK}
@@ -460,7 +507,7 @@ fi
 
 nginx -t
 
-for required_service in nginx mariadb php-fpm webmin firewalld; do
+for required_service in nginx mariadb php-fpm webmin nftables; do
   if ! systemctl is-active --quiet "${required_service}"; then
     echo "Required service is not active: ${required_service}" >&2
     systemctl status "${required_service}" --no-pager || true
@@ -475,9 +522,12 @@ for unwanted_service in httpd.service cockpit.service cockpit.socket postfix dov
   fi
 done
 
-if ss -lntup | grep -Eq ':(21|25|53|110|143|465|587|993|995|9090)[[:space:]]'; then
+# Capture first, then search: with pipefail, a search that stops at its first
+# match can make the pipeline look failed and this check look passed.
+listening_sockets=$(ss -lntup)
+if grep -Eq ':(21|25|53|110|143|465|587|993|995|9090)[[:space:]]' <<< "${listening_sockets}"; then
   echo 'An unwanted public-facing service port is listening.' >&2
-  ss -lntup
+  printf '%s\n' "${listening_sockets}"
   exit 1
 fi
 

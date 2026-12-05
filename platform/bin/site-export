@@ -22,6 +22,12 @@ What is left out, and said so in the read-me: scripts found among the files,
 links to files elsewhere, accounts and passwords, the settings file, and
 anything a plugin keeps in tables of its own instead of as pages.
 
+The site's account owns every file being copied and could have turned any
+folder into a link to somewhere else, so nothing is reached by path.  The
+copy starts from the account's home and goes down one name at a time,
+refusing links (see tenant_files.py).  A linked folder or file is left out
+and named in the read-me.
+
 The zip is written where only root can read it, because the export includes
 drafts and private pages.  Handing it to the owners is a person's job; this
 prints where it is.  Nothing prunes these files.  Delete one once it has been
@@ -36,13 +42,16 @@ import argparse
 import datetime
 import html
 import os
+import pwd
 import re
-import stat
 import subprocess
 import sys
 import tempfile
 import zipfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import tenant_files  # noqa: E402  (beside this file)
 
 WP = "/usr/local/bin/wp"
 OUT_DIR = Path("/var/lib/research-web-hosting/exports")
@@ -50,7 +59,6 @@ DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
 # Not content, and not something to hand anyone in a zip.
 SCRIPT = re.compile(r"\.(php\d?|phtml|pht|phar|phps|cgi|pl|py|sh)$", re.IGNORECASE)
 LEFT_OUT_OF_A_STATIC_SITE = re.compile(r"\.(php\d?|phtml|pht|phar|phps|cgi)$", re.IGNORECASE)
-ENTRY_LIMIT = 300000
 NAMED_IN_READ_ME = 20
 
 
@@ -66,53 +74,47 @@ def parse_details(listing):
     return user, root
 
 
-def add_tree(archive, top, prefix, leave_out):
-    """Put every ordinary file under top into the zip as prefix/...; returns (added, [(path, why left out)]).
+def add_tree(archive, tree, relative, prefix, leave_out):
+    """Put every ordinary file under one folder of a site into the zip as prefix/...
 
-    The site's account owns these files, so they are read warily: nothing
-    reached through a link, nothing that is not an ordinary file, and each
-    one streamed, since an upload can be large.
+    Returns (added, [(path, why left out)]).  tree is the site's folder,
+    entered so that nothing the site's account has turned into a link can
+    lead anywhere else (see tenant_files): a linked folder is not entered, a
+    linked file is not opened, and each is listed as left out.
     """
-    added, skipped, seen = 0, [], 0
-    for folder, folders, names in os.walk(top, followlinks=False):
-        folders.sort()
-        for name in sorted(names):
-            seen += 1
-            if seen > ENTRY_LIMIT:
-                skipped.append(("...", "more than %d files; the rest were not copied" % ENTRY_LIMIT))
-                return added, skipped
-            full = os.path.join(folder, name)
-            inside = os.path.relpath(full, top)
-            if name.startswith("."):
-                # Never served, and usually a plugin's or a tool's own housekeeping.
-                skipped.append((inside, "a hidden file, not content"))
-                continue
-            if leave_out.search(name):
-                skipped.append((inside, "a script, not content"))
-                continue
-            try:
-                descriptor = os.open(full, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-            except OSError:
-                skipped.append((inside, "a link, or it could not be opened"))
-                continue
-            try:
-                facts = os.fstat(descriptor)
-                if not stat.S_ISREG(facts.st_mode):
-                    skipped.append((inside, "not an ordinary file"))
-                    continue
-                entry = zipfile.ZipInfo("%s/%s" % (prefix, inside),
-                                        date_time=datetime.datetime.fromtimestamp(facts.st_mtime).timetuple()[:6])
-                entry.compress_type = zipfile.ZIP_DEFLATED
-                entry.external_attr = 0o644 << 16
-                with archive.open(entry, "w", force_zip64=True) as target:
-                    while True:
-                        piece = os.read(descriptor, 1 << 20)
-                        if not piece:
-                            break
-                        target.write(piece)
-                added += 1
-            finally:
-                os.close(descriptor)
+    added, skipped = 0, []
+    for inside, folder, name in tree.walk(relative):
+        if name.startswith("."):
+            # Never served, and usually a plugin's or a tool's own housekeeping.
+            skipped.append((inside, "a hidden file, not content"))
+            continue
+        if leave_out.search(name):
+            skipped.append((inside, "a script, not content"))
+            continue
+        descriptor, why = tenant_files.open_plain(name, folder)
+        if descriptor is None:
+            skipped.append((inside, "a link to somewhere else" if why == "link" else "not an ordinary file"))
+            continue
+        try:
+            facts = os.fstat(descriptor)
+            entry = zipfile.ZipInfo("%s/%s" % (prefix, inside),
+                                    date_time=datetime.datetime.fromtimestamp(facts.st_mtime).timetuple()[:6])
+            entry.compress_type = zipfile.ZIP_DEFLATED
+            entry.external_attr = 0o644 << 16
+            with archive.open(entry, "w", force_zip64=True) as target:
+                while True:
+                    piece = os.read(descriptor, 1 << 20)
+                    if not piece:
+                        break
+                    target.write(piece)
+            added += 1
+        finally:
+            os.close(descriptor)
+    if tree.entered == "link":
+        skipped.append((relative or ".", "this folder is a link to somewhere else, so nothing in it was copied"))
+    skipped += [(folder + "/", "a folder that is a link to somewhere else") for folder in tree.linked]
+    if not tree.finished:
+        skipped.append(("...", "more than %d files; the rest were not copied" % tenant_files.ENTRY_LIMIT))
     return added, skipped
 
 
@@ -224,18 +226,23 @@ def site_text(user, root, domain):
     return lines, [plugin.split(",")[0][:80] for plugin in plugins]
 
 
-def export(domain, user, root, out_dir, now=None):
+def export(domain, user, home, root, out_dir, now=None):
+    """home is the account's home folder: the one place its owner cannot swap for a link."""
     now = now or datetime.datetime.now()
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     os.chmod(out_dir, 0o700)
     target = out_dir / ("%s-%s.zip" % (domain, now.strftime("%Y-%m-%d")))
     partial = out_dir / (target.name + ".partial")
-    kind = "wordpress" if os.path.isfile(os.path.join(root, "wp-config.php")) else "static"
     counts, plugins = {}, []
     descriptor = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
-        with os.fdopen(descriptor, "wb") as handle, zipfile.ZipFile(handle, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as archive:
+        with os.fdopen(descriptor, "wb") as handle, zipfile.ZipFile(handle, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as archive, \
+                tenant_files.Tree(home, root) as tree:
+            if tree.fd is None:
+                raise Problem("This site's folder is not an ordinary folder inside its account's home (%s).  "
+                              "Nothing was copied.  That is worth a look before anything else." % tree.why)
+            kind = "wordpress" if tree.kind("wp-config.php") == "file" else "static"
             if kind == "wordpress":
                 # WordPress writes its export down a pipe into a file only root can touch.
                 with tempfile.NamedTemporaryFile(dir=out_dir, prefix=".content-", suffix=".xml") as wxr:
@@ -248,11 +255,11 @@ def export(domain, user, root, out_dir, now=None):
                                       % (done.stderr or b"").decode("utf-8", "replace").strip()[-300:])
                     counts["items"] = count_items(wxr.name)
                     archive.write(wxr.name, "content.xml")
-                counts["files"], skipped = add_tree(archive, os.path.join(root, "wp-content", "uploads"), "uploads", SCRIPT)
+                counts["files"], skipped = add_tree(archive, tree, "wp-content/uploads", "uploads", SCRIPT)
                 lines, plugins = site_text(user, root, domain)
                 archive.writestr("site.txt", "\n".join(lines) + "\n")
             else:
-                counts["files"], skipped = add_tree(archive, root, "site", LEFT_OUT_OF_A_STATIC_SITE)
+                counts["files"], skipped = add_tree(archive, tree, "", "site", LEFT_OUT_OF_A_STATIC_SITE)
             archive.writestr("READ-ME-FIRST.txt", read_me(domain, kind, now.strftime("%Y-%m-%d"), counts, skipped, plugins))
         os.replace(partial, target)
     except BaseException:
@@ -282,7 +289,12 @@ def main():
         print("No site of that name is on this host.  list-sites shows the ones that are.", file=sys.stderr)
         return 2
     try:
-        target, kind, counts, skipped = export(domain, user, root, arguments.out)
+        home = pwd.getpwnam(user).pw_dir
+    except KeyError:
+        print("That site's account does not exist on this host.", file=sys.stderr)
+        return 2
+    try:
+        target, kind, counts, skipped = export(domain, user, home, root, arguments.out)
     except Problem as problem:
         print(str(problem), file=sys.stderr)
         return 1

@@ -67,7 +67,7 @@ class Site(unittest.TestCase):
             self.put("wp-content/plugins/%s/%s" % (slug, path), content)
 
     def look(self):
-        return tool.look(str(self.root), self.sums)
+        return tool.look(str(self.root), self.sums, self.folder.name)
 
     def events(self):
         return [finding["event"] for finding in self.look()[0]]
@@ -128,19 +128,89 @@ class WhatItFinds(Site):
     def test_checksums_are_asked_for_once_and_kept(self):
         self.look()
         self.look()
-        tool.look(str(self.root), tool.Checksums(self.state, fetch=self.fetch))
+        tool.look(str(self.root), tool.Checksums(self.state, fetch=self.fetch), self.folder.name)
         self.assertEqual(self.asked, [("7.1.5", "en_US")])
 
     def test_no_checksums_is_a_note_not_a_finding(self):
         def nothing(version, locale):
             raise OSError("no network")
-        findings, notes, _ = tool.look(str(self.root), tool.Checksums(self.state, fetch=nothing))
+        findings, notes, _ = tool.look(str(self.root), tool.Checksums(self.state, fetch=nothing), self.folder.name)
         self.assertEqual(findings, [])
         self.assertIn("were not compared", notes[0])
 
     def test_an_unreadable_version_is_a_note(self):
         self.put("wp-includes/version.php", b"<?php // gone\n")
         self.assertIn("could not read which WordPress version", self.look()[1][0])
+
+
+class LedNowhere(Site):
+    """A site's account can turn any of its folders into a link.  This look runs as root."""
+
+    def elsewhere(self):
+        other = Path(self.folder.name) / "another-site"
+        (other / "private").mkdir(parents=True)
+        (other / "private/grant-draft.php").write_bytes(b"<?php")
+        (other / "passwords.txt").write_bytes(b"x")
+        return other
+
+    def test_uploads_swapped_for_a_link_is_a_finding_and_nothing_beyond_it_is_named(self):
+        other = self.elsewhere()
+        os.rename(self.root / "wp-content/uploads", self.root / "wp-content/uploads.real")
+        os.symlink(other, self.root / "wp-content/uploads")
+        findings = self.look()[0]
+        self.assertEqual([finding["event"] for finding in findings], ["linked_folder"])
+        self.assertEqual(findings[0]["paths"], ["wp-content/uploads"])
+        self.assertNotIn("grant-draft", repr(findings))
+
+    def test_a_linked_folder_inside_uploads_is_not_entered_and_is_reported(self):
+        os.symlink(self.elsewhere(), self.root / "wp-content/uploads/2026/more")
+        findings = self.look()[0]
+        self.assertEqual([(finding["event"], finding["paths"]) for finding in findings],
+                         [("linked_folder", ["wp-content/uploads/2026/more"])])
+
+    def test_a_core_folder_swapped_for_a_link_is_reported_not_followed(self):
+        other = self.elsewhere()
+        (other / "version.php").write_bytes(CORE["wp-includes/version.php"])
+        os.rename(self.root / "wp-includes", self.root / "wp-includes.real")
+        os.symlink(other, self.root / "wp-includes")
+        findings, notes, _ = self.look()
+        self.assertEqual(findings[0]["event"], "linked_folder")
+        self.assertIn("wp-includes", findings[0]["paths"])
+        self.assertNotIn("passwords.txt", repr(findings))
+        self.assertIn("could not read which WordPress version", notes[0])
+
+    def test_a_plugin_folder_that_is_a_link_is_reported_not_compared(self):
+        self.add_plugin()
+        os.rename(self.root / "wp-content/plugins/forms", Path(self.folder.name) / "forms.real")
+        os.symlink(Path(self.folder.name) / "forms.real", self.root / "wp-content/plugins/forms")
+        findings = self.look()[0]
+        self.assertEqual(findings[0]["paths"], ["wp-content/plugins/forms"])
+        self.assertEqual(self.asked_plugins, [])
+
+    def test_the_whole_site_folder_being_a_link_is_a_finding(self):
+        os.rename(self.root, Path(self.folder.name) / "public_html.real")
+        os.symlink("/etc", self.root)
+        findings, notes, settings = self.look()
+        self.assertEqual([finding["event"] for finding in findings], ["linked_folder"])
+        self.assertIsNone(settings)
+
+    def test_a_site_whose_folder_is_a_link_is_still_visited(self):
+        self.assertTrue(tool.worth_a_look(str(self.root)))
+        os.rename(self.root, Path(self.folder.name) / "public_html.real")
+        os.symlink("/etc", self.root)
+        self.assertTrue(tool.worth_a_look(str(self.root) + "/"))
+        static = Path(self.folder.name) / "static"
+        static.mkdir()
+        self.assertFalse(tool.worth_a_look(str(static)))
+        updater = (PLATFORM / "bin" / "fleet-update").read_text(encoding="utf-8")
+        self.assertIn("for site in sites + swapped}", updater)
+
+    def test_a_settings_file_that_is_a_link_is_not_read(self):
+        secret = Path(self.folder.name) / "secret"
+        secret.write_bytes(b"not theirs")
+        os.unlink(self.root / "wp-config.php")
+        os.symlink(secret, self.root / "wp-config.php")
+        self.assertIsNone(self.look()[2])
 
 
 class Plugins(Site):
@@ -170,7 +240,8 @@ class Plugins(Site):
         self.add_plugin()
         good = hashlib.sha256(PLUGIN["includes/send.php"]).hexdigest()
         sums = {"includes/send.php": ["0" * 64, good]}
-        self.assertEqual(tool.plugin_changes(str(self.root / "wp-content/plugins/forms"), sums)[0], [])
+        with tool.tenant_files.Tree(self.folder.name, str(self.root)) as tree:
+            self.assertEqual(tool.plugin_changes(tree, "wp-content/plugins/forms", sums)[0], [])
 
     def test_a_plugin_wordpress_org_does_not_know_is_a_note(self):
         self.add_plugin("homemade", {"homemade.php": b"<?php\n// Plugin Name: Homemade\n// Version: 1.0\n"})
@@ -184,7 +255,7 @@ class Plugins(Site):
             raise OSError("no network")
         self.add_plugin()
         for _ in range(2):
-            notes = tool.look(str(self.root), tool.Checksums(self.state, fetch=self.fetch, fetch_plugin=offline))[1]
+            notes = tool.look(str(self.root), tool.Checksums(self.state, fetch=self.fetch, fetch_plugin=offline), self.folder.name)[1]
         self.assertIn("its checksums could not be fetched", notes[0])
         self.assertEqual(len(self.asked_plugins), 2)
 
@@ -202,7 +273,7 @@ class Plugins(Site):
     def test_plugin_checksums_are_kept_between_nights(self):
         self.add_plugin()
         self.look()
-        tool.look(str(self.root), tool.Checksums(self.state, fetch=self.fetch, fetch_plugin=self.fetch_plugin))
+        tool.look(str(self.root), tool.Checksums(self.state, fetch=self.fetch, fetch_plugin=self.fetch_plugin), self.folder.name)
         self.assertEqual(self.asked_plugins, [("forms", "2.4.1")])
 
 
@@ -244,7 +315,7 @@ class WhatItSaysAndWhen(Site):
         tool.save_remembered({"lab.example.test": self.remembered}, self.state)
         was = hashlib.sha256((self.root / "wp-config.php").read_bytes()).hexdigest()
         self.put("wp-config.php", b"<?php // settings\ndefine('OIDC_CLIENT_ID', 'x');\n")
-        self.assertTrue(tool.accept("lab.example.test", str(self.root), was, self.state))
+        self.assertTrue(tool.accept("lab.example.test", str(self.root), was, self.folder.name, self.state))
         self.remembered = tool.load_remembered(self.state)["lab.example.test"]
         self.assertEqual(self.run_night(), ([], []))
 
@@ -254,7 +325,7 @@ class WhatItSaysAndWhen(Site):
         self.put("wp-config.php", b"<?php // settings\ninclude '/tmp/x';\n")
         was = hashlib.sha256((self.root / "wp-config.php").read_bytes()).hexdigest()
         self.put("wp-config.php", b"<?php // settings\ninclude '/tmp/x';\ndefine('OIDC_CLIENT_ID', 'x');\n")
-        self.assertFalse(tool.accept("lab.example.test", str(self.root), was, self.state))
+        self.assertFalse(tool.accept("lab.example.test", str(self.root), was, self.folder.name, self.state))
         self.remembered = tool.load_remembered(self.state)["lab.example.test"]
         self.assertEqual(self.run_night()[0], ["config_changed"])
 
@@ -303,7 +374,11 @@ class WhatItDoesNotLookAt(unittest.TestCase):
             self.assertNotIn(word, SOURCE)
 
     def test_the_events_are_the_three_documented(self):
-        self.assertEqual(tool.EVENTS, ("scripts_in_uploads", "core_changed", "plugin_changed", "config_changed"))
+        self.assertEqual(tool.EVENTS, ("linked_folder", "scripts_in_uploads", "core_changed", "plugin_changed", "config_changed"))
+
+    def test_nothing_is_reached_by_path(self):
+        for word in ("os.walk", "os.path.join(web_root", "os.path.join(top", "read_safely"):
+            self.assertFalse(word in SOURCE, word)
 
     def test_the_updater_only_signals_on_a_real_nightly_run(self):
         updater = (PLATFORM / "bin" / "fleet-update").read_text(encoding="utf-8")

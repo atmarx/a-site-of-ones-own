@@ -37,13 +37,14 @@ Choice 1.  Nothing in it changes anything, so use it as often as you like.
 
 Most "look at" lines are housekeeping: a plugin nobody uses, a theme that is not in the catalog, an update that is waiting.  They can wait for a working day, and the line says what it is.
 
-Five kinds should not wait.  Each means something is on a site that the platform did not put there and the site's owners could not have.
+Six kinds should not wait.  Each means something is on a site that the platform did not put there and the site's owners could not have.
 
 - **Scripts among the uploads.**
 - **WordPress's own files differ, or a file WordPress never shipped.**
 - **Plugin files differ from the release, or were never in it.**
 - **The settings file changed and none of the platform's tools did it.**
 - **The site's account has a scheduled job, or a login key.**
+- **A folder that should be an ordinary folder is a link to somewhere else.**
 
 For any of those:
 

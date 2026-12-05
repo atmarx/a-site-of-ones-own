@@ -35,6 +35,13 @@ What it looks for:
      and the change is only accepted if that is what was remembered: a tool
      run cannot paper over a change somebody else made first.
 
+A site's account owns every file looked at and could turn any folder into a
+link to somewhere else: to hide what is in it, or to lead this look, which
+runs as root, into another site or the system.  So nothing is reached by
+path.  Each site is entered from its account's home, one name at a time,
+refusing links (see tenant_files.py).  A folder that turns out to be a link
+is not entered, and is itself reported: nothing on this platform makes one.
+
 It looks at what is there.  It does not look at pages, posts, pictures or who
 wrote them.
 
@@ -54,14 +61,17 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import pwd
 import re
-import stat
 import subprocess
 import sys
 import syslog
 import urllib.error
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import tenant_files  # noqa: E402  (beside this file)
 
 STATE_DIR = Path("/var/lib/research-web-hosting")
 REMEMBERED = "house.json"
@@ -78,64 +88,19 @@ SOFT_FILES = ("readme.txt", "readme.md")
 SCRIPT = re.compile(r"\.(php\d?|phtml|pht|phar|phps|cgi|pl|py|sh)$", re.IGNORECASE)
 VERSION = re.compile(r"^\$wp_version\s*=\s*'([0-9][0-9A-Za-z.-]{0,30})'\s*;", re.MULTILINE)
 LOCALE = re.compile(r"^\$wp_local_package\s*=\s*'([A-Za-z_]{2,12})'\s*;", re.MULTILINE)
-# A site's account owns these files and can make them anything it likes,
-# so root reads them carefully: nothing but ordinary files, and not without end.
-FILE_LIMIT = 20 * 1024 * 1024
-ENTRY_LIMIT = 300000
 PATHS_KEPT = 20
-EVENTS = ("scripts_in_uploads", "core_changed", "plugin_changed", "config_changed")
+EVENTS = ("linked_folder", "scripts_in_uploads", "core_changed", "plugin_changed", "config_changed")
 
 
-def read_safely(path, limit=FILE_LIMIT):
-    """The bytes of an ordinary file, or None for anything else: a link, a pipe, a device, a giant."""
-    try:
-        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    except OSError:
-        return None
-    try:
-        facts = os.fstat(descriptor)
-        if not stat.S_ISREG(facts.st_mode) or facts.st_size > limit:
-            return None
-        pieces, left = [], limit + 1
-        while left > 0:
-            piece = os.read(descriptor, min(left, 1 << 20))
-            if not piece:
-                break
-            pieces.append(piece)
-            left -= len(piece)
-        content = b"".join(pieces)
-        return content if len(content) <= limit else None
-    except OSError:
-        return None
-    finally:
-        os.close(descriptor)
+def scripts_in_uploads(tree):
+    """(scripts found under wp-content/uploads, whether everything was looked at, folders there that are links)."""
+    scripts = [path for path, _, _ in tree.walk("wp-content/uploads") if SCRIPT.search(path)]
+    return scripts, tree.finished, ["wp-content/uploads/" + folder for folder in tree.linked]
 
 
-def files_under(top, limit=ENTRY_LIMIT):
-    """(paths relative to top, whether the walk finished).  Links to folders are not followed."""
-    found, seen = [], 0
-    for folder, folders, names in os.walk(top, followlinks=False):
-        folders.sort()
-        for name in sorted(names):
-            seen += 1
-            if seen > limit:
-                return found, False
-            found.append(os.path.relpath(os.path.join(folder, name), top))
-    return found, True
-
-
-def scripts_in_uploads(web_root):
-    """(scripts found under wp-content/uploads, whether everything was looked at)."""
-    top = os.path.join(web_root, "wp-content", "uploads")
-    if not os.path.isdir(top):
-        return [], True
-    paths, finished = files_under(top)
-    return [path for path in paths if SCRIPT.search(path)], finished
-
-
-def core_version(web_root):
+def core_version(tree):
     """(version, locale) as the site's own files state them, or (None, None)."""
-    content = read_safely(os.path.join(web_root, "wp-includes", "version.php"), 100000)
+    content, _ = tree.read("wp-includes/version.php", 100000)
     if content is None:
         return None, None
     text = content.decode("utf-8", "replace")
@@ -199,34 +164,36 @@ class Checksums:
         return self.kept("plugin-checksums-%s-%s" % (slug, version), lambda: self.fetch_plugin(slug, version))
 
 
-def core_changes(web_root, sums):
-    """(files that differ from what WordPress shipped, files in wp-admin/ and wp-includes/ it never shipped)."""
+def core_changes(tree, sums):
+    """(files that differ from what WordPress shipped, files in wp-admin/ and wp-includes/ it never shipped, linked folders)."""
     changed = []
     for path, wanted in sorted(sums.items()):
         # Bundled themes and plugins come and go with updates and removals.
         if path.startswith("wp-content/"):
             continue
-        full = os.path.join(web_root, path)
-        if not os.path.lexists(full):
+        content, why = tree.read(path)
+        if content is None and why == "missing":
             continue
-        content = read_safely(full)
         if content is None or hashlib.md5(content).hexdigest() != wanted:
             changed.append(path)
-    added = []
+    added, linked = [], []
     for folder in ("wp-admin", "wp-includes"):
-        paths, _ = files_under(os.path.join(web_root, folder))
-        added += ["%s/%s" % (folder, path) for path in paths if "%s/%s" % (folder, path) not in sums]
-    return changed, sorted(added)
+        added += ["%s/%s" % (folder, path) for path, _, _ in tree.walk(folder) if "%s/%s" % (folder, path) not in sums]
+        linked += ["%s/%s" % (folder, name) for name in tree.linked]
+    return changed, sorted(added), linked
 
 
-def plugin_version(folder):
+def plugin_version(tree, folder):
     """The version a plugin's own header states, or None.  Read the way WordPress reads it: the first 8 KB of a top-level file."""
-    try:
-        names = sorted(name for name in os.listdir(folder) if name.endswith(".php"))
-    except OSError:
+    fd, _ = tree.folder(folder)
+    if fd is None:
         return None
+    try:
+        names = sorted(name for name in os.listdir(fd) if name.endswith(".php"))
+    finally:
+        os.close(fd)
     for name in names[:200]:
-        content = read_safely(os.path.join(folder, name))
+        content, _ = tree.read("%s/%s" % (folder, name))
         if content is None:
             continue
         head = content[:8192]
@@ -236,33 +203,31 @@ def plugin_version(folder):
     return None
 
 
-def plugin_changes(folder, sums):
-    """(files that differ from the release, files the release never had) for one plugin's folder."""
+def plugin_changes(tree, folder, sums):
+    """(files that differ from the release, files the release never had, linked folders) for one plugin's folder."""
     changed = []
     for path, wanted in sorted(sums.items()):
         if path.lower() in SOFT_FILES:
             continue
-        full = os.path.join(folder, path)
-        if not os.path.lexists(full):
+        content, why = tree.read("%s/%s" % (folder, path))
+        if content is None and why == "missing":
             continue
-        content = read_safely(full)
         wanted = wanted if isinstance(wanted, list) else [wanted]
         if content is None or hashlib.sha256(content).hexdigest() not in wanted:
             changed.append(path)
-    paths, _ = files_under(folder)
-    return changed, [path for path in paths if path not in sums]
+    added = [path for path, _, _ in tree.walk(folder) if path not in sums]
+    return changed, added, list(tree.linked)
 
 
-def plugins_changed(web_root, checksums):
-    """(marked paths across every plugin, notes about plugins that could not be compared)."""
-    top = os.path.join(web_root, "wp-content", "plugins")
+def plugins_changed(tree, checksums):
+    """(marked paths across every plugin, notes about plugins that could not be compared, linked folders)."""
+    top = "wp-content/plugins"
     marked, notes = [], []
-    try:
-        slugs = sorted(name for name in os.listdir(top) if os.path.isdir(os.path.join(top, name)) and not os.path.islink(os.path.join(top, name)))
-    except OSError:
-        return marked, notes
+    slugs, links = tree.names(top)
+    linked = ["%s/%s" % (top, name) for name in links]
     for slug in slugs[:500]:
-        version = plugin_version(os.path.join(top, slug))
+        folder = "%s/%s" % (top, slug)
+        version = plugin_version(tree, folder)
         if not PLUGIN_SLUG.match(slug) or not version or not PLUGIN_VERSION.match(version):
             notes.append("plugin %s: no usable name and version in its header, so its files were not compared" % slug[:80])
             continue
@@ -271,9 +236,10 @@ def plugins_changed(web_root, checksums):
             notes.append("plugin %s %s: %s, so its files were not compared" % (
                 slug, version, "WordPress.org has no checksums for it" if certain else "its checksums could not be fetched"))
             continue
-        changed, added = plugin_changes(os.path.join(top, slug), sums)
+        changed, added, inside = plugin_changes(tree, folder, sums)
         marked += ["changed %s/%s" % (slug, path) for path in changed] + ["added %s/%s" % (slug, path) for path in added]
-    return marked, notes
+        linked += ["%s/%s" % (folder, name) for name in inside]
+    return marked, notes, linked
 
 
 def print_of(items):
@@ -285,49 +251,76 @@ def few(paths, limit=3):
     return shown if len(paths) <= limit else "%s and %d more" % (shown, len(paths) - limit)
 
 
-def look(web_root, checksums):
+FOLDERS = ("wp-content", "wp-content/uploads", "wp-content/plugins", "wp-content/themes", "wp-admin", "wp-includes")
+
+
+def look(web_root, checksums, home):
     """Everything found at one site.  Changes nothing and asks the site nothing.
+
+    home is the account's home folder, the one place its owner cannot swap
+    for a link; the site's files are entered from there (see tenant_files).
 
     Returns (findings, notes, the settings file's print).  A finding is
     {"event", "count", "paths", "print", "sentence"}.  A note is a sentence
     about something that could not be checked.
     """
     findings, notes = [], []
-    scripts, finished = scripts_in_uploads(web_root)
-    if scripts:
-        findings.append({"event": "scripts_in_uploads", "count": len(scripts), "paths": scripts, "print": print_of(scripts),
-                         "sentence": "%d script(s) among the uploads, where nothing should be but pictures and documents: %s"
-                                     % (len(scripts), few(scripts))})
-    if not finished:
-        notes.append("the uploads folder holds more than %d files; only the first were looked at" % ENTRY_LIMIT)
+    with tenant_files.Tree(home, web_root) as tree:
+        if tree.fd is None:
+            if tree.why == "link":
+                found = [os.path.basename(web_root.rstrip("/")) or web_root]
+                findings.append({"event": "linked_folder", "count": 1, "paths": found, "print": print_of(found),
+                                 "sentence": "the site's own folder is a link to somewhere else, so none of it was looked at"})
+            else:
+                notes.append("the site's folder could not be opened, so none of it was looked at")
+            return findings, notes, None
 
-    version, locale = core_version(web_root)
-    sums = checksums.of(version, locale) if version else None
-    if not version:
-        notes.append("could not read which WordPress version this is, so its files were not compared")
-    elif sums is None:
-        notes.append("no checksums could be had for WordPress %s (%s), so its files were not compared" % (version, locale))
-    else:
-        changed, added = core_changes(web_root, sums)
-        if changed or added:
-            parts = []
-            if changed:
-                parts.append("%d of WordPress's own files differ from what WordPress %s shipped: %s"
-                             % (len(changed), version, few(changed)))
-            if added:
-                parts.append("%d file(s) in wp-admin/ or wp-includes/ that WordPress never shipped: %s" % (len(added), few(added)))
-            marked = ["changed " + path for path in changed] + ["added " + path for path in added]
-            findings.append({"event": "core_changed", "count": len(marked), "paths": marked, "print": print_of(marked),
-                             "sentence": "; ".join(parts)})
+        linked = [folder for folder in FOLDERS if tree.kind(folder) == "link"]
+        scripts, finished, inside = scripts_in_uploads(tree)
+        linked += inside
+        if scripts:
+            findings.append({"event": "scripts_in_uploads", "count": len(scripts), "paths": scripts, "print": print_of(scripts),
+                             "sentence": "%d script(s) among the uploads, where nothing should be but pictures and documents: %s"
+                                         % (len(scripts), few(scripts))})
+        if not finished:
+            notes.append("the uploads folder holds more than %d files; only the first were looked at" % tenant_files.ENTRY_LIMIT)
 
-    marked, plugin_notes = plugins_changed(web_root, checksums)
-    notes += plugin_notes
-    if marked:
-        findings.append({"event": "plugin_changed", "count": len(marked), "paths": marked, "print": print_of(marked),
-                         "sentence": "%d plugin file(s) differ from the release WordPress.org published, or were never in it: %s"
-                                     % (len(marked), few([path.split(" ", 1)[1] for path in marked]))})
+        version, locale = core_version(tree)
+        sums = checksums.of(version, locale) if version else None
+        if not version:
+            notes.append("could not read which WordPress version this is, so its files were not compared")
+        elif sums is None:
+            notes.append("no checksums could be had for WordPress %s (%s), so its files were not compared" % (version, locale))
+        else:
+            changed, added, inside = core_changes(tree, sums)
+            linked += inside
+            if changed or added:
+                parts = []
+                if changed:
+                    parts.append("%d of WordPress's own files differ from what WordPress %s shipped: %s"
+                                 % (len(changed), version, few(changed)))
+                if added:
+                    parts.append("%d file(s) in wp-admin/ or wp-includes/ that WordPress never shipped: %s" % (len(added), few(added)))
+                marked = ["changed " + path for path in changed] + ["added " + path for path in added]
+                findings.append({"event": "core_changed", "count": len(marked), "paths": marked, "print": print_of(marked),
+                                 "sentence": "; ".join(parts)})
 
-    settings = read_safely(os.path.join(web_root, "wp-config.php"), 1024 * 1024)
+        marked, plugin_notes, inside = plugins_changed(tree, checksums)
+        notes += plugin_notes
+        linked += inside
+        if marked:
+            findings.append({"event": "plugin_changed", "count": len(marked), "paths": marked, "print": print_of(marked),
+                             "sentence": "%d plugin file(s) differ from the release WordPress.org published, or were never in it: %s"
+                                         % (len(marked), few([path.split(" ", 1)[1] for path in marked]))})
+
+        if linked:
+            linked = sorted(set(linked))
+            # Nothing on this platform makes one, and a link is how a site hides a folder from this look.
+            findings.insert(0, {"event": "linked_folder", "count": len(linked), "paths": linked, "print": print_of(linked),
+                                "sentence": "%d folder(s) that should be ordinary folders are links to somewhere else, and were not looked into: %s"
+                                            % (len(linked), few(linked))})
+
+        settings, _ = tree.read("wp-config.php", 1024 * 1024)
     return findings, notes, (hashlib.sha256(settings).hexdigest() if settings is not None else None)
 
 
@@ -426,13 +419,14 @@ def file_new(found, state=STATE_DIR, filing=None, whole_host=False):
     return reported
 
 
-def accept(domain, web_root, was, state=STATE_DIR):
+def accept(domain, web_root, was, home, state=STATE_DIR):
     """Remember a site's settings file as it is now.  For the platform's own tools, after they change it.
 
     was is the file's print before the tool touched it.  If something else
     is remembered, the file had already changed, and that is left to be found.
     """
-    settings = read_safely(os.path.join(web_root, "wp-config.php"), 1024 * 1024)
+    with tenant_files.Tree(home, web_root) as tree:
+        settings, _ = tree.read("wp-config.php", 1024 * 1024)
     if settings is None:
         return False
     remembered = load_remembered(state)
@@ -445,19 +439,43 @@ def accept(domain, web_root, was, state=STATE_DIR):
 
 
 def parse_domains(listing):
-    sites, domain = {}, None
+    """{address: (web root, account)} from `virtualmin list-domains --multiline`."""
+    found, domain = {}, None
     for line in listing.splitlines():
         if line and not line.startswith(" "):
             domain = line.strip()
-        elif domain and line.strip().startswith("HTML directory: "):
-            sites[domain] = line.strip().partition(": ")[2]
-    return sites
+            found[domain] = {}
+        elif domain:
+            key, _, value = line.strip().partition(": ")
+            if key in ("HTML directory", "Username"):
+                found[domain].setdefault(key, value)
+    return {domain: (facts["HTML directory"], facts["Username"]) for domain, facts in found.items()
+            if "HTML directory" in facts and "Username" in facts}
+
+
+def home_of(account):
+    """The account's home folder, or None.  Its entry lives where only root can write, so it is the place to start from."""
+    try:
+        return pwd.getpwnam(account).pw_dir
+    except KeyError:
+        return None
+
+
+def worth_a_look(root):
+    """True for a WordPress site, and for any site whose folder has been swapped for a link.
+
+    The second matters: a link in place of the folder makes a WordPress site
+    stop looking like one, and a check that only visits WordPress sites would
+    then pass over it in silence.
+    """
+    root = root.rstrip("/")
+    return os.path.islink(root) or os.path.lexists(os.path.join(root, "wp-config.php"))
 
 
 def wordpress_sites():
     listing = subprocess.run(["virtualmin", "list-domains", "--no-alias", "--multiline"], capture_output=True, text=True)
-    return {domain: root for domain, root in parse_domains(listing.stdout).items()
-            if os.path.isfile(os.path.join(root, "wp-config.php"))}
+    return {domain: (root, home_of(account)) for domain, (root, account) in parse_domains(listing.stdout).items()
+            if home_of(account) and worth_a_look(root)}
 
 
 def main():
@@ -473,19 +491,20 @@ def main():
         if len(arguments) != 4 or arguments[1] not in sites or arguments[2] != "--was" or not re.match(r"^[0-9a-f]{64}$", arguments[3]):
             print("Usage: house-check --accept DOMAIN --was SHA256-OF-THE-FILE-BEFORE", file=sys.stderr)
             return 2
-        if accept(arguments[1], sites[arguments[1]], arguments[3]):
+        if accept(arguments[1], sites[arguments[1]][0], arguments[3], sites[arguments[1]][1]):
             return 0
         print("Not accepted: the settings file had already changed from what was remembered.  The nightly look will report it.")
         return 1
     if arguments != ["--all"]:
         if len(arguments) != 1 or arguments[0] not in sites:
             print("No WordPress site of that name is on this host.  Use --all, or an address from list-sites.", file=sys.stderr)
+            print("(A static site has nothing here to compare with, unless its folder has been swapped for a link.)", file=sys.stderr)
             return 2
         sites = {arguments[0]: sites[arguments[0]]}
 
     checksums, found, notes = Checksums(), {}, {}
-    for domain, root in sorted(sites.items()):
-        findings, notes[domain], settings_print = look(root, checksums)
+    for domain, (root, home) in sorted(sites.items()):
+        findings, notes[domain], settings_print = look(root, checksums, home)
         found[domain] = (findings, settings_print)
     reported = file_new(found, whole_host=arguments == ["--all"])
     wrong = 0

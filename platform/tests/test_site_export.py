@@ -15,6 +15,7 @@ _loader = importlib.machinery.SourceFileLoader("site_export", str(PLATFORM / "bi
 _spec = importlib.util.spec_from_loader("site_export", _loader)
 tool = importlib.util.module_from_spec(_spec)
 _loader.exec_module(tool)
+tenant_files = tool.tenant_files
 SOURCE = (PLATFORM / "bin" / "site-export").read_text(encoding="utf-8")
 
 
@@ -31,9 +32,12 @@ class Tree(unittest.TestCase):
 
     def zipped(self, leave_out=None):
         buffer = io.BytesIO()
-        with zipfile.ZipFile(buffer, "w") as archive:
-            added, skipped = tool.add_tree(archive, str(self.top), "uploads", leave_out or tool.SCRIPT)
+        with zipfile.ZipFile(buffer, "w") as archive, tenant_files.Tree(self.folder.name, self.folder.name) as tree:
+            added, skipped = tool.add_tree(archive, tree, "uploads", "uploads", leave_out or tool.SCRIPT)
         return added, skipped, zipfile.ZipFile(io.BytesIO(buffer.getvalue()))
+
+    def everything(self, archive):
+        return b"".join(archive.read(name) for name in archive.namelist())
 
     def test_ordinary_files_go_in_with_their_folders(self):
         added, skipped, archive = self.zipped()
@@ -54,8 +58,50 @@ class Tree(unittest.TestCase):
         os.symlink(secret, self.top / "innocent.jpg")
         added, skipped, archive = self.zipped()
         self.assertEqual(added, 2)
-        self.assertEqual(skipped[0][0], "innocent.jpg")
-        self.assertNotIn(b"not theirs", b"".join(archive.read(name) for name in archive.namelist()))
+        self.assertEqual(skipped, [("innocent.jpg", "a link to somewhere else")])
+        self.assertNotIn(b"not theirs", self.everything(archive))
+
+    def test_the_uploads_folder_itself_swapped_for_a_link_copies_nothing(self):
+        # The break an adversarial review found: the walk's own starting point is the site's to replace.
+        other = Path(self.folder.name) / "another-site"
+        (other / "private").mkdir(parents=True)
+        (other / "private/grant-draft.pdf").write_bytes(b"not theirs")
+        (other / "shadow").write_bytes(b"root:$6$not-theirs")
+        os.rename(self.top, Path(self.folder.name) / "uploads.real")
+        os.symlink(other, self.top)
+        added, skipped, archive = self.zipped()
+        self.assertEqual(added, 0)
+        self.assertEqual(archive.namelist(), [])
+        self.assertEqual(skipped, [("uploads", "this folder is a link to somewhere else, so nothing in it was copied")])
+
+    def test_a_link_higher_up_the_path_copies_nothing_either(self):
+        home = Path(self.folder.name)
+        other = home / "another-site"
+        (other / "uploads").mkdir(parents=True)
+        (other / "uploads/theirs.pdf").write_bytes(b"not theirs")
+        (home / "site").mkdir()
+        os.symlink(other, home / "site/wp-content")
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive, tenant_files.Tree(str(home), str(home / "site")) as tree:
+            added, skipped = tool.add_tree(archive, tree, "wp-content/uploads", "uploads", tool.SCRIPT)
+        self.assertEqual((added, zipfile.ZipFile(io.BytesIO(buffer.getvalue())).namelist()), (0, []))
+        self.assertIn("link", skipped[0][1])
+
+    def test_a_web_root_that_is_a_link_is_refused_outright(self):
+        home = Path(self.folder.name)
+        os.symlink("/etc", home / "public_html")
+        with tenant_files.Tree(str(home), str(home / "public_html")) as tree:
+            self.assertEqual((tree.fd, tree.why), (None, "link"))
+        with self.assertRaises(tool.Problem):
+            tool.export("lab.example.test", "nobody", str(home), str(home / "public_html"), home / "exports")
+        self.assertEqual(list((home / "exports").iterdir()), [])
+
+    def test_a_folder_outside_the_home_is_refused(self):
+        with tenant_files.Tree(self.folder.name, "/etc") as tree:
+            self.assertIsNone(tree.fd)
+        self.assertIsNone(tenant_files.parts_between("/home/a", "/home/ab/public_html"))
+        self.assertIsNone(tenant_files.parts_between("/home/a", "/home/a/../b"))
+        self.assertEqual(tenant_files.parts_between("/home/a", "/home/a/public_html"), ["public_html"])
 
     def test_a_hidden_file_is_left_out(self):
         (self.top / ".htaccess").write_bytes(b"deny from all")
@@ -67,7 +113,10 @@ class Tree(unittest.TestCase):
         elsewhere.mkdir()
         (elsewhere / "x.jpg").write_bytes(b"x")
         os.symlink(elsewhere, self.top / "more")
-        self.assertEqual(self.zipped()[0], 2)
+        added, skipped, archive = self.zipped()
+        self.assertEqual(added, 2)
+        self.assertEqual(skipped, [("more/", "a folder that is a link to somewhere else")])
+        self.assertNotIn("uploads/more/x.jpg", archive.namelist())
 
     def test_a_pipe_does_not_hang_it(self):
         os.mkfifo(self.top / "stuck.jpg")
@@ -116,7 +165,7 @@ class TheWholeCopy(unittest.TestCase):
             (root / "index.html").write_text("<h1>Docs</h1>")
             (root / "css/site.css").write_text("body{}")
             (root / ".marker").write_text("x")
-            target, kind, counts, skipped = tool.export("docs.example.test", "nobody", str(root), out, datetime.datetime(2026, 12, 5))
+            target, kind, counts, skipped = tool.export("docs.example.test", "nobody", folder, str(root), out, datetime.datetime(2026, 12, 5))
             self.assertEqual((target.name, kind, counts, skipped), ("docs.example.test-2026-12-05.zip", "static", {"files": 2}, [(".marker", "a hidden file, not content")]))
             self.assertEqual(oct(target.stat().st_mode & 0o777), "0o600")
             self.assertEqual(oct(out.stat().st_mode & 0o777), "0o700")
@@ -138,8 +187,13 @@ class TheWholeCopy(unittest.TestCase):
         for word in ("mysqldump", "db export", "user list"):
             self.assertFalse(word in SOURCE, word)
         # The only folder of a WordPress site that is copied is its uploads.
-        self.assertEqual(SOURCE.count("add_tree(archive, os.path.join(root, \"wp-content\", \"uploads\")"), 1)
+        self.assertEqual(SOURCE.count('add_tree(archive, tree, "wp-content/uploads", "uploads", SCRIPT)'), 1)
         self.assertEqual(SOURCE.count("= add_tree(archive,"), 2)
+
+    def test_nothing_is_reached_by_path(self):
+        # Paths are what a site's account can redirect.  Everything goes through tenant_files.
+        for word in ("os.walk", "os.path.join(root", "open(full"):
+            self.assertFalse(word in SOURCE, word)
 
 
 if __name__ == "__main__":

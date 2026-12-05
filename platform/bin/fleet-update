@@ -463,7 +463,11 @@ def main():
     catalog = json.loads((PLATFORM_DIR / "catalog.json").read_text(encoding="utf-8"))
     # Aliases are other names for a site, not sites to update twice.
     listing = run(["virtualmin", "list-domains", "--no-alias", "--multiline"], check=True)
-    sites = [site for site in map(Site, parse_domains(listing.stdout)) if site.is_wordpress()]
+    every_site = list(map(Site, parse_domains(listing.stdout)))
+    sites = [site for site in every_site if site.is_wordpress()]
+    # A site whose folder has been swapped for a link stops looking like WordPress.
+    # It is not updated, and it is not passed over either: house-check reports it.
+    swapped = [site for site in every_site if not site.is_wordpress() and os.path.islink(site.web_root.rstrip("/"))]
     address = host_address()
     today = datetime.date.today()
     report = {"when": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "sites": [], "stopped": None}
@@ -510,7 +514,12 @@ def main():
     state = Path(arguments.state)
     house = load_house_tool()
     checksums = house.Checksums(state)
-    found = {site.domain: house.look(site.web_root, checksums) for site in sites}
+    # Entered from each account's home, never by path: see tenant_files.py.
+    for site in swapped:
+        report["sites"].append({"domain": site.domain, "account": site.user, "wordpress": "", "plugins": [], "themes": [],
+                                "administrators": [], "concerns": []})
+    found = {site.domain: house.look(site.web_root, checksums, house.home_of(site.user) or "/nonexistent")
+             for site in sites + swapped}
     looked = {domain: (findings, settings) for domain, (findings, _, settings) in found.items()}
     if arguments.report_only:
         # Looking by hand signals nothing and remembers nothing.

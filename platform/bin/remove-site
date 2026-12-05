@@ -118,6 +118,10 @@ fi
 if [[ -f /etc/fail2ban/jail.d/research-web-hosting.conf ]]; then
   systemctl reload fail2ban >/dev/null 2>&1 || true
 fi
+# Switching a site's CGI off, renaming it or removing it leaves the control
+# panel's helper unit marked as failed; site-enforce explains why that matters.
+systemctl list-units 'fcgiwrap-*.service' --all --state=failed --no-legend --plain 2>/dev/null \
+  | awk '$2 == "not-found" { print $1 }' | xargs -r systemctl reset-failed >/dev/null 2>&1 || true
 systemctl start --no-block research-web-hosting-directory.service >/dev/null 2>&1 || true
 
 cat <<SUMMARY

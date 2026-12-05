@@ -77,6 +77,15 @@ verify_host() {
     check "service active: ${service}" systemctl is-active --quiet "${service}"
   done
   check 'nftables loads at boot' systemctl is-enabled --quiet nftables.service
+  # A failed unit is how a broken nightly job shows itself, so the list has to
+  # be empty when all is well, or nobody will look at it.
+  local failed_units
+  failed_units=$(systemctl --failed --no-legend --plain 2>/dev/null | awk '{ print $1 }' | paste -sd' ' || true)
+  if [[ -n "${failed_units}" ]]; then
+    fail "units in a failed state: ${failed_units}"
+  else
+    pass 'no unit is in a failed state'
+  fi
   check 'the guest firewall table is loaded' nft list table inet research_web_hosting
   # Capture first, then search.  With pipefail, a search that stops reading at
   # its first match can make the command feeding it look like it failed.

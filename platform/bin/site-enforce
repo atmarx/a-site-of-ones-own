@@ -199,6 +199,23 @@ for domain in "${domains[@]}"; do
   fi
 done
 
+# The control panel gives every site a small helper service for CGI.  When
+# CGI is switched off, or the site is renamed or removed, stopping that helper
+# always reports failure, and the unit lingers as "failed" after its file is
+# gone.  They do no harm.  They do bury the real thing: on this platform a
+# failed unit is how a broken nightly job shows itself.
+leftover=$(systemctl list-units 'fcgiwrap-*.service' --all --state=failed --no-legend --plain 2>/dev/null \
+             | awk '$2 == "not-found" { print $1 }' || true)
+# Reported only when the whole host is being checked: one site's check should
+# not fail on another site's leftovers.  Cleared whenever anything is fixed.
+if [[ -n "${leftover//[[:space:]]/}" ]] && (( all_sites || ! check_only )); then
+  printf 'the host\n'
+  report "$(grep -c . <<< "${leftover}") leftover failed unit(s) from the control panel's CGI helper were cluttering the list of failures"
+  if (( ! check_only )); then
+    xargs -r systemctl reset-failed <<< "${leftover}" || true
+  fi
+fi
+
 printf '\n%d site(s) looked at, %d thing(s) %s, %d failure(s).\n' \
   "${#domains[@]}" "${drifted}" "$( (( check_only )) && echo 'out of place' || echo 'put right')" "${failed}"
 if (( failed > 0 )); then

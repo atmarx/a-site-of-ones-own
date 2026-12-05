@@ -33,7 +33,7 @@ As of December 2026:
 - **The faculty guide is complete.**  Nineteen pages, ready to localize.
 - **The playbook is written; the service offering is still a draft.**  [`service-offering.md`](playbook/service-offering.md) is marked "Draft for discussion", version 0.1, and ends with the list of approvals a service owner still owes before launch.  It also still reads as the broader research web hosting service it descends from — static and PHP sites, with the site owner maintaining the application — where the guide describes the narrower service this project is actually about: prescribed WordPress, a supported catalog, central updates.  Where the two disagree, the guide is the intended design, and reconciling the offering to it is open work.
 - **The Azure template descends from a real deployment.**  Its host specification carries the status "Infrastructure baseline implemented; service not production-approved", and that is the honest reading of the whole package: the infrastructure is real, and opening a service on it means closing the launch gates yourself.  Nothing in this repository runs the template in continuous integration — run the what-if before you trust it.
-- **Described, not shipped:** the private MainWP dashboard (it lives on your campus network, not in the template).
+- **Changed since the documents were written:** the service offering and the Azure host specification describe a private MainWP dashboard for managing the fleet.  The platform tooling now does that work from the host itself — updates, inventory, the Administrator census, and the sweep for off-catalog and abandoned plugins — with nothing installed on the sites and no dashboard to guard.  Those two documents have not been rewritten to match.
 - **Started:** the tooling that turns a host into a service, under [`platform/`](platform/README.md).  One command now creates a hardened site with its starting pages, and another turns the guide's markdown into a live site.  The starter pages exist as scaffolding and want a writer's pass.
 - **Proven once:** a second template under [`templates/proxmox/`](templates/proxmox/README.md) — the same host with the Azure-only parts removed, for Proxmox or any hypervisor that can hand you a Rocky VM with a second disk.  One host has been built from it and passes verification, reboot included.  Its backup and disk-growth paths have not been exercised yet.
 - **Known broken on a fresh deploy:** the Azure bootstrap's firewall step, since Virtualmin 8 replaced firewalld with nftables.  The fix exists in the Proxmox template and has not been ported; the [Azure README](templates/azure/README.md) has the details.
@@ -70,6 +70,7 @@ platform/
   bin/host-prepare             What a bootstrapped host still needs before it runs WordPress
   bin/new-site                 One command: account, database, WordPress, rules, starting pages
   bin/site-enforce             Put a site back in order, or report drift; run after every restore
+  bin/fleet-update             Nightly updates, canary first, and a report on every site
   bin/build-directory          The directory of sites by unit, generated from the sites themselves
   mu-plugin/                   The rules every site carries and no dashboard can switch off
   starter/                     The pages a new site arrives with, as markdown

@@ -20,6 +20,10 @@ set -Eeuo pipefail
 #         here keep a self-signed certificate so the hop from the proxy is
 #         still encrypted, and no certificate is ever requested from here.
 #
+# --canary names the site the nightly update tries first.  If that site stops
+# answering after its update, no other site is touched.  Make it one the
+# hosting team owns, such as the guide.
+#
 # --never-ban lists addresses and networks that are never shut out for failed
 # sign-ins, comma-separated.  Put your campus's own outbound addresses here:
 # a whole building can arrive from one address, and one person's bad morning
@@ -41,6 +45,7 @@ readonly WP_CLI_SHA512='52bf45fa89a98f67573a182cad2752a70c116611ea23bc8b086cc348
 TLS_MODE=''
 FRONT_DOOR=''
 NEVER_BAN=''
+CANARY=''
 if [[ -f "${SETTINGS_FILE}" ]]; then
   # shellcheck source=/dev/null
   source "${SETTINGS_FILE}"
@@ -48,11 +53,13 @@ fi
 tls_mode=${TLS_MODE}
 front_door=${FRONT_DOOR}
 never_ban=${NEVER_BAN}
+canary=${CANARY}
 while (( $# > 0 )); do
   case "$1" in
     --tls) tls_mode=${2:?--tls needs host or edge}; shift 2 ;;
     --front-door) front_door=${2:?--front-door needs an address}; shift 2 ;;
     --never-ban) never_ban=${2:?--never-ban needs addresses}; shift 2 ;;
+    --canary) canary=${2:?--canary needs a site name}; shift 2 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -196,8 +203,42 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 UNIT
+# Sites here cannot update themselves: forbidding code changes from the
+# dashboard also switches off WordPress's background updater.  This timer is
+# the only thing that applies security updates.  A failed run leaves the unit
+# failed, which is the signal to look at the report.
+canary_option=''
+if [[ -n "${canary}" ]]; then
+  canary_option=" --canary ${canary}"
+fi
+cat > /etc/systemd/system/research-web-hosting-update.service <<UNIT
+[Unit]
+Description=Update every WordPress site and report on the fleet
+After=network-online.target mariadb.service nginx.service research-web-hosting-enforce.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=${PLATFORM_DIR}/bin/fleet-update${canary_option}
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+UNIT
+cat > /etc/systemd/system/research-web-hosting-update.timer <<'UNIT'
+[Unit]
+Description=Nightly updates for every site
+
+[Timer]
+OnCalendar=*-*-* 04:40:00
+RandomizedDelaySec=20m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
 systemctl daemon-reload
 systemctl enable --now research-web-hosting-enforce.timer >/dev/null 2>&1
+systemctl enable --now research-web-hosting-update.timer >/dev/null 2>&1
 
 # Shut out an address that keeps failing to sign in.  Failures are counted
 # across every site together, so twenty guesses spread thinly over twenty sites
@@ -237,6 +278,7 @@ cat > "${SETTINGS_FILE}" <<SETTINGS
 TLS_MODE=${tls_mode}
 FRONT_DOOR=${front_door}
 NEVER_BAN=${never_ban}
+CANARY=${canary}
 SETTINGS
 chmod 0644 "${SETTINGS_FILE}"
 echo "Certificates: ${tls_mode}-terminated."

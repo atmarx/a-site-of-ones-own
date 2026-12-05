@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+"""Update every WordPress site on the host, and report on all of them.
+
+    sudo fleet-update [--report-only] [--canary DOMAIN] [--state DIR]
+
+Sites on this platform cannot update themselves.  Forbidding code changes
+from the dashboard also switches off WordPress's own background updater, so
+this job is the only thing that applies security updates.  If it stops
+running, the fleet stops being patched.
+
+What it does, one site at a time:
+
+  1. Notes whether the front page answers.
+  2. Applies minor WordPress releases, and every plugin and theme update.
+     Major WordPress versions are left for a person to schedule.
+  3. Asks for the front page again.  A site that answered before and does
+     not answer now is reported as broken, and no further sites are updated:
+     whatever broke it would break them too.
+
+The canary site goes first for that reason.  Make it one the hosting team
+owns, such as the guide.
+
+It also takes stock, whether or not it updates anything: versions, who is an
+Administrator, plugins and themes that are not in the catalog, and plugins
+that WordPress.org has closed or that have gone a year without a release.
+The report is written to the state directory as fleet-report.json and
+fleet-report.txt, and printed.
+
+--report-only takes stock and changes nothing.
+
+Exit status: 0 all well, 1 something needs a person (a site broke, an update
+failed, or something off-catalog or abandoned was found).
+"""
+
+import argparse
+import datetime
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+WP = "/usr/local/bin/wp"
+PLATFORM_DIR = Path(__file__).resolve().parent.parent
+STALE_AFTER_DAYS = 365
+
+
+def run(arguments, **options):
+    return subprocess.run(arguments, capture_output=True, text=True, **options)
+
+
+def parse_domains(listing):
+    sites = []
+    current = None
+    for line in listing.splitlines():
+        if line and not line.startswith(" "):
+            current = {"domain": line.strip(), "user": None, "web_root": None}
+            sites.append(current)
+        elif current is not None:
+            key, _, value = line.strip().partition(": ")
+            if key == "Username":
+                current["user"] = value
+            elif key == "HTML directory":
+                current["web_root"] = value
+    return [site for site in sites if site["user"] and site["web_root"]]
+
+
+class Site:
+    def __init__(self, record):
+        self.domain = record["domain"]
+        self.user = record["user"]
+        self.web_root = record["web_root"]
+
+    def is_wordpress(self):
+        return os.path.isfile(os.path.join(self.web_root, "wp-config.php"))
+
+    def wp(self, *arguments):
+        return run(["runuser", "-u", self.user, "--", WP, "--path=%s" % self.web_root, *arguments])
+
+    def wp_json(self, *arguments):
+        result = self.wp(*arguments, "--format=json")
+        if result.returncode != 0 or not result.stdout.strip():
+            return None
+        try:
+            return json.loads(result.stdout)
+        except ValueError:
+            return None
+
+    def answers(self, address):
+        """True if the front page answers without a server error."""
+        result = run([
+            "curl", "--silent", "--insecure", "--max-time", "20", "--output", "/dev/null",
+            "--write-out", "%{http_code}", "--resolve", "%s:443:%s" % (self.domain, address),
+            "https://%s/" % self.domain,
+        ])
+        code = result.stdout.strip()
+        return code.isdigit() and 200 <= int(code) < 500, code or "no answer"
+
+
+def host_address():
+    result = run(["ip", "-4", "route", "get", "1.1.1.1"])
+    words = result.stdout.split()
+    return words[words.index("src") + 1] if "src" in words else "127.0.0.1"
+
+
+def take_stock(site, catalog, today):
+    """Everything worth knowing about one site.  Changes nothing."""
+    stock = {"domain": site.domain, "account": site.user, "concerns": []}
+    stock["wordpress"] = site.wp("core", "version").stdout.strip()
+    plugins = site.wp_json(
+        "plugin", "list", "--fields=name,status,version,update,update_version,wporg_status,wporg_last_updated") or []
+    themes = site.wp_json("theme", "list", "--fields=name,status,version,update") or []
+    stock["plugins"] = [plugin for plugin in plugins if plugin.get("status") != "must-use"]
+    stock["themes"] = themes
+    administrators = site.wp_json("user", "list", "--role=administrator", "--fields=user_login") or []
+    stock["administrators"] = sorted(user["user_login"] for user in administrators)
+    stock["concerns"] = concerns(stock, catalog, today)
+    return stock
+
+
+def concerns(stock, catalog, today):
+    """Plain sentences about anything a person should look at."""
+    found = []
+    allowed_plugins = {plugin["slug"] for plugin in catalog["plugins"]}
+    allowed_themes = {theme["slug"] for theme in catalog["themes"]}
+    for plugin in stock["plugins"]:
+        name = plugin["name"]
+        if name not in allowed_plugins:
+            found.append("plugin not in the catalog: %s" % name)
+        status = plugin.get("wporg_status") or ""
+        if status == "closed":
+            found.append("plugin closed on WordPress.org: %s" % name)
+        updated = plugin.get("wporg_last_updated") or ""
+        if updated:
+            try:
+                age = (today - datetime.date.fromisoformat(updated[:10])).days
+            except ValueError:
+                age = None
+            if age is not None and age > STALE_AFTER_DAYS:
+                found.append("plugin with no release in %d days: %s" % (age, name))
+    for theme in stock["themes"]:
+        if theme["name"] not in allowed_themes:
+            found.append("theme not in the catalog: %s" % theme["name"])
+    if not stock["administrators"]:
+        found.append("no Administrator account at all")
+    return found
+
+
+def pending(stock):
+    """Updates this site is waiting for, as (kind, name, new version)."""
+    waiting = []
+    for plugin in stock["plugins"]:
+        if plugin.get("update") == "available":
+            waiting.append(("plugin", plugin["name"], plugin.get("update_version") or "?"))
+    for theme in stock["themes"]:
+        if theme.get("update") == "available":
+            waiting.append(("theme", theme["name"], "?"))
+    return waiting
+
+
+def update(site):
+    """Apply updates.  Returns a list of failures, empty when all went well."""
+    failures = []
+    steps = (
+        ("WordPress minor release", ("core", "update", "--minor")),
+        ("database upgrade", ("core", "update-db")),
+        ("plugins", ("plugin", "update", "--all")),
+        ("themes", ("theme", "update", "--all")),
+    )
+    for label, command in steps:
+        result = site.wp(*command)
+        if result.returncode != 0:
+            reason = (result.stderr.strip().splitlines() or ["no reason given"])[-1]
+            failures.append("%s: %s" % (label, reason))
+    return failures
+
+
+def order_sites(sites, canary):
+    """The canary first, then the rest by name."""
+    return sorted(sites, key=lambda site: (site.domain != canary, site.domain))
+
+
+def render(report):
+    lines = ["Fleet report, %s" % report["when"], ""]
+    for site in report["sites"]:
+        lines.append(site["domain"])
+        lines.append("  WordPress %s; %d plugin(s); Administrators: %s" % (
+            site["wordpress"] or "unknown", len(site["plugins"]), ", ".join(site["administrators"]) or "NONE"))
+        for item in site.get("updated", []):
+            lines.append("  updated   %s" % item)
+        for item in site.get("waiting", []):
+            lines.append("  waiting   %s" % item)
+        for item in site.get("failures", []):
+            lines.append("  FAILED    %s" % item)
+        if site.get("broken"):
+            lines.append("  BROKEN    answered %s before the update and %s after" % site["broken"])
+        for item in site["concerns"]:
+            lines.append("  look at   %s" % item)
+    lines.append("")
+    lines.append("%d site(s); %d updated; %d need a person." % (
+        len(report["sites"]),
+        sum(1 for site in report["sites"] if site.get("updated")),
+        sum(1 for site in report["sites"] if needs_a_person(site)),
+    ))
+    if report.get("stopped"):
+        lines.append("STOPPED EARLY: %s" % report["stopped"])
+    return "\n".join(lines) + "\n"
+
+
+def needs_a_person(site):
+    return bool(site["concerns"] or site.get("failures") or site.get("broken"))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--report-only", action="store_true")
+    parser.add_argument("--canary", help="the site to update first")
+    parser.add_argument("--state", default="/var/lib/research-web-hosting")
+    arguments = parser.parse_args()
+
+    if os.geteuid() != 0:
+        print("Run this as root.", file=sys.stderr)
+        return 2
+    catalog = json.loads((PLATFORM_DIR / "catalog.json").read_text(encoding="utf-8"))
+    listing = run(["virtualmin", "list-domains", "--multiline"], check=True)
+    sites = [site for site in map(Site, parse_domains(listing.stdout)) if site.is_wordpress()]
+    address = host_address()
+    today = datetime.date.today()
+    report = {"when": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "sites": [], "stopped": None}
+
+    for site in order_sites(sites, arguments.canary):
+        stock = take_stock(site, catalog, today)
+        waiting = ["%s %s -> %s" % item for item in pending(stock)]
+        if arguments.report_only or report["stopped"]:
+            stock["waiting"] = waiting
+            report["sites"].append(stock)
+            continue
+
+        well_before, code_before = site.answers(address)
+        before = {plugin["name"]: plugin["version"] for plugin in stock["plugins"]}
+        core_before = stock["wordpress"]
+        failures = update(site)
+        after = take_stock(site, catalog, today)
+        after["failures"] = failures
+        after["updated"] = [
+            "%s %s -> %s" % (plugin["name"], before[plugin["name"]], plugin["version"])
+            for plugin in after["plugins"]
+            if plugin["name"] in before and before[plugin["name"]] != plugin["version"]
+        ]
+        if after["wordpress"] != core_before:
+            after["updated"].insert(0, "WordPress %s -> %s" % (core_before, after["wordpress"]))
+        well_after, code_after = site.answers(address)
+        if well_before and not well_after:
+            after["broken"] = (code_before, code_after)
+            report["stopped"] = "%s stopped answering after its update; the remaining sites were not touched." % site.domain
+        report["sites"].append(after)
+
+    text = render(report)
+    state = Path(arguments.state)
+    state.mkdir(parents=True, exist_ok=True)
+    (state / "fleet-report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    (state / "fleet-report.txt").write_text(text, encoding="utf-8")
+    sys.stdout.write(text)
+    return 1 if report["stopped"] or any(needs_a_person(site) for site in report["sites"]) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

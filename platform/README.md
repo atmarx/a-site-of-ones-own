@@ -22,6 +22,8 @@ It is being built in the open, one piece at a time.  What is here works and is t
   sudo -u SITEUSER platform/bin/import-pages /tmp/guide-build --path /home/SITEUSER/public_html --dry-run
   ```
 
+- **`bin/import-posts`** — the same idea for dated entries: a folder of markdown files named `YYYY-MM-DD-slug.md`, each with a short header giving the date of the work, becomes posts carrying those dates.  It is how the project's own [build log](../blog/README.md) is published, and how a group could keep its news as files if it wanted to.  `--drafts` loads new entries unpublished, for someone to read first.
+
 - **`bin/nginx-site-include`** — adds one `include` line to a site's Nginx server block.  Virtualmin writes those blocks and has no command for adding an Nginx directive, so this is the single edit the platform makes to them.  It tests the result with `nginx -t` and restores the file if Nginx objects.  Virtualmin leaves the line in place when it later rewrites the block.
 
 - **`nginx/wordpress.conf`** — the file that line points at, installed on the host as `/etc/nginx/research-web-hosting/wordpress.conf`.  Pretty permalinks, no execution of anything uploaded, no XML-RPC, no serving the configuration file, dotfiles, or database dumps and archives left in a web root.  One file for every site, so a rule changes once.

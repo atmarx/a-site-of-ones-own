@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""Load dated entries from a directory of markdown into a WordPress site as posts.
+
+    import-posts <directory> --path <WordPress directory> [--author LOGIN] [--drafts] [--overwrite] [--dry-run]
+
+Run it as the site's own Unix user, never as root.
+
+The directory holds an `entries` folder, one markdown file per entry, each
+beginning with a short header:
+
+    ---
+    date: 2026-12-04 20:46
+    commit: aaf342e
+    ---
+    # The title
+
+and optionally an `about.md`, which becomes a page.  The date in the header
+is the date the post carries, so an entry written afterwards about earlier
+work sits where the work happened.  Say so in the entry.
+
+Entries are recognised on later runs by their file name, so importing again
+updates rather than duplicates.  An entry somebody has edited on the site
+since the last import is left alone and reported; --overwrite replaces it.
+--drafts creates new entries as drafts, for someone to read before they are
+published.  --dry-run reports and changes nothing.
+"""
+
+import argparse
+import datetime
+import importlib.machinery
+import importlib.util
+import os
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def load(name, filename):
+    loader = importlib.machinery.SourceFileLoader(name, str(HERE / filename))
+    spec = importlib.util.spec_from_loader(name, loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+md2blocks = load("md2blocks", "md2blocks.py")
+pages = load("import_pages", "import-pages")
+
+FILE_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2})-([a-z0-9][a-z0-9-]*)\.md$")
+
+
+class EntryError(Exception):
+    pass
+
+
+def split_header(text):
+    """Return (header dict, body) for a file that starts with a --- block."""
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        raise EntryError("the entry must start with a --- header giving its date")
+    header = {}
+    for index, line in enumerate(lines[1:], start=1):
+        if line.strip() == "---":
+            return header, "\n".join(lines[index + 1:]) + "\n"
+        key, separator, value = line.partition(":")
+        if not separator:
+            raise EntryError("header line %d is not 'name: value'" % (index + 1))
+        header[key.strip()] = value.strip()
+    raise EntryError("the header is never closed with ---")
+
+
+def parse_date(value):
+    for pattern in ("%Y-%m-%d %H:%M", "%Y-%m-%d"):
+        try:
+            return datetime.datetime.strptime(value, pattern)
+        except ValueError:
+            continue
+    raise EntryError("date must be YYYY-MM-DD or YYYY-MM-DD HH:MM, not '%s'" % value)
+
+
+def read_entries(directory):
+    """Every entry, oldest first: {key, slug, title, date, markup}."""
+    folder = Path(directory) / "entries"
+    names = sorted(path.name for path in folder.glob("*.md"))
+    slugs = {FILE_NAME.match(name).group(2): name for name in names if FILE_NAME.match(name)}
+
+    def resolve(target):
+        if re.match(r"^[a-z][a-z0-9+.-]*:", target) or target.startswith(("#", "/")):
+            return target
+        name = os.path.basename(target.partition("#")[0])
+        match = FILE_NAME.match(name)
+        if match and name in names:
+            return "/%s/" % match.group(2)
+        if name == "about.md":
+            return "/about/"
+        raise md2blocks.ConversionError("link to something that is not an entry: %s" % target)
+
+    entries = []
+    problems = []
+    for name in names:
+        match = FILE_NAME.match(name)
+        if not match:
+            problems.append("%s: name it YYYY-MM-DD-slug.md" % name)
+            continue
+        try:
+            header, body = split_header((folder / name).read_text(encoding="utf-8"))
+            date = parse_date(header.get("date", ""))
+            if date.strftime("%Y-%m-%d") != match.group(1):
+                raise EntryError("the date in the header (%s) does not match the file name" % header["date"])
+            title, markup, slots = md2blocks.convert(body, resolve)
+            if slots:
+                raise EntryError("images are not imported yet")
+        except (EntryError, md2blocks.ConversionError) as error:
+            problems.append("%s: %s" % (name, error))
+            continue
+        entries.append({"key": name[:-3], "slug": match.group(2), "title": title, "date": date, "markup": markup})
+    if problems:
+        raise EntryError("\n".join(problems))
+    entries.sort(key=lambda entry: (entry["date"], entry["key"]))
+    return entries, resolve
+
+
+def find(site, post_type, key):
+    found = site.run(
+        "post", "list", "--post_type=%s" % post_type, "--post_status=any",
+        "--meta_key=%s" % pages.PATH_KEY, "--meta_value=%s" % key, "--format=ids").split()
+    if len(found) > 1:
+        raise pages.ImportFailure("more than one %s claims '%s': %s" % (post_type, key, " ".join(found)))
+    return int(found[0]) if found else None
+
+
+def put(site, post_type, key, fields, markup, arguments, counts, label, status):
+    """Create or update one post or page.  Returns its ID (or -1 in a dry run)."""
+    prefix = "would be " if arguments.dry_run else ""
+    existing = find(site, post_type, key)
+    if existing is None:
+        counts["created"] += 1
+        print("%screated  %s" % (prefix, label))
+        if arguments.dry_run:
+            return -1
+        with tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as handle:
+            handle.write(markup)
+            handle.flush()
+            created = site.run("post", "create", handle.name, "--post_type=%s" % post_type,
+                               "--post_status=%s" % status, "--porcelain", *fields)
+        identifier = int(created.strip())
+        site.set_meta(identifier, pages.PATH_KEY, key)
+        site.set_meta(identifier, pages.HASH_KEY, pages.digest(site.content(identifier)))
+        return identifier
+
+    current = site.content(existing)
+    last_import = site.meta(existing, pages.HASH_KEY)
+    edited_on_site = bool(last_import) and pages.digest(current) != last_import
+    if pages.digest(current) == pages.digest(markup):
+        counts["unchanged"] += 1
+        return existing
+    if edited_on_site and not arguments.overwrite:
+        counts["kept"] += 1
+        print("kept     %s  (edited on the site since the last import; --overwrite replaces it)" % label)
+        return existing
+    counts["updated"] += 1
+    print("%supdated  %s" % (prefix, label))
+    if not arguments.dry_run:
+        with tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as handle:
+            handle.write(markup)
+            handle.flush()
+            site.run("post", "update", str(existing), handle.name, *fields)
+        site.set_meta(existing, pages.HASH_KEY, pages.digest(site.content(existing)))
+    return existing
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("directory")
+    parser.add_argument("--path", required=True, help="the site's WordPress directory")
+    parser.add_argument("--author", help="the WordPress login the entries are credited to")
+    parser.add_argument("--drafts", action="store_true", help="create new entries as drafts")
+    parser.add_argument("--overwrite", action="store_true", help="replace entries edited on the site")
+    parser.add_argument("--dry-run", action="store_true", help="report only; change nothing")
+    parser.add_argument("--wp", default="wp", help="the WP-CLI command")
+    arguments = parser.parse_args()
+
+    if os.geteuid() == 0:
+        print("Run this as the site's own user, not as root.", file=sys.stderr)
+        return 2
+    try:
+        entries, resolve = read_entries(arguments.directory)
+    except EntryError as error:
+        print(error, file=sys.stderr)
+        return 1
+
+    site = pages.Site(arguments.path, arguments.wp)
+    counts = {"created": 0, "updated": 0, "unchanged": 0, "kept": 0}
+    status = "draft" if arguments.drafts else "publish"
+    try:
+        author = []
+        if arguments.author:
+            identifier = site.run("user", "get", arguments.author, "--field=ID").strip()
+            author = ["--post_author=%s" % identifier]
+        for entry in entries:
+            fields = ["--post_title=%s" % entry["title"], "--post_name=%s" % entry["slug"],
+                      "--post_date=%s" % entry["date"].strftime("%Y-%m-%d %H:%M:%S"), *author]
+            put(site, "post", entry["key"], fields, entry["markup"], arguments, counts,
+                "%s  %s" % (entry["date"].strftime("%Y-%m-%d"), entry["title"]), status)
+        about = Path(arguments.directory) / "about.md"
+        if about.exists():
+            title, markup, _ = md2blocks.convert(about.read_text(encoding="utf-8"), resolve)
+            put(site, "page", "about", ["--post_title=%s" % title, "--post_name=about", *author],
+                markup, arguments, counts, "page  %s" % title, status)
+    except (pages.ImportFailure, md2blocks.ConversionError) as error:
+        print("FAILED: %s" % error, file=sys.stderr)
+        return 1
+
+    print("%d created, %d updated, %d unchanged, %d kept as edited%s" % (
+        counts["created"], counts["updated"], counts["unchanged"], counts["kept"],
+        "  (dry run: nothing was changed)" if arguments.dry_run else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

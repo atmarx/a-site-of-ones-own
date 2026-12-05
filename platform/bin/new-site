@@ -194,6 +194,9 @@ wp option update default_ping_status closed --quiet
 wp option update default_pingback_flag 0 --quiet
 wp option update blogdescription '' --quiet
 wp option update blog_public "${public}" --quiet
+# Readable addresses: /research/ rather than /?page_id=12.  WordPress does not
+# choose this for itself when it is installed from the command line.
+wp rewrite structure '/%postname%/' --quiet
 
 step='installing the theme and plugins'
 bundled_plugins=$(wp plugin list --status=inactive --field=name)

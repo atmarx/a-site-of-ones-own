@@ -40,6 +40,10 @@ As of December 2026:
 - **Proposed, not confirmed:** the [catalog](playbook/catalog.md) now names a contact form plugin and an accessibility checker.  The guide still describes both by role until those names are settled.
 - **Not here yet:** a license file.
 
+## The build log
+
+The project keeps a log of how it is being built: what was done, what went wrong, and the thinking behind it.  The entries live in [`blog/`](blog/README.md) as markdown and are published from there.  Start with [the first one](blog/entries/2026-08-09-a-front-door-you-own.md), or with [the night the firewall moved](blog/entries/2026-12-04-the-night-the-firewall-moved.md).
+
 ## Structure
 
 ```
@@ -67,6 +71,7 @@ platform/
   README.md                    What is here, what is tested, what is not built yet
   bin/md2blocks.py             Markdown pages -> WordPress block markup and a page-tree manifest
   bin/import-pages             Load a build into a site with WP-CLI; safe to repeat
+  bin/import-posts             Load dated markdown entries into a site as posts
   bin/host-prepare             What a bootstrapped host still needs before it runs WordPress
   bin/new-site                 One command: account, database, WordPress, rules, starting pages
   bin/rename-site              Give a site a new address; the old one becomes a redirect
@@ -83,6 +88,10 @@ platform/
   bar.example.json             The common top bar every site can carry, set once per host
   analytics.example.json       Optional page-view counting, set once per host
   tests/                       Unit tests; one of them builds the guide
+blog/
+  README.md                    The build log: how entries are written and dated
+  about.md                     Who writes it, and the rules it keeps
+  entries/                     One markdown file per entry, dated to the work
 guide/
   index.md                     Start here — what the service is/isn't, how the guide is organized
   launch-checklist.md          Pre-launch walkthrough + the semester-review habit

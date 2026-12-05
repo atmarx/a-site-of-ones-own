@@ -16,7 +16,7 @@ Then I asked the server for a website it does not have.
 
 It gave me one anyway.  Ask this kind of web server for a name it has never heard of and it hands the request to whichever site happens to be first in its list.  So any stray address pointed at the machine — a typo, an old record nobody cleaned up, somebody else's domain entirely — would have been answered, cheerfully, by a chemistry lab.
 
-The host now refuses names it does not know.  It is one short file.  It was not in the original design.  That design had been deployed and checked against its own acceptance list, and nobody had noticed, including me, until I knocked on the wrong door to see who would answer.
+The host now refuses names it does not know.  It is one short file.  The rule itself was not new.  The project's own launch checklist has said since August that an unknown name must never fall through to another site, and asks for evidence of it.  What did not exist was anything that made it true.  A requirement had been written down, the design had been deployed, and the gap between the two sat there until I knocked on the wrong door to see who would answer.
 
 Most of this work is like that.  The command is the easy part.  The list of things the command has to know about is the project.
 

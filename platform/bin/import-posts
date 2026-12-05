@@ -168,7 +168,10 @@ def put(site, post_type, key, fields, markup, arguments, counts, label, status):
         with tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as handle:
             handle.write(markup)
             handle.flush()
-            site.run("post", "update", str(existing), handle.name, *fields)
+            # WordPress throws away the date of a draft on every update unless
+            # it is told the date is being set on purpose.  An entry dated to
+            # the work would otherwise become dated to its last correction.
+            site.run("post", "update", str(existing), handle.name, *fields, "--edit_date=1")
         site.set_meta(existing, pages.HASH_KEY, pages.digest(site.content(existing)))
     return existing
 

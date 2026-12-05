@@ -4,7 +4,7 @@ The platform in the [playbook](../../playbook/index.md) is a Rocky Linux VM, an 
 
 The [host specification](../azure/host-specification.md) remains the architecture document and the acceptance contract.  Read it first.  Everything it says about the guest applies here unchanged; this page covers only what differs.
 
-> **Status: proven once, December 2026.**  A Proxmox VE guest running Rocky Linux 10.3 was bootstrapped with these scripts to Virtualmin 8.3, passed `verify.sh`, was rebooted, and passed again.  Two things on that run were not exercised: the nightly backup, because the host was brought up with no backup directory, and growing the data disk.  Treat both as written and untested.
+> **Status: proven once, December 2026.**  A Proxmox VE guest running Rocky Linux 10.3 was bootstrapped with these scripts to Virtualmin 8.3, passed `verify.sh`, was rebooted, and passed again.  The backup script has since been run on that host over SFTP against a local test server: seven sites backed up, copied, counted, and an old run pruned.  It has not yet run against a real remote account or from its timer, the mounted-directory path has not run at all, and growing the data disk is untested.
 
 ## What Azure was doing, and what does it here
 
@@ -91,7 +91,7 @@ Then fill in the [acceptance record](../azure/acceptance-record-template.md) and
 
 ## What you now own that Azure was carrying
 
-- **Off-host backups.**  `BACKUP_DIRECTORY` must be a mount from another machine.  The backup script checks that it is, every night, and fails loudly if the share has dropped — otherwise it would fill the data disk with copies that protect nothing.  A host bootstrapped with no backup directory comes up, and fails verification until you give it one.
+- **Off-host backups.**  Two kinds of destination are supported.  `BACKUP_DIRECTORY` is a mount from another machine; the backup script checks every night that it really is one, and fails loudly if the share has dropped — otherwise it would fill the data disk with copies that protect nothing.  `BACKUP_SFTP` is an account on another machine, written `user@host:/path`; the script uses only file transfer, never a remote shell, so it works against an account locked to SFTP inside a chroot, which is the kind of account a backup target ought to hand out.  Either way the backup is made locally, copied, counted at the far end, and only then is the local copy removed and anything older than the retention period pruned.  A host bootstrapped with no destination comes up, and fails verification until you give it one.
 - **Whole-VM recovery.**  Hypervisor snapshots or your own VM backup, on your own schedule.
 - **The outer firewall.**  The guest firewall alone admits web traffic from anywhere and administrators from the networks you named.  Most sites will want a second layer in front.
 - **Patch assessment and monitoring.**  Azure Update Manager has no equivalent here.  Bring your own.

@@ -128,7 +128,7 @@ verify_host() {
   check 'disk-growth service enabled' systemctl is-enabled --quiet grow-research-web-data.service
 
   if [[ -f "${state}/backup-not-configured" ]]; then
-    fail 'NO OFF-HOST BACKUP IS CONFIGURED (BACKUP_DIRECTORY was empty at bootstrap)'
+    fail 'NO OFF-HOST BACKUP IS CONFIGURED (no destination was given at bootstrap)'
   else
     check 'nightly backup timer enabled' systemctl is-enabled --quiet virtualmin-offhost-backup.timer
     if [[ -f "${state}/last-backup-failed" ]]; then

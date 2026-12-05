@@ -105,6 +105,8 @@ ADMIN_SOURCE_CIDRS=''
 DATA_DISK=''
 WEB_SOURCE_CIDRS=''
 BACKUP_DIRECTORY=''
+BACKUP_SFTP=''
+BACKUP_SFTP_KEY='/root/.ssh/id_backup_ed25519'
 BACKUP_RETENTION_DAYS='30'
 # shellcheck source=/dev/null
 source "${SETTINGS_FILE}"
@@ -474,6 +476,8 @@ fi
 cat > /etc/research-web-hosting.conf <<SETTINGS
 DATA_DISK=${DATA_DISK}
 BACKUP_DIRECTORY=${BACKUP_DIRECTORY}
+BACKUP_SFTP=${BACKUP_SFTP}
+BACKUP_SFTP_KEY=${BACKUP_SFTP_KEY}
 BACKUP_RETENTION_DAYS=${BACKUP_RETENTION_DAYS}
 SETTINGS
 chmod 0600 /etc/research-web-hosting.conf
@@ -523,12 +527,12 @@ systemctl enable grow-research-web-data.service
 
 # Off-host backup is part of the contract, so its absence is recorded where the
 # verification script and the acceptance record will both find it.
-if [[ -n "${BACKUP_DIRECTORY}" ]]; then
+if [[ -n "${BACKUP_DIRECTORY}" || -n "${BACKUP_SFTP}" ]]; then
   systemctl enable --now virtualmin-offhost-backup.timer
   rm -f "${STATE_DIR}/backup-not-configured"
 else
   date --iso-8601=seconds > "${STATE_DIR}/backup-not-configured"
-  echo 'WARNING: BACKUP_DIRECTORY is empty.  No nightly backup is scheduled on this host.'
+  echo 'WARNING: no backup destination was given.  No nightly backup is scheduled on this host.'
 fi
 
 nginx -t

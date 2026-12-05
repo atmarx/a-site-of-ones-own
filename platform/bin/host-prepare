@@ -205,6 +205,14 @@ systemctl restart php-fpm
 # platform's rules live outside WordPress so site owners never see them; the
 # price is that nothing inside WordPress notices when one is undone.  This
 # is what notices.
+# A site's account has no use for scheduled jobs of its own, and an intruder
+# has every use for one: it outlives the plugin that let them in.  Only root
+# may keep a crontab.  An existing list is left alone, since someone wrote it.
+if [[ ! -e /etc/cron.allow ]]; then
+  printf 'root\n' > /etc/cron.allow
+  chmod 0644 /etc/cron.allow
+fi
+
 # A nightly job that fails has to reach a person.  How is the hosting team's
 # business, so the news goes to one program they own; see bin/notify-failure.
 cat > /etc/systemd/system/research-web-hosting-notify@.service <<UNIT

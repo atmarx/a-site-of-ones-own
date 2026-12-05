@@ -23,7 +23,9 @@ owns, such as the guide.
 It also takes stock, whether or not it updates anything: versions, who is an
 Administrator, plugins and themes that are not in the catalog, and plugins
 that WordPress.org has closed or that have gone a year without a release.
-And it reads each site's PHP error log for fatal errors in the last day,
+It looks in each site's account for two things an intruder leaves behind so
+that cleaning up the site does not remove them: scheduled jobs and login
+keys.  And it reads each site's PHP error log for fatal errors in the last day,
 because the front page answering is not the same as the site working: an
 update can leave the homepage fine and the editor dead.
 The report is written to the state directory as fleet-report.json and
@@ -203,6 +205,33 @@ def fatal_concern(seen):
     return "PHP stopped with a fatal error %d time(s) in the last day; most often: %s" % (total, message)
 
 
+CRON_SPOOL = "/var/spool/cron"
+
+
+def meaningful_lines(lines):
+    return [line for line in lines if line.strip() and not line.lstrip().startswith("#")]
+
+
+def footholds(user, home, cron_spool=CRON_SPOOL):
+    """Signs that something has made itself at home in a site's account.
+
+    Nothing on this platform gives a site's account a scheduled job or a key
+    to log in with.  Both are what an intruder plants so that removing the bad
+    plugin does not remove them.  Either one is worth a person's morning.
+    """
+    found = []
+    jobs = meaningful_lines(read_log_tail(os.path.join(cron_spool, user)))
+    if jobs:
+        found.append("this site's account has %d scheduled job(s) of its own, which nothing on this platform creates; "
+                     "the first is: %s" % (len(jobs), jobs[0].strip()[:120]))
+    for name in ("authorized_keys", "authorized_keys2"):
+        keys = meaningful_lines(read_log_tail(os.path.join(home, ".ssh", name)))
+        if keys:
+            found.append("%d login key(s) are installed for this site's account in .ssh/%s, which nothing on this platform does"
+                         % (len(keys), name))
+    return found
+
+
 def host_address():
     result = run(["ip", "-4", "route", "get", "1.1.1.1"])
     words = result.stdout.split()
@@ -252,6 +281,9 @@ def take_stock(site, catalog, today, themes_known=None, blocked=None, feed=None)
     stock["php_fatals"] = sum(fatals.values())
     if fatals:
         stock["concerns"].insert(0, fatal_concern(fatals))
+    planted = footholds(site.user, os.path.dirname(site.web_root.rstrip("/")))
+    stock["footholds"] = len(planted)
+    stock["concerns"] = planted + stock["concerns"]
     if feed:
         sentences, stock["known_holes"] = known_holes(stock, *feed)
         # First in the list: a published hole outranks an untidy plugin folder.

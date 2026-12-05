@@ -73,6 +73,8 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   It also reads each site's PHP error log for fatal errors in the last day.  The front page answering is not the same as the site working: an update can leave the homepage fine and the editor dead, and the health check would never know.  A site with fatal errors gets a line saying how many and which was commonest.  The log belongs to the site's account, so it is read without following links; a site cannot point the job at a file only root may read.  Proven by causing three real fatal errors on one site, and by planting a link to a root-only file where the log should be.
 
+  And it looks in each site's account for two things nothing on this platform puts there: scheduled jobs and login keys.  Both are what an intruder plants so that removing the bad plugin does not remove them.  A site with either gets a line at the top of its concerns; the scheduled job's first line is quoted, a key never is.  `host-prepare` also restricts scheduled jobs to root, so a site's account is refused if it tries.  Proven by planting one of each as a site's account before the restriction, reading them in the report, and being refused afterwards.
+
   What it does not do yet: roll a bad update back.  Known vulnerabilities and telling someone are separate pieces, below.
 
 - **`bin/fleet-block`** — switches one plugin or theme off on every site at once, without removing it.  This is for the day a vulnerability is announced and there is no fixed version yet.

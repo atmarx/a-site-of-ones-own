@@ -32,6 +32,7 @@ It then takes stock of every site, updated or not, and writes a report meant to 
 - plugins the WordPress.org directory has closed, themes it has delisted, and anything a year without a release
 - who is an Administrator, on every site
 - fatal PHP errors in the last day, because the front page answering is not the same as the site working
+- a scheduled job or a login key in a site's account, which nothing here puts there and an intruder would
 - installed code with a published vulnerability, if you have given the host a feed to check against
 
 **The directory** of sites is rebuilt every hour, since a site joins it when its owners open it to the public and that happens where the platform cannot see.
@@ -63,6 +64,7 @@ Several of the control panel's defaults were changed to get here, and a restore 
 - webmail redirects and CGI are off
 - each site's configuration file is readable by its owner only, not its group
 - the web server will not follow a link that leads outside a site's own files
+- only root may keep scheduled jobs; a site's account is refused
 
 **The platform does not ship a web application firewall.**  What it has is a rate limit, a host-wide ban for repeated failed sign-ins, and the rules above.  If your security office wants more, it belongs [in front of the host](certificates-and-front-doors.md), and it should run in detection-only mode first: generic rule sets are known for rejecting ordinary editor saves.
 

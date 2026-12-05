@@ -1,0 +1,296 @@
+#!/usr/bin/env python3
+"""Make a take-away copy of one site, for the people it belongs to.
+
+    sudo site-export DOMAIN [--out DIRECTORY]
+
+A site's owners are Editors, and WordPress only lets Administrators export.
+So the people who wrote a site cannot take its content with them from the
+dashboard.  This makes the copy for them: one zip file, in a form that can be
+opened without this platform and imported into WordPress anywhere.
+
+For a WordPress site the zip holds:
+
+    READ-ME-FIRST.txt   what is here, what is not, and how to use it elsewhere
+    content.xml         every page, post, menu and comment, in WordPress's own
+                        export format (WXR): Tools > Import > WordPress reads it
+    uploads/            every picture and document that was uploaded
+    site.txt            the title, address, theme and plugins, to rebuild from
+
+For a static site it holds READ-ME-FIRST.txt and site/, the files as served.
+
+What is left out, and said so in the read-me: scripts found among the files,
+links to files elsewhere, accounts and passwords, the settings file, and
+anything a plugin keeps in tables of its own instead of as pages.
+
+The zip is written where only root can read it, because the export includes
+drafts and private pages.  Handing it to the owners is a person's job; this
+prints where it is.  Nothing prunes these files.  Delete one once it has been
+handed over.
+
+It changes nothing about the site.
+
+Exit status: 0 made, 1 the site could not be exported, 2 it could not run.
+"""
+
+import argparse
+import datetime
+import html
+import os
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+WP = "/usr/local/bin/wp"
+OUT_DIR = Path("/var/lib/research-web-hosting/exports")
+DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
+# Not content, and not something to hand anyone in a zip.
+SCRIPT = re.compile(r"\.(php\d?|phtml|pht|phar|phps|cgi|pl|py|sh)$", re.IGNORECASE)
+LEFT_OUT_OF_A_STATIC_SITE = re.compile(r"\.(php\d?|phtml|pht|phar|phps|cgi)$", re.IGNORECASE)
+ENTRY_LIMIT = 300000
+NAMED_IN_READ_ME = 20
+
+
+def parse_details(listing):
+    """(account, web root) from `virtualmin list-domains --domain X --multiline`."""
+    user = root = None
+    for line in listing.splitlines():
+        key, _, value = line.strip().partition(": ")
+        if key == "Username":
+            user = user or value
+        elif key == "HTML directory":
+            root = root or value
+    return user, root
+
+
+def add_tree(archive, top, prefix, leave_out):
+    """Put every ordinary file under top into the zip as prefix/...; returns (added, [(path, why left out)]).
+
+    The site's account owns these files, so they are read warily: nothing
+    reached through a link, nothing that is not an ordinary file, and each
+    one streamed, since an upload can be large.
+    """
+    added, skipped, seen = 0, [], 0
+    for folder, folders, names in os.walk(top, followlinks=False):
+        folders.sort()
+        for name in sorted(names):
+            seen += 1
+            if seen > ENTRY_LIMIT:
+                skipped.append(("...", "more than %d files; the rest were not copied" % ENTRY_LIMIT))
+                return added, skipped
+            full = os.path.join(folder, name)
+            inside = os.path.relpath(full, top)
+            if name.startswith("."):
+                # Never served, and usually a plugin's or a tool's own housekeeping.
+                skipped.append((inside, "a hidden file, not content"))
+                continue
+            if leave_out.search(name):
+                skipped.append((inside, "a script, not content"))
+                continue
+            try:
+                descriptor = os.open(full, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            except OSError:
+                skipped.append((inside, "a link, or it could not be opened"))
+                continue
+            try:
+                facts = os.fstat(descriptor)
+                if not stat.S_ISREG(facts.st_mode):
+                    skipped.append((inside, "not an ordinary file"))
+                    continue
+                entry = zipfile.ZipInfo("%s/%s" % (prefix, inside),
+                                        date_time=datetime.datetime.fromtimestamp(facts.st_mtime).timetuple()[:6])
+                entry.compress_type = zipfile.ZIP_DEFLATED
+                entry.external_attr = 0o644 << 16
+                with archive.open(entry, "w", force_zip64=True) as target:
+                    while True:
+                        piece = os.read(descriptor, 1 << 20)
+                        if not piece:
+                            break
+                        target.write(piece)
+                added += 1
+            finally:
+                os.close(descriptor)
+    return added, skipped
+
+
+def read_me(domain, kind, when, counts, skipped, plugins=()):
+    """The page a person opens first.  Plain text, plain words."""
+    lines = [
+        "A copy of %s, made %s." % (domain, when),
+        "",
+        "This is everything of yours that was on the site, in a form you can use",
+        "anywhere.  You do not need the hosting service that made it.",
+        "",
+        "WHAT IS HERE",
+        "",
+    ]
+    if kind == "wordpress":
+        lines += [
+            "content.xml   Every page, post, menu and comment, drafts and private ones",
+            "              included: %d items.  This is WordPress's own export format." % counts.get("items", 0),
+            "uploads/      Every picture and document that was uploaded.  Files: %d." % counts.get("files", 0),
+            "site.txt      The site's title, address, theme and plugins.",
+            "",
+            "TO USE IT IN ANOTHER WORDPRESS",
+            "",
+            "1. In the new site's dashboard: Tools, then Import, then WordPress.",
+            "   Install the importer if asked, and choose content.xml.",
+            "2. When it asks who the authors should be, assign them to accounts",
+            "   on the new site.",
+            "3. Copy the contents of uploads/ into the new site's wp-content/uploads",
+            "   folder, keeping the year and month folders as they are.  The pages",
+            "   refer to pictures by those paths.",
+            "4. Install the theme and plugins named in site.txt, if you want the",
+            "   site to look and behave as it did.",
+            "5. Pictures inside pages still point at the old address.  The new host",
+            "   can change them all at once; ask for a \"search and replace\" of the",
+            "   old address for the new one.",
+        ]
+    else:
+        lines += [
+            "site/         The site's files exactly as they were served.  Files: %d." % counts.get("files", 0),
+            "",
+            "TO USE IT ELSEWHERE",
+            "",
+            "Copy the contents of site/ to any place that serves web pages.  A",
+            "static site needs nothing else.",
+        ]
+    lines += ["", "WHAT IS NOT HERE, AND WHY", ""]
+    if kind == "wordpress":
+        lines += [
+            "- Accounts and passwords.  They belong to the people, not the site.",
+            "- The site's settings file.  It holds secrets of the old host.",
+            "- The theme's and plugins' own files.  Install them fresh from",
+            "  WordPress.org, at their current versions.",
+            "- Anything a plugin keeps in its own tables instead of as pages.  Such",
+            "  a plugin usually has an export of its own in the dashboard; use it",
+            "  before the site closes.",
+        ]
+        if plugins:
+            lines.append("  Plugins on this site: %s." % ", ".join(plugins))
+    else:
+        lines.append("- Nothing is held back from a static site except what is listed below.")
+    if skipped:
+        lines += ["", "LEFT OUT OF THIS COPY", "",
+                  "%d file(s) were not copied.  The first %d:" % (len(skipped), min(len(skipped), NAMED_IN_READ_ME))]
+        lines += ["- %s  (%s)" % item for item in skipped[:NAMED_IN_READ_ME]]
+    return "\n".join(lines) + "\n"
+
+
+def count_items(wxr_path):
+    """How many <item> elements a WXR file holds, without trusting it enough to parse it."""
+    found = 0
+    with open(wxr_path, "rb") as handle:
+        for line in handle:
+            found += line.count(b"<item>")
+    return found
+
+
+class Problem(Exception):
+    pass
+
+
+def as_site(user, root, *arguments, **options):
+    return subprocess.run(["runuser", "-u", user, "--", WP, "--path=%s" % root, *arguments], **options)
+
+
+def site_text(user, root, domain):
+    """(the lines of site.txt, [plugin names]).  Asked of the site, so treated as text and nothing more."""
+    def said(*arguments):
+        result = as_site(user, root, *arguments, capture_output=True, text=True)
+        return html.unescape(result.stdout.strip()) if result.returncode == 0 else ""
+    lines = ["Address:    https://%s" % domain, "Title:      %s" % said("option", "get", "blogname")[:200],
+             "Tagline:    %s" % said("option", "get", "blogdescription")[:300], "WordPress:  %s" % said("core", "version")[:40], ""]
+    themes = said("theme", "list", "--status=active", "--fields=name,version", "--format=csv").splitlines()[1:]
+    lines += ["Theme:      %s" % theme.replace(",", " ")[:120] for theme in themes] + [""]
+    plugins = said("plugin", "list", "--status=active", "--fields=name,version", "--format=csv").splitlines()[1:]
+    lines += ["Plugin:     %s" % plugin.replace(",", " ")[:120] for plugin in plugins]
+    return lines, [plugin.split(",")[0][:80] for plugin in plugins]
+
+
+def export(domain, user, root, out_dir, now=None):
+    now = now or datetime.datetime.now()
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    os.chmod(out_dir, 0o700)
+    target = out_dir / ("%s-%s.zip" % (domain, now.strftime("%Y-%m-%d")))
+    partial = out_dir / (target.name + ".partial")
+    kind = "wordpress" if os.path.isfile(os.path.join(root, "wp-config.php")) else "static"
+    counts, plugins = {}, []
+    descriptor = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        with os.fdopen(descriptor, "wb") as handle, zipfile.ZipFile(handle, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as archive:
+            if kind == "wordpress":
+                # WordPress writes its export down a pipe into a file only root can touch.
+                with tempfile.NamedTemporaryFile(dir=out_dir, prefix=".content-", suffix=".xml") as wxr:
+                    done = as_site(user, root, "export", "--stdout", stdout=wxr, stderr=subprocess.PIPE, text=False)
+                    wxr.flush()
+                    with open(wxr.name, "rb") as check:
+                        head = check.read(64)
+                    if done.returncode != 0 or not head.lstrip().startswith(b"<?xml"):
+                        raise Problem("WordPress could not export this site: %s"
+                                      % (done.stderr or b"").decode("utf-8", "replace").strip()[-300:])
+                    counts["items"] = count_items(wxr.name)
+                    archive.write(wxr.name, "content.xml")
+                counts["files"], skipped = add_tree(archive, os.path.join(root, "wp-content", "uploads"), "uploads", SCRIPT)
+                lines, plugins = site_text(user, root, domain)
+                archive.writestr("site.txt", "\n".join(lines) + "\n")
+            else:
+                counts["files"], skipped = add_tree(archive, root, "site", LEFT_OUT_OF_A_STATIC_SITE)
+            archive.writestr("READ-ME-FIRST.txt", read_me(domain, kind, now.strftime("%Y-%m-%d"), counts, skipped, plugins))
+        os.replace(partial, target)
+    except BaseException:
+        try:
+            os.unlink(partial)
+        except OSError:
+            pass
+        raise
+    return target, kind, counts, skipped
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("domain")
+    parser.add_argument("--out", default=str(OUT_DIR))
+    arguments = parser.parse_args()
+    domain = arguments.domain.lower()
+    if not DOMAIN.match(domain):
+        print("That is not a site's address.", file=sys.stderr)
+        return 2
+    if os.geteuid() != 0:
+        print("Run this as root (sudo).", file=sys.stderr)
+        return 2
+    listing = subprocess.run(["virtualmin", "list-domains", "--domain", domain, "--multiline"], capture_output=True, text=True)
+    user, root = parse_details(listing.stdout) if listing.returncode == 0 else (None, None)
+    if not user or not root or not os.path.isdir(root):
+        print("No site of that name is on this host.  list-sites shows the ones that are.", file=sys.stderr)
+        return 2
+    try:
+        target, kind, counts, skipped = export(domain, user, root, arguments.out)
+    except Problem as problem:
+        print(str(problem), file=sys.stderr)
+        return 1
+    size = target.stat().st_size
+    print("Made a take-away copy of %s." % domain)
+    if kind == "wordpress":
+        print("  Pages, posts and other items: %d.  Uploaded files: %d." % (counts["items"], counts["files"]))
+    else:
+        print("  Files: %d." % counts["files"])
+    if skipped:
+        print("  %d file(s) left out; READ-ME-FIRST.txt inside says which and why." % len(skipped))
+    print("  %s  (%.1f MB)" % (target, size / 1e6))
+    print()
+    if kind == "wordpress":
+        print("Only root can read it: it includes drafts and private pages.  Hand it to the")
+        print("site's owners yourself, then delete it.  Nothing here prunes these files.")
+    else:
+        print("Only root can read it.  Hand it to the site's owners yourself, then delete it.")
+        print("Nothing here prunes these files.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

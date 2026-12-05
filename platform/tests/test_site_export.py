@@ -1,0 +1,145 @@
+"""Making a take-away copy of a site for its owners (platform/bin/site-export)."""
+
+import datetime
+import importlib.machinery
+import importlib.util
+import io
+import os
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+PLATFORM = Path(__file__).resolve().parents[1]
+_loader = importlib.machinery.SourceFileLoader("site_export", str(PLATFORM / "bin" / "site-export"))
+_spec = importlib.util.spec_from_loader("site_export", _loader)
+tool = importlib.util.module_from_spec(_spec)
+_loader.exec_module(tool)
+SOURCE = (PLATFORM / "bin" / "site-export").read_text(encoding="utf-8")
+
+
+class Tree(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.top = Path(self.folder.name) / "uploads"
+        (self.top / "2026/12").mkdir(parents=True)
+        (self.top / "2026/12/group.jpg").write_bytes(b"jpeg" * 1000)
+        (self.top / "cv.pdf").write_bytes(b"pdf")
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def zipped(self, leave_out=None):
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            added, skipped = tool.add_tree(archive, str(self.top), "uploads", leave_out or tool.SCRIPT)
+        return added, skipped, zipfile.ZipFile(io.BytesIO(buffer.getvalue()))
+
+    def test_ordinary_files_go_in_with_their_folders(self):
+        added, skipped, archive = self.zipped()
+        self.assertEqual((added, skipped), (2, []))
+        self.assertEqual(sorted(archive.namelist()), ["uploads/2026/12/group.jpg", "uploads/cv.pdf"])
+        self.assertEqual(archive.read("uploads/2026/12/group.jpg"), b"jpeg" * 1000)
+
+    def test_a_script_is_left_out_and_said(self):
+        (self.top / "2026/12/shell.php").write_bytes(b"<?php")
+        added, skipped, archive = self.zipped()
+        self.assertEqual(added, 2)
+        self.assertEqual(skipped, [("2026/12/shell.php", "a script, not content")])
+        self.assertNotIn("uploads/2026/12/shell.php", archive.namelist())
+
+    def test_a_link_to_a_file_elsewhere_is_never_followed(self):
+        secret = Path(self.folder.name) / "secret"
+        secret.write_bytes(b"not theirs")
+        os.symlink(secret, self.top / "innocent.jpg")
+        added, skipped, archive = self.zipped()
+        self.assertEqual(added, 2)
+        self.assertEqual(skipped[0][0], "innocent.jpg")
+        self.assertNotIn(b"not theirs", b"".join(archive.read(name) for name in archive.namelist()))
+
+    def test_a_hidden_file_is_left_out(self):
+        (self.top / ".htaccess").write_bytes(b"deny from all")
+        added, skipped, archive = self.zipped()
+        self.assertEqual((added, skipped), (2, [(".htaccess", "a hidden file, not content")]))
+
+    def test_a_linked_folder_is_not_walked(self):
+        elsewhere = Path(self.folder.name) / "elsewhere"
+        elsewhere.mkdir()
+        (elsewhere / "x.jpg").write_bytes(b"x")
+        os.symlink(elsewhere, self.top / "more")
+        self.assertEqual(self.zipped()[0], 2)
+
+    def test_a_pipe_does_not_hang_it(self):
+        os.mkfifo(self.top / "stuck.jpg")
+        added, skipped, _ = self.zipped()
+        self.assertEqual((added, skipped), (2, [("stuck.jpg", "not an ordinary file")]))
+
+    def test_a_static_site_keeps_its_own_code_but_not_server_scripts(self):
+        (self.top / "analysis.py").write_bytes(b"print(1)")
+        (self.top / "old.php").write_bytes(b"<?php")
+        added, skipped, archive = self.zipped(tool.LEFT_OUT_OF_A_STATIC_SITE)
+        self.assertIn("uploads/analysis.py", archive.namelist())
+        self.assertEqual([path for path, _ in skipped], ["old.php"])
+
+
+class TheReadMe(unittest.TestCase):
+    def test_a_wordpress_copy_says_how_to_use_it_and_what_is_missing(self):
+        text = tool.read_me("lab.example.test", "wordpress", "2026-12-05", {"items": 42, "files": 7}, [], ["contact-form-7", "teachpress"])
+        for needed in ("A copy of lab.example.test, made 2026-12-05.", "42 items", "Files: 7.", "Tools, then Import, then WordPress",
+                       "Accounts and passwords", "in its own tables", "contact-form-7, teachpress"):
+            self.assertIn(needed, text)
+
+    def test_what_was_left_out_is_named(self):
+        skipped = [("a%d.php" % number, "a script, not content") for number in range(30)]
+        text = tool.read_me("lab.example.test", "wordpress", "2026-12-05", {}, skipped)
+        self.assertIn("30 file(s) were not copied.  The first 20:", text)
+        self.assertIn("- a0.php  (a script, not content)", text)
+        self.assertNotIn("a25.php", text)
+
+    def test_a_static_copy_has_no_wordpress_instructions(self):
+        text = tool.read_me("docs.example.test", "static", "2026-12-05", {"files": 3}, [])
+        self.assertIn("exactly as they were served.  Files: 3.", text)
+        self.assertNotIn("Import", text)
+
+    def test_it_is_plain_text_a_person_can_read_anywhere(self):
+        text = tool.read_me("lab.example.test", "wordpress", "2026-12-05", {"items": 1, "files": 1}, [])
+        self.assertTrue(all(len(line) <= 78 for line in text.splitlines()), max(text.splitlines(), key=len))
+        self.assertTrue(text.isascii())
+
+
+class TheWholeCopy(unittest.TestCase):
+    def test_a_static_site_is_copied_whole_and_kept_private(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, out = Path(folder) / "public_html", Path(folder) / "exports"
+            (root / "css").mkdir(parents=True)
+            (root / "index.html").write_text("<h1>Docs</h1>")
+            (root / "css/site.css").write_text("body{}")
+            (root / ".marker").write_text("x")
+            target, kind, counts, skipped = tool.export("docs.example.test", "nobody", str(root), out, datetime.datetime(2026, 12, 5))
+            self.assertEqual((target.name, kind, counts, skipped), ("docs.example.test-2026-12-05.zip", "static", {"files": 2}, [(".marker", "a hidden file, not content")]))
+            self.assertEqual(oct(target.stat().st_mode & 0o777), "0o600")
+            self.assertEqual(oct(out.stat().st_mode & 0o777), "0o700")
+            with zipfile.ZipFile(target) as archive:
+                self.assertEqual(sorted(archive.namelist()), ["READ-ME-FIRST.txt", "site/css/site.css", "site/index.html"])
+            self.assertEqual([path.name for path in out.iterdir()], [target.name])
+
+    def test_details_are_read_from_virtualmin(self):
+        listing = "lab.example.test\n    Username: chem_alpha\n    HTML directory: /home/chem_alpha/public_html\n"
+        self.assertEqual(tool.parse_details(listing), ("chem_alpha", "/home/chem_alpha/public_html"))
+
+    def test_items_are_counted_without_parsing(self):
+        with tempfile.NamedTemporaryFile() as handle:
+            handle.write(b"<?xml?>\n<rss>\n<item>\n</item>\n\t<item>\n</item>\n</rss>\n")
+            handle.flush()
+            self.assertEqual(tool.count_items(handle.name), 2)
+
+    def test_it_never_copies_the_settings_file_or_the_database(self):
+        for word in ("mysqldump", "db export", "user list"):
+            self.assertFalse(word in SOURCE, word)
+        # The only folder of a WordPress site that is copied is its uploads.
+        self.assertEqual(SOURCE.count("add_tree(archive, os.path.join(root, \"wp-content\", \"uploads\")"), 1)
+        self.assertEqual(SOURCE.count("= add_tree(archive,"), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

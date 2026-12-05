@@ -119,6 +119,10 @@ def plan_switch(kind, slug, reason="", lift=False):
     return [[tool("fleet-block"), kind, slug, "--reason", reason]]
 
 
+def plan_export(domain):
+    return [[tool("site-export"), domain]]
+
+
 def plan_check(put_right=False):
     return [[tool("site-enforce"), "--all"] + ([] if put_right else ["--check"])]
 
@@ -335,6 +339,13 @@ def do_switch(runner):
         runner.change(plan_switch(kind, slug, ask("Why, in a sentence site owners will read")))
 
 
+def do_export(runner):
+    domain = pick_site("Which site?")
+    print("This makes one zip file of everything the site's people wrote and uploaded, in a form they can use anywhere.")
+    print("It changes nothing about the site.  The file is yours to hand over, and to delete afterwards.")
+    runner.change(plan_export(domain))
+
+
 def do_check(runner):
     if yes("Put right whatever is out of place?  (No only reports it.)"):
         runner.change(plan_check(True))
@@ -351,6 +362,7 @@ MENU = [
     (do_remove, "Remove a site"),
     (do_switch, "Switch a plugin or theme off everywhere, or allow it again"),
     (do_check, "Check that every site is in order"),
+    (do_export, "Make a take-away copy of a site, for its owners"),
 ]
 
 

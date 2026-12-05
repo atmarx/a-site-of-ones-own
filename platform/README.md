@@ -179,6 +179,18 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   Proven on the reference host.  Seven sites as built: nothing found, in under six seconds.  Then, on one lab's site, a script was put in uploads, a stray file in `wp-includes/`, a line added to a core file and a line to the settings file.  The first run reported all four and sent three signals; the second reported the three still there and sent none; a report-only run of the updater said the same sentences and sent none.  `--accept` with the wrong before-print was refused and with the right one was taken.  Putting the files back cleared it, at the cost of one more honest signal for the settings file changing back.  Plugins the same way: the five plugins the sites carry matched their releases on every site; a line added to one plugin's file and a file added to each of two were reported as three and signalled once.  And the guide's site was reconnected to campus sign-in, which renews its secret and so rewrites its settings file: the next look found nothing and sent nothing.  Not proven: an unattended night with a finding in it, and a WordPress in a language other than English.
 
+- **`bin/site-export`** — makes a take-away copy of one site for the people it belongs to.  A site's owners are Editors and WordPress reserves its export for Administrators, so without this the people who wrote a site cannot take it with them.
+
+  ```
+  sudo /opt/research-web-hosting/bin/site-export DOMAIN
+  ```
+
+  One zip: `content.xml` (WordPress's own export format, everything including drafts), `uploads/`, `site.txt` (title, theme and plugins with versions) and `READ-ME-FIRST.txt`, which says in plain words what is there, what is not, and how to import it elsewhere.  A static site's copy is its files.  It never contains accounts, passwords, the settings file or a database dump.  The export is written down a pipe into a file only root can touch, and the uploads are read warily, since the site's account owns them: nothing through a link, nothing that is not an ordinary file, no scripts and no hidden files, each of which the read-me lists.
+
+  The zip lands in `/var/lib/research-web-hosting/exports/`, readable by root only, because it holds drafts and private pages.  Handing it over and deleting it afterwards are a person's jobs.  It is choice 9 in `sites`.
+
+  Proven on the reference host as a round trip: one lab's site was exported, the copy was imported into a brand-new WordPress with the stock importer, all eight pages arrived, and the published page's content was byte-for-byte the same.  The static directory site was copied too.  Not proven: a site with pictures in it (that lab had none, so `uploads/` travelled empty), and data a plugin keeps in its own tables, which this does not carry and the read-me says so.
+
 - **`bin/last-night`** — says what the host's own jobs did overnight and what they found, for the person who looks in the morning.  Each job in plain words (the host's security updates, the weekly window, the off-host copy, the rules check, the site updates and the look at their files): whether it worked, when, and when it runs next; a failed one comes with the command that shows why.  Then the nightly report itself, with its age, and a loud line if it is more than a day and a half old.  It changes nothing and exits 1 if anything needs a person, so it can be a morning check.  It is in `sites` under "See what is here".
 
   What systemd knows about a job is lost when the host restarts, so for the three jobs monitoring watches it falls back to the times `task-metric` recorded.

@@ -23,6 +23,7 @@ class EveryPlanRunsARealTool(unittest.TestCase):
         return [
             tool.plan_look("sites"), tool.plan_look("stale"), tool.plan_look("people"), tool.plan_look("held"),
             tool.plan_look("off"), tool.plan_look("night"), tool.plan_look("site", "a.example.test"),
+            tool.plan_export("a.example.test"),
             tool.plan_add_site("a.unit.example.test", "unit_a", "A Lab", "pat@example.test", "Pat", "/tmp/x"),
             tool.plan_person("a.example.test", "add", "pat@example.test", "editor", "Pat"),
             tool.plan_person("a.example.test", "remove", "pat@example.test"),

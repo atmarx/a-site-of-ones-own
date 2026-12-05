@@ -100,7 +100,7 @@ Nothing is deleted by a hold, and a held site stays held through the nightly job
 
 ## Remove a site
 
-Choice 6.  You are asked whether to keep one last backup (say yes) and then to type the site's address again.  The second typing is the safety catch: if the two do not match, nothing is removed.
+Choice 6.  If the site's people are taking their work with them, make them a take-away copy first (choice 9).  You are asked whether to keep one last backup (say yes) and then to type the site's address again.  The second typing is the safety catch: if the two do not match, nothing is removed.
 
 The summary says where the final backup is and prints the two commands that bring the site back.  Paste those into the ticket.  Nothing prunes these backups; your team decides how long departed sites are kept.
 
@@ -117,6 +117,25 @@ Switching a theme off changes how every site using it looks until it is allowed 
 Choice 8.  The host does this by itself every night.  Run it by hand after restoring a site from a backup, or when something looks off.
 
 Answer no to only report what is out of place.  Answer yes to put it right.  It only ever tightens: it does not touch pages, people, themes or plugins.
+
+## Make a take-away copy of a site
+
+Choice 9.  This is for the day a group is leaving, or simply asks for what is theirs.
+
+A site's owners cannot export their own content: WordPress keeps that for Administrators, and owners here are Editors.  So you make the copy for them.  It is one zip file that needs nothing from this service to be useful:
+
+- every page, post, menu and comment, drafts included, in WordPress's own export format
+- every picture and document they uploaded
+- a note of the theme and plugins, so the site can be rebuilt to look the same
+- a read-me in plain words: what is there, what is not, and how to bring it into WordPress somewhere else
+
+For a static site it is simply the files.
+
+Accounts, passwords and the site's settings file are never in it.  Scripts and hidden files found among the uploads are left out, and the read-me lists them.
+
+The command prints where the zip is.  Only root can read it, because it holds drafts and private pages.  **Getting it to the owners is your job**, by whatever means your institution uses to hand someone a file, and so is deleting it afterwards.  Nothing prunes these.
+
+It changes nothing about the site, so it is safe to run on a live one.  Make the copy before you remove a site: the final backup that removal keeps is for restoring onto this platform, and is no use to someone who has left it.
 
 ## The desk, for people without a shell
 

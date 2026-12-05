@@ -24,7 +24,7 @@ Click **Pages**, find the page you want to change, and click its title.  The edi
 
 Everything on a page is a **block** — a paragraph is a block, a heading is a block, an image is a block.  Click into any paragraph and start typing.  To add something new, click the plus sign and pick what you want.  You can drag blocks up and down to rearrange them.
 
-Nothing you do is visible to the public until you click the **Update** button (or **Publish**, for a page that has never been published).  Until then, fiddle freely.  The **Preview** option shows you exactly how the page will look before you commit.
+Nothing you do is visible to the public until you click the **Save** button (or **Publish**, for a page that has never been published).  Until then, fiddle freely.  The **Preview** option shows you exactly how the page will look before you commit.
 
 ## You cannot really break it
 

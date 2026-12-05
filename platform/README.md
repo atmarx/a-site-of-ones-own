@@ -152,7 +152,9 @@ What a compromised site can still do, by design of sharing one machine: run comm
 
 A site was also backed up with Virtualmin, deleted, and restored: its pages, a post written just before the backup, its permalinks and its Nginx rules all came back, and `site-enforce` put right what the restore undid.
 
-Not yet proven: the block editor accepting every generated block, the nightly backup job and its off-host copy, an update that actually breaks a site, and anything under load.
+The pages the tools generate were then opened in the block editor in a real browser, with [`dev/editor/check-blocks.py`](../dev/editor/check-blocks.py): the guide's 21 pages, a lab's 8 starter pages, and the build log's 7 entries and about page.  417 blocks, and the editor accepted every one.
+
+Not yet proven: the nightly backup job and its off-host copy, an update that actually breaks a site, and anything under load.
 
 ## Tests
 

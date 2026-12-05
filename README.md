@@ -91,6 +91,7 @@ platform/
   analytics.example.json       Optional page-view counting, set once per host
   tests/                       Unit tests; one of them builds the guide
 dev/
+  editor/check-blocks.py       Open every page in the block editor, in a real browser, and report what it rejects
   identity/                    A development sign-in stack: Keycloak brokering to a stand-in for Globus, with a proof
 blog/
   README.md                    The build log: how entries are written and dated

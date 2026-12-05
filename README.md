@@ -36,7 +36,8 @@ As of December 2026:
 - **Described, not shipped:** the private MainWP dashboard (it lives on your campus network, not in the template), and the starter pages the guide assumes every new site arrives with.
 - **Started:** the tooling that turns a host into a service, under [`platform/`](platform/README.md).  The first piece converts the guide's markdown into WordPress blocks.
 - **Written, not yet proven:** a second template under [`templates/proxmox/`](templates/proxmox/README.md) — the same host with the Azure-only parts removed, for Proxmox or any hypervisor that can hand you a Rocky VM with a second disk.  It has been syntax-checked and nothing more; its own README says so until a host built from it passes verification.
-- **Not here yet:** final names for the contact form plugin and the accessibility checker, and a license file.
+- **Proposed, not confirmed:** the [catalog](playbook/catalog.md) now names a contact form plugin and an accessibility checker.  The guide still describes both by role until those names are settled.
+- **Not here yet:** a license file.
 
 ## Structure
 
@@ -45,6 +46,7 @@ playbook/
   index.md                     Operator orientation — the platform's shape and where to start
   service-offering.md          Service design: eligibility, inclusions, DNS/TLS policy, lifecycle
   governance-and-launch-gates.md  From "deployed" to "open for business": decisions, inventory, proofs
+  catalog.md                   Supported themes and plugins, the bar they clear, recommended roles
   identity-and-access.md       Optional SSO integration (Globus worked example); the leaving problem
 templates/
   azure/
@@ -62,6 +64,7 @@ templates/
 platform/
   README.md                    What is here, what is tested, what is not built yet
   bin/md2blocks.py             Markdown pages -> WordPress block markup and a page-tree manifest
+  catalog.json                 The supported themes and plugins, as data
   tests/                       Unit tests; one of them builds the guide
 guide/
   index.md                     Start here — what the service is/isn't, how the guide is organized

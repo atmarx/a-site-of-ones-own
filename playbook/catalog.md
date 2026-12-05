@@ -1,0 +1,119 @@
+# The Catalog: Themes, Plugins, and Who Can Do What
+
+A research group on this service does not choose from sixty thousand plugins.  It gets a short list that someone has read, and a team that keeps that list patched.  This page is the list, the bar an entry has to clear, and the roles we recommend for the people in a group.
+
+The same list exists as data in [`platform/catalog.json`](../platform/catalog.json), which is what the provisioning tools read.  When the two disagree, the data file is what actually gets installed, so fix them together.
+
+*Last checked against WordPress.org on 4 December 2026, on WordPress 7.1.  Version numbers on this page go stale; the review habit below is what keeps the page honest.*
+
+## The bar
+
+An entry earns its place by clearing all of these.  None of them is about features.
+
+- **Someone will still be maintaining it in three years.**  A company or a team, not one person's evenings.  This is the same bus-factor test the [guide](../guide/how-it-works/themes.md) explains to faculty when they ask why there are no "lab" themes.
+- **It has shipped a release in the last six months** and declares itself tested against the WordPress version the fleet runs.
+- **Its security record shows fixes, promptly, with advisories.**  A history of vulnerabilities is not disqualifying; nearly everything popular has one.  Silent fixes and slow ones are.
+- **It does not sell to faculty inside their own dashboard.**  A free edition that exists to advertise the paid one turns every login into a sales call.
+- **It keeps working when nobody is watching.**  No account at a third party, no licence key that expires, no content held anywhere but the site's own database.
+- **It does one job the site actually needs.**  One blessed path per need.  Two plugins for the same job is two things to patch and a question at every office hour.
+
+An entry that slips on one measure goes on **watch**.  An entry kept only because nothing better has been proven is **provisional**, and says what its weakness is.  The catalog is allowed to contain provisional entries.  It is not allowed to pretend they are sound.
+
+## Themes
+
+Four generalist themes, all updated centrally.  The first is the default a new site arrives with.
+
+| Theme | Maintained by | Standing | Notes |
+|---|---|---|---|
+| **Twenty Twenty-Five** | WordPress.org | Supported, default | The core team's own theme.  It will be maintained for as long as WordPress is. |
+| **Astra** | Brainstorm Force | Supported | Released November 2026. |
+| **Kadence** | Nexcess | Supported | Released December 2026.  Now published under a hosting company's name. |
+| **GeneratePress** | Listed under one developer's name | Watch | No release since December 2025.  Still works on current WordPress.  Re-examined at the next review; if it leaves the list, its sites move to the default. |
+
+No premium themes and no page builders.  The reasons are in the guide, written for the people who will ask.
+
+## Plugins on every site
+
+| Need | Plugin | Maintained by | Standing |
+|---|---|---|---|
+| Accessibility checker | **Editoria11y** | Editoria11y LLC | Supported |
+| Contact form | **Contact Form 7** | Rock Lobster Inc. | Supported |
+| People page | **Team Members** | One developer | Provisional |
+| Publications list | **teachPress** | One developer | Provisional |
+
+**Editoria11y** checks a page as its author works on it and explains each problem in plain words.  It was released in November 2026 and is tested against current WordPress.  Its install count is small, which we accept because its maintainers are an organisation with the checker as their purpose, and because a checker that breaks takes no content with it.
+
+**Contact Form 7** is the most widely installed form plugin there is, sells nothing, and stays aggressively current: its latest release requires WordPress 7.1 and PHP 8.3, which a patched fleet already has.  Its forms are written in a small markup language that no faculty member should have to learn, so the starter contact page arrives with the form already built.  Two things it needs from the platform, neither of which is a plugin: a way to send mail, since the host deliberately runs no mail server, and something to keep spam out of the group's inbox.  Both are open items below.
+
+**Team Members** and **teachPress** are the two weak bricks, and they are weak in the same way.  Each is one person's project.  Team Members has about twenty thousand installs and a changelog with repeated "fix vulnerability" entries that name no advisory.  teachPress has about two thousand installs, had four published vulnerabilities across 2025 and 2026, was last released in April 2026, and declares itself tested only as far as WordPress 6.9.  Both fail the bar we apply to themes.
+
+They stay for now because the guide teaches them by name and nothing better has been proven.  The replacement being tried is no plugin at all: a people page and a publications list built from ordinary blocks, with a small import tool that turns a BibTeX file into a formatted list.  Content made that way has no plugin to outlive.  Until that is proven on a real site, these two are installed, patched, and watched more closely than anything else on the host.
+
+## Plugins on request
+
+Installed for a group that asks and has the need, not by default.
+
+| Need | Plugin | Maintained by | Standing |
+|---|---|---|---|
+| Events calendar | **The Events Calendar** | Nexcess | Supported |
+| Redirects after a page moves | **Redirection** | One developer | Watch |
+
+Most groups do not need a calendar; a dated post does the job.  Redirection is a support-team tool: it is what keeps old links alive when a site is reorganised or migrated in.  It is one person's project, which the bar above says should worry us, and it is on watch for that reason alone.  It is current, it has two million installs, and what it holds is a list of redirects that exports to a file — if it has to go, its content goes with us.
+
+## Plugins the platform installs for itself
+
+Faculty never see or manage these.
+
+| Need | Plugin | Notes |
+|---|---|---|
+| Single sign-on | **OpenID Connect Generic Client** | Only where the [identity integration](identity-and-access.md) is used.  Never below version 3.11.7.  It had four security releases in 2026, three of them inside three weeks; this is the plugin to patch within days. |
+
+Everything else the platform enforces — no file editing, no self-installed plugins, comments off, the mail path — belongs in a must-use plugin the platform owns, not in a catalog entry a site could deactivate.
+
+## What is not on the list, and why
+
+- **Security plugins.**  Security and backups live at the platform layer.  A scanner is an incident-response tool the support team reaches for, not a resident on every site.
+- **Page builders and premium themes.**  Lock-in, per-site licences, and content that turns to shortcode rubble when the plugin goes.
+- **Anything that feeds live from a personal account.**  A publications list that depends on one student's profile dies at graduation.  Content is imported into the site.
+- **SVG uploads.**  Not accepted, so no sanitiser plugin is needed.
+- **Analytics.**  Not decided.  If your institution has a privacy-respecting analytics service, wire it in at the platform layer for every site at once.
+- **WPForms Lite**, considered for forms: capable, and it fills the dashboard with prompts to upgrade.  **Sa11y**, considered for accessibility: a good tool whose last release was July 2026.
+
+## Who can do what
+
+WordPress comes with five roles.  A research group needs three of them, and one more if it wants the whole lab to contribute news.
+
+| Role | Give it to | They can | They cannot |
+|---|---|---|---|
+| **Editor** | The principal investigator's delegate: the lab manager, or the one person who looks after the site | Write, change and publish every page and post; upload images; approve what others submit | Change the theme, manage plugins, add users |
+| **Author** | A trusted student or postdoc who writes news | Write and publish their own posts, with images | Touch pages, or anyone else's posts |
+| **Contributor** | Anyone in the group | Draft a post and submit it for review | Publish, upload images, or touch pages |
+| **Administrator** | The support team.  The principal investigator, if they ask. | Everything an Editor can, plus users, settings and the theme | Install or edit plugins and themes — nobody can; that is the platform's job |
+
+Start every group with one Editor and add roles only when someone asks.  A new site with six accounts has five that will be forgotten.
+
+People listed on the site are not accounts.  The roster on the people page is content; a login is a key.  Most of a group never needs one.
+
+### "Everyone can suggest, one person approves"
+
+Groups ask for this, and WordPress gives it to them for news and not for pages.
+
+For **posts**, it works as built.  Make the lab Contributors and the lab manager an Editor.  A student drafts the announcement, submits it, and it waits until the Editor publishes it.  The one rough edge is that a Contributor cannot upload a photograph; the Editor adds it.
+
+For **pages**, there is no such path.  A Contributor cannot open a page at all, and the editor's commenting feature needs editing rights to use.  A change to the research page goes to the Editor as a message, the way it would go to a colleague.  Say this plainly to groups that ask, rather than installing a workflow plugin to paper over it.
+
+### What to decide before launch
+
+- **Whether Editors may paste raw HTML.**  By default WordPress lets Editors and Administrators include scripts and embedded frames in a page.  That is how a map or a calendar gets embedded, and it is also how one compromised account becomes a compromised site.  If your sites share a single web address and differ only by path, turn it off for everyone; in that arrangement one site's script can act on another's.  If each site has its own hostname, it is a judgment call.
+- **Whether the principal investigator is an Administrator.**  Our default is no, with the support team holding the role.  Since nobody can install anything, the practical difference is user management and settings.
+
+## Open items
+
+- **Outbound mail.**  The contact form has to send somewhere and the host runs no mail server.  The intended answer is the platform's must-use plugin pointing every site at your institution's mail relay, with the credentials held on the host and not in any site's database.
+- **Form spam.**  Undecided.  The options are a challenge service, a filtering service, or a honeypot field.  Each sends something to a third party or accepts some spam.
+- **The two provisional plugins.**  Tracked above.  The trial of plugin-free people and publications pages decides them.
+- **Vulnerability histories.**  The checks on this page used WordPress.org's own records and each plugin's changelog.  A pass through a vulnerability database for every entry has not been done yet.
+
+## Keeping it honest
+
+Review the list every semester, and immediately when any entry publishes a security release.  For each entry: the date of its last release, whether it is tested against the WordPress version the fleet runs, and any new advisory.  An entry moves to watch on one slip and off the list on two.  Removing an entry means having somewhere for its content to go first — which is the best reason to prefer plugins whose content is ordinary pages.

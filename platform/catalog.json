@@ -1,0 +1,151 @@
+{
+  "checked": "2026-12-04",
+  "source": "api.wordpress.org plugin and theme information",
+  "wordpress": {
+    "minimum": "7.1",
+    "php_minimum": "8.3"
+  },
+  "standings": {
+    "supported": "Meets the bar.  Installed and updated by the platform.",
+    "provisional": "In use because nothing better has been proven.  Has a named weakness and a replacement under trial.",
+    "watch": "Meets the bar today with one measure slipping.  Re-examined at the next review."
+  },
+  "themes": [
+    {
+      "slug": "twentytwentyfive",
+      "name": "Twenty Twenty-Five",
+      "maintainer": "WordPress.org",
+      "standing": "supported",
+      "default": true,
+      "version_checked": "1.5",
+      "last_release": "2026-05-20"
+    },
+    {
+      "slug": "astra",
+      "name": "Astra",
+      "maintainer": "Brainstorm Force",
+      "standing": "supported",
+      "default": false,
+      "version_checked": "4.14.3",
+      "last_release": "2026-11-12"
+    },
+    {
+      "slug": "kadence",
+      "name": "Kadence",
+      "maintainer": "Nexcess",
+      "standing": "supported",
+      "default": false,
+      "version_checked": "1.6.0.2",
+      "last_release": "2026-12-04"
+    },
+    {
+      "slug": "generatepress",
+      "name": "GeneratePress",
+      "maintainer": "Tom",
+      "standing": "watch",
+      "default": false,
+      "version_checked": "3.6.1",
+      "last_release": "2025-12-01",
+      "concern": "No release in twelve months."
+    }
+  ],
+  "plugins": [
+    {
+      "slug": "editoria11y-accessibility-checker",
+      "name": "Editoria11y",
+      "need": "accessibility checker",
+      "install": "every-site",
+      "standing": "supported",
+      "decision": "proposed",
+      "maintainer": "Editoria11y LLC",
+      "version_checked": "3.0.9",
+      "last_release": "2026-11-25",
+      "active_installs": 1000
+    },
+    {
+      "slug": "contact-form-7",
+      "name": "Contact Form 7",
+      "need": "contact form",
+      "install": "every-site",
+      "standing": "supported",
+      "decision": "proposed",
+      "maintainer": "Rock Lobster Inc.",
+      "version_checked": "6.2.6",
+      "last_release": "2026-11-23",
+      "active_installs": 10000000,
+      "requires_wordpress": "7.1",
+      "requires_php": "8.3"
+    },
+    {
+      "slug": "team-members",
+      "name": "Team Members",
+      "need": "people page",
+      "install": "every-site",
+      "standing": "provisional",
+      "decision": "inherited",
+      "maintainer": "WP Darko",
+      "version_checked": "5.4.2",
+      "last_release": "2026-11-10",
+      "active_installs": 20000,
+      "concern": "One developer.  Repeated security fixes with no advisory attached."
+    },
+    {
+      "slug": "teachpress",
+      "name": "teachPress",
+      "need": "publications list",
+      "install": "every-site",
+      "standing": "provisional",
+      "decision": "inherited",
+      "maintainer": "winkm89",
+      "version_checked": "9.0.13",
+      "last_release": "2026-04-11",
+      "active_installs": 2000,
+      "concern": "One developer.  Tested only as far as WordPress 6.9.  Four published vulnerabilities across 2025 and 2026."
+    },
+    {
+      "slug": "the-events-calendar",
+      "name": "The Events Calendar",
+      "need": "events calendar",
+      "install": "on-request",
+      "standing": "supported",
+      "decision": "proposed",
+      "maintainer": "Nexcess",
+      "version_checked": "6.18.5.1",
+      "last_release": "2026-12-03",
+      "active_installs": 600000
+    },
+    {
+      "slug": "redirection",
+      "name": "Redirection",
+      "need": "redirects after a page moves",
+      "install": "on-request",
+      "standing": "watch",
+      "concern": "One developer.",
+      "decision": "proposed",
+      "maintainer": "John Godley",
+      "version_checked": "5.10.1",
+      "last_release": "2026-09-19",
+      "active_installs": 2000000
+    },
+    {
+      "slug": "daggerhart-openid-connect-generic",
+      "name": "OpenID Connect Generic Client",
+      "need": "single sign-on",
+      "install": "platform",
+      "standing": "supported",
+      "decision": "inherited",
+      "maintainer": "oidc-wp",
+      "version_checked": "3.11.7",
+      "minimum_version": "3.11.7",
+      "last_release": "2026-12-04",
+      "active_installs": 10000,
+      "concern": "Four security releases in 2026.  Patch within days, not weeks."
+    }
+  ],
+  "considered_and_declined": [
+    {"slug": "wpforms-lite", "need": "contact form", "reason": "Fills the dashboard with prompts to buy the paid version."},
+    {"slug": "sa11y", "need": "accessibility checker", "reason": "Last release July 2026; behind Editoria11y on current WordPress."},
+    {"slug": "wps-team", "need": "people page", "reason": "Held as the alternative if Team Members has to go."},
+    {"slug": "safe-svg", "need": "SVG uploads", "reason": "The service does not accept SVG uploads; three security releases in two months."}
+  ]
+}

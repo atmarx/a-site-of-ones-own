@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Load pages built by md2blocks into a WordPress site.
+
+    import-pages <build directory> --path <WordPress directory> [--overwrite] [--dry-run]
+
+Run it as the site's own Unix user, never as root:
+
+    sudo -u SITEUSER import-pages /path/to/build --path /home/SITEUSER/public_html
+
+Each page is created once and recognised afterwards by a marker stored with
+it, so running the import again updates pages instead of duplicating them.
+
+A page that somebody has edited on the site since the last import is left
+alone and reported.  The person who edited it meant to.  Pass --overwrite
+when the markdown is the source of truth and the site should be made to
+match it.
+
+--dry-run reports what would happen and changes nothing.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+PATH_KEY = "_research_web_hosting_path"
+HASH_KEY = "_research_web_hosting_hash"
+IMAGE_MARKER = re.compile(r"<!-- sooo:image \d+ -->\n?")
+
+
+class ImportFailure(Exception):
+    pass
+
+
+class Site:
+    def __init__(self, path, wp="wp"):
+        self.base = [wp, "--path=%s" % path, "--skip-plugins", "--skip-themes"]
+
+    def run(self, *arguments, check=True):
+        result = subprocess.run(self.base + list(arguments), capture_output=True, text=True)
+        if check and result.returncode != 0:
+            raise ImportFailure("wp %s\n%s" % (" ".join(arguments), result.stderr.strip()))
+        return result.stdout
+
+    def find(self, page_path):
+        """The ID of the page imported from this path, or None."""
+        found = self.run(
+            "post", "list", "--post_type=page", "--post_status=any",
+            "--meta_key=%s" % PATH_KEY, "--meta_value=%s" % (page_path or "/"),
+            "--field=ID", "--format=ids",
+        ).split()
+        if len(found) > 1:
+            raise ImportFailure("more than one page claims the path '%s': %s" % (page_path, " ".join(found)))
+        return int(found[0]) if found else None
+
+    def content(self, page_id):
+        return self.run("post", "get", str(page_id), "--field=post_content")
+
+    def meta(self, page_id, key):
+        return self.run("post", "meta", "get", str(page_id), key, check=False).strip()
+
+    def set_meta(self, page_id, key, value):
+        self.run("post", "meta", "update", str(page_id), key, value)
+
+
+def digest(text):
+    return hashlib.sha256(text.strip().encode("utf-8")).hexdigest()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("build")
+    parser.add_argument("--path", required=True, help="the site's WordPress directory")
+    parser.add_argument("--overwrite", action="store_true", help="replace pages edited on the site")
+    parser.add_argument("--dry-run", action="store_true", help="report only; change nothing")
+    parser.add_argument("--wp", default="wp", help="the WP-CLI command")
+    arguments = parser.parse_args()
+
+    if os.geteuid() == 0:
+        print("Run this as the site's own user, not as root.", file=sys.stderr)
+        return 2
+
+    build = Path(arguments.build)
+    pages = json.loads((build / "manifest.json").read_text(encoding="utf-8"))["pages"]
+    site = Site(arguments.path, arguments.wp)
+    ids = {}
+    counts = {"created": 0, "updated": 0, "unchanged": 0, "kept": 0}
+    prefix = "would be " if arguments.dry_run else ""
+
+    try:
+        for page in pages:
+            path = page["path"]
+            label = "/%s" % path
+            markup = (build / page["markup"]).read_text(encoding="utf-8")
+            if page["images"]:
+                print("note   %s has %d image slot(s); images are not imported yet" % (label, len(page["images"])))
+                markup = IMAGE_MARKER.sub("", markup)
+
+            parent_id = 0
+            if page["parent"] is not None:
+                if page["parent"] not in ids:
+                    raise ImportFailure("%s comes before its parent in the manifest" % label)
+                parent_id = ids[page["parent"]]
+
+            existing = site.find(path)
+            fields = [
+                "--post_title=%s" % page["title"],
+                "--post_parent=%d" % parent_id,
+                "--menu_order=%d" % page["order"],
+            ]
+
+            if existing is None:
+                if arguments.dry_run:
+                    ids[path] = -1
+                else:
+                    with tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as handle:
+                        handle.write(markup)
+                        handle.flush()
+                        created = site.run(
+                            "post", "create", handle.name, "--post_type=page", "--post_status=publish",
+                            "--post_name=%s" % (page["slug"] or "home"), "--porcelain", *fields,
+                        )
+                    ids[path] = int(created.strip())
+                    site.set_meta(ids[path], PATH_KEY, path or "/")
+                    site.set_meta(ids[path], HASH_KEY, digest(site.content(ids[path])))
+                counts["created"] += 1
+                print("%screated  %s" % (prefix, label))
+                continue
+
+            ids[path] = existing
+            current = site.content(existing)
+            last_import = site.meta(existing, HASH_KEY)
+            edited_on_site = bool(last_import) and digest(current) != last_import
+            if digest(current) == digest(markup):
+                counts["unchanged"] += 1
+                if not arguments.dry_run:
+                    site.run("post", "update", str(existing), *fields)
+                continue
+            if edited_on_site and not arguments.overwrite:
+                counts["kept"] += 1
+                print("kept     %s  (edited on the site since the last import; --overwrite replaces it)" % label)
+                continue
+            if not arguments.dry_run:
+                with tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as handle:
+                    handle.write(markup)
+                    handle.flush()
+                    site.run("post", "update", str(existing), handle.name, *fields)
+                site.set_meta(existing, HASH_KEY, digest(site.content(existing)))
+            counts["updated"] += 1
+            print("%supdated  %s%s" % (prefix, label, "  (site edits replaced)" if edited_on_site else ""))
+
+        front = [page for page in pages if page["front_page"]]
+        if front and not arguments.dry_run:
+            site.run("option", "update", "show_on_front", "page")
+            site.run("option", "update", "page_on_front", str(ids[""]))
+    except ImportFailure as error:
+        print("FAILED: %s" % error, file=sys.stderr)
+        return 1
+
+    print("%d created, %d updated, %d unchanged, %d kept as edited%s" % (
+        counts["created"], counts["updated"], counts["unchanged"], counts["kept"],
+        "  (dry run: nothing was changed)" if arguments.dry_run else "",
+    ))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

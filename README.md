@@ -34,7 +34,7 @@ As of December 2026:
 - **The playbook is written; the service offering is still a draft.**  [`service-offering.md`](playbook/service-offering.md) is marked "Draft for discussion", version 0.1, and ends with the list of approvals a service owner still owes before launch.  It also still reads as the broader research web hosting service it descends from — static and PHP sites, with the site owner maintaining the application — where the guide describes the narrower service this project is actually about: prescribed WordPress, a supported catalog, central updates.  Where the two disagree, the guide is the intended design, and reconciling the offering to it is open work.
 - **The Azure template descends from a real deployment.**  Its host specification carries the status "Infrastructure baseline implemented; service not production-approved", and that is the honest reading of the whole package: the infrastructure is real, and opening a service on it means closing the launch gates yourself.  Nothing in this repository runs the template in continuous integration — run the what-if before you trust it.
 - **Described, not shipped:** the private MainWP dashboard (it lives on your campus network, not in the template), and the starter pages the guide assumes every new site arrives with.
-- **Started:** the tooling that turns a host into a service, under [`platform/`](platform/README.md).  The first piece converts the guide's markdown into WordPress blocks.
+- **Started:** the tooling that turns a host into a service, under [`platform/`](platform/README.md).  It can already turn the guide's markdown into a live WordPress site; creating a site is still a list of steps rather than one command.
 - **Proven once:** a second template under [`templates/proxmox/`](templates/proxmox/README.md) — the same host with the Azure-only parts removed, for Proxmox or any hypervisor that can hand you a Rocky VM with a second disk.  One host has been built from it and passes verification, reboot included.  Its backup and disk-growth paths have not been exercised yet.
 - **Known broken on a fresh deploy:** the Azure bootstrap's firewall step, since Virtualmin 8 replaced firewalld with nftables.  The fix exists in the Proxmox template and has not been ported; the [Azure README](templates/azure/README.md) has the details.
 - **Proposed, not confirmed:** the [catalog](playbook/catalog.md) now names a contact form plugin and an accessibility checker.  The guide still describes both by role until those names are settled.
@@ -65,6 +65,9 @@ templates/
 platform/
   README.md                    What is here, what is tested, what is not built yet
   bin/md2blocks.py             Markdown pages -> WordPress block markup and a page-tree manifest
+  bin/import-pages             Load a build into a site with WP-CLI; safe to repeat
+  bin/nginx-site-include       The one edit made to a Virtualmin-managed Nginx server block
+  nginx/wordpress.conf         Nginx rules shared by every WordPress site
   catalog.json                 The supported themes and plugins, as data
   tests/                       Unit tests; one of them builds the guide
 guide/

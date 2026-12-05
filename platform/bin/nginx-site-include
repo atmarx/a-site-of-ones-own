@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Add the platform's WordPress rules to one site's Nginx server block.
+
+    nginx-site-include <domain> [--config /etc/nginx/nginx.conf] [--include FILE]
+
+Virtualmin writes each site's server block itself and offers no command to
+add a directive to an Nginx site, so this makes the one edit the platform
+needs: a single "include" line, placed straight after the site's "root".
+Everything the platform wants Nginx to do for a WordPress site then lives in
+one file the platform owns, not scattered through blocks Virtualmin manages.
+
+Safe to run again: a block that already has the line is left alone.  The
+edit is tested with "nginx -t" before it is kept, and undone if the test
+fails.  Exit status 0 means the line is present and Nginx accepted it.
+"""
+
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+DEFAULT_INCLUDE = "/etc/nginx/research-web-hosting/wordpress.conf"
+
+
+def find_server_blocks(text):
+    """Yield (start, end) offsets of each top-level 'server { ... }' block."""
+    for match in re.finditer(r"(?m)^[ \t]*server[ \t]*\{", text):
+        depth = 0
+        position = match.end() - 1
+        while position < len(text):
+            character = text[position]
+            if character == "#":
+                newline = text.find("\n", position)
+                position = len(text) if newline == -1 else newline
+                continue
+            if character in "\"'":
+                closing = text.find(character, position + 1)
+                position = len(text) if closing == -1 else closing + 1
+                continue
+            if character == "{":
+                depth += 1
+            elif character == "}":
+                depth -= 1
+                if depth == 0:
+                    yield match.start(), position + 1
+                    break
+            position += 1
+
+
+def add_include(text, domain, include):
+    """Return (new text, changed).  Raises ValueError if the site is not found."""
+    line = "include %s;" % include
+    found = False
+    for start, end in find_server_blocks(text):
+        block = text[start:end]
+        names = re.search(r"(?m)^[ \t]*server_name[ \t]+([^;]+);", block)
+        if not names or names.group(1).split()[0] != domain:
+            continue
+        found = True
+        if re.search(r"(?m)^[ \t]*%s[ \t]*$" % re.escape(line), block):
+            continue
+        root = re.search(r"(?m)^([ \t]*)root[ \t]+[^;]+;[ \t]*\n", block)
+        if not root:
+            raise ValueError("the server block for %s has no root line" % domain)
+        insertion = "%s%s\n" % (root.group(1), line)
+        block = block[:root.end()] + insertion + block[root.end():]
+        return text[:start] + block + text[end:], True
+    if not found:
+        raise ValueError("no server block has %s as its first server_name" % domain)
+    return text, False
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("domain")
+    parser.add_argument("--config", default="/etc/nginx/nginx.conf")
+    parser.add_argument("--include", default=DEFAULT_INCLUDE)
+    parser.add_argument("--no-reload", action="store_true", help="edit and test only")
+    arguments = parser.parse_args()
+
+    if not os.path.isfile(arguments.include):
+        print("the rules file does not exist: %s" % arguments.include, file=sys.stderr)
+        return 1
+    with open(arguments.config, encoding="utf-8") as handle:
+        original = handle.read()
+    try:
+        updated, changed = add_include(original, arguments.domain, arguments.include)
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 1
+    if not changed:
+        print("already present for %s" % arguments.domain)
+        return 0
+
+    backup = arguments.config + ".before-site-include"
+    shutil.copy2(arguments.config, backup)
+    with open(arguments.config, "w", encoding="utf-8") as handle:
+        handle.write(updated)
+    test = subprocess.run(["nginx", "-t", "-c", arguments.config], capture_output=True, text=True)
+    if test.returncode != 0:
+        shutil.copy2(backup, arguments.config)
+        print("Nginx rejected the edit; the file was restored.\n%s" % test.stderr, file=sys.stderr)
+        return 1
+    os.remove(backup)
+    if not arguments.no_reload:
+        subprocess.run(["systemctl", "reload", "nginx"], check=True)
+    print("added for %s" % arguments.domain)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

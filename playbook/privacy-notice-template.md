@@ -65,6 +65,8 @@ The platform is built to watch the house, not the people in it.  It looks at the
 
 Every night each site's files and database are copied to a storage account separate from the host.  Backups are kept for [30 days] and then deleted.  A backup contains everything the site contained, including the names and email addresses of people with accounts.  Content removed from a site on request stays in backups until they expire; it is not restored from them except to rebuild after a failure.
 
+**Exports and backups name who made them.**  Each export, and each backup copy of a site, records who or what created it: the sign-in name of the person who asked, or the fixed name of the platform for the nightly backup.  The export is handed to the site's owners.  **(planned — not yet built; delete this paragraph until it is.)**
+
 ### Who can see what
 
 | Who | What they can see |

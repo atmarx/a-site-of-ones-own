@@ -21,6 +21,25 @@ The templates are drafts to adapt, not documents to publish as they stand.  Publ
 
 The same decisions are the open cards in [`questions/`](../questions/), one question per card, so a meeting can walk them one at a time.
 
+## The meeting: which questions come first
+
+There are 44 cards in [`questions/`](../questions/).  Not all of them stand between you and the first sign-in.  Three people can settle what does in one sitting: counsel, the service owner, and someone from the security office.  Card ids are in `questions/q-<category>-<slug>.md`.
+
+**Must be answered before the pages can be published (16).**  Six are lookups: a named document, a named person, or a number someone already knows.
+
+| Who | Cards |
+|---|---|
+| Counsel | warranty language; records requests; rights requests; copyright agent *(lookup)*; accessibility standard *(lookup)*; content ownership and the acceptable-use policy *(two lookups: name the documents)* |
+| Counsel and service owner | who may name students and show photos; who reviews a request to host restricted data |
+| Service owner | the three notice periods (a non-emergency hold, an ownerless site, a closed site's grace); whether owners may embed outside content |
+| Hosting team and service owner | how long page-view counts are kept; the counter's salt period; how long contact-form messages are kept |
+
+**Read aloud and agree, or change (11).**  Each has a written recommendation; the meeting only says yes or edits it.  The security office's yes on *which events go to it* is the one that matters most.
+
+*delegate binding by click-through; the acceptance record; the signal tiers; backup retention; the access-log number; the thirty-day change record; the maintenance window; unsupported plugins; a departed delegate's name; a student's takedown; the hold record.*
+
+**Waits until the feature exists (17).**  None of it applies to a first cohort of research-group sites.  Do not publish language for these until they are built: the eleven student-listing cards, the five who-can-see-a-site cards, and the owner who can no longer act.  Do not hold the launch for them.
+
 ## 2. Delete what is not true yet
 
 Each of these is marked **(planned)** or **(proposed)** in the templates.  A notice that promises more than the host does is worse than a short one.

@@ -28,6 +28,7 @@ categories:
     subcategories:
       - {id: logs, title: Access logs, blurb: "What the web server writes down."}
       - {id: analytics, title: Counting and embeds, blurb: "Page-view counts and outside content on a page."}
+      - {id: messages, title: Messages and forms, blurb: "What a contact form keeps, and for how long."}
       - {id: signals, title: Signals and holds, blurb: "What goes to security, what stays on the host, and the record of holds."}
       - {id: backups, title: Backups, blurb: "Off-host copies and how long they live."}
   - id: people

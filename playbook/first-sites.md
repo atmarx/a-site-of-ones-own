@@ -12,7 +12,7 @@ Build those before the first research group arrives.  Everything a group's site 
 
 ## Before you start
 
-- The host passed its template's verification, and you have set the panel's password and second factor.
+- The host passed its template's verification, and you have set the panel's password and second factor.  One line of that verification fails until backups are pointed somewhere; that is expected here and is on the list in section 6.
 - Three names reach the host: one for the guide, one for the main site, one for the directory.  With certificates held on the host, each name must resolve publicly before its site is created, because that is when the certificate is requested.
 - You know four things: who holds the certificates ([host or front door](certificates-and-front-doors.md)), which networks your editors work from, your campus's own outbound addresses, and the hosting team's email address.
 
@@ -86,7 +86,7 @@ From here on, use the one command.  It asks plain questions, shows the exact com
 sudo sites
 ```
 
-Choose "Add a site".  Give it the address, an account name such as `research_main`, the title, and your own campus address as the owner.  Say no to starter pages; those are a research group's pages.
+Choose "Add a site".  Give it the address, an account name such as `research_main`, the title, and your own campus address as the owner.  Say no to starter pages; those are a research group's pages.  When it finishes it prints the command that makes the owner a link to choose a password.
 
 The site starts out asking search engines to stay away, like every new site.  When it is ready, launch it the way you will launch a group's: the last choice in `sites`, "Launch a site".  Owners cannot do that themselves, so it is always the hosting team's hand on the switch.
 
@@ -106,6 +106,8 @@ sudo /opt/research-web-hosting/bin/refresh-directory
 ```
 
 The settings file holds the directory's title, a sentence of introduction, the address of the guide, and your units: the short name each unit's sites carry in their account names, and the name to print for it.  A site's account is named for its unit and its group, `chem_alpha` for the Alpha group in Chemistry, and that first part is how the directory knows where to list it.
+
+Put the hosting team's own sites under `exclude` in that file: the guide and the main site, by address.  They are not research groups.  Left in, the main site is listed under a unit named for the first half of its account, and the guide is reported on every rebuild as belonging to no unit.  The guide still gets its link, from the `guide` line.
 
 Nothing is typed into the directory.  It lists a site once that site has been launched, and it is rebuilt every hour and whenever a site is created, renamed or removed.  On a new host it is correctly empty.
 
@@ -134,4 +136,6 @@ Then the first group's site is "Add a site" again, with starter pages this time.
 
 Every tool on this page has been run on the reference host, and that host carries exactly this arrangement: the guide as the canary, a directory that is a static site, and the rest added one at a time.  A second host has been rebuilt from backups with the same tooling.  Not every line here has been typed exactly as written, with these options together.
 
-The page itself has not been followed from top to bottom on an empty host by someone who did not write the tools.  The first person to do that should expect to find a step that is less plain than it looked, and should say so.
+The page has been followed once from top to bottom on an empty host, by the one who wrote it, with a front door holding the certificates.  Every step ran as printed.  It turned up two things, both since put right: a freshly installed host called itself "degraded" over a unit the panel's installer had already deleted, and the hosting team's own sites showed up in the directory as if they were research groups.  That host was then restarted and came back with all three sites answering.
+
+It has not been followed with certificates held on the host, where each site's name must be public before the site is made.  And it has not been followed by someone who did not write the tools.  That person should expect to find a step that is less plain than it looked, and should say so.

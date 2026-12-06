@@ -534,6 +534,17 @@ if systemctl is-failed --quiet lookup-domain.service 2>/dev/null; then
   systemctl restart lookup-domain.service || true
 fi
 
+# The installer also makes and removes a site named for the host itself, and a
+# helper unit of that site fails as it is stopped.  Its unit file is then
+# deleted, and the failure stays on the books until the next restart.  A
+# failed unit that no longer exists is not a fault anyone can act on, so it is
+# cleared.  A failed unit that does exist is left alone to be seen.
+while read -r failed_unit failed_load _; do
+  if [[ "${failed_load}" == 'not-found' ]]; then
+    systemctl reset-failed "${failed_unit}" || true
+  fi
+done < <(systemctl list-units --failed --all --no-legend --plain 2>/dev/null || true)
+
 date --iso-8601=seconds > "${COMPLETE_MARKER}"
 rm -f "${FAILED_MARKER}"
 echo 'Research Web Hosting Virtualmin bootstrap completed successfully.'

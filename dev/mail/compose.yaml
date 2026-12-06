@@ -1,0 +1,41 @@
+# The development mail sink: an SMTP server that delivers nothing.  Every
+# message the platform sends lands in a web inbox here instead of in
+# somebody's mailbox.  The people in the development cast have addresses on
+# a domain that is not ours, so real delivery would be wrong even if we had it.
+#
+#   docker compose up -d
+#
+# Point a host's relay setting at SMTP_BIND's port.  Nothing in the platform
+# knows this is a sink; at a real deployment the same setting names the
+# campus relay or a mail service.  Keep both ports off the internet.
+
+services:
+  mailpit:
+    # Pinned by tag and digest.  Bump both together.
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    ports:
+      # SMTP: plain, no authentication, no relay onward.  Anything that can
+      # reach this port can put a message in the inbox; that is the point of
+      # a sink, and why it never faces the internet.
+      - "${SMTP_BIND:-127.0.0.1:2525}:1025"
+      # Web inbox and API.  Put it behind your proxy, LAN only.
+      - "${UI_BIND:-127.0.0.1:8312}:8025"
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      # A sink, not an archive: a week of messages, at most two thousand.
+      MP_MAX_AGE: ${MAX_AGE:-7d}
+      MP_MAX_MESSAGES: ${MAX_MESSAGES:-2000}
+      MP_LABEL: ${LABEL:-Development mail sink. Nothing here was delivered.}
+      # The Host headers the inbox answers to (DNS-rebinding guard).  Set to
+      # the name your proxy serves it under.
+      MP_ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost}
+      # Opening a message fetches nothing from the internet, and the sink
+      # does not phone home for updates.
+      MP_BLOCK_REMOTE_CSS_AND_FONTS: "true"
+      MP_DISABLE_VERSION_CHECK: "true"
+    volumes:
+      - mailpit-data:/data
+    restart: unless-stopped
+
+volumes:
+  mailpit-data:

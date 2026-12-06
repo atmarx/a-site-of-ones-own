@@ -55,7 +55,7 @@ playbook/
   certificates-and-front-doors.md  Two supported ways to hold certificates: on the host, or at a proxy
   catalog.md                   Supported themes and plugins, the bar they clear, recommended roles
   running-the-host.md          What is enforced from outside WordPress, the nightly jobs, and who gets told
-  identity-and-access.md       Optional SSO integration (Globus worked example); the leaving problem
+  identity-and-access.md       Optional campus sign-in: who someone is, not what they may do
 templates/
   azure/
     README.md                  Validate / deploy / verify walkthrough

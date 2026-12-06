@@ -1,136 +1,142 @@
 # Identity and Access
 
-This page is optional.  The platform works without it: Virtualmin installs WordPress with ordinary local accounts — a username and password per person, per site — and for a small fleet with attentive owners that is genuinely fine.  Everything else in this playbook assumes nothing more.
+This page is optional.  The platform works without it: every site has ordinary accounts with passwords, the hosting team hands each person a link to choose theirs, and for a small fleet with attentive owners that is genuinely fine.
 
-But local accounts accumulate three quiet problems as a fleet grows, and this page documents one integration that solves all three at once.  Read it as a pattern with a worked example, not a requirement.
+But passwords accumulate three quiet problems as a fleet grows.  This page describes the campus sign-in the platform's tooling can connect a site to, what it settles, and what it deliberately leaves with you.
 
 ## The three problems
 
-**The leaving problem.**  A student graduates, or a staff member moves on.  Their campus account is disabled the way campus accounts are — centrally, promptly, automatically.  Their WordPress password on the lab site keeps working, because nobody remembers to remove it, because removal requires someone to remember it across every site they ever touched.  Ask any web team how many active accounts belong to people who left years ago.  Then don't ask them to check, because checking is the work nobody has time for.
+**The leaving problem.**  A student graduates, or a staff member moves on.  Their campus account is disabled the way campus accounts are: centrally, promptly, automatically.  Their password on the lab's site keeps working, because nobody remembers to remove it, because removal requires someone to remember it across every site they ever touched.  Ask any web team how many active accounts belong to people who left years ago.
 
-**The delegation problem.**  A faculty member wants their new student to edit the site.  With local accounts that means creating a user, inventing a password, choosing a role, and emailing credentials — a small task that somehow still generates a support ticket.
+**The password problem.**  Every account on every site is a password somebody chose, reuses, and will one day type into the wrong page.  A fleet of sites is a fleet of sign-in forms for strangers to guess at.
 
-**The which-site problem.**  A perfectly capable editor simply does not remember their site's address, or that the login page is at `/wp-admin`.  They should not have to.
+**The which-site problem.**  A perfectly capable editor does not remember their site's address, or that there is a sign-in page at all.  They should not have to.
 
-## The shape of the solution
+## The shape of the answer
 
-Single sign-on (SSO) against the campus identity provider (IdP — the service that answers "who is this person?" for your institution) solves the leaving problem: when the campus account dies, the site login dies with it.  Group-based authorization solves the delegation problem: adding an editor becomes adding a person to a group, no passwords involved.  And once a central service knows who someone is and which groups they belong to, a login portal that lists their sites solves the which-site problem for free.
+**Signing in proves who you are, and nothing more.**  A connected site sends its people to a sign-in service your institution runs, which sends them on to the campus identity provider.  What comes back is "this is that person".  It is never "and they may edit".
 
-The worked example below uses [Globus](https://www.globus.org/) — specifically Globus Auth (an OpenID Connect provider) and Globus Groups — for reasons that will resonate at research institutions:
+**Each site keeps its own list of who may edit it.**  A person gets in if the site has an account for them, with the role that account has.  Nobody is created by signing in.  Someone with a perfectly good campus account and no account on a site is told so in one plain sentence and turned away.
 
-- Many research universities already run Globus for data transfer, so the accounts, the campus IdP federation (via InCommon/CILogon), and the operational familiarity already exist.
-- Registering OAuth clients at [developers.globus.org](https://developers.globus.org/) requires no ticket to your central identity team.  If your institution's app-registration process involves a committee, this matters more than any technical property.
-- Group membership can be managed by the faculty themselves in the Globus web app, including inviting people by email.
-- The recipe is portable: any campus in the InCommon federation gets the same integration, which is why it can live in a public playbook at all.
+**Authority changes only where the platform can see it.**  Adding a person to a site, changing their role and removing them are things the hosting team does with one command, and each one is recorded.
 
-If you don't have Globus, the pattern ports to any OpenID Connect provider — see [the alternatives](#if-you-dont-have-globus) below.
+That last point is a choice, and an earlier version of this page made the other one.  It gave each site two groups in an outside groups service and let faculty manage the membership there.  It reads beautifully: adding an editor is adding a person to a group, with no ticket.  It also means the list of who can change a university website is edited in someone else's application, by people the hosting team never hears from, leaving no record on your side.  We did not build it.  The cost is honest and you should weigh it: adding a student to a site is a request to the hosting team, not something a faculty member does alone.
 
-## What faculty experience
+So, against the three problems:
 
-The pitch to your service owner is three sentences, each answering a question you will otherwise answer forever:
+- *Someone left — can they still edit?*  No.  Their campus account is closed, so they cannot sign in.  The site has no password for them to fall back on, and no application passwords exist on any site.
+- *Is there a password to guess?*  No.  A connected site has no password form and no password reset.
+- *I don't remember our site's address.*  The [directory](first-sites.md) lists every launched site.  A page that shows a signed-in person their own sites is not built.
 
-- *Someone left the group — can they still edit the site?*  No.  Their campus account was disabled, so their site login stopped working, automatically, within hours.
-- *How do I add my new student as an editor?*  Add them to your group.  That's the whole procedure — they log in with their campus account and the site already knows their role.
-- *I don't remember our site's address.*  Go to the one login page, sign in, and every site you can edit is a button.  Click it and you land in the right dashboard.
+## How a site is connected
 
-## The pieces
+The host is given three lines, in a file only root can read: where the sign-in service is, which realm of it to use, and a credential that can do exactly one thing there, which is register a site.  Then:
 
-### One stock plugin, one small layer of your own
+```bash
+sudo /opt/research-web-hosting/bin/site-sso lab.unit.example.edu
+```
 
-Each WordPress site runs the [OpenID Connect Generic Client](https://wordpress.org/plugins/daggerhart-openid-connect-generic/) plugin — stock, from the WordPress.org directory, auto-updated by its maintainers — pointed at Globus Auth's endpoints.
+That one command:
 
-Resist the temptation to fork the plugin to add your provider-specific logic.  An OpenID Connect client is security-critical code (state validation, nonce checks, token verification), and a fork means merging every upstream security release into your diverged copy, forever, across a fleet — the same bus-factor trap this project's own guide warns faculty about with boutique themes.  The plugin publishes an extensive filter API precisely so you don't have to.
+1. **Registers the site as its own client, with its own secret.**  One site's secret opens nothing on another.  It is the same reasoning as an account and a database per site: a break-in at one site yields that site.
+2. **Installs the sign-in plugin** at the version the [catalog](catalog.md) requires.
+3. **Writes the settings where the dashboard cannot change them.**  They are constants in the site's settings file, readable only by the site's own account.
+4. **Switches passwords off.**  This is done by the platform's own rules on the site and not by the sign-in plugin, so it holds even if that plugin is deactivated or broken.  The site then has no way in at all until the hosting team fixes it from the host, which is the safe way to fail.
 
-If you want that argument as a number: the plugin shipped four security releases in 2026, three of them inside three weeks at the end of the year.  A stock install took each one as an update.  A fork would have taken each one as a merge.  The same number says where this plugin belongs in your patch cadence — with the operating system, not with the themes.
+On a host that has those three lines, every new site is connected as it is made.  It never has a day with passwords on.
 
-Your provider-specific logic lives in a **must-use plugin** (mu-plugin): a single PHP file in `wp-content/mu-plugins/`, shipped by the platform template.  Must-use plugins load always, appear in no dashboard, and cannot be deactivated by a site administrator — which is exactly the property you want for an enforcement layer.  The people a control governs should not hold its off switch.
+Renaming a site carries its sign-in with it: the new address is registered and the old one withdrawn.  That was learned by renaming a connected site and locking everyone out of it.
 
-The mu-plugin does two jobs through the stock plugin's filters:
+## People
 
-- **Pin authentication to the campus identity** — via the `openid-connect-generic-auth-url` filter, append Globus Auth's `session_required_single_domain=<your campus domain>` parameter to the authorization request.  Globus accounts can have multiple linked identities (a personal Google account, an ORCID); this parameter forces authentication through the campus IdP specifically, so the login that succeeds is always the one the campus can revoke.  Add `session_required_mfa=true` if you want multi-factor authentication enforced at the identity layer without touching WordPress.
-- **Map groups to roles** — Globus Auth's OpenID Connect claims include a stable identity UUID (`sub`), username, and email, but *not* group memberships; those live behind the separate Globus Groups API.  So on each login, the mu-plugin takes the `sub` from the claim and asks the Groups API whether that identity is an active member of this site's admins or editors group, using a platform service credential that sits as a manager on every site group.  Member of the admins group: WordPress Administrator.  Editors group: Editor.  Neither: login denied — which is also how someone removed from a group loses access at their next session, not at someone's eventual remembering.
+```bash
+sudo /opt/research-web-hosting/bin/site-sso lab.unit.example.edu --grant a.person@example.edu \
+     --role editor --name "A Person" --eppn ap123@example.edu
+```
 
-Keep the plugin's session length short — hours, not the WordPress default of days — so the lockout window after an offboarding or a group removal is tight.
+Or the same through the menu, `sudo sites`.  The account is made with a password nobody holds.
+
+- **An account is found by its email address the first time, and only if the sign-in service vouches that the address is verified.**  From then on it is tied to that campus identity.  A different identity arriving later with the same address is refused.  That refusal is the point: an address can be reissued to someone else.
+- **`--eppn` records the name a person signs in with**, for the many campuses where that is not their email address.  It is recorded from the first account so that nobody has to be matched to their account by hand later.  It is not yet what an account is matched on.
+- **`--revoke`** takes away an account's role and ends its sessions.  What they wrote keeps their name.
+- **`--relink`** forgets the tie to a campus identity, so the next sign-in with that address makes a new one.  It is for the day described below.
+
+## One stock plugin, and rules of your own
+
+Each connected site runs the [OpenID Connect Generic Client](https://wordpress.org/plugins/daggerhart-openid-connect-generic/) plugin, stock, from the WordPress.org directory.
+
+Resist the temptation to fork it.  A sign-in client is security-critical code, and a fork means merging every upstream security release into your own copy, forever, across a fleet.  If you want that argument as a number: the plugin shipped four security releases in 2026, three of them inside three weeks at the end of the year.  A stock install took each one as an update.  The same number says where this plugin belongs in your patch cadence: with the operating system, not with the themes.
+
+What is specific to the platform lives in its **must-use plugin**, which loads always, appears in no dashboard, and cannot be switched off by a site's administrator.  The people a control governs should not hold its off switch.  For sign-in it does four things:
+
+- switches passwords and password resets off on a connected site;
+- pins the few settings the sign-in plugin keeps in the database, where an administrator could otherwise change them;
+- replaces what a turned-away person is shown with one plain sentence, taken from the platform and never from the address, so nobody can craft a link that prints their own words on a site's sign-in page;
+- where the host names its terms of use, asks each person to accept them, the first time and once a year.
 
 ### Settings that are not optional
 
-*Checked against plugin version 3.11.7 and the Globus Auth documentation, December 2026.*
+*Checked against plugin version 3.11.7, December 2026.*
 
-The plugin's 2026 security releases added protections that only work if you configure them, and changed one default this design has to take a position on.  Set all of these at provisioning, on every site:
+`site-sso` sets all of these.  They are listed so you can see that it did.
 
-- **Give it the provider's signing keys.**  Since version 3.11.0 the plugin verifies the signature on the identity token against the provider's published keys (a JWKS address — JSON Web Key Set).  Its release notes are blunt about the alternative: a site with no JWKS address configured keeps working and stays vulnerable.  For Globus Auth the keys are at `https://auth.globus.org/jwk.json` and the issuer is `https://auth.globus.org`.
-- **Turn on PKCE** (Proof Key for Code Exchange, which ties the login's last step to the browser that started it).  Since 3.11.4 it is on for new installs and off for existing ones until someone enables it.
-- **Identify people by subject, never by email or user name.**  The stable identifier is the `sub` claim.  Since 3.11.4 the plugin refuses to attach a login to an existing WordPress account by email unless the provider vouches that the address is verified — and Globus Auth does not: it sends no `email_verified` claim and its documentation says it guarantees nothing about the address.  The plugin offers a "Link Users Without Verified Email" switch to get the old behavior back.  Leave it off.  An account matched on an unverified email is an account someone else can claim.
-- **Set a floor on the plugin version.**  3.11.7 at the time of writing.  Releases 3.11.4, 3.11.6, and 3.11.7 each tightened how logins are matched to accounts.
+- **The service's signing keys.**  Since version 3.11.0 the plugin checks the signature on what the sign-in service sends against the service's published keys.  A site with no key address configured keeps working and stays vulnerable.  The tool reads every address from the service's own discovery document, not from guesswork.
+- **PKCE on**, which ties the last step of a sign-in to the browser that started it.
+- **Signing in never creates an account.**
+- **An existing account is matched by a verified address only.**  The plugin offers a switch to match unverified ones.  It stays off.  An account matched on an unverified address is an account someone else can claim.
+- **A floor on the plugin's version**, which the catalog carries.
 
-If you are moving a site that already has local accounts onto single sign-on, do not lean on linking to bridge them.  Decide per account whether it survives, and attach the survivors to their campus identity deliberately during the migration, from the inventory — not at whichever login happens first.
+## The sign-in service in the middle
 
-### Two groups per site, faculty as managers
+Sites do not talk to the campus identity provider.  They talk to a sign-in service your institution runs, and it talks to the campus.  The platform's tooling has been built and tested against [Keycloak](https://www.keycloak.org/) in that seat.
 
-Each site gets two Globus Groups: `<site>-admins` and `<site>-editors`.  Record their UUIDs in your site inventory (see [governance](governance-and-launch-gates.md)) — the inventory is already your source of truth for what exists; these are two more columns.
+It earns its place three ways:
 
-Make the principal investigator (PI) a *manager* of both groups.  Managers can add and remove members and send email invitations from the Globus web app — which means the delegation problem is now solved by the faculty member, self-service, without a ticket.  Your platform service credential is an administrator on every group so the mu-plugin can check memberships and your provisioning can create them.
+- **One registration with the campus, not one per site.**  Whoever runs campus identity approves a single application.  Sites come and go without them.
+- **It is where an address gets vouched for.**  Some campus-facing providers make no promise about the email address they report.  The sign-in service is where your institution decides to stand behind it, having required that the person came through the campus provider and no other.
+- **It is where a way in survives a bad day.**  If the campus provider is unreachable, an account that lives in the sign-in service itself can still sign in.  Treat that account as an alarm and not a door: a second factor, a record every time it is used, and no use while the campus provider is up.
 
-### Per-site OAuth clients
+The worked example behind this page puts [Globus Auth](https://www.globus.org/) on the far side, for reasons that will be familiar at research institutions: many already run it for data transfer, so the accounts and the federation with the campus provider exist.  Globus is used for sign-in only.  Its groups are not consulted.
 
-Register one confidential OpenID Connect client per site rather than one shared client with many redirect addresses.  A compromised site then leaks only its own client secret, not the fleet's — the same blast-radius reasoning behind the platform's per-site Unix accounts and databases.
+If that is your arrangement too, one thing to require of it: a Globus account can carry several linked identities, a personal one among them.  The sign-in service has to insist on the campus identity specifically, so that the sign-in that succeeds is always the one the campus can revoke.
 
-### Break-glass accounts
+## The day the campus identity changes underneath you
 
-Keep one local WordPress administrator account per site, outside the SSO path, so an identity-provider outage cannot lock the operator out.  Generate the password at site creation and escrow it — and the client secret — in a shared password-manager vault the platform team controls.  That vault is now fleet crown jewels *and* the first page of your recovery runbook; give it a line in the decision register (who holds access, how it's reviewed).
+Everything above hangs on a person's campus identifier being stable, and it is stable right up until your campus replaces or reconfigures its identity provider.  It is not a rare event.  In 2026 several institutions moved to a new provider and every one of their people received a new identifier, more than three thousand at one university in a single day.
 
-The management plane is unaffected either way: `wp` command-line administration runs as the site's Unix user on the host, below WordPress authentication entirely.
+When that happens, each person arrives as a stranger.  Their account on a site is tied to the old identifier, so the site refuses them.  Nothing is broken and nobody can sign in.
 
-### The day the campus identity changes underneath you
+`--relink` is the tool for that day, and the day deserves a runbook page before you need it: who hears about an identity-provider change in advance, and who decides that the people arriving with new identifiers are the same people.  Put the question to your identity team at design time.  You would rather learn it from them than from forty faculty on the same morning.
 
-Everything above hangs on `sub` being stable, and it is stable right up until your campus replaces or reconfigures its identity provider.  Globus publishes a [change log](https://docs.globus.org/api/auth/change-log/) of exactly this, and it is not a rare event: in 2026 several institutions moved to a new provider and every one of their users received a new identifier — more than three thousand people at one university in a single day.
+## When sign-in is broken
 
-When that happens, each person arrives as a stranger.  Their group memberships belong to the old identity, so the mapping layer denies them; their WordPress account is tied to the old subject, so the plugin does not recognize them.  Nothing is broken and nobody can log in.
+There is no spare administrator password in a vault.  The way in, when the sign-in service is down or a site's sign-in is broken, is the host: the hosting team's command line runs as the site's own account, beneath WordPress's sign-in entirely.  `site-sso DOMAIN --off` puts one site back on passwords if it must be reachable before the service is.
 
-This is the second reason the break-glass accounts exist, and it deserves its own runbook page before you need it: who hears about an identity-provider change in advance, how group memberships are re-established for the new identities, and how existing WordPress accounts are re-attached rather than duplicated.  Put the question to your identity team at design time.  They will know whether a migration is on their roadmap, and you would rather learn it from them than from forty faculty on the same morning.
+That makes administrative access to the host the thing to protect, which it already was.
 
-### Provisioning at site creation
+## What this has been through
 
-Every piece above is scriptable, which means the whole identity story can be provisioned by the same automation that creates the site.  Virtualmin's post-creation hook (the same mechanism that installs WordPress from your server template) runs one script that:
+- The whole of it against a stand-in campus, in a real browser: one click for a site's owner, a plain sentence for anyone else, on five sites.  The stand-in and the rig are in [`dev/identity/`](../dev/identity/README.md), and anyone can run them.
+- A site created already connected; renamed; its sign-in plugin switched off and put right by the nightly check; removed, with its registration withdrawn.
+- The day an identifier changes, rehearsed on one site with one person: her recorded identifier was swapped for another, she was turned away, and one `--relink` let her back in.  A whole campus changing at once has not been rehearsed.
 
-1. Registers the site's OAuth client via the Globus Auth API and captures the secret.
-2. Creates the two groups via the Groups API, adds the PI as manager, adds the platform credential as administrator.
-3. Configures the stock plugin via the WordPress command-line tool, run as the site's own user: `su <siteuser> -c 'wp --path=/home/<siteuser>/public_html option update ...'` — endpoints, client credentials, and every one of the [settings that are not optional](#settings-that-are-not-optional).
-4. Drops the mu-plugin into `wp-content/mu-plugins/`.
-5. Creates the break-glass administrator and escrows its password and the client secret in the vault.
-6. Appends the group UUIDs to the site inventory.
+Not proven: any of it against a real campus identity provider.  The stand-in has no passwords and its people are invented.  The requirement that a sign-in come through the campus identity and no other has not been tested where it matters.
 
-A site is born with its identity wiring complete, and "manually setting up each site" collapses into one step of the site-creation runbook.
+## If you don't have this
 
-### The launcher
-
-The icing: a small portal at one memorable address, so nobody needs to know their site's URL.
-
-It's a confidential OAuth client of its own — a couple hundred lines of Flask or similar, hostable as one more virtual server on the same VM.  A user signs in with Globus (which means their campus IdP), the portal requests the Groups API's `view_my_groups_and_memberships` scope, intersects the user's groups with the site inventory's group-UUID columns, and renders a button per site.  Exactly one match — the common case — can redirect straight through.  Clicking a button lands on that site's `/wp-admin`; the site's own OpenID Connect flow completes silently because the Globus session is already warm.  The portal never mints WordPress sessions itself — it just makes the per-site handshake invisible and answers the which-site problem with a page.
-
-That restraint is also what keeps the portal compatible with the plugin as it hardens.  Since 3.11.4 a login can only be finished by the browser that started it, and only once; since 3.11.0 redirects to other sites are blocked by default.  A portal that tried to start a login on a site's behalf, or carry one across, would now fail.  One that only links to the site and lets the site start its own login is doing what those protections assume.  Prove it on a staging site after every plugin update anyway — the portal is the one piece of this that no upstream test suite covers.
-
-There's a quiet governance benefit hiding here: the portal only works if the site inventory is accurate, which turns the inventory from a compliance artifact into a load-bearing one.  Systems that break visibly when neglected get maintained.
-
-## If you don't have Globus
-
-The pattern — stock OpenID Connect plugin, a non-deactivatable mapping layer you own, groups per site, escrowed break-glass accounts, provisioning at creation — ports to any provider:
-
-- **Microsoft Entra ID** (or any campus IdP with OpenID Connect): works with the same stock plugin, and Entra can include group claims directly in the token, which removes the need for a separate groups-API call.  The trade: app registrations and group management typically run through your central identity team, per site, at their pace.
-- **[CILogon](https://www.cilogon.org/)** directly, if your institution subscribes: campus federation without the Globus layer.
-- **Nothing at all**: local WordPress accounts, an offboarding step in your site-review checklist, and honesty in the decision register that the leaving problem is handled by process rather than by architecture.  For a five-site fleet, that can be the right answer.
+- **Another provider.**  The sites need only a sign-in service that speaks OpenID Connect and publishes a discovery document.  What stands behind it is yours.
+- **Nothing at all.**  Passwords, a link from the hosting team to choose one, an offboarding step in your site-review checklist, and honesty in the decision register that the leaving problem is handled by process and not by architecture.  For a five-site fleet, that can be the right answer.
 
 ## If you adopt this, touch the guide
 
-Two faculty-guide pages assume the default local-account world and should be revised in your localized copy: `guide/how-it-works/users-and-roles.md` (adding an editor becomes "add them to your group") and `guide/how-it-works/getting-started.md` (logging in becomes "use the portal, or your campus credentials at the site").  The guide's underlying principle survives untouched: roster members are content, not accounts, and sites must outlive every graduation — this integration just makes the second half automatic.
+Two faculty-guide pages assume passwords and should be revised in your localized copy: `guide/how-it-works/users-and-roles.md` (adding an editor becomes "ask the hosting team to add them") and `guide/how-it-works/getting-started.md` (signing in becomes "use your campus account at the site").  The guide's underlying principle survives untouched: roster members are content, not accounts, and sites must outlive every graduation.
 
 ## Decisions this adds to the register
 
-- Identity provider and the pinned campus domain; whether multi-factor authentication is required, and for whom.
-- Session length and re-authentication cadence.
-- Group naming convention and who may manage memberships.
-- Vault location, access roster, and review cadence for break-glass credentials and client secrets.
-- Portal hostname, its owner, and its place in the site inventory.
-- The fallback path when the identity provider is unavailable.
+- The sign-in service: who runs it, where, and how it is patched and backed up.
+- The campus identity it insists on, and whether a second factor is required there.
+- Session length, which is how long a removed person can keep working.
+- Who may ask for a person to be added to a site, and how the hosting team confirms the asker speaks for the site.
+- Who holds the account that works when the campus provider is down, and who is told when it is used.
 - The minimum plugin version, and how quickly a security release of it reaches every site.
-- Who is told in advance of an identity-provider migration, and the runbook for re-attaching accounts and group memberships afterward.
+- Who is told in advance of an identity-provider change, and who decides that the people arriving afterward are who they say.

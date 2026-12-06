@@ -2,7 +2,7 @@
 
 A Keycloak that brokers sign-in to a stand-in for Globus, for building and testing single sign-on without a campus identity provider, a Globus project, or anyone's real account.
 
-The playbook's [identity page](../../playbook/identity-and-access.md) describes each site signing in to the campus service directly.  This stack is the test rig for a variant with a broker in the middle: one registration with the campus sign-in for the whole service, Keycloak holding it, and one client per site behind Keycloak.  The platform's `site-sso` tool is built for the variant.  The playbook page has not been rewritten to describe it yet.
+The playbook's [identity page](../../playbook/identity-and-access.md) describes the arrangement this stack is the test rig for: one registration with the campus sign-in for the whole service, Keycloak holding it, and one client per site behind Keycloak.  The platform's `site-sso` tool is built for it.  The stand-in also models groups, one per site; the platform does not consult them, and a site's own list of accounts decides who may edit it.
 
 **Nothing in it is real, and it must stay off the internet.**  The stand-in, [Fauxbus](https://github.com/atmarx/fauxbus), has no passwords by design.  Its sign-in page lists the cast and you click one.  That is exactly what makes it useful for testing as five different people in a minute, and exactly why it must never be reachable by strangers or trusted by anything that matters.
 

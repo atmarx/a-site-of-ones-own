@@ -1,0 +1,98 @@
+# Your own copy: a pinned fork, an overlay, and where the secrets go
+
+This repository is generic on purpose.  It names no institution, and nothing in it has to change for yours to use it.  Everything that makes a host *yours* is a small set of plain files that live somewhere else.
+
+That separation is worth protecting.  Nobody at your institution can review a platform.  They can review forty lines of settings that say which networks reach the dashboard, what the directory is called, and which terms people accept.
+
+## Three places, and what goes in each
+
+| Place | Who can see it | What lives there |
+|---|---|---|
+| **Upstream** | everyone | This repository.  Generic, and released as tags. |
+| **Your fork** | your institution | An unmodified copy of upstream, held at one tag.  It exists so that your hosts are built from something you hold, and so that moving to a newer release is a decision someone made on a day you can name. |
+| **Your overlay** | your hosting team | A private repository of settings: everything on this page that is not a secret. |
+| **Your secret store** | a pipeline, and very few people | The handful of values that open something.  Never in the fork, never in the overlay. |
+
+Keep the fork unmodified.  The moment it carries a local change, every upgrade becomes a merge.  If the platform needs to behave differently for you, that is either a setting, in which case it belongs in the overlay, or a change everyone would want, in which case send it upstream.
+
+## What the overlay holds
+
+Settings for building the host:
+
+| File | What it says |
+|---|---|
+| The bootstrap settings (`bootstrap.env` for a VM you bring, the parameters file for Azure) | The host's own name, the administrator account, the networks that may reach SSH and the panel, the data disk, where backups go. |
+
+Settings the platform reads on the host.  Each is a file under `/etc`; the examples are in [`platform/`](../platform/README.md).
+
+| File on the host | What it says | Written by |
+|---|---|---|
+| `research-web-hosting-platform.conf` | Who holds the certificates, the front door's address, the networks that reach the dashboard, addresses never shut out, the support address, which site the nightly update tries first, which site holds the directory, whether the host patches itself and when. | `host-prepare`, from its options.  It can also be laid down as a file. |
+| `research-web-hosting-directory.json` | The directory's title and introduction, your units and their names, the sites to leave out. | you |
+| `research-web-hosting-bar.json` | The line across the top of every site: its label and links. | you |
+| `research-web-hosting-terms.json` | The terms of use and privacy notice people accept at sign-in, their version, and the short introduction to watch. | you |
+| `research-web-hosting-analytics.json` | Where page views are counted, and each site's identifier there. | you |
+
+And the words:
+
+- **The guide, localized.**  The guide ships with bracketed placeholders where your institution's names go.  Your filled-in copy is overlay.
+- **Your terms of use and privacy notice**, adapted from the [templates](terms-of-use-template.md).
+- **The pin.**  One line naming the upstream tag your hosts are built from.
+
+## What goes in the secret store
+
+| Secret | Where it ends up on the host |
+|---|---|
+| The key your pipeline uses to reach the host | nowhere on the host; its public half is in the administrator's `authorized_keys` |
+| The sign-in service's registrar secret | `/etc/research-web-hosting-identity.conf`, readable by root only |
+| The vulnerability feed's key | `/etc/research-web-hosting-vulnerability-feed.conf`, readable by root only |
+| A chat webhook's address, if failures are reported that way | inside `/etc/research-web-hosting-notify`, mode 0700 |
+| The password to an encrypted backup store, if you use one | a root-only file the backup job reads |
+
+Three rules for the pipeline that puts them there:
+
+- **Write a secret into its file; never pass it as an option.**  Anything on a command line can be read from the process list by every account on the host, and every site is an account.
+- **Never print one.**  Mask them in the pipeline's log, and do not echo a file to check it arrived.  Check its size and its owner.
+- **Root only, from the first moment.**  Set the mode before the content, not after.
+
+The best secrets are the ones that never exist anywhere else.  The backup key, each site's own sign-in secret and each site's database password are made on the host and never leave it.  Leave them out of the store.
+
+## What the host keeps for itself
+
+Some files under `/etc` look like settings and are not yours to write:
+
+- `research-web-hosting-held.json` — which sites are on hold, and why.
+- `research-web-hosting-blocked.json` — which plugins and themes are switched off everywhere.
+
+Those are decisions people made on the host, recorded by the tools that carried them out.  They are not in the overlay; putting them there would undo the last hold the next time the pipeline ran.  They are in the nightly backup, with every other `research-web-hosting*` file from `/etc`, which is how a rebuilt host gets them back.
+
+Note what that means: the backup contains the secrets in the table above.  Whoever can read the backups can read them.
+
+## Putting it on a host
+
+1. Build the host from the fork, with the overlay's bootstrap settings.
+2. Put the tooling on it from the fork, as [First sites](first-sites.md) describes.
+3. Lay the overlay's files into `/etc`, and the secrets after them.
+4. Run `host-prepare` with no options.  It reads `research-web-hosting-platform.conf` and brings the host to match.
+
+Step 4 is how a host was rebuilt from its backups: the settings went back into `/etc`, `host-prepare` ran with nothing on its command line, and the host came up as it had been.  The first time, when there is no settings file yet, run `host-prepare` once with its options and copy the file it writes into the overlay.
+
+## Moving the pin
+
+1. Read what changed between your tag and the new one.
+2. Move the fork to the new tag.
+3. On a staging host first: put the new tooling on, run `host-prepare` with no options, then `site-enforce --all`.
+4. Leave it a night.  In the morning, `last-night`.
+5. Then the same on the real host.
+
+`host-prepare` and `site-enforce` are written to be run again and to bring a host and its sites to where the new release says they should be.  The template's bootstrap is not: it installs once and refuses a second run.  A release that changes the bootstrap says so, and says what to do by hand on a host that already exists.
+
+## What is not here yet
+
+Said plainly, so nobody plans around something that does not exist:
+
+- **Releases.**  Upstream has not cut its first tag.  Until it does, pin to a commit.
+- **Filling the guide's placeholders from a file.**  Today, localizing the guide is editing it.
+- **Your sites as a list.**  Sites are made by command and remembered by the host and its backups.  Nothing builds a host's sites from a file in the overlay.
+- **Changing the catalog or the starter pages from the overlay.**  Both live in the tooling.  A different catalog today means a change to the fork, which this page has just told you not to make.  Tell upstream what you needed.
+- **A reference pipeline.**  The order of steps above is proven by hand.  Nobody has published the pipeline that runs them.

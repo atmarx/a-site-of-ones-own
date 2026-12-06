@@ -49,5 +49,28 @@ class CatalogTests(unittest.TestCase):
             self.assertIn(entry["standing"].capitalize(), row.group(0), entry["name"])
 
 
+class WhatOwnersNeed(unittest.TestCase):
+    """A site's owners are Editors.  A plugin that keeps its screens for Administrators is no use to them."""
+
+    def setUp(self):
+        self.catalog = json.loads((REPOSITORY / "platform" / "catalog.json").read_text(encoding="utf-8"))
+        self.new_site = (REPOSITORY / "platform" / "bin" / "new-site").read_text(encoding="utf-8")
+
+    def test_the_publications_plugin_says_which_permission_its_owners_need(self):
+        entry = next(plugin for plugin in self.catalog["plugins"] if plugin["slug"] == "teachpress")
+        self.assertEqual(entry["owners_need"], ["use_teachpress"])
+
+    def test_a_permission_is_a_plain_name(self):
+        for plugin in self.catalog["plugins"]:
+            for capability in plugin.get("owners_need", []):
+                self.assertRegex(capability, r"^[a-z][a-z0-9_]{2,60}$", plugin["slug"])
+
+    def test_new_site_gives_the_editor_role_what_the_catalog_names_and_nothing_else(self):
+        self.assertIn("(.owners_need // [])[]", self.new_site)
+        self.assertIn('wp cap add editor "${capability}"', self.new_site)
+        self.assertEqual(self.new_site.count("wp cap add"), 1)
+        self.assertNotIn("cap add administrator", self.new_site)
+
+
 if __name__ == "__main__":
     unittest.main()

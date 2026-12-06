@@ -49,6 +49,8 @@ No premium themes and no page builders.  The reasons are in the guide, written f
 
 They stay for now because the guide teaches them by name and nothing better has been proven.  The replacement being tried is no plugin at all: a people page and a publications list built from ordinary blocks, with a small import tool that turns a BibTeX file into a formatted list.  Content made that way has no plugin to outlive.  Until that is proven on a real site, these two are installed, patched, and watched more closely than anything else on the host.
 
+One more thing about teachPress, found by asking a site instead of reading the plugin's page: it keeps its screens for Administrators, and a site's owners are Editors.  Installed as it comes, the people the guide tells to import their publications cannot open it.  The catalog's data file now names the one permission its owners need (`owners_need`), and `new-site` gives that permission to the Editor role on a site that carries the plugin.  Nothing else about what an owner may do changes.  A site made before that needs it once by hand: `wp cap add editor use_teachpress`, run as the site's own account.
+
 ## Plugins on request
 
 Installed for a group that asks and has the need, not by default.

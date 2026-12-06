@@ -289,6 +289,16 @@ fi
 if [[ -n "${plugins}" ]]; then
   # shellcheck disable=SC2086
   wp plugin install ${plugins} --activate --quiet
+  # Some plugins keep their screens for Administrators.  A site's owners are
+  # Editors.  A plugin the owners are meant to use themselves says in the
+  # catalog which permission that takes, and the Editor role is given it.
+  for slug in ${plugins}; do
+    while read -r capability; do
+      if [[ "${capability}" =~ ^[a-z][a-z0-9_]{2,60}$ ]]; then
+        wp cap add editor "${capability}" --quiet
+      fi
+    done < <(jq -r --arg slug "${slug}" '.plugins[] | select(.slug == $slug) | (.owners_need // [])[]' "${CATALOG}")
+  done
 fi
 
 if [[ -n "${content}" ]]; then

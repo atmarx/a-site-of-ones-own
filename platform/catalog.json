@@ -91,6 +91,7 @@
     },
     {
       "slug": "teachpress",
+      "owners_need": ["use_teachpress"],
       "name": "teachPress",
       "need": "publications list",
       "install": "every-site",

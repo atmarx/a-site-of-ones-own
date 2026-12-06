@@ -505,9 +505,10 @@ for unwanted_service in httpd.service cockpit.service cockpit.socket postfix dov
   fi
 done
 
-if ss -lntup | grep -Eq ':(21|25|53|110|143|465|587|993|995|9090)[[:space:]]'; then
+listening_sockets=$(ss -lntup)
+if grep -Eq ':(21|25|53|110|143|465|587|993|995|9090)[[:space:]]' <<< "${listening_sockets}"; then
   echo 'An unwanted public-facing service port is listening.' >&2
-  ss -lntup
+  printf '%s\n' "${listening_sockets}"
   exit 1
 fi
 

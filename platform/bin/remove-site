@@ -63,8 +63,14 @@ fi
 [[ "${domain}" != "${CANARY}" ]] || fail "${domain} is the site the nightly update tries first.  Name another with host-prepare --canary, then remove this one."
 [[ "${domain}" != "${DIRECTORY_SITE}" ]] || fail "${domain} holds the directory of sites.  Move that with host-prepare --directory-site first."
 
-if ! virtualmin list-domains --no-alias --name-only | grep -Fxq "${domain}"; then
-  if virtualmin list-domains --name-only | grep -Fxq "${domain}"; then
+# The list is taken whole before it is searched.  Searched through a pipe, a
+# match near the top lets the search finish while the list is still being
+# written; the writer is cut off, and that failure reads here as "no such
+# site".  It only shows once the list is long.
+real_sites=$(virtualmin list-domains --no-alias --name-only)
+if ! grep -Fxq "${domain}" <<< "${real_sites}"; then
+  every_name=$(virtualmin list-domains --name-only)
+  if grep -Fxq "${domain}" <<< "${every_name}"; then
     fail "${domain} is an old address kept as a redirect, not a site.  Remove the site it points to, or drop just the redirect with: virtualmin delete-domain --domain ${domain}"
   fi
   fail "There is no site called ${domain} on this host."

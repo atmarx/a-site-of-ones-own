@@ -56,3 +56,4 @@ With no real sites on it yet, rebuilding such a host from the current template i
 - Page-view counting against a running counting service.  The pass-through was proven against a stand-in.
 - Spam through the contact form.  Sends are counted per visitor; nothing filters what is sent.
 - Anyone who did not write the tools following the pages.
+- More than a handful of sites on one host.  The largest any of this has run with is eight.  One fault that only a long list of sites would show was found by reading, and fixed; there may be others.

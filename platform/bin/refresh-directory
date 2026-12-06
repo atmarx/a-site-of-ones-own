@@ -33,7 +33,9 @@ if [[ -z "${DIRECTORY_SITE}" ]]; then
   echo 'This host has no directory of sites.  Name one with: host-prepare --directory-site DOMAIN'
   exit 0
 fi
-if ! virtualmin list-domains --no-alias --name-only | grep -Fxq "${DIRECTORY_SITE}"; then
+# Taken whole, then searched: see the note in remove-site.
+real_sites=$(virtualmin list-domains --no-alias --name-only)
+if ! grep -Fxq "${DIRECTORY_SITE}" <<< "${real_sites}"; then
   echo "The directory is meant to live at ${DIRECTORY_SITE}, and there is no such site on this host." >&2
   exit 1
 fi

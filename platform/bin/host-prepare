@@ -658,7 +658,8 @@ fi
 # fail2ban maintains, which works the same in front of visitors or behind a
 # front door, and covers every site at once.
 readonly JAIL_FILE='/etc/fail2ban/jail.d/research-web-hosting.conf'
-if systemctl list-unit-files fail2ban.service --no-legend 2>/dev/null | grep -q .; then
+fail2ban_unit=$(systemctl list-unit-files fail2ban.service --no-legend 2>/dev/null || true)
+if [[ -n "${fail2ban_unit}" ]]; then
   install -m 0644 "${PLATFORM_DIR}/fail2ban/research-web-hosting-login.conf" \
     /etc/fail2ban/filter.d/research-web-hosting-login.conf
   {

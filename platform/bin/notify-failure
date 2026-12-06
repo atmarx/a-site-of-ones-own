@@ -61,6 +61,10 @@ fi
     journalctl -u "${unit}" ${started:+--since "${started}"} -n 400 --no-pager -o cat 2>/dev/null \
       | grep -v -E '^pam_unix\(|: Triggering OnFailure=' | tail -n 60 | sed 's/^/  /'
   fi
+  # Whatever gathering the details came to, the hook's own answer is the one
+  # that says whether anybody was told.  A job with nothing in the journal
+  # used to make this report a failure to tell, after telling.
+  true
 } | timeout 60 "${HOOK}" "${subject}" \
   && echo "Told the hosting team: ${subject}" \
   || echo "Tried to tell the hosting team and ${HOOK} failed.  The news was: ${subject}"

@@ -17,7 +17,8 @@ def ready_host(**changes):
     facts = {
         "settings": {"TLS_MODE": "host", "CANARY": "guide.example.test", "SUPPORT_EMAIL": "web@example.test",
                      "STAGING": "", "ADMIN_NETWORKS": "192.0.2.0/24", "OS_UPDATES": "1",
-                     "REBOOT_WINDOW": "Sun *-*-* 05:30:00", "DIRECTORY_SITE": "sites.example.test", "METRICS_FROM": ""},
+                     "REBOOT_WINDOW": "Sun *-*-* 05:30:00", "DIRECTORY_SITE": "sites.example.test", "METRICS_FROM": "",
+                     "MAIL_RELAY": "smtp.example.test:25", "MAIL_FROM": "web@example.test"},
         "settings_missing": False, "failed_units": [], "hook": "ok", "report_age": 3600, "report_asks": False,
         "backup_configured": True, "backup_worked": True, "terms": "ok", "feed": True, "identity": True, "mail": True,
         "forms_unkept": [],
@@ -144,6 +145,17 @@ class ChoicesAreShownNotJudged(unittest.TestCase):
         self.assertNotIn(tool.NOT_READY, states(lines))
         self.assertEqual(states(lines).count(tool.NOTE), 4)
         self.assertTrue(about(lines, "--password-link"))
+
+    def test_a_platform_with_no_relay_of_its_own_is_a_note(self):
+        lines = tool.judge(ready_host(settings={"MAIL_RELAY": ""}))
+        found = about(lines, "sends no mail of its own")
+        self.assertEqual([line[0] for line in found], [tool.NOTE])
+        self.assertNotIn(tool.NOT_READY, states(lines))
+
+    def test_a_relay_is_named_and_not_claimed_to_work(self):
+        found = about(tool.judge(ready_host()), "through smtp.example.test:25")
+        self.assertEqual(found[0][0], tool.READY)
+        self.assertIn("did not send any", found[0][2])
 
 
 class SmallThings(unittest.TestCase):

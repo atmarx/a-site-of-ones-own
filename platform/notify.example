@@ -11,8 +11,9 @@
 
 subject=$1
 
-# --- Version 1: mail, on a host that can send it ---------------------------
-# mail -s "${subject}" hosting-team@example.edu
+# --- Version 1: mail, through the relay the host has been told about --------
+# (host-prepare --mail-relay; try it first with: sudo send-mail --check)
+# /opt/research-web-hosting/bin/send-mail --to hosting-team@example.edu --subject "${subject}"
 
 # --- Version 2: a chat webhook that takes {"text": "..."} -------------------
 # Slack, Mattermost and Rocket.Chat incoming webhooks all accept this shape.

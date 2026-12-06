@@ -122,7 +122,7 @@ For **pages**, there is no such path.  A Contributor cannot open a page at all, 
 
 ## Open items
 
-- **Outbound mail.**  The host runs no mail server, and the contact form no longer depends on one: its messages are kept on the site.  Mail is still wanted, so that a message also reaches an inbox and so that owners are told one has arrived.  The intended answer is one relay for the whole host, your institution's, with the credentials held on the host and not in any site's database.
+- **Outbound mail.**  The host runs no mail server, and the contact form no longer depends on one: its messages are kept on the site.  Mail is still wanted, so that a message also reaches an inbox and so that owners are told one has arrived.  The platform itself can now send through one relay for the whole host, your institution's (`host-prepare --mail-relay`).  Sites cannot yet: letting a site's mail out through that one relay, counted and limited per site, is the part not built.
 - **Form spam.**  Half answered.  Sends are counted per visitor, which stops one script filling a site's database.  It does nothing about one unwanted message from each of many addresses.  The remaining options are a challenge service, a filtering service, or a honeypot field, and each sends something to a third party or accepts some spam.
 - **How long kept messages are kept.**  Undecided.  A site now holds the names, addresses and words of everyone who wrote to it, until an owner bins them.  Your privacy notice has to say so.
 - **The two provisional plugins.**  Tracked above.  The trial of plugin-free people and publications pages decides them.

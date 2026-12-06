@@ -38,6 +38,12 @@ set -Eeuo pipefail
 # gets noticed without the host holding the address of anything to tell.
 # "none" switches it off.
 #
+# --mail-relay names the one mail relay the platform itself may send through,
+# as HOST:PORT, and --mail-from the address everything is sent from.  Only the
+# platform's own tools use it (see send-mail); no site can.  --mail-domains
+# lists the domains it may write to, such as "example.edu", and anything else
+# is refused; "any" lifts that.  "--mail-relay none" switches mail off.
+#
 # --counting names your own page-view counting service, as http://HOST:PORT.
 # It is expected to be a self-hosted, cookieless one (the tag is Umami's).
 # Every site then answers two addresses of its own, /_count/script.js and
@@ -102,6 +108,9 @@ DIRECTORY_SITE=''
 DESK_SITE=''
 METRICS_FROM=''
 COUNTING=''
+MAIL_RELAY=''
+MAIL_FROM=''
+MAIL_DOMAINS=''
 OS_UPDATES=''
 REBOOT_WINDOW=''
 ADMIN_NETWORKS=''
@@ -119,6 +128,9 @@ directory_site=${DIRECTORY_SITE}
 desk_site=${DESK_SITE}
 metrics_from=${METRICS_FROM}
 counting=${COUNTING}
+mail_relay=${MAIL_RELAY}
+mail_from=${MAIL_FROM}
+mail_domains=${MAIL_DOMAINS}
 os_updates=${OS_UPDATES}
 admin_networks=${ADMIN_NETWORKS}
 reboot_window=${REBOOT_WINDOW:-Sun *-*-* 05:30:00}
@@ -132,6 +144,9 @@ while (( $# > 0 )); do
     --staging) staging=1; shift ;;
     --directory-site) directory_site=${2:?--directory-site needs a site name}; shift 2 ;;
     --metrics-from) metrics_from=${2:?--metrics-from needs an address, or the word none}; [[ "${metrics_from}" == none ]] && metrics_from=''; shift 2 ;;
+    --mail-relay) mail_relay=${2:?--mail-relay needs HOST:PORT, or the word none}; [[ "${mail_relay}" == none ]] && mail_relay=''; shift 2 ;;
+    --mail-from) mail_from=${2:?--mail-from needs an address}; shift 2 ;;
+    --mail-domains) mail_domains=${2:?--mail-domains needs a list of domains, or the word any}; [[ "${mail_domains}" == any ]] && mail_domains=''; shift 2 ;;
     --counting) counting=${2:?--counting needs http://HOST:PORT, or the word none}; [[ "${counting}" == none ]] && counting=''; shift 2 ;;
     --desk-site) desk_site=${2:?--desk-site needs a site name, or the word none}; [[ "${desk_site}" == none ]] && desk_site=''; shift 2 ;;
     --not-staging) staging=''; shift ;;
@@ -158,6 +173,21 @@ fi
 if [[ ! -f /var/lib/research-web-hosting/bootstrap-complete ]]; then
   echo 'This host has not completed the template bootstrap.' >&2
   exit 1
+fi
+if [[ -n "${mail_relay}" ]]; then
+  if [[ ! "${mail_relay}" =~ ^[A-Za-z0-9.-]+:[0-9]{1,5}$ ]]; then
+    echo "Not a mail relay: ${mail_relay}.  It is HOST:PORT." >&2
+    exit 2
+  fi
+  if [[ ! "${mail_from}" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,24}$ ]]; then
+    echo "A mail relay needs --mail-from, the address the platform sends from." >&2
+    exit 2
+  fi
+  mail_domains=$(tr '[:upper:]' '[:lower:]' <<<"${mail_domains}" | tr -s ' ,' ' ' | sed 's/^ //; s/ $//')
+  if [[ -n "${mail_domains}" && ! "${mail_domains}" =~ ^[a-z0-9.-]+(\ [a-z0-9.-]+)*$ ]]; then
+    echo "Not a list of domains: ${mail_domains}." >&2
+    exit 2
+  fi
 fi
 if [[ -n "${counting}" && ! "${counting}" =~ ^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$ ]]; then
   echo "Not a counting service address: ${counting}.  It is http://HOST or http://HOST:PORT, with nothing after it." >&2
@@ -667,6 +697,9 @@ DIRECTORY_SITE=${directory_site}
 DESK_SITE=${desk_site}
 METRICS_FROM=${metrics_from}
 COUNTING=${counting}
+MAIL_RELAY=${mail_relay}
+MAIL_FROM=${mail_from}
+MAIL_DOMAINS='${mail_domains}'
 OS_UPDATES=${os_updates}
 REBOOT_WINDOW='${reboot_window}'
 ADMIN_NETWORKS=${admin_networks}
@@ -772,6 +805,9 @@ else
   systemctl disable --now research-web-hosting-desk.timer research-web-hosting-desk.path >/dev/null 2>&1 || true
 fi
 
+if [[ -n "${mail_relay}" ]]; then
+  echo "Mail: the platform sends through ${mail_relay} as ${mail_from}${mail_domains:+, to ${mail_domains} only}.  Sites cannot send.  Try it: send-mail --check"
+fi
 if [[ -n "${counting}" ]]; then
   echo "Page views: every site passes /_count/ to ${counting}.  A site is counted once the analytics file lists it."
 fi

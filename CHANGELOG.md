@@ -15,6 +15,7 @@ The first release.  It is the first point at which everything below has run toge
 - **The night shift.**  The host patches itself, backs every site up to another machine, puts each site's rules back, updates every site one at a time, and looks at each site's files from outside the site.  One command in the morning says how it went.
 - **The rules every site carries** and no dashboard can switch off, including acceptance of your terms at sign-in.
 - **Campus sign-in**, optional, with passwords switched off on a connected site.
+- **Mail from the platform itself**, through one relay you name, to the domains you list.  Sites still send none.
 - **Page views, counted by your own service** if you run one, reported through the site that was visited so the service never faces the public.
 - **A contact form that works without mail.**  Its messages are kept on the site, and the site's owners read them in their dashboard.
 - **Two read-only checks:** `launch-check`, for whether a host is ready for somebody else's site, and `last-night`.
@@ -51,7 +52,7 @@ With no real sites on it yet, rebuilding such a host from the current template i
 - The Azure template has not been deployed since its bootstrap changed.  The bring-your-own-VM template has, on four empty machines.
 - Campus sign-in against a real campus identity provider.  Everything so far is against a stand-in.
 - Certificates held on the host, with public names, on the new tooling.
-- Mail.  No host built from these templates can send any.  Contact forms keep their messages on the site instead, and nothing tells an owner a message has arrived except their own dashboard.
+- Mail.  No site on a host built from these templates can send any.  Contact forms keep their messages on the site instead, and nothing tells an owner a message has arrived except their own dashboard.  The platform's own sender has been proven against a mail sink and not against a real relay.
 - Page-view counting against a running counting service.  The pass-through was proven against a stand-in.
 - Spam through the contact form.  Sends are counted per visitor; nothing filters what is sent.
 - Anyone who did not write the tools following the pages.

@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Send one message from the platform itself, through the host's one mail relay.
+
+    sudo send-mail --to person@example.edu --subject "Your site is on hold" < message.txt
+    sudo send-mail --check
+
+A host built from these templates runs no mail server and no site on it can
+send mail.  This is the one way mail leaves: the platform's own tools, as
+root, to a relay the hosting team has named (host-prepare --mail-relay).
+Sites still cannot send.  A site that has been broken into cannot use this,
+because it cannot become root and the relay's address is not in any site.
+
+What it will and will not do:
+
+  - One relay for the whole host, and one address everything is sent from
+    (--mail-from).  Replies go to the support address, if the host has one.
+  - If the host lists the domains it may write to (--mail-domains), a
+    recipient anywhere else is refused before anything is sent.  A service
+    whose people are all at one institution should set this.
+  - Plain SMTP: no encryption and no sign-in to the relay.  That suits an
+    institution's own relay on its own network, which accepts mail from
+    hosts it knows by address.  A relay that needs a password or insists on
+    TLS is not supported yet.
+  - Every message is marked as sent by a machine, so nobody's out-of-office
+    answers it.
+
+--check connects to the relay, greets it and leaves.  It sends nothing.
+
+Exits 0 when the relay accepted the message, 2 for a mistake in how this was
+called, 3 when the host has no relay, 4 when a recipient or the subject is
+refused, 5 when the relay could not be reached or turned the message away.
+"""
+import argparse
+import email.message
+import email.utils
+import os
+import re
+import shlex
+import smtplib
+import socket
+import sys
+from pathlib import Path
+
+SETTINGS = Path("/etc/research-web-hosting-platform.conf")
+ADDRESS = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,200}\.[A-Za-z]{2,24}$")
+RELAY = re.compile(r"^([A-Za-z0-9.-]{1,200}):([0-9]{1,5})$")
+BODY_LIMIT = 200_000
+TIMEOUT = 20
+
+
+def read_settings(text):
+    """NAME=value lines, as host-prepare writes them."""
+    settings = {}
+    for line in text.splitlines():
+        if "=" not in line or line.lstrip().startswith("#"):
+            continue
+        name, _, value = line.partition("=")
+        try:
+            words = shlex.split(value)
+        except ValueError:
+            words = [value]
+        settings[name.strip()] = " ".join(words)
+    return settings
+
+
+def relay_of(settings):
+    """(host, port) of the relay, or None when the host has none."""
+    found = RELAY.match(settings.get("MAIL_RELAY", ""))
+    if not found or not ADDRESS.match(settings.get("MAIL_FROM", "")):
+        return None
+    return found.group(1), int(found.group(2))
+
+
+def refusal(settings, recipients, subject):
+    """Why this message may not be sent, or "" when it may."""
+    if not recipients:
+        return "nobody to send it to"
+    domains = settings.get("MAIL_DOMAINS", "").lower().split()
+    for recipient in recipients:
+        if not ADDRESS.match(recipient):
+            return "not an email address: %r" % recipient
+        if domains and recipient.rsplit("@", 1)[1].lower() not in domains:
+            return "%s is outside the domains this host may write to (%s)" % (recipient, ", ".join(domains))
+    if not subject.strip() or len(subject) > 200 or re.search(r"[\x00-\x1f\x7f]", subject):
+        return "the subject has to be one line of 200 characters or fewer"
+    return ""
+
+
+def compose(settings, recipients, subject, body, now=None):
+    message = email.message.EmailMessage()
+    sender = settings["MAIL_FROM"]
+    message["From"] = sender
+    message["To"] = ", ".join(recipients)
+    message["Subject"] = subject.strip()
+    message["Date"] = email.utils.formatdate(now, localtime=False, usegmt=True)
+    message["Message-ID"] = email.utils.make_msgid(domain=sender.rsplit("@", 1)[1])
+    message["Auto-Submitted"] = "auto-generated"
+    if ADDRESS.match(settings.get("SUPPORT_EMAIL", "")):
+        message["Reply-To"] = settings["SUPPORT_EMAIL"]
+    message.set_content(body if body.endswith("\n") else body + "\n")
+    return message
+
+
+def hand_over(relay, message=None, sender="", recipients=(), connect=smtplib.SMTP):
+    """Greet the relay and, if there is a message, give it over.  Returns "" or what went wrong."""
+    try:
+        with connect(relay[0], relay[1], timeout=TIMEOUT) as server:
+            server.ehlo()
+            if message is not None:
+                turned_away = server.send_message(message, from_addr=sender, to_addrs=list(recipients))
+                if turned_away:
+                    return "the relay turned away %s" % ", ".join(sorted(turned_away))
+    except smtplib.SMTPException as problem:
+        return "the relay refused: %s" % problem
+    except (OSError, socket.timeout) as problem:
+        return "the relay at %s:%d could not be reached: %s" % (relay[0], relay[1], problem)
+    return ""
+
+
+def main(arguments=None):
+    parser = argparse.ArgumentParser(description="Send one message from the platform, through the host's mail relay.")
+    parser.add_argument("--to", action="append", default=[], help="a recipient; give it again for more")
+    parser.add_argument("--subject", default="")
+    parser.add_argument("--check", action="store_true", help="greet the relay and send nothing")
+    options = parser.parse_args(arguments)
+    if os.geteuid() != 0:
+        print("Run this as root (sudo).", file=sys.stderr)
+        return 2
+    try:
+        settings = read_settings(SETTINGS.read_text(encoding="utf-8"))
+    except OSError:
+        settings = {}
+    relay = relay_of(settings)
+    if relay is None:
+        print("This host has no mail relay.  Nothing was sent.  See host-prepare --mail-relay.", file=sys.stderr)
+        return 3
+    if options.check:
+        problem = hand_over(relay)
+        print(problem or "The relay at %s:%d answers.  Nothing was sent." % relay, file=sys.stderr if problem else sys.stdout)
+        return 5 if problem else 0
+    problem = refusal(settings, options.to, options.subject)
+    if problem:
+        print("Not sent: %s." % problem, file=sys.stderr)
+        return 4
+    body = sys.stdin.read(BODY_LIMIT + 1)
+    if len(body) > BODY_LIMIT:
+        print("Not sent: the message is longer than %d characters." % BODY_LIMIT, file=sys.stderr)
+        return 4
+    problem = hand_over(relay, compose(settings, options.to, options.subject, body), settings["MAIL_FROM"], options.to)
+    if problem:
+        print("Not sent: %s." % problem, file=sys.stderr)
+        return 5
+    print("Sent to %s." % ", ".join(options.to))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

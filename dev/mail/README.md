@@ -30,7 +30,14 @@ Or put those in a `.env` beside this file.  None of them is a secret.
 
 ## Point a host at it
 
-The host's relay setting is `<sink address>:2525`, plain SMTP.  At a real
+The host's relay setting is `<sink address>:2525`, plain SMTP:
+
+```sh
+sudo /opt/research-web-hosting/bin/host-prepare --mail-relay <sink address>:2525 --mail-from platform@example.test
+sudo /opt/research-web-hosting/bin/send-mail --check
+```
+
+Then `send-mail --to someone@example.test --subject "..."` with a message on standard input, and look in the inbox.  At a real
 deployment the same setting names the campus relay or a mail service, and
 the From address is whatever that relay allows.
 

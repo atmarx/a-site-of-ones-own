@@ -157,6 +157,13 @@ def judge(facts):
             "contact forms keep their messages on the site, under Messages; nothing is emailed to anyone, "
             "so owners have to look.  A person chooses a password from a link you make, not by email")
 
+    if settings.get("MAIL_RELAY") and settings.get("MAIL_FROM"):
+        say(READY, "The platform's own notices can go by mail, through %s" % settings["MAIL_RELAY"],
+            "this did not send any: send-mail --check greets the relay, then mail yourself one")
+    else:
+        say(NOTE, "The platform sends no mail of its own",
+            "nothing it does needs to yet; host-prepare --mail-relay names your institution's relay when something does")
+
     if facts["feed"]:
         say(READY, "A key for the vulnerability feed is in place", "vulnerability-feed --status says whether it works")
     else:

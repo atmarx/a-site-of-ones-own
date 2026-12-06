@@ -79,7 +79,7 @@ Step 4 is how a host was rebuilt from its backups: the settings went back into `
 
 ## Moving the pin
 
-1. Read what changed between your tag and the new one.
+1. Read what changed between your tag and the new one, in [the list of releases](../CHANGELOG.md).  Each entry says what to run afterwards and what has to be done by hand.
 2. Move the fork to the new tag.
 3. On a staging host first: put the new tooling on, run `host-prepare` with no options, then `site-enforce --all`.
 4. Leave it a night.  In the morning, `last-night`.
@@ -91,7 +91,7 @@ Step 4 is how a host was rebuilt from its backups: the settings went back into `
 
 Said plainly, so nobody plans around something that does not exist:
 
-- **Releases.**  Upstream has not cut its first tag.  Until it does, pin to a commit.
+- **Releases.**  Upstream has not cut its first tag; [the list of releases](../CHANGELOG.md) says what the first will hold.  Until it exists, pin to a commit.
 - **Filling the guide's placeholders from a file.**  Today, localizing the guide is editing it.
 - **Your sites as a list.**  Sites are made by command and remembered by the host and its backups.  Nothing builds a host's sites from a file in the overlay.
 - **Changing the catalog or the starter pages from the overlay.**  Both live in the tooling.  A different catalog today means a change to the fork, which this page has just told you not to make.  Tell upstream what you needed.

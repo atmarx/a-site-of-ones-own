@@ -71,6 +71,7 @@ templates/
     scripts/                   verify.sh (host checks, and port checks from inside and outside)
 platform/
   README.md                    What is here, what is tested, what is not built yet
+  CHANGELOG.md                 Releases: what each holds, what to run after, what is by hand
   bin/md2blocks.py             Markdown pages -> WordPress block markup and a page-tree manifest
   bin/import-pages             Load a build into a site with WP-CLI; safe to repeat
   bin/import-posts             Load dated markdown entries into a site as posts

@@ -160,6 +160,9 @@ def judge(facts):
     if settings.get("MAIL_RELAY") and settings.get("MAIL_FROM"):
         say(READY, "The platform's own notices can go by mail, through %s" % settings["MAIL_RELAY"],
             "this did not send any: send-mail --check greets the relay, then mail yourself one")
+        if not settings.get("MAIL_DOMAINS", "").strip():
+            say(NOTE, "The platform may send mail to any address at all",
+                "host-prepare --mail-domains lists your own; with a list, a wrong recipient is refused before anything is sent")
     else:
         say(NOTE, "The platform sends no mail of its own",
             "nothing it does needs to yet; host-prepare --mail-relay names your institution's relay when something does")

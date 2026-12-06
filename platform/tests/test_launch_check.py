@@ -18,7 +18,7 @@ def ready_host(**changes):
         "settings": {"TLS_MODE": "host", "CANARY": "guide.example.test", "SUPPORT_EMAIL": "web@example.test",
                      "STAGING": "", "ADMIN_NETWORKS": "192.0.2.0/24", "OS_UPDATES": "1",
                      "REBOOT_WINDOW": "Sun *-*-* 05:30:00", "DIRECTORY_SITE": "sites.example.test", "METRICS_FROM": "",
-                     "MAIL_RELAY": "smtp.example.test:25", "MAIL_FROM": "web@example.test"},
+                     "MAIL_RELAY": "smtp.example.test:25", "MAIL_FROM": "web@example.test", "MAIL_DOMAINS": "example.test"},
         "settings_missing": False, "failed_units": [], "hook": "ok", "report_age": 3600, "report_asks": False,
         "backup_configured": True, "backup_worked": True, "terms": "ok", "feed": True, "identity": True, "mail": True,
         "forms_unkept": [], "outbound_fenced": True,
@@ -61,6 +61,12 @@ class EachThingThatIsSilentByDefault(unittest.TestCase):
         self.assertTrue(found, word)
         self.assertEqual(found[0][0], tool.NOT_READY, found)
         return found[0]
+
+    def test_a_relay_with_no_list_of_where_it_may_write_is_remarked_on(self):
+        found = about(tool.judge(ready_host(settings={"MAIL_DOMAINS": ""})), "any address at all")
+        self.assertEqual([state for state, _, _ in found], [tool.NOTE])
+        self.assertFalse(about(tool.judge(ready_host()), "any address at all"))
+        self.assertFalse(about(tool.judge(ready_host(settings={"MAIL_RELAY": "", "MAIL_FROM": "", "MAIL_DOMAINS": ""})), "any address at all"))
 
     def test_a_relay_every_site_could_use(self):
         found = self.not_ready("can send mail through", outbound_fenced=False)

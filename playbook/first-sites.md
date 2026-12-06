@@ -76,7 +76,7 @@ sudo /opt/research-web-hosting/bin/new-site --domain guide.example.edu \
 sudo /opt/research-web-hosting/bin/host-prepare --canary guide.example.edu
 ```
 
-The guide as shipped is generic, with bracketed placeholders where your institution's names go.  Loading it as it is and localizing it afterwards is fine: `import-pages` updates pages it loaded and leaves alone any that someone has since edited on the site.
+The guide as shipped names no institution, and has one bracketed placeholder on its front page: the address faculty write to for help.  Loading it as it is and localizing it afterwards is fine: `import-pages` updates pages it loaded and leaves alone any that someone has since edited on the site.
 
 ## 4. The main site
 

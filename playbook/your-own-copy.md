@@ -35,7 +35,7 @@ Settings the platform reads on the host.  Each is a file under `/etc`; the examp
 
 And the words:
 
-- **The guide, localized.**  The guide ships with bracketed placeholders where your institution's names go.  Your filled-in copy is overlay.
+- **The guide, localized.**  The guide names no institution.  It has one bracketed placeholder, on its front page: the address faculty write to for help.  The rest of making it yours is ordinary editing: your office hours, your service's name, your own photographs.  Your edited copy is overlay.
 - **Your terms of use and privacy notice**, adapted from the [templates](terms-of-use-template.md).
 - **The pin.**  One line naming the upstream tag your hosts are built from.
 
@@ -92,7 +92,7 @@ Step 4 is how a host was rebuilt from its backups: the settings went back into `
 Said plainly, so nobody plans around something that does not exist:
 
 - **Releases.**  Upstream has not cut its first tag; [the list of releases](../CHANGELOG.md) says what the first will hold.  Until it exists, pin to a commit.
-- **Filling the guide's placeholders from a file.**  Today, localizing the guide is editing it.
+- **Carrying a localized guide forward.**  Your copy of the guide is an edited copy.  When upstream improves a page you have changed, bringing the two together is done by hand.  On the site itself the loader is careful: it updates pages it loaded and leaves alone any that someone has edited there.
 - **Your sites as a list.**  Sites are made by command and remembered by the host and its backups.  Nothing builds a host's sites from a file in the overlay.
 - **Changing the catalog or the starter pages from the overlay.**  Both live in the tooling.  A different catalog today means a change to the fork, which this page has just told you not to make.  Tell upstream what you needed.
 - **A reference pipeline.**  The order of steps above is proven by hand.  Nobody has published the pipeline that runs them.

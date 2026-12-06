@@ -8,7 +8,7 @@ This is the most reassuring thing about WordPress: your pages, posts, and images
 
 ## The themes we offer
 
-Your site comes with four themes installed, and you can switch among them at any time under **Appearance**:
+There are four to choose from.  Your site starts on the first.  To try another, tell us which one and we will switch it for you.  It takes a minute, and so does switching back:
 
 - **Twenty Twenty-Five** — the theme built and maintained by WordPress itself.  Clean, simple, and hard to get wrong.  If you never think about themes at all, this is what you have, and it is a perfectly good choice.
 - **Astra** — the most widely used theme in the world, with a large library of ready-made starting layouts.
@@ -25,4 +25,4 @@ You may run across websites selling "science lab" or "laboratory" themes with im
 
 ## Making a theme yours
 
-Within any theme you can adjust colors, fonts, and the header image from the theme's settings under **Appearance**.  If you want your site to match your department's colors, or you have something specific in mind and cannot find the knob for it, write to us — small adjustments are usually quick, and we would rather help than have you fight the settings screen for an afternoon.
+Within any theme the colors, fonts, and header image can be adjusted.  Those settings are ours to change, not yours, so that a site cannot be knocked out of shape by accident.  If you want your site to match your department's colors, or you have something specific in mind, write to us — small adjustments are usually quick, and we would rather do it in five minutes than have you wonder for an afternoon.

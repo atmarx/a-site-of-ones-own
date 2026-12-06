@@ -144,7 +144,7 @@ guide/
 The pages carry no university names, no specific web addresses, no branding.  To make them yours:
 
 - `[support email]` — appears in `guide/index.md`; add your help address (and office-hours details to match your support model).
-- Login instructions in `getting-started.md` assume university single sign-on at `/wp-admin`; adjust if your setup differs.
+- `getting-started.md` describes signing in with a password chosen from a link, which is what a host does until it is connected to a campus sign-in.  On a connected host, replace its "Logging in" section with: *Go to your site's web address and add `/wp-admin` to the end.  You will be sent to the campus sign-in page; use your campus account.  Your site has no password of its own.*
 - Search for `[` to find every bracketed placeholder.
 
 ## The service design behind the guide

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Research Web Hosting platform rules
  * Description: Rules every site on this platform carries.  Installed and updated by the hosting team; it cannot be switched off from the dashboard.
- * Version: 15
+ * Version: 16
  *
  * Each rule here exists because a site owner should not have to know about
  * it, and should not be able to remove it by accident.  Keep this file
@@ -944,8 +944,12 @@ if ( ! ( defined( 'RESEARCH_WEB_HOSTING_SSO' ) && RESEARCH_WEB_HOSTING_SSO ) ) {
  *   The day the host can send mail, the form sends and the copy is still kept.
  * - The companion plugin lets only an administrator read what it keeps.  A
  *   site's owners are editors, so the six permissions that cover messages are
- *   theirs here.  Its address book, built from everyone who ever wrote in, is
- *   not.
+ *   theirs here.
+ * - The companion plugin also keeps an address book: one entry for everyone
+ *   who ever wrote in, and one for every account on the site.  Nobody here
+ *   can open it, binning a message does not remove its sender from it, and
+ *   nothing uses it.  It is not kept.  A message still carries its own
+ *   sender's name and address, and goes when the message goes.
  * - Its menu entry carries the plugin's own name, which tells an owner
  *   nothing.  It reads "Messages".
  * - Nothing emails an owner to say a message has arrived, so the dashboard
@@ -970,6 +974,18 @@ add_filter(
 		}
 		return $caps;
 	}
+);
+
+// The address book refuses an entry with no address, so every entry is
+// handed to it without one.
+add_filter(
+	'flamingo_add_contact',
+	function ( $entry ) {
+		$entry          = (array) $entry;
+		$entry['email'] = '';
+		return $entry;
+	},
+	999
 );
 
 add_action(

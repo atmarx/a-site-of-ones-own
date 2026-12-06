@@ -48,10 +48,11 @@ No premium themes and no page builders.  The reasons are in the guide, written f
 
 By itself it sends each message as email and keeps nothing, and a host built from these templates cannot send mail.  We confirmed what that means by submitting a form as a visitor would: *"There was an error trying to send your message."*  The group never hears.
 
-**Flamingo** is the same maintainer's answer, and the reason the form works here.  It keeps every message in the site's own database.  Three things about it are the platform's doing and not the plugin's, each proven in a browser:
+**Flamingo** is the same maintainer's answer, and the reason the form works here.  It keeps every message in the site's own database.  Four things about it are the platform's doing and not the plugin's, each proven on a running site:
 
 - **Where the host cannot send mail, the form does not try**, and the visitor is thanked.  Only where Flamingo is there to keep the message.  A site with the form and nothing to keep its messages is left to show the error, because thanking someone for a message that went nowhere is worse.  The day the host can send mail, the form sends and the copy is still kept.
-- **A site's owners can read the messages.**  As it comes, Flamingo shows them to Administrators only, and owners are Editors.  The platform's rules give Editors the messages and nothing else: the address book Flamingo builds from everyone who ever wrote in stays closed to them.
+- **A site's owners can read the messages.**  As it comes, Flamingo shows them to Administrators only, and owners are Editors.  The platform's rules give Editors the messages and nothing else.
+- **No address book is kept.**  As it comes, Flamingo also keeps one entry for everyone who ever wrote in and one for every account on the site, and binning a message does not remove its sender.  Nobody on a site here could open it and nothing used it, so the rules stop anything being put in it.  A message still carries its own sender's name and address, and they go when the message goes.
 - **It is called Messages** in the dashboard's menu, and the dashboard says how many have arrived since the owner last looked.  Nothing emails them, so something has to.
 
 A site made before Flamingo joined the list needs it once by hand, run as the site's own account: `wp plugin install flamingo --activate`.  `launch-check` names any site that has the form and not its keeper.

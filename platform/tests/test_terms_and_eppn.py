@@ -228,8 +228,16 @@ class MessagesKeptOnTheSite(unittest.TestCase):
         self.assertIn("return $skip || ( research_web_hosting_keeps_messages() && ! research_web_hosting_can_mail() );", self.KEPT)
         self.assertIn("return class_exists( 'Flamingo_Inbound_Message' );", self.KEPT)
 
+    def test_no_address_book_is_kept(self):
+        # Binning a message does not remove its sender from the companion
+        # plugin's address book, so nothing is put in it to begin with.
+        book = self.KEPT[self.KEPT.index("'flamingo_add_contact'"):self.KEPT.index("'admin_menu'")]
+        self.assertIn("$entry['email'] = '';", book)
+        self.assertIn("return $entry;", book)
+        self.assertNotIn("flamingo_edit_contact", self.KEPT)
+
     def test_owners_may_read_messages_and_not_the_address_book(self):
-        mapped = self.KEPT[self.KEPT.index("'flamingo_map_meta_cap'"):self.KEPT.index("'admin_menu'")]
+        mapped = self.KEPT[self.KEPT.index("'flamingo_map_meta_cap'"):self.KEPT.index("// The address book refuses")]
         for permission in ("edit_inbound_message", "edit_inbound_messages", "delete_inbound_message",
                            "delete_inbound_messages", "spam_inbound_message", "unspam_inbound_message"):
             self.assertIn("'flamingo_%s'" % permission, mapped)

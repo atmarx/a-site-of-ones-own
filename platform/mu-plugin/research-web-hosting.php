@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Research Web Hosting platform rules
  * Description: Rules every site on this platform carries.  Installed and updated by the hosting team; it cannot be switched off from the dashboard.
- * Version: 12
+ * Version: 13
  *
  * Each rule here exists because a site owner should not have to know about
  * it, and should not be able to remove it by accident.  Keep this file
@@ -840,3 +840,78 @@ add_filter(
 	},
 	101
 );
+
+/*
+ * Three things a site's owner sees that are not true here, found by signing in
+ * as one and looking.
+ *
+ * Comments are off on every site, so the Comments screen and its counter in
+ * the top bar can only ever be empty.
+ *
+ * The "WordPress Events and News" box is news about WordPress itself, and to
+ * list events "near you" it sends the person's network address to
+ * wordpress.org.  Neither is something a research group's site owes anybody.
+ *
+ * And on a host that cannot send mail, "Lost your password?" leads to a form
+ * that promises an email and then reports an error about the site's
+ * configuration.  The person can do nothing with that.  Where mail cannot be
+ * sent, the link says who to ask, and the form is not offered.  The link the
+ * hosting team makes for a person to choose a password is a different road
+ * and is untouched.
+ */
+add_action(
+	'admin_menu',
+	function () {
+		remove_menu_page( 'edit-comments.php' );
+	},
+	999
+);
+add_action(
+	'admin_bar_menu',
+	function ( $bar ) {
+		$bar->remove_node( 'comments' );
+	},
+	999
+);
+add_action(
+	'wp_dashboard_setup',
+	function () {
+		remove_meta_box( 'dashboard_primary', 'dashboard', 'side' );
+	}
+);
+
+function research_web_hosting_can_mail() {
+	$program = strtok( (string) ini_get( 'sendmail_path' ), ' ' );
+	return $program && @is_executable( $program ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+}
+
+if ( ! ( defined( 'RESEARCH_WEB_HOSTING_SSO' ) && RESEARCH_WEB_HOSTING_SSO ) ) {
+	add_filter(
+		'lost_password_html_link',
+		function ( $link ) {
+			return research_web_hosting_can_mail() ? $link : esc_html( 'Forgot your password?  Ask the hosting team for a new link.' );
+		}
+	);
+	foreach ( array( 'login_form_lostpassword', 'login_form_retrievepassword' ) as $research_web_hosting_hook ) {
+		add_action(
+			$research_web_hosting_hook,
+			function () {
+				if ( ! research_web_hosting_can_mail() ) {
+					wp_safe_redirect( add_query_arg( 'no-mail', '1', wp_login_url() ) );
+					exit;
+				}
+			}
+		);
+	}
+	add_filter(
+		'login_message',
+		function ( $message ) {
+			if ( isset( $_GET['no-mail'] ) && ! research_web_hosting_can_mail() ) { // phpcs:ignore WordPress.Security.NonceVerification
+				$message .= '<div class="notice notice-info message"><p>'
+					. esc_html( 'This service does not send email, so a password cannot be reset from here.  Write to the hosting team and they will send you a link to choose a new one.' )
+					. '</p></div>';
+			}
+			return $message;
+		}
+	);
+}

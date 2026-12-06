@@ -4,7 +4,7 @@ After the homepage, this is the most visited page on any lab site.  Prospective 
 
 ## How it works
 
-Your people page is powered by the Team Members plugin.  Each person is an entry — photo, name, role, a line or two of description, links — and the plugin arranges the entries into a tidy grid.  Adding a new member means adding one entry; the layout takes care of itself.  You never rebuild the page.
+Your people page is powered by the Team Members plugin.  Each person is an entry — photo, name, role, a line or two of description, links — and the plugin arranges the entries into a tidy grid.  Adding a new member means adding one entry; the layout takes care of itself.  You never rebuild the page.  In the dashboard's menu the plugin appears as **Teams**.
 
 ## Group people by role
 

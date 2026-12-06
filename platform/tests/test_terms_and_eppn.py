@@ -183,5 +183,40 @@ class TheRuleOnEverySite(unittest.TestCase):
             self.assertTrue(example[key].startswith("https://"))
 
 
+class WhatAnOwnerSees(unittest.TestCase):
+    """Found by signing in as a site's owner in a real browser and looking."""
+
+    TIDY = RULES[RULES.index(" * Three things a site's owner sees that are not true here"):]
+
+    def test_the_comments_screen_and_counter_are_gone_where_comments_are_off(self):
+        self.assertIn("remove_menu_page( 'edit-comments.php' )", self.TIDY)
+        self.assertIn("remove_node( 'comments' )", self.TIDY)
+        self.assertIn("add_filter( 'comments_open', '__return_false' )", RULES)
+
+    def test_the_box_that_sends_a_persons_address_to_wordpress_org_is_gone(self):
+        self.assertIn("remove_meta_box( 'dashboard_primary', 'dashboard', 'side' )", self.TIDY)
+
+    def test_a_host_that_cannot_send_mail_does_not_offer_a_reset_by_mail(self):
+        self.assertIn("ini_get( 'sendmail_path' )", self.TIDY)
+        self.assertIn("'login_form_lostpassword', 'login_form_retrievepassword'", self.TIDY)
+        self.assertIn("Ask the hosting team for a new link.", self.TIDY)
+
+    def test_the_hosting_teams_own_link_is_left_alone(self):
+        # The link site-sso makes goes through the "rp" and "resetpass" steps, and through
+        # get_password_reset_key, which the allow_password_reset filter would break.
+        self.assertNotIn("login_form_rp", self.TIDY)
+        self.assertNotIn("login_form_resetpass", self.TIDY)
+        self.assertNotIn("allow_password_reset", self.TIDY)
+
+    def test_none_of_the_no_mail_handling_applies_on_campus_sign_in(self):
+        self.assertIn("if ( ! ( defined( 'RESEARCH_WEB_HOSTING_SSO' ) && RESEARCH_WEB_HOSTING_SSO ) ) {", self.TIDY)
+
+    def test_the_words_shown_are_the_platforms_own(self):
+        message = self.TIDY[self.TIDY.index("'login_message'"):]
+        self.assertIn("isset( $_GET['no-mail'] )", message)
+        self.assertNotIn("$_GET['no-mail'] .", message)
+        self.assertIn("esc_html( 'This service does not send email", message)
+
+
 if __name__ == "__main__":
     unittest.main()

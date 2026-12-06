@@ -6,7 +6,7 @@ For colleagues, reviewers, and serious prospective students, the publications pa
 
 You almost certainly already have your publication list in a citation manager — Zotero, EndNote, Mendeley, or a Google Scholar profile.  Every one of them can export a **BibTeX file**: a plain text format for reference lists that the academic world has used for decades.
 
-The workflow is: export the BibTeX file from wherever your references live, import it into teachPress, done.  The plugin formats everything into a list grouped by year, and it handles hundreds of entries without complaint.  The first import is the big one; after that, you only add what is new.
+The workflow is: export the BibTeX file from wherever your references live, import it into teachPress, done.  In the dashboard's menu teachPress appears as **Publications**, and the import is under **Import/Export**.  The plugin formats everything into a list grouped by year, and it handles hundreds of entries without complaint.  The first import is the big one; after that, you only add what is new.
 
 ## Keeping it current
 

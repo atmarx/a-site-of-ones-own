@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Bring backups back from where they are kept, into a folder on this host.
+
+    sudo backup-fetch --all --to DIRECTORY      the host's settings and every site
+    sudo backup-fetch DOMAIN --to DIRECTORY     one site
+    sudo backup-fetch --host --to DIRECTORY     only the host's own settings
+    sudo backup-fetch --list                    what last night's backup held
+
+This is the first half of a restore and changes nothing about any site.  It
+fetches the newest backup of each thing asked for, has restic read back what
+it wrote, and leaves the files exactly as the control panel made them: for a
+site, DOMAIN.tar and its two small companions; for the host,
+host-settings.tar.gz, the control panel's own settings, and sites.txt, the
+list of sites that were backed up that night.
+
+The second half is the control panel's, and is printed when this finishes:
+
+    virtualmin restore-domain --source DIRECTORY/ --all-domains --all-features
+
+On a rebuilt host the whole order is in the template's notes, "Rebuilding a
+host from its backups".  This needs the host's backup key (backup-key
+install) and a way to reach the backup place first.
+
+DIRECTORY is made if it is not there, readable by root only.  Put it on the
+data disk, /home/.virtualmin-data/restore say, and remove it when the restore
+is done: it holds every site's passwords and keys, in the clear.
+
+Exit status: 0 fetched; 1 something could not be fetched; 2 it could not run;
+4 this host has no backup key.
+"""
+
+import argparse
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_backups as backups  # noqa: E402  (beside this file)
+
+
+def target(path):
+    """The folder to fetch into: root's, and not a link to somewhere else."""
+    folder = Path(path)
+    if not folder.is_absolute():
+        raise backups.BackupError("Give the folder as a full path: %s" % path)
+    if folder.is_symlink():
+        raise backups.BackupError("%s is a link.  Name a real folder." % folder)
+    if not folder.exists():
+        folder.mkdir(mode=0o700, parents=True)
+    if not folder.is_dir():
+        raise backups.BackupError("%s is not a folder." % folder)
+    owner = folder.stat()
+    if owner.st_uid != 0 or owner.st_mode & 0o022:
+        raise backups.BackupError(
+            "%s is not root's alone.  Backups hold every site's passwords; fetch them somewhere "
+            "only root can write." % folder)
+    os.chmod(folder, 0o700)
+    return folder
+
+
+def fetch(restic, name, folder, say=print):
+    snapshot = restic.latest(name)
+    restic.restore(name, snapshot, folder)
+    say("%s: backup of %s fetched" % ("the host's settings" if name == backups.HOST_REPOSITORY else name,
+                                    str(snapshot.get("time", "?"))[:19].replace("T", " ")))
+    return snapshot
+
+
+def listed_sites(folder):
+    """The sites the host's own backup says were sent that night."""
+    try:
+        lines = (Path(folder) / "sites.txt").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        raise backups.BackupError("The host's backup has no list of sites (sites.txt).  Fetch each site by name.")
+    names = [line.strip() for line in lines if line.strip()]
+    for name in names:
+        if not backups.DOMAIN.match(name):
+            raise backups.BackupError("The list of sites in the host's backup holds something that is not a site address: %r" % name)
+    return names
+
+
+def fetch_all(restic, folder, say=print):
+    """The host's settings, then every site its list names.  Returns what failed."""
+    fetch(restic, backups.HOST_REPOSITORY, folder, say)
+    failed = []
+    for name in listed_sites(folder):
+        try:
+            fetch(restic, name, folder, say)
+        except backups.BackupError as problem:
+            failed.append(name)
+            say("%s: FAILED: %s" % (name, problem))
+    return failed
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="backup-fetch", description="Fetch backups into a folder on this host.")
+    parser.add_argument("domain", nargs="?")
+    parser.add_argument("--all", action="store_true")
+    parser.add_argument("--host", action="store_true")
+    parser.add_argument("--list", action="store_true")
+    parser.add_argument("--to", metavar="DIRECTORY")
+    arguments = parser.parse_args(argv)
+    chosen = sum(bool(x) for x in (arguments.domain, arguments.all, arguments.host, arguments.list))
+    if chosen != 1:
+        parser.error("say one of: DOMAIN, --all, --host, --list")
+    if not arguments.list and not arguments.to:
+        parser.error("say where to put it: --to DIRECTORY")
+    if os.geteuid() != 0:
+        print("backup-fetch must be run as root.", file=sys.stderr)
+        return 2
+    conf = backups.read_conf()
+    try:
+        raw = backups.load_key()
+    except backups.BackupError as problem:
+        print(problem, file=sys.stderr)
+        return 4
+    try:
+        if not conf.get("BACKUP_RESTIC"):
+            raise backups.BackupError("This host is not told where its backups are: set BACKUP_RESTIC in %s." % backups.CONF)
+        restic = backups.Restic(conf, raw)
+        backups.CACHE.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if arguments.list:
+            snapshot = restic.latest(backups.HOST_REPOSITORY)
+            listing = restic.must(backups.HOST_REPOSITORY, "dump", snapshot["id"],
+                                  "%s/sites.txt" % snapshot["paths"][0].rstrip("/"))
+            print("The host's backup of %s lists:" % str(snapshot.get("time", "?"))[:19].replace("T", " "))
+            for name in listing.stdout.split():
+                try:
+                    newest = restic.latest(name) if backups.DOMAIN.match(name) else None
+                    print("  %-50s %s" % (name, str(newest.get("time", "?"))[:19].replace("T", " ") if newest else "not a site address"))
+                except backups.BackupError as problem:
+                    print("  %-50s %s" % (name, problem))
+            return 0
+        made = not Path(arguments.to).exists()
+        folder = target(arguments.to)
+        try:
+            if arguments.all:
+                failed = fetch_all(restic, folder)
+            else:
+                fetch(restic, backups.HOST_REPOSITORY if arguments.host else arguments.domain, folder)
+                failed = []
+        except backups.BackupError:
+            # Do not leave behind an empty folder this run made.
+            if made and not any(folder.iterdir()):
+                folder.rmdir()
+            raise
+    except backups.BackupError as problem:
+        print(problem, file=sys.stderr)
+        return 1
+    if failed:
+        print("NOT fetched: %s" % ", ".join(failed), file=sys.stderr)
+        return 1
+    if arguments.host:
+        print("To put the platform's settings back:  tar -xzf %s/host-settings.tar.gz -C /etc" % folder)
+    else:
+        print("To restore what was fetched:  virtualmin restore-domain --source %s/ --all-domains --all-features" % folder)
+        print("Then for each site:  site-enforce DOMAIN.  Remove %s when you are done." % folder)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

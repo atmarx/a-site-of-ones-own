@@ -1,0 +1,321 @@
+"""What the backup tools share: the key, the names of things, and how restic is called.
+
+Each site is sent to a repository of its own, named for the site, under one
+place the host is told about (BACKUP_RESTIC in /etc/research-web-hosting.conf).
+One more repository, _host, carries what belongs to the host and to no site.
+A site's backups can then be opened, kept, handed over or thrown away without
+touching anyone else's.
+
+One key opens them all, and it is never used as a password itself.  Each
+repository's password is worked out from the key and the repository's name,
+every time it is wanted, and stored nowhere.  So there is one thing to keep
+safe off the host and not one per site, and a password that leaks opens one
+site's backups and says nothing about the next.  What it does not do: root on
+this host holds the key, so whoever has root here can open everything.  The
+separation protects the backups where they are kept, not from the host that
+made them.
+
+The key lives in a file whose name deliberately does not begin with
+"research-web-hosting".  Every file in /etc that does is swept into the
+backup, and a key inside the backups it opens is no key at all on the day it
+is needed.
+
+Nothing here puts a password on a command line.  Every account on the host
+can read the list of running commands.
+
+Used by backup-key, backup-sites and backup-fetch.
+"""
+
+import base64
+import hashlib
+import hmac
+import json
+import os
+import re
+import shlex
+import subprocess
+from pathlib import Path
+
+CONF = Path("/etc/research-web-hosting.conf")
+KEY_FILE = Path("/etc/rwh-backup.key")
+STATE = Path("/var/lib/research-web-hosting")
+COPIED = STATE / "backup-key-copied.json"
+STAGING = Path("/home/.virtualmin-data/backup-staging/restic")
+CACHE = Path("/var/cache/research-web-hosting/restic")
+
+DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
+HOST_REPOSITORY = "_host"
+# Every snapshot is recorded as made by this name, not the machine's own, so
+# a rebuilt host with a new name carries on the same series of backups.
+SNAPSHOT_HOST = "research-web-hosting"
+KEY_BYTES = 32
+
+SFTP = re.compile(r"^sftp:([A-Za-z0-9._-]+@[A-Za-z0-9._-]+):(/[A-Za-z0-9._/-]*)$")
+AZURE = re.compile(r"^azure:([a-z0-9][a-z0-9-]{1,61}[a-z0-9]):(/[A-Za-z0-9._/-]*)$")
+LOCAL = re.compile(r"^/[A-Za-z0-9._/-]+$")
+ACCOUNT = re.compile(r"^[a-z0-9]{3,24}$")
+
+# restic's own exit statuses (its scripting documentation).
+NO_REPOSITORY = 10
+WRONG_PASSWORD = 12
+
+
+class BackupError(Exception):
+    """Something a person has to put right, said in a sentence."""
+
+
+# ------------------------------------------------------------------ settings --
+
+def read_conf(path=CONF):
+    """The host's settings file, which is shell: NAME=value, one to a line."""
+    settings = {}
+    try:
+        lines = Path(path).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return settings
+    for line in lines:
+        try:
+            words = shlex.split(line, comments=True)
+        except ValueError:
+            continue
+        for word in words:
+            name, equals, value = word.partition("=")
+            if equals and re.fullmatch(r"[A-Z][A-Z0-9_]*", name):
+                settings[name] = value
+    return settings
+
+
+def kind_of(base):
+    """'sftp', 'azure' or 'local' for a place restic can be told to keep things."""
+    for kind, pattern in (("sftp", SFTP), ("azure", AZURE), ("local", LOCAL)):
+        if pattern.match(base or ""):
+            return kind
+    raise BackupError(
+        "BACKUP_RESTIC is not a place this knows how to use: %r.  It takes "
+        "sftp:user@host:/path, azure:container:/path, or a folder mounted from another machine." % (base,))
+
+
+def check_name(name):
+    if name != HOST_REPOSITORY and not DOMAIN.match(name or ""):
+        raise BackupError("not a site address: %r" % (name,))
+    return name
+
+
+def repository(base, name):
+    """Where one site's backups are kept: its own folder under the base."""
+    kind_of(base)
+    return base.rstrip("/") + "/" + check_name(name)
+
+
+# ------------------------------------------------------------------- the key --
+
+def key_text(raw):
+    """The key as a person would copy it: 52 letters and digits."""
+    return base64.b32encode(raw).decode("ascii").rstrip("=")
+
+
+def grouped(text, size=4):
+    return " ".join(text[i:i + size] for i in range(0, len(text), size))
+
+
+def parse_key(text):
+    """Turn what a person typed, or a file holds, back into the key.
+
+    Spaces, dashes and line ends are ignored and small letters are accepted.
+    Anything else that is not in the alphabet is refused by name, because a
+    silently repaired key is a different key.
+    """
+    cleaned = re.sub(r"[\s-]+", "", text or "").upper()
+    wrong = sorted(set(re.sub(r"[A-Z2-7]", "", cleaned)))
+    if wrong:
+        raise ValueError("these are not in a key: %s.  A key has the letters A to Z and the digits 2 to 7."
+                         % " ".join(wrong))
+    wanted = len(key_text(bytes(KEY_BYTES)))
+    if len(cleaned) != wanted:
+        raise ValueError("a key is %d characters and this is %d" % (wanted, len(cleaned)))
+    try:
+        raw = base64.b32decode(cleaned + "=" * (-len(cleaned) % 8))
+    except ValueError:
+        raise ValueError("that does not read as a key")
+    if len(raw) != KEY_BYTES or key_text(raw) != cleaned:
+        raise ValueError("that does not read as a key")
+    return raw
+
+
+def fingerprint(raw):
+    """A short check a person can compare.  It does not help anyone guess the key."""
+    digest = hashlib.sha256(b"research-web-hosting backup key check v1\0" + raw).hexdigest()[:12].upper()
+    return "-".join((digest[0:4], digest[4:8], digest[8:12]))
+
+
+def derive(raw, name):
+    """The password of one repository.  The same key and name always give the same one."""
+    check_name(name)
+    return hmac.new(raw, b"research-web-hosting restic repository v1\0" + name.encode("ascii"),
+                    hashlib.sha256).hexdigest()
+
+
+def load_key(path=None):
+    path = KEY_FILE if path is None else path
+    try:
+        text = Path(path).read_text(encoding="ascii")
+    except FileNotFoundError:
+        raise BackupError(
+            "This host has no backup key.  On a new host: backup-key mint.  "
+            "On a host rebuilt from backups: backup-key install, with the recovery sheet in hand.")
+    except (OSError, ValueError) as problem:
+        raise BackupError("The backup key cannot be read: %s" % problem)
+    try:
+        return parse_key(text)
+    except ValueError as problem:
+        raise BackupError("The backup key file is damaged: %s" % problem)
+
+
+def write_key(raw, path=None):
+    """Put the key down once.  Never over another one."""
+    path = KEY_FILE if path is None else path
+    handle = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o400)
+    with os.fdopen(handle, "w", encoding="ascii") as out:
+        out.write(key_text(raw) + "\n")
+
+
+def copied_record(raw, path=None):
+    """Who confirmed this key had been copied off the host, or None.
+
+    The record names the key it is about.  A record for some other key is not
+    a record for this one.
+    """
+    path = COPIED if path is None else path
+    try:
+        record = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(record, dict) or record.get("check") != fingerprint(raw):
+        return None
+    return record
+
+
+def record_copied(raw, by, when, how, path=None):
+    path = COPIED if path is None else path
+    Path(path).parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    temporary = Path(str(path) + ".new")
+    temporary.write_text(json.dumps({"check": fingerprint(raw), "by": by, "when": when, "how": how}) + "\n",
+                         encoding="utf-8")
+    os.chmod(temporary, 0o600)
+    os.replace(temporary, path)
+
+
+# -------------------------------------------------------------------- restic --
+
+class Restic:
+    """restic, told which repository and given its password the quiet way."""
+
+    def __init__(self, conf, raw_key, run=subprocess.run, environ=None, cache=CACHE):
+        self.base = conf.get("BACKUP_RESTIC", "")
+        self.kind = kind_of(self.base)
+        self.conf = conf
+        self.raw_key = raw_key
+        self.run = run
+        self.environ = dict(os.environ if environ is None else environ)
+        self.cache = cache
+
+    def options(self):
+        if self.kind != "sftp":
+            return []
+        key = self.conf.get("BACKUP_SFTP_KEY") or "/root/.ssh/id_backup_ed25519"
+        if not re.fullmatch(r"/[A-Za-z0-9._/-]+", key):
+            raise BackupError("BACKUP_SFTP_KEY is not a plain path: %r" % (key,))
+        # Only this key, never a question on a terminal nobody is at, and
+        # never a far end whose identity has not already been written down.
+        return ["-o", "sftp.args=-i %s -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes" % key]
+
+    def env(self, name):
+        env = {k: v for k, v in self.environ.items()
+               if not k.startswith("RESTIC_") and k not in ("AZURE_ACCOUNT_KEY", "AZURE_ACCOUNT_SAS")}
+        env["RESTIC_PASSWORD"] = derive(self.raw_key, name)
+        env["RESTIC_CACHE_DIR"] = str(self.cache)
+        if self.kind == "azure":
+            account = self.conf.get("BACKUP_STORAGE_ACCOUNT", "")
+            if not ACCOUNT.match(account):
+                raise BackupError("An azure: destination needs BACKUP_STORAGE_ACCOUNT, the storage account's name.")
+            # No key and no token: restic uses the VM's own identity.
+            env["AZURE_ACCOUNT_NAME"] = account
+        return env
+
+    def call(self, name, *arguments):
+        command = ["restic", "-r", repository(self.base, name)] + self.options() + list(arguments)
+        try:
+            return self.run(command, env=self.env(name), capture_output=True, text=True)
+        except FileNotFoundError:
+            raise BackupError("restic is not installed on this host: dnf install restic")
+
+    def must(self, name, *arguments):
+        done = self.call(name, *arguments)
+        if done.returncode != 0:
+            raise BackupError("restic %s failed for %s (exit %d): %s"
+                              % (arguments[0], name, done.returncode, last_line(done.stderr)))
+        return done
+
+    def ensure(self, name):
+        """Make the repository if there is none.  True if it was made just now."""
+        seen = self.call(name, "cat", "config")
+        if seen.returncode == 0:
+            return False
+        if seen.returncode == WRONG_PASSWORD:
+            raise BackupError(
+                "The repository for %s is there and this host's key does not open it.  "
+                "This is not the key those backups were made with." % name)
+        if seen.returncode != NO_REPOSITORY:
+            raise BackupError("Cannot reach the repository for %s (exit %d): %s"
+                              % (name, seen.returncode, last_line(seen.stderr)))
+        self.must(name, "init")
+        return True
+
+    def backup(self, name, folder):
+        """Send one folder.  Returns restic's own summary of what it did."""
+        done = self.must(name, "backup", "--json", "--host", SNAPSHOT_HOST, "--tag", "nightly", str(folder))
+        for line in reversed(done.stdout.splitlines()):
+            try:
+                message = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(message, dict) and message.get("message_type") == "summary":
+                return message
+        raise BackupError("restic said it backed up %s and did not say what it stored" % name)
+
+    def check(self, name, read=None):
+        arguments = ["check"] + (["--read-data-subset", read] if read else [])
+        self.must(name, *arguments)
+
+    def forget(self, name, days):
+        self.must(name, "forget", "--host", SNAPSHOT_HOST, "--keep-within", "%dd" % days, "--prune")
+
+    def latest(self, name):
+        """The newest snapshot, as restic describes it."""
+        seen = self.call(name, "snapshots", "--json", "--latest", "1", "--host", SNAPSHOT_HOST)
+        if seen.returncode == NO_REPOSITORY:
+            raise BackupError("There is no repository for %s at %s." % (name, self.base))
+        if seen.returncode == WRONG_PASSWORD:
+            raise BackupError("This host's key does not open the repository for %s." % name)
+        if seen.returncode != 0:
+            raise BackupError("Cannot read the repository for %s (exit %d): %s"
+                              % (name, seen.returncode, last_line(seen.stderr)))
+        try:
+            snapshots = json.loads(seen.stdout or "[]")
+        except ValueError:
+            raise BackupError("restic's list of snapshots for %s could not be read" % name)
+        if not snapshots:
+            raise BackupError("The repository for %s holds no backup." % name)
+        return max(snapshots, key=lambda snapshot: snapshot.get("time", ""))
+
+    def restore(self, name, snapshot, target):
+        """Put one snapshot's files, and only its files, flat into a folder."""
+        paths = snapshot.get("paths") or []
+        if len(paths) != 1 or not paths[0].startswith("/"):
+            raise BackupError("The backup of %s is not in the shape this tool makes; fetch it by hand with restic." % name)
+        self.must(name, "restore", "%s:%s" % (snapshot["id"], paths[0]), "--target", str(target), "--verify")
+
+
+def last_line(text):
+    lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
+    return lines[-1] if lines else "it said nothing"

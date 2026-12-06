@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Nightly Virtualmin backup to somewhere that is not this machine.  Two kinds
-# of somewhere are supported; set one in /etc/research-web-hosting.conf.
+# Nightly Virtualmin backup to somewhere that is not this machine.  Three
+# kinds of somewhere are supported; set one in /etc/research-web-hosting.conf.
+#
+#   BACKUP_RESTIC      a place restic keeps encrypted repositories, one for
+#                      each site: sftp:user@host:/path, azure:container:/path,
+#                      or a folder mounted from another machine.  Only what
+#                      changed is sent each night.  Needs the platform's tools
+#                      and a backup key (backup-key mint).  With sftp, the
+#                      key in BACKUP_SFTP_KEY is the one used.
 #
 #   BACKUP_DIRECTORY   a directory mounted from another machine: NFS, SMB, or
 #                      any mount that is not this VM's own disk.
@@ -14,8 +21,8 @@ set -Eeuo pipefail
 #                      to SFTP inside a chroot.  That is the kind of account
 #                      a backup target ought to hand out.
 #
-# Either way the backup is made locally first, copied, counted at the far
-# end, and only then is the local copy removed and anything old pruned.
+# With the last two the backup is made locally first, copied, counted at the
+# far end, and only then is the local copy removed and anything old pruned.
 
 readonly STATE_DIR='/var/lib/research-web-hosting'
 readonly STAGING_ROOT='/home/.virtualmin-data/backup-staging'
@@ -30,15 +37,22 @@ fi
 
 BACKUP_DIRECTORY=''
 BACKUP_SFTP=''
+BACKUP_RESTIC=''
 BACKUP_SFTP_KEY='/root/.ssh/id_backup_ed25519'
 BACKUP_RETENTION_DAYS='30'
 source /etc/research-web-hosting.conf
-if [[ -z "${BACKUP_DIRECTORY}" && -z "${BACKUP_SFTP}" ]]; then
-  echo 'No backup destination is set: BACKUP_DIRECTORY or BACKUP_SFTP in /etc/research-web-hosting.conf.' >&2
+destinations=0
+for destination_setting in "${BACKUP_DIRECTORY}" "${BACKUP_SFTP}" "${BACKUP_RESTIC}"; do
+  if [[ -n "${destination_setting}" ]]; then
+    destinations=$((destinations + 1))
+  fi
+done
+if (( destinations == 0 )); then
+  echo 'No backup destination is set: BACKUP_RESTIC, BACKUP_DIRECTORY or BACKUP_SFTP in /etc/research-web-hosting.conf.' >&2
   exit 1
 fi
-if [[ -n "${BACKUP_DIRECTORY}" && -n "${BACKUP_SFTP}" ]]; then
-  echo 'Both BACKUP_DIRECTORY and BACKUP_SFTP are set.  Choose one.' >&2
+if (( destinations > 1 )); then
+  echo 'More than one of BACKUP_RESTIC, BACKUP_DIRECTORY and BACKUP_SFTP is set.  Choose one.' >&2
   exit 1
 fi
 
@@ -55,6 +69,48 @@ on_error() {
   exit "${exit_code}"
 }
 trap on_error ERR
+
+# ------------------------------------------------------------------- restic --
+# When BACKUP_RESTIC is set, each site goes to an encrypted repository of its
+# own, and the platform's backup-sites does the work.  Its opening comment
+# says how; backup-key is where the key comes from.  Nothing below this block
+# is reached then.  What is below is the older way: a full copy of every
+# site, every night.
+if [[ -n "${BACKUP_RESTIC:-}" ]]; then
+  restic_runner='/opt/research-web-hosting/bin/backup-sites'
+  if [[ "${BACKUP_RESTIC}" == /* ]]; then
+    # A folder is a backup only if it is on another machine's disk.
+    restic_source=$(findmnt -n -o SOURCE --target "${BACKUP_RESTIC}" 2>/dev/null || true)
+    if [[ -z "${restic_source}" \
+          || "${restic_source}" == "$(findmnt -n -o SOURCE --target /home)" \
+          || "${restic_source}" == "$(findmnt -n -o SOURCE --target /)" ]]; then
+      echo "BACKUP_RESTIC is a folder on this host's own disk, or is not there: ${BACKUP_RESTIC}" >&2
+      false
+    fi
+  fi
+  if [[ ! -x "${restic_runner}" ]]; then
+    echo "BACKUP_RESTIC is set and the platform's tools are not installed: ${restic_runner} is missing." >&2
+    false
+  fi
+  domain_output=$(virtualmin list-domains --name-only 2>/dev/null || true)
+  if [[ -z "${domain_output//[[:space:]]/}" ]]; then
+    date --iso-8601=seconds > "${STATE_DIR}/last-backup-empty"
+    echo 'No Virtualmin domains exist yet; no backup was created.'
+    exit 0
+  fi
+  # backup-sites says what went wrong in its own words; nothing is added here.
+  restic_status=0
+  "${restic_runner}" || restic_status=$?
+  if (( restic_status != 0 )); then
+    date --iso-8601=seconds > "${STATE_DIR}/last-backup-failed"
+    exit "${restic_status}"
+  fi
+  date --iso-8601=seconds > "${STATE_DIR}/last-backup-success"
+  rm -f "${STATE_DIR}/last-backup-failed" "${STATE_DIR}/last-backup-empty" "${STATE_DIR}/backup-not-configured"
+  echo "Every site sent to its own repository under ${BACKUP_RESTIC}"
+  exit 0
+fi
+# --------------------------------------------------------------- end restic --
 
 # ------------------------------------------------------------- SFTP helpers --
 

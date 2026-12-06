@@ -1,0 +1,417 @@
+"""Making and copying off the key, the nightly run, and the fetch
+(platform/bin/backup-key, backup-sites, backup-fetch)."""
+
+import contextlib
+import importlib.machinery
+import importlib.util
+import io
+import os
+import sys
+import tarfile
+import tempfile
+import unittest
+from pathlib import Path
+
+PLATFORM = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PLATFORM / "bin"))
+import site_backups as backups  # noqa: E402
+
+
+def load(name):
+    loader = importlib.machinery.SourceFileLoader(name.replace("-", "_"), str(PLATFORM / "bin" / name))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+key_tool, sites_tool, fetch_tool = load("backup-key"), load("backup-sites"), load("backup-fetch")
+
+KEY = bytes(range(32))
+KEY_TEXT = backups.key_text(KEY)
+CHECK = backups.fingerprint(KEY)
+SFTP_CONF = {"BACKUP_RESTIC": "sftp:keeper@backups.example.test:/data/restic", "BACKUP_RETENTION_DAYS": "30"}
+
+
+class Done:
+    def __init__(self, returncode=0, stdout="", stderr=""):
+        self.returncode, self.stdout, self.stderr = returncode, stdout, stderr
+
+
+class Elsewhere(unittest.TestCase):
+    """Every path the tools write to, moved into a folder of the test's own."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        # The tools talk to a person; a test run should not.
+        self.said = contextlib.ExitStack()
+        self.told = self.said.enter_context(contextlib.redirect_stderr(io.StringIO()))
+        self.said.enter_context(contextlib.redirect_stdout(io.StringIO()))
+        self.addCleanup(self.said.close)
+        root = Path(self.folder.name)
+        self.saved = {name: getattr(backups, name) for name in ("KEY_FILE", "COPIED", "STAGING", "STATE")}
+        backups.KEY_FILE, backups.COPIED = root / "key", root / "state" / "copied.json"
+        backups.STAGING, backups.STATE = root / "staging", root / "state"
+        backups.STAGING.mkdir()
+        backups.STATE.mkdir()
+        self.saved_marker = sites_tool.MAINTAINED
+        sites_tool.MAINTAINED = backups.STATE / "last-backup-maintenance"
+        self.root = root
+
+    def tearDown(self):
+        for name, value in self.saved.items():
+            setattr(backups, name, value)
+        sites_tool.MAINTAINED = self.saved_marker
+
+
+# ----------------------------------------------------------------- backup-key --
+
+class TheRecoverySheet(unittest.TestCase):
+    def sheet(self, conf=SFTP_CONF):
+        return key_tool.sheet_text(KEY, conf, "web.example.test", "2026-12-06T12:00:00Z", "pat", "v0.1.0")
+
+    def test_it_carries_the_key_the_check_and_where_the_backups_are(self):
+        sheet = self.sheet()
+        self.assertEqual(backups.parse_key("".join(sheet.split("1. THE BACKUP KEY")[1].split("Check:")[0].split())), KEY)
+        self.assertIn("Check: %s" % CHECK, sheet)
+        self.assertIn("sftp:keeper@backups.example.test:/data/restic", sheet)
+        self.assertIn("web.example.test", sheet)
+        self.assertIn("v0.1.0", sheet)
+
+    def test_it_says_what_it_does_not_know_and_leaves_a_blank(self):
+        sheet = self.sheet()
+        self.assertIn("break-glass", sheet)
+        self.assertIn("This tool does not know them", sheet)
+        self.assertIn("bootstrap settings file:  ____", sheet)
+
+    def test_it_says_how_to_bring_the_host_back(self):
+        sheet = self.sheet()
+        self.assertLess(sheet.index("backup-key install"), sheet.index("backup-fetch --all"))
+
+    def test_over_sftp_it_says_the_access_key_is_not_here(self):
+        self.assertIn("That key is not on this sheet", self.sheet())
+
+    def test_on_azure_it_names_the_account_and_the_role_a_rebuilt_vm_needs(self):
+        sheet = self.sheet({"BACKUP_RESTIC": "azure:site-backups:/", "BACKUP_STORAGE_ACCOUNT": "examplebackups"})
+        self.assertIn("Storage account: examplebackups", sheet)
+        self.assertIn("Storage Blob Data Contributor", sheet)
+
+    def test_with_no_destination_set_it_leaves_a_blank_and_does_not_fail(self):
+        self.assertIn("Not set on this host yet", self.sheet({}))
+
+    def test_it_fits_a_page_and_a_printer(self):
+        sheet = self.sheet()
+        self.assertLessEqual(len(sheet.splitlines()), 60)
+        self.assertLessEqual(max(len(line) for line in sheet.splitlines()), 80)
+        sheet.encode("ascii")
+
+
+class CopyingItOff(Elsewhere):
+    def test_typing_the_check_records_who_and_when_and_not_the_key(self):
+        out = io.StringIO()
+        status = key_tool.do_sheet(KEY, SFTP_CONF, ask=lambda prompt: CHECK.lower().replace("-", " "), out=out)
+        self.assertEqual(status, 0)
+        record = backups.copied_record(KEY)
+        self.assertEqual(record["how"], "sheet")
+        self.assertNotIn(KEY_TEXT, backups.COPIED.read_text())
+        self.assertIn(backups.grouped(KEY_TEXT[:28]), out.getvalue())
+
+    def test_a_wrong_check_is_asked_again_and_stopping_records_nothing(self):
+        answers = iter(["0000-0000-0000", "q"])
+        out = io.StringIO()
+        status = key_tool.do_sheet(KEY, SFTP_CONF, ask=lambda prompt: next(answers), out=out)
+        self.assertEqual(status, key_tool.NOT_COPIED)
+        self.assertIsNone(backups.copied_record(KEY))
+        self.assertIn("That is not the check on the sheet", out.getvalue())
+
+    def test_a_closed_terminal_is_a_stop_and_not_a_confirmation(self):
+        def gone(prompt):
+            raise EOFError
+        self.assertEqual(key_tool.do_sheet(KEY, SFTP_CONF, ask=gone, out=io.StringIO()), key_tool.NOT_COPIED)
+        self.assertIsNone(backups.copied_record(KEY))
+
+    def test_the_sheet_can_be_written_to_a_file_and_never_over_one(self):
+        target = self.root / "sheet.txt"
+        key_tool.do_sheet(KEY, SFTP_CONF, to=str(target), ask=lambda prompt: CHECK, out=io.StringIO())
+        self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+        self.assertIn(CHECK, target.read_text())
+        self.assertEqual(key_tool.do_sheet(KEY, SFTP_CONF, to=str(target), ask=lambda prompt: CHECK, out=io.StringIO()), 1)
+
+    def test_status_tells_a_copied_key_from_one_nobody_holds_from_none(self):
+        self.assertEqual(key_tool.do_status(quiet=True), key_tool.NO_KEY)
+        backups.write_key(KEY)
+        self.assertEqual(key_tool.do_status(quiet=True), key_tool.NOT_COPIED)
+        backups.record_copied(KEY, "pat", "2026-12-06T12:00:00Z", "sheet")
+        self.assertEqual(key_tool.do_status(quiet=True), key_tool.COPIED_OK)
+
+
+class MakingAndPuttingBack(Elsewhere):
+    def test_a_second_key_is_never_made_over_the_first(self):
+        backups.write_key(KEY)
+        self.assertEqual(key_tool.do_mint(SFTP_CONF, sheet=False), 1)
+        self.assertEqual(backups.load_key(), KEY)
+
+    def test_a_key_made_away_from_a_terminal_is_made_and_marked_as_held_by_nobody(self):
+        self.assertEqual(key_tool.do_mint(SFTP_CONF, sheet=False), key_tool.NOT_COPIED)
+        self.assertEqual(len(backups.load_key()), backups.KEY_BYTES)
+        self.assertIsNone(backups.copied_record(backups.load_key()))
+
+    def test_two_hosts_never_make_the_same_key(self):
+        key_tool.do_mint(SFTP_CONF, sheet=False)
+        first = backups.load_key()
+        backups.KEY_FILE.unlink()
+        key_tool.do_mint(SFTP_CONF, sheet=False)
+        self.assertNotEqual(first, backups.load_key())
+
+    def test_a_rebuilt_host_takes_the_key_from_the_sheet_file(self):
+        sheet = self.root / "sheet.txt"
+        sheet.write_text(key_tool.sheet_text(KEY, SFTP_CONF, "old.example.test", "2026-12-06T12:00:00Z", "pat"))
+        out = io.StringIO()
+        self.assertEqual(key_tool.do_install(str(sheet), out=out), 0)
+        self.assertEqual(backups.load_key(), KEY)
+        self.assertEqual(backups.copied_record(KEY)["how"], "installed from a copy")
+
+    def test_a_typed_key_must_agree_with_the_typed_check(self):
+        mistyped = KEY_TEXT[:-1] + ("A" if KEY_TEXT[-1] != "A" else "B")
+        answers = iter([CHECK])
+        sheet = self.root / "bare.txt"
+        sheet.write_text(mistyped + "\n")
+        self.assertEqual(key_tool.do_install(str(sheet), ask=lambda prompt: next(answers), out=io.StringIO()), 1)
+        self.assertFalse(backups.KEY_FILE.exists())
+        # It must not offer the check that would make the wrong key pass.
+        self.assertNotIn(backups.fingerprint(backups.parse_key(mistyped)), self.told.getvalue())
+        answers = iter([CHECK])
+        sheet.write_text(backups.grouped(KEY_TEXT) + "\n")
+        self.assertEqual(key_tool.do_install(str(sheet), ask=lambda prompt: next(answers), out=io.StringIO()), 0)
+        self.assertEqual(backups.load_key(), KEY)
+
+    def test_installing_never_replaces_a_key_that_is_there(self):
+        backups.write_key(bytes(32))
+        sheet = self.root / "sheet.txt"
+        sheet.write_text(key_tool.sheet_text(KEY, SFTP_CONF, "old.example.test", "2026-12-06T12:00:00Z", "pat"))
+        self.assertEqual(key_tool.do_install(str(sheet), out=io.StringIO()), 1)
+        self.assertEqual(backups.load_key(), bytes(32))
+
+
+# --------------------------------------------------------------- backup-sites --
+
+class Panel:
+    """Stands in for the control panel: lists sites and writes an archive where told."""
+
+    def __init__(self, names, broken=()):
+        self.names, self.broken, self.calls = list(names), set(broken), []
+
+    def __call__(self, command, **keywords):
+        self.calls.append(command)
+        if command[:2] == ["virtualmin", "list-domains"]:
+            return Done(stdout="".join("%s\n" % name for name in self.names))
+        folder = Path(command[command.index("--dest") + 1])
+        if "--all-virtualmin" in command:
+            (folder / "virtualmin.tar.gz").write_bytes(b"panel settings")
+            return Done()
+        name = command[command.index("--domain") + 1]
+        if name in self.broken:
+            return Done(1, stdout="Backup failed: the database could not be dumped")
+        (folder / ("%s.tar" % name)).write_bytes(b"site archive")
+        return Done()
+
+
+class Carrier:
+    """Stands in for restic: remembers what it was handed and what was there at the time."""
+
+    def __init__(self, broken=()):
+        self.sent, self.checked, self.forgotten, self.broken = {}, [], [], set(broken)
+
+    def ensure(self, name):
+        return True
+
+    def backup(self, name, folder):
+        if name in self.broken:
+            raise backups.BackupError("restic backup failed for %s (exit 1): connection lost" % name)
+        self.sent[name] = (Path(folder), sorted(path.name for path in Path(folder).iterdir()),
+                           (Path(folder) / "sites.txt").read_text() if (Path(folder) / "sites.txt").exists() else None)
+        return {"total_bytes_processed": 12, "data_added_packed": 3, "snapshot_id": "abcdef0123456789"}
+
+    def check(self, name, read=None):
+        self.checked.append((name, read))
+
+    def forget(self, name, days):
+        self.forgotten.append((name, days))
+
+
+class TheNightlyRun(Elsewhere):
+    def night(self, panel, carrier, now=None, room=lambda: True):
+        said = []
+        sent, failed = sites_tool.night(SFTP_CONF, carrier, run=panel, say=said.append, now=now, room=room)
+        return sent, failed, said
+
+    def test_each_site_goes_alone_with_its_old_addresses_uncompressed(self):
+        panel, carrier = Panel(["a.example.test", "b.example.test"]), Carrier()
+        sent, failed, _ = self.night(panel, carrier)
+        self.assertEqual((sent, failed), (["a.example.test", "b.example.test"], []))
+        site_calls = [call for call in panel.calls if "--domain" in call]
+        self.assertEqual(len(site_calls), 2)
+        for call in site_calls:
+            self.assertIn("--parent", call)
+            self.assertIn("--all-features", call)
+            self.assertEqual(call[call.index("--compression") + 1], "tar")
+            self.assertNotIn("--all-domains", call)
+        self.assertEqual(panel.calls[0], ["virtualmin", "list-domains", "--toplevel", "--name-only"])
+
+    def test_the_download_cache_is_left_out_and_wordpress_own_folders_are_not(self):
+        panel = Panel(["a.example.test"])
+        self.night(panel, Carrier())
+        call = next(call for call in panel.calls if "--domain" in call)
+        left_out = [call[i + 1] for i, word in enumerate(call) if word == "--exclude"]
+        self.assertIn(".wp-cli/cache", left_out)
+        self.assertNotIn("public_html/wp-content/upgrade", left_out)
+        self.assertNotIn("tmp", left_out)
+        self.assertNotIn("public_html/wp-content/uploads", left_out)
+
+    def test_restic_is_only_ever_pointed_at_the_staging_folder(self):
+        carrier = Carrier()
+        self.night(Panel(["a.example.test"]), carrier)
+        for name, (folder, _, _) in carrier.sent.items():
+            self.assertEqual(folder, backups.STAGING / name)
+
+    def test_staging_is_emptied_after_every_site_and_after_a_failure(self):
+        carrier = Carrier(broken=["b.example.test"])
+        self.night(Panel(["a.example.test", "b.example.test"]), carrier)
+        self.assertEqual(list(backups.STAGING.iterdir()), [])
+
+    def test_one_site_failing_does_not_stop_the_others_and_is_named(self):
+        panel, carrier = Panel(["a.example.test", "b.example.test", "c.example.test"], broken=["b.example.test"]), Carrier()
+        sent, failed, said = self.night(panel, carrier)
+        self.assertEqual(sent, ["a.example.test", "c.example.test"])
+        self.assertEqual(failed, ["b.example.test"])
+        self.assertTrue(any("b.example.test: FAILED" in line and "database" in line for line in said))
+
+    def test_the_hosts_own_backup_lists_only_the_sites_that_were_sent(self):
+        carrier = Carrier(broken=["b.example.test"])
+        self.night(Panel(["a.example.test", "b.example.test"]), carrier)
+        _, names, listing = carrier.sent["_host"]
+        self.assertEqual(listing, "a.example.test\n")
+        self.assertIn("virtualmin.tar.gz", names)
+
+    def test_a_name_that_is_not_a_site_address_is_failed_and_never_staged(self):
+        panel, carrier = Panel(["../../etc", "a.example.test"]), Carrier()
+        sent, failed, _ = self.night(panel, carrier)
+        self.assertEqual((sent, failed), (["a.example.test"], ["../../etc"]))
+        self.assertFalse(any("../../etc" in call for call in panel.calls if "--domain" in call))
+
+    def test_a_full_disk_stops_before_staging_anything(self):
+        panel, carrier = Panel(["a.example.test"]), Carrier()
+        sent, failed, said = self.night(panel, carrier, room=lambda: False)
+        self.assertEqual((sent, failed), ([], ["a.example.test"]))
+        self.assertFalse(any("--domain" in call for call in panel.calls))
+
+    def test_every_repository_is_checked_the_night_it_is_written(self):
+        carrier = Carrier()
+        self.night(Panel(["a.example.test"]), carrier, now=0)
+        self.assertEqual([check for check in carrier.checked if check[1] is None], [("a.example.test", None), ("_host", None)])
+
+    def test_weekly_upkeep_runs_when_due_and_not_again_the_next_night(self):
+        carrier = Carrier()
+        self.night(Panel(["a.example.test"]), carrier)
+        self.assertEqual(carrier.forgotten, [("a.example.test", 30), ("_host", 30)])
+        self.assertIn(("a.example.test", "5%"), carrier.checked)
+        again = Carrier()
+        self.night(Panel(["a.example.test"]), again)
+        self.assertEqual(again.forgotten, [])
+        late = Carrier()
+        self.night(Panel(["a.example.test"]), late, now=sites_tool.MAINTAINED.stat().st_mtime + 7 * 86400)
+        self.assertEqual(len(late.forgotten), 2)
+
+    def test_keeping_everything_means_nothing_is_ever_dropped(self):
+        carrier, said = Carrier(), []
+        sites_tool.night({"BACKUP_RETENTION_DAYS": "0"}, carrier, run=Panel(["a.example.test"]), say=said.append, room=lambda: True)
+        self.assertEqual(carrier.forgotten, [])
+
+    def test_only_this_platforms_own_settings_ride_in_the_hosts_backup(self):
+        etc = self.root / "etc"
+        etc.mkdir()
+        for name in ("research-web-hosting.conf", "research-web-hosting-held.json", "rwh-backup.key", "shadow"):
+            (etc / name).write_text("x")
+        (etc / "research-web-hosting-held.d").mkdir()
+        os.symlink("/etc/shadow", etc / "research-web-hosting-link")
+        folder = sites_tool.fresh(backups.STAGING / "_host")
+        sites_tool.host_archive(folder, ["a.example.test"], run=Panel([]), etc=etc)
+        with tarfile.open(folder / "host-settings.tar.gz") as archive:
+            self.assertEqual(sorted(archive.getnames()), ["research-web-hosting-held.json", "research-web-hosting.conf"])
+        self.assertEqual((folder / "host-settings.tar.gz").stat().st_mode & 0o777, 0o600)
+
+    def test_a_staging_folder_swapped_for_a_link_is_refused(self):
+        os.symlink("/etc", backups.STAGING / "a.example.test")
+        with self.assertRaises(backups.BackupError):
+            sites_tool.fresh(backups.STAGING / "a.example.test")
+        with self.assertRaises(backups.BackupError):
+            sites_tool.fresh(self.root / "somewhere-else")
+
+
+# --------------------------------------------------------------- backup-fetch --
+
+class Shelf:
+    """Stands in for restic on the way back: writes what a snapshot held into the folder."""
+
+    def __init__(self, sites, missing=()):
+        self.sites, self.missing, self.fetched = list(sites), set(missing), []
+
+    def latest(self, name):
+        if name in self.missing:
+            raise backups.BackupError("There is no repository for %s." % name)
+        return {"id": "snap-" + name, "time": "2026-12-06T03:20:00.5Z", "paths": ["/staging/" + name]}
+
+    def restore(self, name, snapshot, folder):
+        self.fetched.append(name)
+        if name == "_host":
+            (Path(folder) / "sites.txt").write_text("".join("%s\n" % site for site in self.sites))
+        else:
+            (Path(folder) / ("%s.tar" % name)).write_bytes(b"site archive")
+
+
+class Fetching(Elsewhere):
+    def test_everything_means_the_host_first_and_then_each_site_it_lists(self):
+        shelf, said = Shelf(["a.example.test", "b.example.test"]), []
+        failed = fetch_tool.fetch_all(shelf, self.root, say=said.append)
+        self.assertEqual(failed, [])
+        self.assertEqual(shelf.fetched, ["_host", "a.example.test", "b.example.test"])
+        self.assertTrue((self.root / "a.example.test.tar").exists())
+
+    def test_a_site_that_cannot_be_fetched_is_named_and_the_rest_still_come(self):
+        shelf = Shelf(["a.example.test", "b.example.test"], missing=["a.example.test"])
+        self.assertEqual(fetch_tool.fetch_all(shelf, self.root, say=lambda line: None), ["a.example.test"])
+        self.assertEqual(shelf.fetched, ["_host", "b.example.test"])
+
+    def test_a_list_holding_anything_but_site_addresses_is_not_followed(self):
+        shelf = Shelf(["a.example.test", "../../root"])
+        with self.assertRaises(backups.BackupError):
+            fetch_tool.fetch_all(shelf, self.root, say=lambda line: None)
+        self.assertEqual(shelf.fetched, ["_host"])
+
+    def test_a_host_backup_with_no_list_says_to_fetch_by_name(self):
+        with self.assertRaises(backups.BackupError) as refused:
+            fetch_tool.listed_sites(self.root)
+        self.assertIn("by name", str(refused.exception))
+
+    def test_the_folder_must_be_a_full_path_and_not_a_link(self):
+        with self.assertRaises(backups.BackupError):
+            fetch_tool.target("relative/folder")
+        os.symlink(str(self.root), str(self.root / "link"))
+        with self.assertRaises(backups.BackupError):
+            fetch_tool.target(str(self.root / "link"))
+
+    @unittest.skipUnless(os.geteuid() == 0, "needs root to own the folder")
+    def test_a_new_folder_is_made_for_root_alone(self):
+        made = fetch_tool.target(str(self.root / "restore"))
+        self.assertEqual(made.stat().st_mode & 0o777, 0o700)
+
+    @unittest.skipIf(os.geteuid() == 0, "root owns everything it makes")
+    def test_a_folder_that_is_not_roots_is_refused(self):
+        with self.assertRaises(backups.BackupError) as refused:
+            fetch_tool.target(str(self.root / "restore"))
+        self.assertIn("not root's alone", str(refused.exception))
+
+
+if __name__ == "__main__":
+    unittest.main()

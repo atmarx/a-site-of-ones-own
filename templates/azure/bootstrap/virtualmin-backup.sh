@@ -19,7 +19,7 @@ timestamp=$(date -u +'%Y/%m/%d/%Y%m%dT%H%M%SZ')
 staging_directory="${STAGING_ROOT}/$(date -u +'%Y%m%dT%H%M%SZ')"
 destination="https://${BACKUP_STORAGE_ACCOUNT}.blob.core.windows.net/${BACKUP_CONTAINER}/${timestamp}/"
 
-install -d -m 0700 "${STATE_DIR}" "${STAGING_ROOT}" "${staging_directory}"
+install -d -m 0700 "${STATE_DIR}" "${STAGING_ROOT}"
 rm -f "${STATE_DIR}/last-backup-failed"
 
 on_error() {
@@ -30,14 +30,56 @@ on_error() {
 }
 trap on_error ERR
 
+# ------------------------------------------------------------------- restic --
+# When BACKUP_RESTIC is set, each site goes to an encrypted repository of its
+# own, and the platform's backup-sites does the work.  Its opening comment
+# says how; backup-key is where the key comes from.  Nothing below this block
+# is reached then.  What is below is the older way: a full copy of every
+# site, every night.
+if [[ -n "${BACKUP_RESTIC:-}" ]]; then
+  restic_runner='/opt/research-web-hosting/bin/backup-sites'
+  if [[ "${BACKUP_RESTIC}" == /* ]]; then
+    # A folder is a backup only if it is on another machine's disk.
+    restic_source=$(findmnt -n -o SOURCE --target "${BACKUP_RESTIC}" 2>/dev/null || true)
+    if [[ -z "${restic_source}" \
+          || "${restic_source}" == "$(findmnt -n -o SOURCE --target /home)" \
+          || "${restic_source}" == "$(findmnt -n -o SOURCE --target /)" ]]; then
+      echo "BACKUP_RESTIC is a folder on this host's own disk, or is not there: ${BACKUP_RESTIC}" >&2
+      false
+    fi
+  fi
+  if [[ ! -x "${restic_runner}" ]]; then
+    echo "BACKUP_RESTIC is set and the platform's tools are not installed: ${restic_runner} is missing." >&2
+    false
+  fi
+  domain_output=$(virtualmin list-domains --name-only 2>/dev/null || true)
+  if [[ -z "${domain_output//[[:space:]]/}" ]]; then
+    date --iso-8601=seconds > "${STATE_DIR}/last-backup-empty"
+    echo 'No Virtualmin domains exist yet; no backup was created.'
+    exit 0
+  fi
+  # backup-sites says what went wrong in its own words; nothing is added here.
+  restic_status=0
+  "${restic_runner}" || restic_status=$?
+  if (( restic_status != 0 )); then
+    date --iso-8601=seconds > "${STATE_DIR}/last-backup-failed"
+    exit "${restic_status}"
+  fi
+  date --iso-8601=seconds > "${STATE_DIR}/last-backup-success"
+  rm -f "${STATE_DIR}/last-backup-failed" "${STATE_DIR}/last-backup-empty" "${STATE_DIR}/backup-not-configured"
+  echo "Every site sent to its own repository under ${BACKUP_RESTIC}"
+  exit 0
+fi
+# --------------------------------------------------------------- end restic --
+
 domain_output=$(virtualmin list-domains --name-only 2>/dev/null || true)
 if [[ -z "${domain_output//[[:space:]]/}" ]]; then
   date --iso-8601=seconds > "${STATE_DIR}/last-backup-empty"
-  rmdir "${staging_directory}"
   echo 'No Virtualmin domains exist yet; no backup was created.'
   exit 0
 fi
 
+install -d -m 0700 "${staging_directory}"
 virtualmin backup-domain \
   --dest "${staging_directory}/" \
   --all-domains \

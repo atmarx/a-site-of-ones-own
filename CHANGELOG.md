@@ -15,6 +15,7 @@ The first release.  It is the first point at which everything below has run toge
 - **The night shift.**  The host patches itself, backs every site up to another machine, puts each site's rules back, updates every site one at a time, and looks at each site's files from outside the site.  One command in the morning says how it went.
 - **The rules every site carries** and no dashboard can switch off, including acceptance of your terms at sign-in.
 - **Smaller backups.**  The command-line tool that manages WordPress no longer keeps its downloads in each site's home.  Measured on a rehearsal host, that was 45 MB of a 183 MB site.  The two commands under "After taking it" clear what an existing host has gathered.
+- **Backups a site at a time, with restic,** if you choose them (`BACKUP_RESTIC`): each site in an encrypted repository of its own, only what changed sent each night, one key the host makes and a person copies off onto a recovery sheet.  The control panel still makes and restores each backup.  The older way, a full copy of everything every night, is still there and is still what the Azure template uses.
 - **Campus sign-in**, optional, with passwords switched off on a connected site.
 - **Mail from the platform itself**, through one relay you name, to the domains you list.  Sites are given no way to send, and the host refuses any account but root a mail connection out, so a site that has been broken into cannot use your relay either.
 - **Page views, counted by your own service** if you run one, reported through the site that was visited so the service never faces the public.  The figures are the visitors' word: nothing checks that a report came from the site it names.
@@ -40,7 +41,7 @@ The bootstrap installs once and is not run again.  A host built from an earlier 
 
 - **The guest firewall as now written.**  Hosts built before the panel's version 8 were given a different firewall, and the panel's upgrade replaces it with a profile that opens more than this service uses.  Compare what is loaded against the table in the template's bootstrap.  `host-prepare --metrics-from` needs the new table and will say so.
 - **The backup job's name, on a host built from the Azure template.**  It was `virtualmin-blob-backup` there and `virtualmin-offhost-backup` everywhere else, and the tooling only ever looked for the second.  On such a host the morning read called the backup "not switched on", a failed backup told nobody, and the weekly restart did not wait for it.  The template now uses the one name.  An older host has to be rebuilt, or have its two unit files renamed and `host-prepare` run again.
-- **The backup script's newer half.**  Copy the template's backup script over the installed one; it now carries the platform's own settings files.
+- **The backup script's newer half.**  Copy the template's backup script over the installed one; it now carries the platform's own settings files.  That copy is also what lets a host move to restic later: set `BACKUP_RESTIC` in `/etc/research-web-hosting.conf` and empty the other backup settings, `dnf install restic`, then `backup-key mint`.
 
 And on any WordPress site made before this release, once, as the site's own account:
 
@@ -52,6 +53,7 @@ With no real sites on it yet, rebuilding such a host from the current template i
 **Not proven**
 
 - The Azure template has not been deployed since its bootstrap changed.  The bring-your-own-VM template has, on four empty machines.
+- Restic backups beyond one rehearsal host: a whole host rebuilt from them, Azure Blob as the place they are kept, pruning over months, and the recovery sheet in a person's hands.  One site was deleted and brought back from its repository, identical.
 - Campus sign-in against a real campus identity provider.  Everything so far is against a stand-in.
 - Certificates held on the host, with public names, on the new tooling.
 - Mail.  No site on a host built from these templates can send any.  Contact forms keep their messages on the site instead, and nothing tells an owner a message has arrived except their own dashboard.  The platform's own sender has been proven against a mail sink and not against a real relay.

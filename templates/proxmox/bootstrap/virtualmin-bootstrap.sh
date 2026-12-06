@@ -106,6 +106,7 @@ DATA_DISK=''
 WEB_SOURCE_CIDRS=''
 BACKUP_DIRECTORY=''
 BACKUP_SFTP=''
+BACKUP_RESTIC=''
 BACKUP_SFTP_KEY='/root/.ssh/id_backup_ed25519'
 BACKUP_RETENTION_DAYS='30'
 # shellcheck source=/dev/null
@@ -483,6 +484,7 @@ cat > /etc/research-web-hosting.conf <<SETTINGS
 DATA_DISK=${DATA_DISK}
 BACKUP_DIRECTORY=${BACKUP_DIRECTORY}
 BACKUP_SFTP=${BACKUP_SFTP}
+BACKUP_RESTIC=${BACKUP_RESTIC}
 BACKUP_SFTP_KEY=${BACKUP_SFTP_KEY}
 BACKUP_RETENTION_DAYS=${BACKUP_RETENTION_DAYS}
 SETTINGS
@@ -533,9 +535,18 @@ systemctl enable grow-research-web-data.service
 
 # Off-host backup is part of the contract, so its absence is recorded where the
 # verification script and the acceptance record will both find it.
-if [[ -n "${BACKUP_DIRECTORY}" || -n "${BACKUP_SFTP}" ]]; then
+if [[ -n "${BACKUP_RESTIC}" ]]; then
+  # restic comes from EPEL, which the panel's installer has switched on.
+  dnf install -y restic
+  restic version | tee "${STATE_DIR}/restic-version.txt"
+fi
+if [[ -n "${BACKUP_DIRECTORY}" || -n "${BACKUP_SFTP}" || -n "${BACKUP_RESTIC}" ]]; then
   systemctl enable --now virtualmin-offhost-backup.timer
   rm -f "${STATE_DIR}/backup-not-configured"
+  if [[ -n "${BACKUP_RESTIC}" ]]; then
+    echo 'BACKUP_RESTIC is set.  The nightly backup will fail until the platform tools are installed'
+    echo 'and this host has a backup key: sudo /opt/research-web-hosting/bin/backup-key mint'
+  fi
 else
   date --iso-8601=seconds > "${STATE_DIR}/backup-not-configured"
   echo 'WARNING: no backup destination was given.  No nightly backup is scheduled on this host.'

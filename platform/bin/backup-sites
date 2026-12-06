@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""Send tonight's backup of every site, each to a repository of its own.
+
+    sudo backup-sites
+
+The nightly backup job runs this when the host's settings name a restic
+destination (BACKUP_RESTIC in /etc/research-web-hosting.conf).  It is not
+meant to be run by hand while that job is running, and refuses to.
+
+For each site, one at a time:
+
+  1. The control panel writes the site's backup into a staging folder, the
+     same archive it has always made: the site's files, its database, its
+     account and its web server settings.  A site's old addresses go with it.
+     It is written uncompressed, because restic compresses and encrypts what
+     it stores, and can only skip what has not changed if it can see it.
+  2. restic sends the folder to the site's own repository, which is made the
+     first time, and checks the repository afterwards.
+  3. The staging folder is emptied before the next site begins, so the disk
+     needs room for one site at a time and not for all of them.
+
+Then the host's own: every research-web-hosting file in /etc, the control
+panel's settings, and the list of sites backed up tonight, to a repository
+named _host.  A rebuild starts from that list.
+
+A site that fails does not stop the others.  It is named, and the run ends as
+a failure.  Once a week each repository is pruned to the days the host is
+told to keep (BACKUP_RETENTION_DAYS; 0 keeps everything) and a sample of what
+it holds is read back.
+
+This tool never reads a site's folder.  The control panel does that, as it
+always has; restic is only ever pointed at the staging folder.
+
+If nobody has confirmed copying the backup key off the host, everything
+above still happens, and the run then ends as a failure saying so.
+
+Exit status: 0 every site sent; 1 something failed; 2 it could not run;
+3 sent, and the key has not been copied off; 4 this host has no key.
+"""
+
+import datetime
+import fcntl
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_backups as backups  # noqa: E402  (beside this file)
+
+LOCK = Path("/run/lock/research-web-hosting-backup-sites.lock")
+MAINTAINED = backups.STATE / "last-backup-maintenance"
+MAINTENANCE_EVERY = 6.5 * 86400
+# Staging holds one site at a time, uncompressed.  Stop before the data disk
+# is full rather than after.
+ROOM_NEEDED = 2 * 1024 ** 3
+# Left out of every site's backup: things the site makes again by itself.
+# Paths are inside the site's home.  A folder named here does not come back
+# at all, not even empty, so only name one whose owner makes it again.
+# WordPress's own wp-content/upgrade was tried and taken off the list: it is
+# empty but for one small file, and a restore without it is not the same site.
+LEFT_OUT = (
+    ".wp-cli/cache",                     # installers WP-CLI downloaded; fetched again when wanted
+    "public_html/wp-content/cache",      # pages a caching plugin has already built
+)
+
+
+def megabytes(count):
+    return "%.1f MB" % (count / 1e6)
+
+
+def site_names(run=subprocess.run):
+    """Every site, without its old addresses: those go with the site they point at."""
+    seen = run(["virtualmin", "list-domains", "--toplevel", "--name-only"], capture_output=True, text=True)
+    if seen.returncode != 0:
+        raise backups.BackupError("The control panel could not list the sites: %s" % backups.last_line(seen.stderr))
+    return [line.strip() for line in seen.stdout.splitlines() if line.strip()]
+
+
+def fresh(folder):
+    """An empty folder only root can read.  Whatever a failed run left is removed."""
+    folder = Path(folder)
+    if folder.parent != backups.STAGING:
+        raise backups.BackupError("refusing to stage outside %s: %s" % (backups.STAGING, folder))
+    if folder.is_symlink():
+        raise backups.BackupError("the staging folder has been replaced by a link: %s" % folder)
+    if folder.exists():
+        shutil.rmtree(folder)
+    folder.mkdir(mode=0o700, parents=True)
+    return folder
+
+
+def has_room(needed=ROOM_NEEDED, usage=shutil.disk_usage):
+    return usage(str(backups.STAGING)).free >= needed
+
+
+def site_archive(name, folder, run=subprocess.run):
+    """Have the control panel write one site, and its old addresses, into the folder."""
+    command = ["virtualmin", "backup-domain", "--dest", "%s/" % folder, "--domain", name, "--parent",
+               "--all-features", "--newformat", "--compression", "tar"]
+    for path in LEFT_OUT:
+        command += ["--exclude", path]
+    done = run(command, capture_output=True, text=True)
+    if done.returncode != 0:
+        raise backups.BackupError("the control panel could not back it up: %s"
+                                  % backups.last_line(done.stdout + "\n" + done.stderr))
+    if not (Path(folder) / ("%s.tar" % name)).is_file():
+        raise backups.BackupError("the control panel said it backed it up and wrote no archive")
+
+
+def host_archive(folder, sent, run=subprocess.run, etc=Path("/etc")):
+    """What belongs to the host and to no site."""
+    folder = Path(folder)
+    # Everything this platform keeps in /etc.  The control panel knows
+    # nothing about these files, and a host rebuilt without them has its sites
+    # back but not its sign-in service or any memory of how it was set up.
+    settings = sorted(path for path in etc.glob("research-web-hosting*") if path.is_file() and not path.is_symlink())
+    if settings:
+        archive = folder / "host-settings.tar.gz"
+        with tarfile.open(archive, "w:gz") as out:
+            for path in settings:
+                out.add(str(path), arcname=path.name, recursive=False)
+        os.chmod(archive, 0o600)
+    done = run(["virtualmin", "backup-domain", "--dest", "%s/" % folder, "--all-virtualmin", "--newformat"],
+               capture_output=True, text=True)
+    if done.returncode != 0:
+        raise backups.BackupError("the control panel could not back up its own settings: %s"
+                                  % backups.last_line(done.stdout + "\n" + done.stderr))
+    (folder / "sites.txt").write_text("".join("%s\n" % name for name in sent), encoding="utf-8")
+
+
+def send(restic, name, folder, say):
+    made = restic.ensure(name)
+    summary = restic.backup(name, folder)
+    restic.check(name)
+    say("%s: %s read, %s new, snapshot %s%s" % (
+        name, megabytes(summary.get("total_bytes_processed", 0)),
+        megabytes(summary.get("data_added_packed", summary.get("data_added", 0))),
+        str(summary.get("snapshot_id", "?"))[:8], ", first backup" if made else ""))
+
+
+def maintenance_due(now, marker=None):
+    marker = MAINTAINED if marker is None else marker
+    try:
+        return now - marker.stat().st_mtime >= MAINTENANCE_EVERY
+    except OSError:
+        return True
+
+
+def maintain(restic, names, days, say):
+    """Once a week: drop what is older than the host keeps, and read a sample back."""
+    failed = []
+    for name in names:
+        try:
+            if days > 0:
+                restic.forget(name, days)
+            restic.check(name, read="5%")
+        except backups.BackupError as problem:
+            failed.append(name)
+            say("%s: weekly upkeep FAILED: %s" % (name, problem))
+    return failed
+
+
+def night(conf, restic, run=subprocess.run, say=print, now=None, room=has_room):
+    """The whole run.  Returns the sites sent and the names of what failed."""
+    names = site_names(run)
+    sent, failed = [], []
+    for name in names:
+        try:
+            backups.check_name(name)
+            if not room():
+                raise backups.BackupError("less than %s free for staging on the data disk" % megabytes(ROOM_NEEDED))
+            folder = fresh(backups.STAGING / name)
+            try:
+                site_archive(name, folder, run)
+                send(restic, name, folder, say)
+            finally:
+                shutil.rmtree(folder, ignore_errors=True)
+            sent.append(name)
+        except backups.BackupError as problem:
+            failed.append(name)
+            say("%s: FAILED: %s" % (name, problem))
+    try:
+        folder = fresh(backups.STAGING / backups.HOST_REPOSITORY)
+        try:
+            host_archive(folder, sent, run)
+            send(restic, backups.HOST_REPOSITORY, folder, say)
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+    except backups.BackupError as problem:
+        failed.append(backups.HOST_REPOSITORY)
+        say("the host's own settings: FAILED: %s" % problem)
+    moment = time.time() if now is None else now
+    if maintenance_due(moment):
+        days = conf.get("BACKUP_RETENTION_DAYS", "30")
+        days = int(days) if days.isdigit() else 30
+        upkeep = maintain(restic, sent + ([] if backups.HOST_REPOSITORY in failed else [backups.HOST_REPOSITORY]), days, say)
+        if not upkeep:
+            MAINTAINED.write_text(datetime.datetime.now(datetime.timezone.utc).isoformat() + "\n", encoding="utf-8")
+        failed += ["upkeep of %s" % name for name in upkeep]
+    return sent, failed
+
+
+def main():
+    if os.geteuid() != 0:
+        print("backup-sites must be run as root.", file=sys.stderr)
+        return 2
+    conf = backups.read_conf()
+    try:
+        raw = backups.load_key()
+    except backups.BackupError as problem:
+        print(problem, file=sys.stderr)
+        return 4
+    lock = open(LOCK, "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        print("Another run of backup-sites is in progress.", file=sys.stderr)
+        return 2
+    try:
+        restic = backups.Restic(conf, raw)
+        backups.STAGING.mkdir(mode=0o700, parents=True, exist_ok=True)
+        backups.CACHE.mkdir(mode=0o700, parents=True, exist_ok=True)
+        backups.STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
+        sent, failed = night(conf, restic)
+    except backups.BackupError as problem:
+        print(problem, file=sys.stderr)
+        return 2
+    print("%d site%s sent to %s" % (len(sent), "" if len(sent) == 1 else "s", conf.get("BACKUP_RESTIC")))
+    if failed:
+        print("FAILED: %s" % ", ".join(failed), file=sys.stderr)
+        return 1
+    if not backups.copied_record(raw):
+        print("The backups were made, and nobody holds the key that opens them off this host.  "
+              "If this host is lost tonight they are lost with it.  Run: sudo backup-key sheet", file=sys.stderr)
+        return 3
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

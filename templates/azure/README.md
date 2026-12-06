@@ -81,6 +81,8 @@ This has not been rehearsed on Azure.  The equivalent on the bring-your-own-VM t
 4. Install the platform tooling and create the first sites with it, following [First sites](../../playbook/first-sites.md).  Do not add sites in Virtualmin by hand: a site made that way has none of the platform's rules on it.
 5. Test a backup and restore before onboarding customer sites.
 
+**Backups with restic are not switched on by this template yet.**  The backup script it installs is ready for them: it hands over to the platform's `backup-sites` when `BACKUP_RESTIC` is set, exactly as the bring-your-own-VM script does.  What is missing is a place to keep them.  The container this template makes has a rule that deletes any blob 400 days after it was last changed, and a restic repository writes each of its files once and never changes it, so that rule would in time delete data that live backups still need, silently, until a restore failed.  A restic repository needs a second container with no such rule, with the VM's identity given "Storage Blob Data Contributor" on it, and restic installed on the VM.  Until the template makes those, this host backs up the way it always has, with AzCopy.  Nothing about restic has been run on Azure.
+
 Port 80 must remain publicly reachable for HTTP-01 and redirect traffic.  SSH and TCP 10000 remain restricted to the supplied administrator CIDRs.
 
 After deployment, record the outcome using the [acceptance record template](acceptance-record-template.md).

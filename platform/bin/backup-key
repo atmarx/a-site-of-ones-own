@@ -1,0 +1,331 @@
+#!/usr/bin/env python3
+"""The one key that opens this host's backups: make it, copy it off, put it back.
+
+    sudo backup-key mint            a new host: make the key, then copy it off
+    sudo backup-key sheet           show the recovery sheet again and confirm the copy
+    sudo backup-key sheet --to FILE     also write the sheet to a file, on a flash drive say
+    sudo backup-key install         a rebuilt host: type the key in from the sheet
+    sudo backup-key install --from FILE     ... or read it from the flash drive
+    sudo backup-key status          is there a key, and has anyone copied it off?
+    sudo backup-key derive NAME     the password of one site's repository, for restic by hand
+
+Backups made with restic are encrypted.  Nobody chooses the key: this makes
+it, from the machine's own source of randomness.  Each site's repository has
+a password worked out from the key and the site's address, so there is one
+thing to look after and not one per site.
+
+A key that exists only on this host is lost with this host, and every backup
+with it.  So making the key is not finished until a person has copied it off.
+"mint" prints a recovery sheet and waits.  The sheet holds everything a
+person needs in hand to bring the host back from nothing: the key, where the
+backups are, how to reach them, and blanks for the two things this tool does
+not know.  Print it, put a copy on a flash drive, seal both in one envelope,
+and keep the envelope in a safe.  Then type the check printed on the sheet,
+and the copy is recorded: by whom and when, never the key.
+
+Until that is recorded the nightly backup still runs, and ends as a failure
+every night, saying why.  A backup nobody can open is not one.
+
+"install" is the other half.  On a rebuilt host it takes the key from the
+sheet and asks for the check as well, so a mistyped key is caught before it
+is trusted.  It never replaces a key that is already there.
+
+"derive" prints a secret.  It is for running restic by hand:
+    RESTIC_PASSWORD_COMMAND='backup-key derive SITE' restic -r PLACE/SITE snapshots
+
+Exit status: 0 done, or a key that has been copied off; 1 refused, or not
+finished; 2 it could not run; 3 a key nobody has confirmed copying; 4 no key.
+"""
+
+import argparse
+import datetime
+import os
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_backups as backups  # noqa: E402  (beside this file)
+
+COPIED_OK, NOT_COPIED, NO_KEY = 0, 3, 4
+RULE = "=" * 72
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def who():
+    return os.environ.get("SUDO_USER") or "root"
+
+
+def platform_version():
+    """Which copy of the platform this host runs, if it can be told."""
+    here = Path(__file__).resolve().parents[1]
+    try:
+        seen = subprocess.run(["git", "-C", str(here), "describe", "--tags", "--always"],
+                              capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return seen.stdout.strip() if seen.returncode == 0 else ""
+
+
+def where_lines(conf):
+    """Section 2 of the sheet: where the backups are and what reaching them takes."""
+    base = conf.get("BACKUP_RESTIC", "")
+    if not base:
+        return ["   Not set on this host yet (BACKUP_RESTIC in /etc/research-web-hosting.conf).",
+                "   Write it here by hand:  ______________________________________________"]
+    lines = ["   %s" % base,
+             "   One repository for each site, named for the site's address, and one",
+             "   named %s for the host's own settings and the list of sites." % backups.HOST_REPOSITORY]
+    kind = backups.kind_of(base)
+    if kind == "sftp":
+        lines += ["   Reached over SFTP with a key.  That key is not on this sheet and is not",
+                  "   in the backups.  A rebuilt host makes a new one, and whoever runs that",
+                  "   machine accepts it.  Who to ask:  ______________________________________"]
+    elif kind == "azure":
+        lines += ["   Storage account: %s" % (conf.get("BACKUP_STORAGE_ACCOUNT") or "____________________"),
+                  "   No password is used.  The rebuilt VM's own identity must be given the",
+                  "   role \"Storage Blob Data Contributor\" on that container.",
+                  "   Who can grant it:  ____________________________________________________"]
+    else:
+        lines += ["   A folder mounted from another machine.  Which machine, and who runs it:",
+                  "   ________________________________________________________________________"]
+    return lines
+
+
+def sheet_text(raw, conf, host, when, by, version=""):
+    """The recovery sheet, as plain text that prints on one page."""
+    key = backups.key_text(raw)
+    half = len(key) // 2 + (4 - (len(key) // 2) % 4) % 4
+    lines = [
+        RULE,
+        "RECOVERY SHEET: research web hosting backups",
+        "Host: %s" % host,
+        "Printed: %s by %s" % (when, by),
+        RULE,
+        "",
+        "Keep this sheet and a flash drive holding a copy of it in one sealed",
+        "envelope, in a safe.  Whoever holds it can read every backup of this",
+        "host.  Without it nobody can, and that includes us.",
+        "",
+        "1. THE BACKUP KEY",
+        "",
+        "   %s" % backups.grouped(key[:half]),
+        "   %s" % backups.grouped(key[half:]),
+        "",
+        "   Check: %s" % backups.fingerprint(raw),
+        "   Letters A to Z and digits 2 to 7.  There is no 0, 1, 8 or 9 in a key.",
+        "",
+        "2. WHERE THE BACKUPS ARE",
+        "",
+    ] + where_lines(conf) + [
+        "",
+        "3. THE HOST'S ADMINISTRATOR SIGN-IN (the break-glass account)",
+        "",
+        "   Account:  ____________________   Password:  ____________________________",
+        "   This tool does not know them.  Write them in by hand.",
+        "",
+        "4. WHAT ELSE A REBUILD NEEDS, AND WHERE YOURS IS KEPT",
+        "",
+        "   The bootstrap settings file:  ___________________________________________",
+        "   The platform's code:  ___________________________________________________",
+        "   The version this host ran when this was printed: %s" % (version or "not recorded"),
+        "",
+        "5. TO BRING THE HOST BACK",
+        "",
+        "   1. Make a new VM and run the bootstrap, as for a first host.",
+        "   2. Give it a way to reach the place in section 2.",
+        "   3. Put the platform's code in /opt/research-web-hosting.",
+        "   4. sudo backup-key install          type the key above, then the check",
+        "   5. sudo backup-fetch --all --to /home/.virtualmin-data/restore",
+        "   6. Carry on from \"Put the platform's settings back\" in the template's",
+        "      notes, \"Rebuilding a host from its backups\".",
+        "",
+        "Not in the backups, and not on this sheet unless you wrote it in: the",
+        "bootstrap settings, the key that reaches the backup place, and anything",
+        "a person changed on the host by hand.",
+        RULE,
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def same_check(typed, raw):
+    return "".join(c for c in (typed or "").upper() if c.isalnum()) == backups.fingerprint(raw).replace("-", "")
+
+
+def write_sheet(text, path):
+    """Write the sheet where a person asked, never over something already there."""
+    handle = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(handle, "w", encoding="utf-8") as out:
+        out.write(text)
+
+
+def needs_terminal():
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        print("This shows the backup key and waits for a person.  Run it at a terminal, not from a pipeline.",
+              file=sys.stderr)
+        return False
+    return True
+
+
+def do_sheet(raw, conf, to=None, ask=input, out=sys.stdout):
+    text = sheet_text(raw, conf, socket.getfqdn(), now(), who(), platform_version())
+    if to:
+        try:
+            write_sheet(text, to)
+        except FileExistsError:
+            print("%s is already there.  Name a file that does not exist." % to, file=sys.stderr)
+            return 1
+        except OSError as problem:
+            print("Could not write %s: %s" % (to, problem), file=sys.stderr)
+            return 1
+    out.write("\n" + text + "\n")
+    if to:
+        out.write("The same sheet is in %s.\n" % to)
+    out.write("Copy this off the host now: print it, put a copy on a flash drive, seal both\n"
+              "in one envelope, and put the envelope in a safe.  The key was not chosen by\n"
+              "anyone and is written nowhere else.\n\n")
+    while True:
+        try:
+            typed = ask("Type the check from your copy to confirm it has left this machine (or q to stop): ")
+        except EOFError:
+            typed = "q"
+        if typed.strip().lower() == "q":
+            out.write("Not confirmed.  The nightly backup will end as a failure until it is:\n"
+                      "    sudo backup-key sheet\n")
+            return NOT_COPIED
+        if same_check(typed, raw):
+            backups.record_copied(raw, who(), now(), "sheet")
+            out.write("Recorded: the key was copied off by %s.  Clear this screen, and if your terminal\n"
+                      "keeps a history of what it showed, clear that too.\n" % who())
+            return 0
+        out.write("That is not the check on the sheet.\n")
+
+
+def do_mint(conf, sheet=True):
+    if backups.KEY_FILE.exists():
+        print("This host already has a backup key, and making another would orphan every backup made "
+              "with it.  To see the sheet again: backup-key sheet.", file=sys.stderr)
+        return 1
+    if sheet and not needs_terminal():
+        print("To make the key now and copy it off later, add --no-sheet.", file=sys.stderr)
+        return 2
+    raw = os.urandom(backups.KEY_BYTES)
+    backups.write_key(raw)
+    print("Made this host's backup key (check %s)." % backups.fingerprint(raw))
+    if not sheet:
+        print("Nobody holds a copy yet.  The nightly backup will end as a failure until someone runs:\n"
+              "    sudo backup-key sheet")
+        return NOT_COPIED
+    return do_sheet(raw, conf)
+
+
+def do_install(source=None, ask=input, out=sys.stdout):
+    if backups.KEY_FILE.exists():
+        raw = backups.load_key()
+        print("This host already has a backup key (check %s).  It is never replaced: if it is the wrong "
+              "one, a person removes %s on purpose first." % (backups.fingerprint(raw), backups.KEY_FILE),
+              file=sys.stderr)
+        return 1
+    if source:
+        try:
+            text = Path(source).read_text(encoding="utf-8", errors="replace")
+        except OSError as problem:
+            print("Could not read %s: %s" % (source, problem), file=sys.stderr)
+            return 1
+        # A whole recovery sheet is fine: the key is the two lines after its heading.
+        if "1. THE BACKUP KEY" in text:
+            body = text.split("1. THE BACKUP KEY", 1)[1].split("Check:", 1)
+            check = body[1].splitlines()[0] if len(body) > 1 else ""
+            text = body[0]
+        else:
+            check = ""
+    else:
+        if not needs_terminal():
+            return 2
+        text = ask("The backup key from the recovery sheet (spaces do not matter): ")
+        check = ""
+    try:
+        raw = backups.parse_key(text)
+    except ValueError as problem:
+        print("Not installed: %s" % problem, file=sys.stderr)
+        return 1
+    if not check:
+        if not (sys.stdin.isatty() and sys.stdout.isatty()) and ask is input:
+            print("Not installed: with a bare key in a file there is nothing to check it against.  "
+                  "Use the sheet file, or run this at a terminal.", file=sys.stderr)
+            return 1
+        check = ask("The check printed under it: ")
+    if not same_check(check, raw):
+        # Never say what the check for the typed key would be: a person could
+        # copy that in and install a key that opens nothing.
+        print("Not installed: that key and that check do not go together.  One of them was mistyped.  "
+              "Read both again from the sheet.", file=sys.stderr)
+        return 1
+    backups.write_key(raw)
+    backups.record_copied(raw, who(), now(), "installed from a copy")
+    out.write("Installed (check %s).  Next: sudo backup-fetch --all --to DIRECTORY\n" % backups.fingerprint(raw))
+    return 0
+
+
+def do_status(quiet=False):
+    try:
+        raw = backups.load_key()
+    except backups.BackupError as problem:
+        if not quiet:
+            print(problem)
+        return NO_KEY
+    record = backups.copied_record(raw)
+    if not quiet:
+        print("This host has a backup key (check %s)." % backups.fingerprint(raw))
+        if record:
+            print("Copied off the host: %s, by %s (%s)." % (record.get("when", "?"), record.get("by", "?"), record.get("how", "?")))
+        else:
+            print("Nobody has confirmed copying it off this host.  Until someone does, losing this host "
+                  "loses every backup.  Run: sudo backup-key sheet")
+    return COPIED_OK if record else NOT_COPIED
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="backup-key", description="The key that opens this host's backups.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    mint = commands.add_parser("mint")
+    mint.add_argument("--no-sheet", action="store_true")
+    sheet = commands.add_parser("sheet")
+    sheet.add_argument("--to", metavar="FILE")
+    install = commands.add_parser("install")
+    install.add_argument("--from", dest="source", metavar="FILE")
+    status = commands.add_parser("status")
+    status.add_argument("--quiet", action="store_true")
+    derive = commands.add_parser("derive")
+    derive.add_argument("name")
+    arguments = parser.parse_args(argv)
+
+    if os.geteuid() != 0:
+        print("backup-key must be run as root.", file=sys.stderr)
+        return 2
+    conf = backups.read_conf()
+    try:
+        if arguments.command == "mint":
+            return do_mint(conf, sheet=not arguments.no_sheet)
+        if arguments.command == "install":
+            return do_install(arguments.source)
+        if arguments.command == "status":
+            return do_status(arguments.quiet)
+        raw = backups.load_key()
+        if arguments.command == "sheet":
+            if not needs_terminal():
+                return 2
+            return do_sheet(raw, conf, arguments.to)
+        print(backups.derive(raw, arguments.name))
+        return 0
+    except backups.BackupError as problem:
+        print(problem, file=sys.stderr)
+        return NO_KEY if not backups.KEY_FILE.exists() else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

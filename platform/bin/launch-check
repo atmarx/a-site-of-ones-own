@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""Say whether this host is ready for a site that belongs to somebody else.
+
+    sudo launch-check
+
+A new host runs sites perfectly well with a number of things left undone,
+and says nothing about them: nobody hears when a nightly job fails, nobody
+is asked to accept any terms, nothing has been backed up.  That is fine for
+the hosting team's own first sites.  It is not fine for the first research
+group's.  This looks at each of those things and prints one line for it:
+
+    ready      it is in place
+    NOT READY  it is not, and the line says what to do
+    note       a choice that is yours to have made, shown so that you made it
+
+It changes nothing and sends nothing.  It cannot open a link, read a page or
+restore a backup, and it says so where that matters: a person still has to.
+
+Exit status: 0 nothing is NOT READY, 1 something is, 2 it could not be run.
+"""
+
+import json
+import os
+import re
+import shlex
+import stat
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+PLATFORM_SETTINGS = Path("/etc/research-web-hosting-platform.conf")
+NOTIFY = Path("/etc/research-web-hosting-notify")
+FEED = Path("/etc/research-web-hosting-vulnerability-feed.conf")
+TERMS = Path("/etc/research-web-hosting-terms.json")
+IDENTITY = Path("/etc/research-web-hosting-identity.conf")
+STATE = Path("/var/lib/research-web-hosting")
+REPORT = STATE / "fleet-report.txt"
+A_NIGHT = 36 * 3600
+READY, NOT_READY, NOTE = "ready", "NOT READY", "note"
+
+
+def read_settings(text):
+    """NAME=value lines, as host-prepare writes them."""
+    settings = {}
+    for line in text.splitlines():
+        if "=" not in line or line.lstrip().startswith("#"):
+            continue
+        name, _, value = line.partition("=")
+        try:
+            words = shlex.split(value)
+        except ValueError:
+            words = [value]
+        settings[name.strip()] = words[0] if words else ""
+    return settings
+
+
+def terms_ok(text):
+    """The same test the rule on every site applies: a version and both documents, over https."""
+    try:
+        read = json.loads(text)
+    except ValueError:
+        return False
+    if not isinstance(read, dict) or not isinstance(read.get("version"), str):
+        return False
+    if not re.sub(r"[^A-Za-z0-9._-]", "", read["version"]):
+        return False
+    return all(isinstance(read.get(key), str) and read[key].startswith("https://") for key in ("terms", "privacy"))
+
+
+def hook_ok(mode, owner):
+    """Root's own, runnable, and writable by nobody else: root runs it when a job fails."""
+    return owner == 0 and bool(mode & stat.S_IXUSR) and not mode & (stat.S_IWGRP | stat.S_IWOTH)
+
+
+def judge(facts):
+    """[(state, what, more)] from a plain description of the host.  Asks nothing of the host itself."""
+    settings = facts["settings"]
+    lines = []
+
+    def say(state, what, more=""):
+        lines.append((state, what, more))
+
+    if facts["settings_missing"]:
+        say(NOT_READY, "The host has not been prepared", "run host-prepare; see the first-sites page")
+        return lines
+    if settings.get("STAGING") == "1":
+        say(NOT_READY, "This host is marked as a rehearsal", "its people are a test cast; host-prepare --not-staging when that stops being true")
+    if facts["failed_units"]:
+        say(NOT_READY, "Units in a failed state: %s" % ", ".join(facts["failed_units"][:4]), "systemctl status says why")
+    else:
+        say(READY, "Nothing on the host is in a failed state")
+
+    if facts["hook"] == "ok":
+        say(READY, "A failed nightly job is reported", "by /etc/research-web-hosting-notify; send it a test to see it arrive")
+    elif settings.get("METRICS_FROM"):
+        say(READY, "A failed nightly job can be seen", "by the monitoring system at %s; check a rule there is watching" % settings["METRICS_FROM"])
+    elif facts["hook"] == "unsafe":
+        say(NOT_READY, "The failure hook is not root's alone", "chown root and chmod 0700 /etc/research-web-hosting-notify: root runs it")
+    else:
+        say(NOT_READY, "Nobody is told when a nightly job fails", "see notify.example, or host-prepare --metrics-from")
+
+    if not facts["report_age"] and facts["report_age"] != 0:
+        say(NOT_READY, "This host has not been through a night", "the first nightly report has not been written; wait for one and read it with last-night")
+    elif facts["report_age"] > A_NIGHT:
+        say(NOT_READY, "The nightly report is old", "the nightly update has not written one for %d hours; last-night says more" % (facts["report_age"] // 3600))
+    elif facts["report_asks"]:
+        say(NOT_READY, "Last night's report asks for a person", "read it with last-night and deal with what it lists")
+    else:
+        say(READY, "The nightly update has written a recent report, and it asks for nobody",
+            "this cannot tell a run started by hand from a night with nobody watching; last-night shows each job")
+
+    if not facts["backup_configured"]:
+        say(NOT_READY, "No backup leaves this host", "point the template's backup somewhere off the host")
+    elif facts["backup_worked"]:
+        say(READY, "The nightly backup is switched on and its last run worked",
+            "this cannot tell whether anyone has restored from that copy; a backup nobody has restored from is a hope")
+    else:
+        say(NOT_READY, "The backup is set up and has not yet worked", "wait for its first run, or see journalctl -u virtualmin-offhost-backup")
+
+    if facts["terms"] == "ok":
+        say(READY, "People accept the terms when they sign in", "open both links in the terms file yourself; this did not")
+    elif facts["terms"] == "broken":
+        say(NOT_READY, "The terms file is there and switches nothing on", "it needs a version and https links to both documents; see terms.example.json")
+    else:
+        say(NOT_READY, "Nobody is asked to accept any terms", "publish the terms and the privacy notice, then see terms.example.json")
+
+    if facts["feed"]:
+        say(READY, "A key for the vulnerability feed is in place", "vulnerability-feed --status says whether it works")
+    else:
+        say(NOT_READY, "Known vulnerabilities are not checked", "the feed needs a key of your own; see vulnerability-feed --help")
+
+    canary = settings.get("CANARY")
+    if canary and canary in facts["sites"]:
+        say(READY, "The nightly update tries %s first" % canary)
+    elif canary:
+        say(NOT_READY, "The site the nightly update tries first does not exist: %s" % canary, "host-prepare --canary with a site that does")
+    else:
+        say(NOT_READY, "No site is named for the nightly update to try first", "host-prepare --canary, with a site the hosting team owns")
+
+    if not settings.get("SUPPORT_EMAIL"):
+        say(NOT_READY, "No support address is set", "host-prepare --support-email; every site's support account uses it")
+
+    if settings.get("ADMIN_NETWORKS"):
+        say(READY, "Sign-in and the dashboard answer only on the networks you named")
+    else:
+        say(NOTE, "Sign-in and the dashboard can be reached from anywhere", "host-prepare --admin-networks limits them")
+    if settings.get("OS_UPDATES"):
+        say(READY, "The host patches itself", "window: %s" % (settings.get("REBOOT_WINDOW") or "the default"))
+    else:
+        say(NOTE, "The host does not patch itself", "right only if something outside it does")
+    if facts["identity"]:
+        say(READY, "New sites are connected to the campus sign-in as they are made")
+    else:
+        say(NOTE, "Sites sign in with passwords, and this host sends no mail",
+            "a person gets a link to choose one from you: site-sso DOMAIN --password-link EMAIL")
+    if settings.get("DIRECTORY_SITE"):
+        say(READY, "The directory of sites lives at %s" % settings["DIRECTORY_SITE"])
+    else:
+        say(NOTE, "This host has no directory of sites")
+    return lines
+
+
+def render(lines):
+    out = []
+    for state, what, more in lines:
+        out.append("%-10s %s" % (state, what))
+        if more:
+            out.append("%-10s   %s" % ("", more))
+    waiting = sum(1 for state, _, _ in lines if state == NOT_READY)
+    out.append("")
+    out.append("Ready for somebody else's site." if not waiting else
+               "%d thing(s) to settle before a site that is not the hosting team's." % waiting)
+    return "\n".join(out)
+
+
+def gather():
+    facts = {"settings": {}, "settings_missing": True}
+    try:
+        facts["settings"] = read_settings(PLATFORM_SETTINGS.read_text(encoding="utf-8"))
+        facts["settings_missing"] = False
+    except OSError:
+        pass
+    failed = subprocess.run(["systemctl", "list-units", "--failed", "--no-legend", "--plain"], capture_output=True, text=True)
+    facts["failed_units"] = [line.split()[0] for line in failed.stdout.splitlines() if line.split()]
+    try:
+        about = NOTIFY.stat()
+        facts["hook"] = "ok" if hook_ok(about.st_mode, about.st_uid) else "unsafe"
+    except OSError:
+        facts["hook"] = "none"
+    try:
+        facts["report_age"] = time.time() - REPORT.stat().st_mtime
+        text = REPORT.read_text(encoding="utf-8")
+        asks = re.search(r"(\d+) need a person\.", text)
+        facts["report_asks"] = bool(asks and int(asks.group(1))) or "STOPPED EARLY" in text
+    except OSError:
+        facts["report_age"], facts["report_asks"] = None, False
+    timer = subprocess.run(["systemctl", "is-enabled", "virtualmin-offhost-backup.timer"], capture_output=True, text=True)
+    facts["backup_configured"] = timer.stdout.strip() == "enabled" and not (STATE / "backup-not-configured").exists()
+    last = subprocess.run(["systemctl", "show", "virtualmin-offhost-backup.service", "--property=Result,ExecMainExitTimestamp"],
+                          capture_output=True, text=True).stdout
+    shown = dict(line.split("=", 1) for line in last.splitlines() if "=" in line)
+    facts["backup_worked"] = shown.get("Result") == "success" and shown.get("ExecMainExitTimestamp", "") not in ("", "n/a")
+    try:
+        facts["terms"] = "ok" if terms_ok(TERMS.read_text(encoding="utf-8")) else "broken"
+    except OSError:
+        facts["terms"] = "none"
+    facts["feed"] = FEED.is_file()
+    facts["identity"] = IDENTITY.is_file()
+    names = subprocess.run(["virtualmin", "list-domains", "--no-alias", "--name-only"], capture_output=True, text=True)
+    facts["sites"] = [line.strip() for line in names.stdout.splitlines() if line.strip()]
+    return facts
+
+
+def main():
+    if sys.argv[1:]:
+        print(__doc__.strip())
+        return 0 if sys.argv[1] in ("-h", "--help") else 2
+    if os.geteuid() != 0:
+        print("Run this as root (sudo).", file=sys.stderr)
+        return 2
+    lines = judge(gather())
+    print(render(lines))
+    return 1 if any(state == NOT_READY for state, _, _ in lines) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

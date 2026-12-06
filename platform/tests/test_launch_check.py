@@ -1,0 +1,151 @@
+"""Whether a host is ready for somebody else's site (platform/bin/launch-check)."""
+
+import importlib.machinery
+import importlib.util
+import stat
+import unittest
+from pathlib import Path
+
+PLATFORM = Path(__file__).resolve().parents[1]
+_loader = importlib.machinery.SourceFileLoader("launch_check", str(PLATFORM / "bin" / "launch-check"))
+tool = importlib.util.module_from_spec(importlib.util.spec_from_loader("launch_check", _loader))
+_loader.exec_module(tool)
+SOURCE = (PLATFORM / "bin" / "launch-check").read_text(encoding="utf-8")
+
+
+def ready_host(**changes):
+    facts = {
+        "settings": {"TLS_MODE": "host", "CANARY": "guide.example.test", "SUPPORT_EMAIL": "web@example.test",
+                     "STAGING": "", "ADMIN_NETWORKS": "192.0.2.0/24", "OS_UPDATES": "1",
+                     "REBOOT_WINDOW": "Sun *-*-* 05:30:00", "DIRECTORY_SITE": "sites.example.test", "METRICS_FROM": ""},
+        "settings_missing": False, "failed_units": [], "hook": "ok", "report_age": 3600, "report_asks": False,
+        "backup_configured": True, "backup_worked": True, "terms": "ok", "feed": True, "identity": True,
+        "sites": ["guide.example.test", "sites.example.test"],
+    }
+    settings = changes.pop("settings", {})
+    facts.update(changes)
+    facts["settings"] = dict(facts["settings"], **settings)
+    return facts
+
+
+def states(lines):
+    return [state for state, _, _ in lines]
+
+
+def about(lines, word):
+    return [(state, what, more) for state, what, more in lines if word in what or word in more]
+
+
+class AHostWithEverythingInPlace(unittest.TestCase):
+    def test_nothing_is_left_to_settle(self):
+        lines = tool.judge(ready_host())
+        self.assertNotIn(tool.NOT_READY, states(lines))
+        self.assertIn("Ready for somebody else's site.", tool.render(lines))
+
+    def test_patching_is_read_the_way_host_prepare_writes_it(self):
+        self.assertTrue(about(tool.judge(ready_host()), "patches itself"))
+        self.assertEqual(about(tool.judge(ready_host()), "patches itself")[0][0], tool.READY)
+
+    def test_it_still_says_what_it_could_not_check(self):
+        text = tool.render(tool.judge(ready_host()))
+        self.assertIn("cannot tell a run started by hand", text)
+        self.assertIn("a backup nobody has restored from is a hope", text)
+        self.assertIn("open both links in the terms file yourself", text)
+
+
+class EachThingThatIsSilentByDefault(unittest.TestCase):
+    def not_ready(self, word, **changes):
+        found = about(tool.judge(ready_host(**changes)), word)
+        self.assertTrue(found, word)
+        self.assertEqual(found[0][0], tool.NOT_READY, found)
+        return found[0]
+
+    def test_nobody_hears_about_a_failure(self):
+        self.not_ready("Nobody is told", hook="none")
+
+    def test_monitoring_counts_as_being_told(self):
+        lines = tool.judge(ready_host(hook="none", settings={"METRICS_FROM": "192.0.2.10"}))
+        self.assertFalse(about(lines, "Nobody is told"))
+
+    def test_a_hook_someone_else_could_write_is_worse_than_none(self):
+        self.not_ready("not root's alone", hook="unsafe")
+
+    def test_no_terms(self):
+        self.not_ready("Nobody is asked to accept", terms="none")
+
+    def test_terms_that_switch_nothing_on(self):
+        self.not_ready("switches nothing on", terms="broken")
+
+    def test_no_backup(self):
+        self.not_ready("No backup leaves this host", backup_configured=False)
+
+    def test_a_backup_that_has_never_worked(self):
+        self.not_ready("has not yet worked", backup_worked=False)
+
+    def test_no_feed(self):
+        self.not_ready("Known vulnerabilities are not checked", feed=False)
+
+    def test_no_night_yet(self):
+        self.not_ready("has not been through a night", report_age=None)
+
+    def test_a_report_that_stopped_arriving(self):
+        self.not_ready("nightly report is old", report_age=40 * 3600)
+
+    def test_a_report_that_asks_for_someone(self):
+        self.not_ready("asks for a person", report_asks=True)
+
+    def test_a_rehearsal_host(self):
+        self.not_ready("rehearsal", settings={"STAGING": "1"})
+
+    def test_a_canary_that_is_not_a_site(self):
+        self.not_ready("does not exist", settings={"CANARY": "gone.example.test"})
+
+    def test_no_canary(self):
+        self.not_ready("No site is named", settings={"CANARY": ""})
+
+    def test_a_failed_unit(self):
+        self.not_ready("failed state", failed_units=["something.service"])
+
+    def test_an_unprepared_host_gets_one_line(self):
+        lines = tool.judge(ready_host(settings_missing=True))
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(lines[0][0], tool.NOT_READY)
+
+
+class ChoicesAreShownNotJudged(unittest.TestCase):
+    def test_an_open_dashboard_passwords_and_outside_patching_are_notes(self):
+        lines = tool.judge(ready_host(identity=False, settings={"ADMIN_NETWORKS": "", "OS_UPDATES": "", "DIRECTORY_SITE": ""}))
+        self.assertNotIn(tool.NOT_READY, states(lines))
+        self.assertEqual(states(lines).count(tool.NOTE), 4)
+        self.assertTrue(about(lines, "--password-link"))
+
+
+class SmallThings(unittest.TestCase):
+    def test_settings_are_read_as_host_prepare_writes_them(self):
+        read = tool.read_settings("# Written by host-prepare.\nTLS_MODE=edge\nREBOOT_WINDOW='Sun *-*-* 05:30:00'\nSTAGING=\nCANARY=guide.example.test\n")
+        self.assertEqual(read["REBOOT_WINDOW"], "Sun *-*-* 05:30:00")
+        self.assertEqual(read["STAGING"], "")
+        self.assertEqual(read["TLS_MODE"], "edge")
+
+    def test_the_terms_test_is_the_sites_own(self):
+        self.assertTrue(tool.terms_ok('{"version": "2026-12", "terms": "https://a.example/t", "privacy": "https://a.example/p"}'))
+        for bad in ('{"version": "2026-12", "terms": "https://a.example/t"}',
+                    '{"version": "", "terms": "https://a/t", "privacy": "https://a/p"}',
+                    '{"version": "1", "terms": "http://a/t", "privacy": "https://a/p"}', "not json", "[]"):
+            self.assertFalse(tool.terms_ok(bad), bad)
+        self.assertTrue(tool.terms_ok((PLATFORM / "terms.example.json").read_text(encoding="utf-8")))
+
+    def test_the_hook_must_be_roots_alone(self):
+        self.assertTrue(tool.hook_ok(stat.S_IFREG | 0o700, 0))
+        self.assertFalse(tool.hook_ok(stat.S_IFREG | 0o700, 1000))
+        self.assertFalse(tool.hook_ok(stat.S_IFREG | 0o770, 0))
+        self.assertFalse(tool.hook_ok(stat.S_IFREG | 0o600, 0))
+
+    def test_it_changes_nothing(self):
+        body = SOURCE.split('"""', 2)[2]
+        for word in ("write_text", "open(", ".unlink", "os.remove", "systemctl\", \"start", "systemctl\", \"enable\""):
+            self.assertNotIn(word, body, word)
+
+
+if __name__ == "__main__":
+    unittest.main()

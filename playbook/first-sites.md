@@ -121,7 +121,13 @@ sudo /opt/research-web-hosting/bin/last-night
 
 `last-night` is the morning check: each of the host's own jobs, whether it worked, and the report the nightly update wrote.  Read it the morning after.  A host has not earned a research group's site until it has been through one night with nobody watching.
 
-Before the first site that is not yours, settle the things that are silent by default:
+Before the first site that is not yours, settle the things that are silent by default.  One command says which are still open:
+
+```bash
+sudo /opt/research-web-hosting/bin/launch-check
+```
+
+It prints a line for each, `ready` or `NOT READY`, and what to do about the second kind.  It changes nothing.  It cannot open a link or restore a backup, and says so where that matters.  The list it works through:
 
 - **Who hears about a failed nightly job.**  Nobody, until `/etc/research-web-hosting-notify` exists (see `notify.example` in the platform directory) or `host-prepare --metrics-from` points a monitoring system at the host.
 - **Known vulnerabilities.**  Not checked until the host has a feed key of its own: `vulnerability-feed --status` says what is missing.

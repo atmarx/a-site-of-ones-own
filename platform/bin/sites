@@ -54,6 +54,7 @@ def plan_look(what, domain=""):
         "held": [[tool("site-hold"), "--list"]],
         "off": [[tool("fleet-block"), "--list"]],
         "night": [[tool("last-night")]],
+        "ready": [[tool("launch-check")]],
     }[what]
 
 
@@ -260,6 +261,7 @@ def do_look(runner):
         ("held", "Which sites are on hold, and why"),
         ("off", "Which plugins and themes are switched off everywhere"),
         ("night", "What the host's own jobs did last night, and what they found"),
+        ("ready", "Whether this host is ready for a site that is not the hosting team's"),
     ])
     runner.look(plan_look(what, pick_site() if what == "site" else ""))
 

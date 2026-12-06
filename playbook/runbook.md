@@ -33,6 +33,8 @@ Choice 1.  Nothing in it changes anything, so use it as often as you like.
 - **Which sites are on hold**, and **which plugins and themes are switched off everywhere**, each with the reason someone gave.
 - **What the host's own jobs did last night, and what they found.**  Each overnight job with whether it worked and when it runs next, then the nightly report: every site, what was updated, and anything marked "look at".  This is the one to open first thing in the morning.
 
+Under the same choice, "Whether this host is ready for a site that is not the hosting team's" runs through what a new host leaves undone: who hears about a failure, backups, terms, the vulnerability feed.  Run it before the first research group's site, and again after anything about the host changes.
+
 ## When the nightly report says "look at"
 
 Most "look at" lines are housekeeping: a plugin nobody uses, a theme that is not in the catalog, an update that is waiting.  They can wait for a working day, and the line says what it is.

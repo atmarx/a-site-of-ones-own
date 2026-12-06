@@ -175,6 +175,15 @@ def judge(facts):
             "contact forms keep their messages on the site, under Messages; nothing is emailed to anyone, "
             "so owners have to look.  A person chooses a password from a link you make, not by email")
 
+    kept = settings.get("MESSAGES_KEPT_DAYS", "").strip()
+    if kept.isdigit() and int(kept) >= 30:
+        say(READY, "What visitors send to a site's contact form is removed after %s days" % kept,
+            "your privacy notice has to say the same number; this did not read it")
+    else:
+        say(NOTE, "What visitors send to a site's contact form is kept until an owner deletes it",
+            "strangers' names and addresses, for as long as the site lasts.  host-prepare --messages-kept DAYS removes "
+            "older ones every night; choose the number your privacy notice gives")
+
     if settings.get("MAIL_RELAY") and settings.get("MAIL_FROM"):
         say(READY, "The platform's own notices can go by mail, through %s" % settings["MAIL_RELAY"],
             "this did not send any: send-mail --check greets the relay, then mail yourself one")

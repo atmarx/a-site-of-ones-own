@@ -67,6 +67,7 @@ WP = "/usr/local/bin/wp"
 PLATFORM_DIR = Path(__file__).resolve().parent.parent
 STALE_AFTER_DAYS = 365
 BLOCK_FILE = Path("/etc/research-web-hosting-blocked.json")
+HOST_SETTINGS = Path("/etc/research-web-hosting-platform.conf")
 THEME_API = "https://api.wordpress.org/themes/info/1.2/"
 
 
@@ -444,6 +445,10 @@ def render(report):
             lines.append("  waiting   %s" % item)
         for item in site.get("failures", []):
             lines.append("  FAILED    %s" % item)
+        if site.get("forgotten"):
+            lines.append("  removed   %s" % site["forgotten"])
+        if site.get("would_forget"):
+            lines.append("  old       %s" % site["would_forget"])
         if site.get("broken"):
             lines.append("  BROKEN    answered %s before the update and %s after" % site["broken"])
         for item in site["concerns"]:
@@ -468,6 +473,31 @@ def render(report):
     if report.get("stopped"):
         lines.append("STOPPED EARLY: %s" % report["stopped"])
     return "\n".join(lines) + "\n"
+
+
+def kept_days(text):
+    """How many days a site keeps contact messages, from the host's settings; None for ever."""
+    for line in text.splitlines():
+        name, equals, value = line.strip().partition("=")
+        if name == "MESSAGES_KEPT_DAYS" and equals:
+            value = value.strip().strip("'\"")
+            if value.isdigit() and int(value) >= 30:
+                return int(value)
+    return None
+
+
+def forget_messages(site, days, look_only):
+    """How many old contact messages a site removed (or would).
+
+    None if it could not say; "old rules" if the rules on the site predate the question.
+    """
+    result = site.wp("eval", "echo function_exists( 'research_web_hosting_forget_messages' ) "
+                             "? (int) research_web_hosting_forget_messages( %d, %s ) : 'none';"
+                     % (int(days), "true" if look_only else "false"))
+    answer = result.stdout.strip().splitlines()[-1:] if result.returncode == 0 else []
+    if answer and answer[0] == "none":
+        return "old rules"
+    return int(answer[0]) if answer and answer[0].isdigit() else None
 
 
 def needs_a_person(site):
@@ -496,6 +526,11 @@ def main():
     today = datetime.date.today()
     report = {"when": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "sites": [], "stopped": None}
 
+    try:
+        keep_days = kept_days(HOST_SETTINGS.read_text(encoding="utf-8"))
+    except OSError:
+        keep_days = None
+    report["messages_kept_days"] = keep_days
     blocked = load_blocked()
     installed_themes = set()
     for site in sites:
@@ -512,6 +547,10 @@ def main():
         waiting = ["%s %s -> %s" % item for item in pending(stock)]
         if arguments.report_only or report["stopped"]:
             stock["waiting"] = waiting
+            if keep_days:
+                old = forget_messages(site, keep_days, look_only=True)
+                if isinstance(old, int) and old:
+                    stock["would_forget"] = "%d contact message(s) older than %d days; the nightly update will remove them" % (old, keep_days)
             report["sites"].append(stock)
             continue
 
@@ -532,6 +571,16 @@ def main():
         if well_before and not well_after:
             after["broken"] = (code_before, code_after)
             report["stopped"] = "%s stopped answering after its update; the remaining sites were not touched." % site.domain
+        elif keep_days:
+            # Not on a site that has just stopped answering: nothing is removed from a site in trouble.
+            gone = forget_messages(site, keep_days, look_only=False)
+            if gone == "old rules":
+                after["failures"] = after["failures"] + ["old contact messages were not removed: the site's rules are older than this tool.  "
+                                                         "site-enforce puts that right, and the next night removes them"]
+            elif gone is None:
+                after["failures"] = after["failures"] + ["old contact messages could not be removed; the site did not answer the question"]
+            elif gone:
+                after["forgotten"] = "%d contact message(s) older than %d days" % (gone, keep_days)
         report["sites"].append(after)
 
     # After the updates, so WordPress's files are compared with the version now installed.

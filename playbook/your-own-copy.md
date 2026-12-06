@@ -27,7 +27,7 @@ Settings the platform reads on the host.  Each is a file under `/etc`; the examp
 
 | File on the host | What it says | Written by |
 |---|---|---|
-| `research-web-hosting-platform.conf` | Who holds the certificates, the front door's address, the networks that reach the dashboard, addresses never shut out, the support address, which site the nightly update tries first, which site holds the directory, where your page-view counting service is, the mail relay the platform sends through and the address it sends from, whether the host patches itself and when. | `host-prepare`, from its options.  It can also be laid down as a file. |
+| `research-web-hosting-platform.conf` | Who holds the certificates, the front door's address, the networks that reach the dashboard, addresses never shut out, the support address, which site the nightly update tries first, which site holds the directory, where your page-view counting service is, the mail relay the platform sends through and the address it sends from, how many days a site keeps what visitors send to its contact form, whether the host patches itself and when. | `host-prepare`, from its options.  It can also be laid down as a file. |
 | `research-web-hosting-directory.json` | The directory's title and introduction, your units and their names, the sites to leave out. | you |
 | `research-web-hosting-bar.json` | The line across the top of every site: its label and links. | you |
 | `research-web-hosting-terms.json` | The terms of use and privacy notice people accept at sign-in, their version, and the short introduction to watch. | you |

@@ -44,6 +44,12 @@ set -Eeuo pipefail
 # lists the domains it may write to, such as "example.edu", and anything else
 # is refused; "any" lifts that.  "--mail-relay none" switches mail off.
 #
+# --messages-kept says how many days a site keeps what visitors send to its
+# contact form.  Older messages are removed every night by the nightly update.
+# Thirty days or more, or the word "forever", which is how a host starts: a
+# site then keeps every message until one of its owners deletes it.  Whatever
+# you choose, your privacy notice has to say the same.
+#
 # --counting names your own page-view counting service, as http://ADDRESS:PORT
 # (an IPv4 address, not a name).
 # It is expected to be a self-hosted, cookieless one (the tag is Umami's).
@@ -112,6 +118,7 @@ COUNTING=''
 MAIL_RELAY=''
 MAIL_FROM=''
 MAIL_DOMAINS=''
+MESSAGES_KEPT_DAYS=''
 OS_UPDATES=''
 REBOOT_WINDOW=''
 ADMIN_NETWORKS=''
@@ -132,6 +139,7 @@ counting=${COUNTING}
 mail_relay=${MAIL_RELAY}
 mail_from=${MAIL_FROM}
 mail_domains=${MAIL_DOMAINS}
+messages_kept=${MESSAGES_KEPT_DAYS}
 os_updates=${OS_UPDATES}
 admin_networks=${ADMIN_NETWORKS}
 reboot_window=${REBOOT_WINDOW:-Sun *-*-* 05:30:00}
@@ -148,6 +156,7 @@ while (( $# > 0 )); do
     --mail-relay) mail_relay=${2:?--mail-relay needs HOST:PORT, or the word none}; [[ "${mail_relay}" == none ]] && mail_relay=''; shift 2 ;;
     --mail-from) mail_from=${2:?--mail-from needs an address}; shift 2 ;;
     --mail-domains) mail_domains=${2:?--mail-domains needs a list of domains, or the word any}; [[ "${mail_domains}" == any ]] && mail_domains=''; shift 2 ;;
+    --messages-kept) messages_kept=${2:?--messages-kept needs a number of days, or the word forever}; [[ "${messages_kept}" == forever ]] && messages_kept=''; shift 2 ;;
     --counting) counting=${2:?--counting needs http://HOST:PORT, or the word none}; [[ "${counting}" == none ]] && counting=''; shift 2 ;;
     --desk-site) desk_site=${2:?--desk-site needs a site name, or the word none}; [[ "${desk_site}" == none ]] && desk_site=''; shift 2 ;;
     --not-staging) staging=''; shift ;;
@@ -189,6 +198,12 @@ if [[ -n "${mail_relay}" ]]; then
     echo "Not a list of domains: ${mail_domains}." >&2
     exit 2
   fi
+fi
+# Removing messages cannot be undone, and this number reaches every site the
+# next night.  A slip of the finger should not be able to mean "yesterday".
+if [[ -n "${messages_kept}" ]] && { [[ ! "${messages_kept}" =~ ^[0-9]{2,4}$ ]] || (( 10#${messages_kept} < 30 )); }; then
+  echo "Not a number of days to keep contact messages: ${messages_kept}.  It is 30 or more, or the word forever." >&2
+  exit 2
 fi
 # A number and not a name.  Nginx looks a name up once, when it starts: with
 # a name here, a host that comes up before its name service does would start
@@ -859,6 +874,7 @@ COUNTING=${counting}
 MAIL_RELAY=${mail_relay}
 MAIL_FROM=${mail_from}
 MAIL_DOMAINS='${mail_domains}'
+MESSAGES_KEPT_DAYS=${messages_kept}
 OS_UPDATES=${os_updates}
 REBOOT_WINDOW='${reboot_window}'
 ADMIN_NETWORKS=${admin_networks}
@@ -966,6 +982,9 @@ fi
 
 if [[ -n "${mail_relay}" ]]; then
   echo "Mail: the platform sends through ${mail_relay} as ${mail_from}${mail_domains:+, to ${mail_domains} only}.  No account but root can open a mail connection out of this host.  Try it: send-mail --check"
+fi
+if [[ -n "${messages_kept}" ]]; then
+  echo "Contact messages: each site keeps them ${messages_kept} days; older ones are removed by the nightly update."
 fi
 if [[ -n "${counting}" ]]; then
   echo "Page views: every site passes /_count/ to ${counting}.  A site is counted once the analytics file lists it."

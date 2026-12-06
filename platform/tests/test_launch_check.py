@@ -18,7 +18,7 @@ def ready_host(**changes):
         "settings": {"TLS_MODE": "host", "CANARY": "guide.example.test", "SUPPORT_EMAIL": "web@example.test",
                      "STAGING": "", "ADMIN_NETWORKS": "192.0.2.0/24", "OS_UPDATES": "1",
                      "REBOOT_WINDOW": "Sun *-*-* 05:30:00", "DIRECTORY_SITE": "sites.example.test", "METRICS_FROM": "",
-                     "MAIL_RELAY": "smtp.example.test:25", "MAIL_FROM": "web@example.test", "MAIL_DOMAINS": "example.test"},
+                     "MAIL_RELAY": "smtp.example.test:25", "MAIL_FROM": "web@example.test", "MAIL_DOMAINS": "example.test", "MESSAGES_KEPT_DAYS": "365"},
         "settings_missing": False, "failed_units": [], "hook": "ok", "report_age": 3600, "report_asks": False,
         "backup_configured": True, "backup_worked": True, "terms": "ok", "feed": True, "identity": True, "mail": True,
         "forms_unkept": [], "outbound_fenced": True,
@@ -61,6 +61,16 @@ class EachThingThatIsSilentByDefault(unittest.TestCase):
         self.assertTrue(found, word)
         self.assertEqual(found[0][0], tool.NOT_READY, found)
         return found[0]
+
+    def test_messages_kept_for_ever_are_remarked_on_and_do_not_refuse_the_host(self):
+        for unset in ("", "forever", "7"):
+            found = about(tool.judge(ready_host(settings={"MESSAGES_KEPT_DAYS": unset})), "contact form is kept until")
+            self.assertEqual([state for state, _, _ in found], [tool.NOTE], unset)
+
+    def test_a_chosen_number_of_days_is_said_back_with_what_was_not_checked(self):
+        found = about(tool.judge(ready_host()), "removed after 365 days")
+        self.assertEqual(found[0][0], tool.READY)
+        self.assertIn("privacy notice", found[0][2])
 
     def test_a_backup_key_nobody_has_copied(self):
         found = self.not_ready("copied the backup key", backup_key="not_copied")

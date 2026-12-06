@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Research Web Hosting platform rules
  * Description: Rules every site on this platform carries.  Installed and updated by the hosting team; it cannot be switched off from the dashboard.
- * Version: 18
+ * Version: 19
  *
  * Each rule here exists because a site owner should not have to know about
  * it, and should not be able to remove it by accident.  Keep this file
@@ -964,6 +964,8 @@ if ( ! ( defined( 'RESEARCH_WEB_HOSTING_SSO' ) && RESEARCH_WEB_HOSTING_SSO ) ) {
  *   thousand addresses.  Past either, the message is refused and not kept.
  *   When the whole site's ceiling is reached the site says so to the host,
  *   once for that hour, the way it reports a changed role.
+ * - Kept messages are strangers' names, addresses and words.  Where the host
+ *   has been told how long to keep them, older ones are removed each night.
  */
 const RESEARCH_WEB_HOSTING_FORM_PER_ADDRESS = 5;   // in ten minutes
 const RESEARCH_WEB_HOSTING_FORM_PER_SITE    = 60;  // in an hour
@@ -1001,6 +1003,45 @@ function research_web_hosting_form_over() {
 	set_transient( $site_key, $site + 1, 2 * HOUR_IN_SECONDS );
 	$over = false;
 	return $over;
+}
+
+/**
+ * Removes kept messages older than a number of days, and says how many.
+ *
+ * How long a site keeps what strangers wrote to it is the hosting team's
+ * promise to those strangers, made in the privacy notice, so the number is
+ * not a setting of the site's.  The host's nightly update calls this with the
+ * number the host was given.  Messages in the spam folder and in the bin go
+ * too.  With $look_only it counts and removes nothing.
+ */
+function research_web_hosting_forget_messages( $days, $look_only = false ) {
+	$days = (int) $days;
+	if ( $days < 30 || ! research_web_hosting_keeps_messages() ) {
+		return 0;
+	}
+	$old = get_posts(
+		array(
+			'post_type'        => 'flamingo_inbound',
+			'post_status'      => array( 'publish', 'flamingo-spam', 'trash', 'draft', 'pending', 'private' ),
+			'date_query'       => array( array( 'before' => $days . ' days ago' ) ),
+			'posts_per_page'   => 2000,
+			'orderby'          => 'date',
+			'order'            => 'ASC',
+			'fields'           => 'ids',
+			'suppress_filters' => true,
+			'no_found_rows'    => true,
+		)
+	);
+	if ( $look_only ) {
+		return count( $old );
+	}
+	$gone = 0;
+	foreach ( $old as $id ) {
+		if ( wp_delete_post( $id, true ) ) {
+			++$gone;
+		}
+	}
+	return $gone;
 }
 
 // A message the form would otherwise accept: stopped before it is sent or kept.

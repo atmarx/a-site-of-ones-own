@@ -225,10 +225,21 @@ cat > /etc/php.d/99-research-web-hosting.ini <<'PHPINI'
 opcache.validate_permission=1
 PHPINI
 
+# WP-CLI itself lives beside the tools, and /usr/local/bin/wp is a few lines
+# that run it with its download cache switched off.  See the note written into
+# that file below.
 echo "WP-CLI ${WP_CLI_VERSION} ..."
+readonly WP_CLI_PHAR='/usr/local/lib/research-web-hosting/wp-cli.phar'
 installed_sum=''
-if [[ -x /usr/local/bin/wp ]]; then
+if [[ -f "${WP_CLI_PHAR}" ]]; then
+  installed_sum=$(sha512sum "${WP_CLI_PHAR}" | cut -d' ' -f1)
+elif [[ -f /usr/local/bin/wp ]]; then
+  # A host prepared before this arrangement has WP-CLI itself at that name.
+  # If it is the right one, it is moved and not fetched again.
   installed_sum=$(sha512sum /usr/local/bin/wp | cut -d' ' -f1)
+  if [[ "${installed_sum}" == "${WP_CLI_SHA512}" ]]; then
+    install -D -m 0755 /usr/local/bin/wp "${WP_CLI_PHAR}"
+  fi
 fi
 if [[ "${installed_sum}" != "${WP_CLI_SHA512}" ]]; then
   work_dir=$(mktemp -d)
@@ -236,10 +247,25 @@ if [[ "${installed_sum}" != "${WP_CLI_SHA512}" ]]; then
     "https://github.com/wp-cli/wp-cli/releases/download/v${WP_CLI_VERSION}/wp-cli-${WP_CLI_VERSION}.phar" \
     -o "${work_dir}/wp-cli.phar"
   printf '%s  %s\n' "${WP_CLI_SHA512}" "${work_dir}/wp-cli.phar" | sha512sum --check --quiet
-  install -m 0755 "${work_dir}/wp-cli.phar" /usr/local/bin/wp
+  install -D -m 0755 "${work_dir}/wp-cli.phar" "${WP_CLI_PHAR}"
   rm -f -- "${work_dir}/wp-cli.phar"
   rmdir -- "${work_dir}"
 fi
+cat > /usr/local/bin/wp.research-web-hosting-new <<'WRAPPER'
+#!/bin/sh
+# Written by host-prepare.  This is not WP-CLI; it runs it.
+#
+# WP-CLI keeps a copy of every archive it downloads, in the home of whoever
+# ran it.  On this host that is a site's own account, so each site's home
+# gathered tens of megabytes that nothing reads again and every backup
+# carried.  A cache folder that cannot exist switches the cache off: WP-CLI
+# downloads to a temporary file instead, and says nothing about it.
+WP_CLI_CACHE_DIR=/nonexistent/research-web-hosting-keeps-no-wp-cli-cache
+export WP_CLI_CACHE_DIR
+exec /usr/local/lib/research-web-hosting/wp-cli.phar "$@"
+WRAPPER
+chmod 0755 /usr/local/bin/wp.research-web-hosting-new
+mv -f /usr/local/bin/wp.research-web-hosting-new /usr/local/bin/wp
 
 # The tools that read a site's files as root refuse every symbolic link.  A
 # hard link they cannot see: it looks like an ordinary file.  The kernel's own

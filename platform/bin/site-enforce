@@ -71,7 +71,7 @@ problem() {
 
 enforce_site() {
   local domain=$1
-  local details site_user web_root pool_file pool server_block
+  local details site_user web_root site_home pool_file pool server_block
   if ! details=$(virtualmin list-domains --domain "${domain}" --multiline 2>/dev/null) || [[ -z "${details}" ]]; then
     problem "${domain} is not a site on this host"
     return
@@ -79,6 +79,7 @@ enforce_site() {
   site_user=$(sed -n 's/^ *Username: //p' <<< "${details}" | head -n 1)
   web_root=$(sed -n 's/^ *HTML directory: //p' <<< "${details}" | head -n 1)
   pool_file=$(sed -n 's/^ *PHP FPM config file: //p' <<< "${details}" | head -n 1)
+  site_home=$(sed -n 's/^ *Home directory: //p' <<< "${details}" | head -n 1)
   printf '%s\n' "${domain}"
 
   # --- web server: no webmail or control-panel redirects, no CGI
@@ -195,6 +196,21 @@ enforce_site() {
           plugin activate daggerhart-openid-connect-generic --quiet >/dev/null 2>&1 \
           || problem 'could not switch the sign-in plugin back on; nobody can sign in to this site'
       fi
+    fi
+  fi
+
+  # --- no downloaded archives are kept in the site's home
+  # WP-CLI used to keep a copy of everything it downloaded there: tens of
+  # megabytes a site, in every backup, read by nothing.  host-prepare stops
+  # new ones being kept.  This clears what an older host, a restore or a
+  # command typed by hand left behind.  It is done as the site's own account,
+  # which is the only one that goes into a site's home.
+  if [[ -n "${site_home}" ]] && runuser -u "${site_user}" -- sh -c \
+       'cd -- "$1" 2>/dev/null && [ -d .wp-cli/cache ] && [ ! -L .wp-cli ] && [ ! -L .wp-cli/cache ] && [ -n "$(ls -A .wp-cli/cache 2>/dev/null)" ]' sh "${site_home}"; then
+    report 'archives WP-CLI had downloaded were being kept in the site home, and so in every backup'
+    if (( ! check_only )); then
+      runuser -u "${site_user}" -- sh -c 'cd -- "$1" && rm -rf -- .wp-cli/cache' sh "${site_home}" \
+        || problem 'could not clear the downloaded archives from the site home'
     fi
   fi
 }

@@ -14,6 +14,7 @@ The first release.  It is the first point at which everything below has run toge
 - **The platform tooling** (`platform/`).  A site's whole life by command: create, add people, launch, rename, hold, export, remove.  WordPress sites from a supported catalog, and static sites.
 - **The night shift.**  The host patches itself, backs every site up to another machine, puts each site's rules back, updates every site one at a time, and looks at each site's files from outside the site.  One command in the morning says how it went.
 - **The rules every site carries** and no dashboard can switch off, including acceptance of your terms at sign-in.
+- **Smaller backups.**  The command-line tool that manages WordPress no longer keeps its downloads in each site's home.  Measured on a rehearsal host, that was 45 MB of a 183 MB site.  The two commands under "After taking it" clear what an existing host has gathered.
 - **Campus sign-in**, optional, with passwords switched off on a connected site.
 - **Mail from the platform itself**, through one relay you name, to the domains you list.  Sites still send none.
 - **Page views, counted by your own service** if you run one, reported through the site that was visited so the service never faces the public.

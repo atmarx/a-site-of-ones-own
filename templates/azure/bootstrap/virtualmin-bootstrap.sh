@@ -457,7 +457,7 @@ ExecStart=/usr/local/sbin/grow-research-web-data
 WantedBy=multi-user.target
 UNIT
 
-cat > /etc/systemd/system/virtualmin-blob-backup.service <<'UNIT'
+cat > /etc/systemd/system/virtualmin-offhost-backup.service <<'UNIT'
 [Unit]
 Description=Back up Virtualmin domains to Azure Blob Storage
 Wants=network-online.target
@@ -471,7 +471,7 @@ IOSchedulingClass=best-effort
 IOSchedulingPriority=7
 UNIT
 
-cat > /etc/systemd/system/virtualmin-blob-backup.timer <<'UNIT'
+cat > /etc/systemd/system/virtualmin-offhost-backup.timer <<'UNIT'
 [Unit]
 Description=Nightly Virtualmin backup schedule
 
@@ -485,8 +485,8 @@ WantedBy=timers.target
 UNIT
 
 systemctl daemon-reload
-systemctl enable grow-research-web-data.service virtualmin-blob-backup.timer
-systemctl start virtualmin-blob-backup.timer
+systemctl enable grow-research-web-data.service virtualmin-offhost-backup.timer
+systemctl start virtualmin-offhost-backup.timer
 
 nginx -t
 

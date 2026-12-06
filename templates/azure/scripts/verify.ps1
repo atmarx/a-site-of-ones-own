@@ -127,7 +127,7 @@ nginx -t
 for service in nginx mariadb php-fpm webmin nftables; do
   systemctl is-active --quiet "$service"
 done
-systemctl is-enabled --quiet virtualmin-blob-backup.timer
+systemctl is-enabled --quiet virtualmin-offhost-backup.timer
 for service in httpd.service cockpit.service cockpit.socket postfix dovecot named proftpd spamassassin spamd clamd; do
   ! systemctl is-active --quiet "$service"
 done

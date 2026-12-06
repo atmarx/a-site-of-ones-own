@@ -39,6 +39,7 @@ Then restore one test site from a backup and throw it away, as [moving the pin](
 The bootstrap installs once and is not run again.  A host built from an earlier copy of a template does not have:
 
 - **The guest firewall as now written.**  Hosts built before the panel's version 8 were given a different firewall, and the panel's upgrade replaces it with a profile that opens more than this service uses.  Compare what is loaded against the table in the template's bootstrap.  `host-prepare --metrics-from` needs the new table and will say so.
+- **The backup job's name, on a host built from the Azure template.**  It was `virtualmin-blob-backup` there and `virtualmin-offhost-backup` everywhere else, and the tooling only ever looked for the second.  On such a host the morning read called the backup "not switched on", a failed backup told nobody, and the weekly restart did not wait for it.  The template now uses the one name.  An older host has to be rebuilt, or have its two unit files renamed and `host-prepare` run again.
 - **The backup script's newer half.**  Copy the template's backup script over the installed one; it now carries the platform's own settings files.
 
 And on any WordPress site made before this release, once, as the site's own account:

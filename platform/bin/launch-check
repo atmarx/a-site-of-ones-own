@@ -30,6 +30,7 @@ import time
 from pathlib import Path
 
 PLATFORM_SETTINGS = Path("/etc/research-web-hosting-platform.conf")
+HOST_SETTINGS = Path("/etc/research-web-hosting.conf")
 NOTIFY = Path("/etc/research-web-hosting-notify")
 FEED = Path("/etc/research-web-hosting-vulnerability-feed.conf")
 TERMS = Path("/etc/research-web-hosting-terms.json")
@@ -133,6 +134,23 @@ def judge(facts):
             "this cannot tell whether anyone has restored from that copy; a backup nobody has restored from is a hope")
     else:
         say(NOT_READY, "The backup is set up and has not yet worked", "wait for its first run, or see journalctl -u virtualmin-offhost-backup")
+
+    # Encrypted backups have one key, made on this host.  Whether a person
+    # holds a copy of it is the difference between a backup and a hope, and
+    # the nightly job's own failure does not say so in a place anyone reads.
+    key = facts.get("backup_key")
+    if key == "none":
+        say(NOT_READY, "Backups are set to be encrypted, and this host has no key to encrypt them with",
+            "on a new host: backup-key mint.  On a rebuilt one: backup-key install, from the recovery sheet")
+    elif key == "not_copied":
+        say(NOT_READY, "Nobody has copied the backup key off this host",
+            "lose this host and every backup is lost with it, and each night's backup ends as a failure until someone does.  "
+            "backup-key sheet prints the recovery sheet and records the copy")
+    elif key == "copied":
+        say(READY, "Someone has confirmed copying the backup key off this host",
+            "this did not open the envelope: bring one site back with the copy, on another machine, before you rely on it")
+    elif key == "unknown":
+        say(NOT_READY, "Backups are set to be encrypted, and the state of their key could not be read", "sudo backup-key status says why")
 
     if facts["terms"] == "ok":
         say(READY, "People accept the terms when they sign in", "open both links in the terms file yourself; this did not")
@@ -254,6 +272,17 @@ def gather():
                           capture_output=True, text=True).stdout
     shown = dict(line.split("=", 1) for line in last.splitlines() if "=" in line)
     facts["backup_worked"] = shown.get("Result") == "success" and shown.get("ExecMainExitTimestamp", "") not in ("", "n/a")
+    facts["backup_key"] = None
+    try:
+        encrypted = encrypted_backups(HOST_SETTINGS.read_text(encoding="utf-8"))
+    except OSError:
+        encrypted = False
+    if encrypted:
+        try:
+            status = subprocess.run([str(Path(__file__).resolve().parent / "backup-key"), "status"], capture_output=True, text=True).returncode
+        except OSError:
+            status = None
+        facts["backup_key"] = {0: "copied", 3: "not_copied", 4: "none"}.get(status, "unknown")
     try:
         facts["terms"] = "ok" if terms_ok(TERMS.read_text(encoding="utf-8")) else "broken"
     except OSError:
@@ -270,6 +299,15 @@ def gather():
     names = subprocess.run(["virtualmin", "list-domains", "--no-alias", "--name-only"], capture_output=True, text=True)
     facts["sites"] = [line.strip() for line in names.stdout.splitlines() if line.strip()]
     return facts
+
+
+def encrypted_backups(text):
+    """Whether the host's own settings file names a place for encrypted backups."""
+    for line in text.splitlines():
+        name, equals, value = line.strip().partition("=")
+        if name == "BACKUP_RESTIC" and equals and value.strip().strip("'\""):
+            return True
+    return False
 
 
 def outbound_fenced(listing):

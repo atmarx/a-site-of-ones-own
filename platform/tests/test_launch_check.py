@@ -62,6 +62,40 @@ class EachThingThatIsSilentByDefault(unittest.TestCase):
         self.assertEqual(found[0][0], tool.NOT_READY, found)
         return found[0]
 
+    def test_a_backup_key_nobody_has_copied(self):
+        found = self.not_ready("copied the backup key", backup_key="not_copied")
+        self.assertIn("backup-key sheet", found[2])
+
+    def test_encrypted_backups_and_no_key(self):
+        found = self.not_ready("no key to encrypt", backup_key="none")
+        self.assertIn("backup-key mint", found[2])
+        self.assertIn("backup-key install", found[2])
+
+    def test_a_key_whose_state_cannot_be_read_is_not_waved_through(self):
+        self.not_ready("could not be read", backup_key="unknown")
+
+    def test_a_copied_key_is_ready_and_says_what_it_did_not_check(self):
+        found = about(tool.judge(ready_host(backup_key="copied")), "backup key")
+        self.assertEqual(found[0][0], tool.READY)
+        self.assertIn("did not open the envelope", found[0][2])
+
+    def test_a_host_whose_backups_are_not_encrypted_is_asked_nothing_about_a_key(self):
+        self.assertFalse(about(tool.judge(ready_host()), "backup key"))
+        self.assertFalse(about(tool.judge(ready_host(backup_key=None)), "backup key"))
+
+    def test_encrypted_backups_are_read_from_the_hosts_own_settings(self):
+        self.assertTrue(tool.encrypted_backups("DATA_DISK=/dev/x\nBACKUP_RESTIC=sftp:bk@192.0.2.5:/data/restic\n"))
+        self.assertTrue(tool.encrypted_backups("BACKUP_RESTIC='azure:container:/sites'\n"))
+        for unset in ("", "BACKUP_SFTP=bk@192.0.2.5:/data\n", "BACKUP_RESTIC=\n", "BACKUP_RESTIC=''\n", "# BACKUP_RESTIC=sftp:x@y:/z\n"):
+            self.assertFalse(tool.encrypted_backups(unset), unset)
+
+    def test_the_key_is_asked_about_and_never_read(self):
+        source = (PLATFORM / "bin" / "launch-check").read_text(encoding="utf-8")
+        self.assertIn('"backup-key"), "status"]', source)
+        self.assertNotIn("rwh-backup.key", source)
+        self.assertNotIn('"sheet"', source)
+        self.assertNotIn('"derive"', source)
+
     def test_a_relay_with_no_list_of_where_it_may_write_is_remarked_on(self):
         found = about(tool.judge(ready_host(settings={"MAIL_DOMAINS": ""})), "any address at all")
         self.assertEqual([state for state, _, _ in found], [tool.NOTE])

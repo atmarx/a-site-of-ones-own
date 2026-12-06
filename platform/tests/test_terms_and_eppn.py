@@ -228,6 +228,38 @@ class MessagesKeptOnTheSite(unittest.TestCase):
         self.assertIn("return $skip || ( research_web_hosting_keeps_messages() && ! research_web_hosting_can_mail() );", self.KEPT)
         self.assertIn("return class_exists( 'Flamingo_Inbound_Message' );", self.KEPT)
 
+    def test_messages_are_counted_where_every_way_of_sending_arrives(self):
+        # The form answers its usual address, a request whose route is in the
+        # body, and a plain post to any page that names it.  Its own hook sees all three.
+        self.assertIn("'wpcf7_before_send_mail',\n\tfunction ( $form, &$abort, $submission ) {", self.KEPT)
+        self.assertIn("if ( ! $abort && research_web_hosting_form_over() ) {\n\t\t\t$abort = true;", self.KEPT)
+        self.assertNotIn("rest_pre_dispatch", self.KEPT)
+
+    def test_past_the_limits_spam_is_not_kept_either(self):
+        self.assertIn("'wpcf7_flamingo_submit_if'", self.KEPT)
+        self.assertIn("return research_web_hosting_form_over() ? array() : $kept_when;", self.KEPT)
+
+    def test_one_request_counts_once_however_often_it_is_asked(self):
+        over = self.KEPT[self.KEPT.index("function research_web_hosting_form_over() {"):self.KEPT.index("// A message the form would otherwise accept")]
+        self.assertIn("static $over = null;\n\tif ( null !== $over ) {\n\t\treturn $over;", over)
+        self.assertEqual(over.count("set_transient("), 2)
+
+    def test_the_windows_are_fixed_so_a_steady_trickle_never_adds_up_to_a_refusal(self):
+        # A counter whose life is renewed by every message would climb for ever on a busy site.
+        over = self.KEPT[self.KEPT.index("function research_web_hosting_form_over() {"):self.KEPT.index("// A message the form would otherwise accept")]
+        self.assertIn("'rwh_form_site_' . gmdate( 'YmdH' )", over)
+        self.assertIn("(int) floor( time() / 600 )", over)
+
+    def test_the_whole_site_is_checked_before_anything_is_written_for_one_address(self):
+        # Otherwise every address that tried would leave a row behind.
+        over = self.KEPT[self.KEPT.index("function research_web_hosting_form_over() {"):self.KEPT.index("// A message the form would otherwise accept")]
+        self.assertLess(over.index("$site >= RESEARCH_WEB_HOSTING_FORM_PER_SITE"), over.index("set_transient("))
+        self.assertLess(over.index("$mine >= RESEARCH_WEB_HOSTING_FORM_PER_ADDRESS"), over.index("set_transient("))
+
+    def test_the_limits_are_what_the_page_says(self):
+        self.assertIn("const RESEARCH_WEB_HOSTING_FORM_PER_ADDRESS = 5;", self.KEPT)
+        self.assertIn("const RESEARCH_WEB_HOSTING_FORM_PER_SITE    = 60;", self.KEPT)
+
     def test_no_address_book_is_kept(self):
         # Binning a message does not remove its sender from the companion
         # plugin's address book, so nothing is put in it to begin with.

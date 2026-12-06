@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Research Web Hosting platform rules
  * Description: Rules every site on this platform carries.  Installed and updated by the hosting team; it cannot be switched off from the dashboard.
- * Version: 16
+ * Version: 17
  *
  * Each rule here exists because a site owner should not have to know about
  * it, and should not be able to remove it by accident.  Keep this file
@@ -954,7 +954,71 @@ if ( ! ( defined( 'RESEARCH_WEB_HOSTING_SSO' ) && RESEARCH_WEB_HOSTING_SSO ) ) {
  *   nothing.  It reads "Messages".
  * - Nothing emails an owner to say a message has arrived, so the dashboard
  *   says so: how many since they last looked, and the latest few.
+ * - Every message kept is a row in the site's database, so a script that
+ *   posts to the form fills it.  The web server slows the form's usual
+ *   address, and cannot see the others: the form also answers a request
+ *   whose route is in its body, and a plain post to any page of the site
+ *   that names the form.  So the count is kept here, where every one of
+ *   those arrives: a few from one address in ten minutes, and a ceiling for
+ *   the whole site in an hour, which is what stops one message each from a
+ *   thousand addresses.  Past either, the message is refused and not kept.
  */
+const RESEARCH_WEB_HOSTING_FORM_PER_ADDRESS = 5;   // in ten minutes
+const RESEARCH_WEB_HOSTING_FORM_PER_SITE    = 60;  // in an hour
+
+/**
+ * Whether this request's message is one too many.  Asked more than once in a
+ * request, it counts once.
+ */
+function research_web_hosting_form_over() {
+	static $over = null;
+	if ( null !== $over ) {
+		return $over;
+	}
+	$site_key = 'rwh_form_site_' . gmdate( 'YmdH' );
+	$site     = (int) get_transient( $site_key );
+	if ( $site >= RESEARCH_WEB_HOSTING_FORM_PER_SITE ) {
+		$over = true;
+		return $over;
+	}
+	$address = isset( $_SERVER['REMOTE_ADDR'] ) ? (string) $_SERVER['REMOTE_ADDR'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+	$mine_key = 'rwh_form_' . md5( $address . '|' . (int) floor( time() / 600 ) );
+	$mine     = (int) get_transient( $mine_key );
+	if ( $mine >= RESEARCH_WEB_HOSTING_FORM_PER_ADDRESS ) {
+		$over = true;
+		return $over;
+	}
+	set_transient( $mine_key, $mine + 1, 20 * MINUTE_IN_SECONDS );
+	set_transient( $site_key, $site + 1, 2 * HOUR_IN_SECONDS );
+	$over = false;
+	return $over;
+}
+
+// A message the form would otherwise accept: stopped before it is sent or kept.
+add_action(
+	'wpcf7_before_send_mail',
+	function ( $form, &$abort, $submission ) {
+		if ( ! $abort && research_web_hosting_form_over() ) {
+			$abort = true;
+			if ( is_object( $submission ) && method_exists( $submission, 'set_response' ) ) {
+				$submission->set_response( 'Too many messages have been sent from here just now.  Please try again later.' );
+			}
+		}
+	},
+	1,
+	3
+);
+
+// A message the form has marked as spam is kept too, in its own folder, and
+// never reaches the stop above.  Past the limits it is not kept either.
+add_filter(
+	'wpcf7_flamingo_submit_if',
+	function ( $kept_when ) {
+		return research_web_hosting_form_over() ? array() : $kept_when;
+	},
+	999
+);
+
 function research_web_hosting_keeps_messages() {
 	return class_exists( 'Flamingo_Inbound_Message' );
 }

@@ -8,7 +8,7 @@ Every entry answers the same four questions: what is in it, what to run on a hos
 
 The first release.  It is the first point at which everything below has run together on a host for a night with nobody watching.
 
-Where that stands: the reference host has been through one night alone, on 6 December 2026, on tooling a day older than this list.  Security updates, the backup to another machine, putting each site's rules back, the update of every site and the weekly window each ran from their timers and worked, and the morning check asked for nobody.  It was brought up to this list that morning.  The tag waits for a night on all of it.
+Where that stands: the reference host has been through one night alone, on 6 December 2026, on tooling a day older than this list.  Security updates, the backup to another machine, putting each site's rules back, the update of every site and the weekly window each ran from their timers and worked, and the morning check asked for nobody.  It was brought up to this list that day, with page views switched on.  The tag waits for a night on all of it.
 
 **What is in it**
 
@@ -59,7 +59,7 @@ With no real sites on it yet, rebuilding such a host from the current template i
 - Campus sign-in against a real campus identity provider.  Everything so far is against a stand-in.
 - Certificates held on the host, with public names, on the new tooling.
 - Mail.  No site on a host built from these templates can send any.  Contact forms keep their messages on the site instead, and nothing tells an owner a message has arrived except their own dashboard.  The platform's own sender has been proven against a mail sink and not against a real relay.
-- Page-view counting from end to end.  The pass-through serves a running service's own tracker through a site, and refuses a site's code the service; registering a site there, and a page view arriving, have only been tried against a stand-in.
+- Page-view counting at any size.  It works from end to end on two hosts against one running service: sites registered, a visitor's pages counted, a visitor from outside counted as themselves and not as the front door.  That is three page views.  Nothing yet reads a figure back for a site's owners.
 - The rule that keeps site accounts from opening mail connections, on any firewall but the one these templates write.  It was proven on a rehearsal host, including across a restart of the firewall and a restart of the host.
 - Spam through the contact form.  A site keeps at most five messages from one address in ten minutes and sixty in an hour altogether, by whichever of its three ways the form is reached; nothing filters what the messages say.  Someone with many addresses can spend a site's sixty, and its form then refuses everyone until the hour turns.  The site reports that to the host once, as a line in the signal log (`form_closed`); nothing reads that log aloud.
 - A restart the host gives itself.  The reference host's first weekly window found nothing that owed one, so it stayed up.  A restart of the host has only ever been asked for by hand.

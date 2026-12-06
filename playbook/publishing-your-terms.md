@@ -23,7 +23,7 @@ The same decisions are the open cards in [`questions/`](../questions/), one ques
 
 ## The meeting: which questions come first
 
-There are 44 cards in [`questions/`](../questions/).  Not all of them stand between you and the first sign-in.  Three people can settle what does in one sitting: counsel, the service owner, and someone from the security office.  Card ids are in `questions/q-<category>-<slug>.md`.
+There are 44 cards in [`questions/`](../questions/).  Not all of them stand between you and the first sign-in.  Three people can settle what does in one sitting: counsel, the service owner, and someone from the security office.  Card ids are in `questions/q-<category>-<slug>.md`.  For what finished answers look like, read [a worked example](worked-example-northwinds.md): one fictional university's answers to the 16 and the 11.
 
 **Must be answered before the pages can be published (16).**  Four are lookups: a named document, a named person, or a number someone already knows.
 
@@ -54,7 +54,7 @@ Each of these is marked **(planned)** or **(proposed)** in the templates.  A not
 None of these can be read from the repository.
 
 1. **Access-log retention.**  Read the rotation policy on the deployed host.  The reference host keeps about five to six weeks.
-2. **The contact form.**  Submit a test and look for a stored copy in the database, uploads and mail system.
+2. **The contact form.**  Submit a test and look at what is stored with the message (a network address? a browser name?).  Then check the host has been told your retention number with `host-prepare --messages-kept`; until it is, nothing is ever removed and the notice must not print a number.
 3. **The page-view counter.**  If you run one: its retention, and who has an account on it.
 4. **Your sign-in mode.**  The notice describes campus sign-in.  If a site still uses local passwords, say that instead.
 5. **Embeds.**  Look at your sites for videos, maps and surveys from other providers.

@@ -24,7 +24,7 @@ Checked against the platform: 2026-12-05.
 
 **What the platform sets and loads.**  Sites do not take comments, so no one is asked for a name or email to leave one.  The platform adds no advertising, no social-media buttons, and no third-party tracking code.  A site owner can embed outside material — a video, a map — and that material may do what its own provider says it does.  The platform does not stop this and the faculty guide does not yet address it.  **(verify)** Look at your own sites before you keep the sentence above it, and decide whether the terms should require owners to disclose embeds.
 
-**Contact forms.**  A site may have a contact form.  What you type is emailed to the site's contact person.  The form plugin the platform ships does not keep a copy on the host **(verify — confirm the plugin's storage setting on your deployment, and that no add-on keeps entries)**.  The contact person's mailbox is theirs and [Institution Name]'s mail policy covers it, not this notice.
+**Contact forms.**  A site may have a contact form.  What you type, with your name and email address, is kept in the site's own database so that the site's owners can read it in their dashboard; on a host that cannot send mail, that is the only copy.  Owners can delete messages sooner.  [Institution Name] deletes messages automatically after [12 months] **(verify — true only where the host has been told the same number, with `host-prepare --messages-kept`; where it has not, nothing is ever removed, so do not print a number)**.  No separate address book is built from the people who write in.  [The form plugin also records the network address and browser name of the person who sent each message, and they go when the message goes.  **(verify — keep this sentence only if the platform has not been changed to stop recording them; if it has, delete it.)**]  A deleted message stays in backups until they expire.  If the site also emails the form to the contact person, that mailbox is theirs and [Institution Name]'s mail policy covers it, not this notice.
 
 **Refused addresses.**  If an address fails to sign in [twenty] times in an hour, across all sites together, every site on the host refuses it for a day.  The list is held on the host, by address and time, and expires on its own.
 
@@ -86,6 +86,7 @@ Every night each site's files and database are copied to a storage account separ
 | Web server access logs | [About five to six weeks (verify)] |
 | Refused-address list | One day, then it expires |
 | Page-view counts | [period — a counter keeps its tallies until told otherwise; decide]  |
+| Messages sent through a site's contact form | [12 months], then deleted by the nightly update; an owner may delete sooner.  Also sit in backups until they expire |
 | Short-lived change record, including the line for each acceptance | [about 30 days] |
 | Your latest acceptance of these documents, beside your account | As long as the account exists; deleted with it.  It also sits in backups until they expire |
 | Backups | [30 days] |
@@ -107,7 +108,7 @@ Every night each site's files and database are copied to a storage account separ
 **Three facts a reviewer should check on a live host before signing off.**  None of these can be settled from the repository.
 
 1. *Access-log retention.*  Virtualmin rotates each site's logs on its own schedule.  On the reference host it is weekly, keeping five, so about five to six weeks.  Read the real rotation policy on your deployed host before you copy that number.
-2. *Whether the contact form keeps entries.*  The platform installs Contact Form 7, which emails by default.  Submit a test form and look for a stored copy anywhere — the database, the uploads, the mail system.
+2. *What the contact form keeps, and for how long.*  The platform keeps each message in the site's database.  Submit a test form and look at what was stored with it (a network address? a browser name?), then confirm the host has been given the retention number the notice prints.
 3. *What the page-view counter keeps and for how long.*  The platform only tells a site which counter and which identifier to use.  Retention, and who can reach the counter's own dashboard, are set in the counter.
 
 **Where this template does not reach.**  A group that builds its own forms, embeds outside services, collects survey responses, or holds data about research participants has left the data story told here.  The service offering already says the host [must not store regulated or restricted research data without separate review](service-offering.md); this notice assumes that rule holds.  If it is relaxed for any site, that site needs its own notice and its own review.

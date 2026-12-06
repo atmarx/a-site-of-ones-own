@@ -75,6 +75,15 @@ class WhoItMayWriteTo(unittest.TestCase):
             self.assertTrue(tool.refusal(HOST, [bad], "x"), bad)
         self.assertTrue(tool.refusal(HOST, [], "x"))
 
+    def test_a_trailing_newline_is_refused_and_not_tripped_over(self):
+        # "$" also matches just before a final newline; the whole string has to be the address.
+        self.assertIn("a@example.test", tool.refusal(HOST, ["a@example.test\n"], "x"))
+        self.assertIsNone(tool.relay_of(dict(HOST, MAIL_RELAY="smtp.example.test:25\n")))
+
+    def test_no_percent_before_the_at(self):
+        # user%elsewhere.example@relay is an old way of asking a relay to pass mail on.
+        self.assertTrue(tool.refusal(dict(HOST, MAIL_DOMAINS=""), ["someone%elsewhere.example@example.test"], "x"))
+
     def test_a_subject_is_one_line(self):
         for bad in ("", "   ", "two\nlines", "tab\there", "x" * 201, "bell\x07"):
             self.assertTrue(tool.refusal(HOST, ["a@example.test"], bad), repr(bad))
@@ -141,6 +150,41 @@ class WhoCanUseIt(unittest.TestCase):
 
     def test_only_root(self):
         self.assertIn("if os.geteuid() != 0:", self.SOURCE)
+
+    def test_no_account_but_root_opens_a_mail_connection(self):
+        # Not being handed the sender stops nothing: a relay that trusts this
+        # host's address trusts every site's code, which runs on it.  The
+        # fence is on the way out, by account.
+        fence = self.PREPARE[self.PREPARE.index("# Which accounts may open which connections out."):self.PREPARE.index("# Monitoring.")]
+        self.assertIn("type filter hook output priority filter; policy accept;", fence)
+        self.assertLess(fence.index("meta skuid 0 accept"), fence.index("tcp dport { ${mail_ports} } reject with tcp reset"))
+        self.assertIn("mail_ports='25, 465, 587'", fence)
+
+    def test_a_relay_on_another_port_is_fenced_too(self):
+        fence = self.PREPARE[self.PREPARE.index("# Which accounts may open which connections out."):self.PREPARE.index("# Monitoring.")]
+        self.assertIn('mail_ports+=", ${mail_relay##*:}"', fence)
+        self.assertIn("cannot be fenced off from the sites", self.PREPARE)
+
+    def test_the_fence_is_there_with_or_without_a_relay(self):
+        fence = self.PREPARE[self.PREPARE.index("# Which accounts may open which connections out."):self.PREPARE.index("# Monitoring.")]
+        written = fence[:fence.index('cat > "${OUTBOUND_FILE}.candidate"')]
+        self.assertNotIn('if [[ -n "${mail_relay}" ]]; then', written)
+
+    def test_a_host_given_a_relay_it_cannot_fence_is_refused(self):
+        fence = self.PREPARE[self.PREPARE.index("if (( ! outbound_loaded )); then"):self.PREPARE.index("# Monitoring.")]
+        self.assertIn('if [[ -n "${mail_relay}" || -n "${counting}" ]]; then', fence)
+        self.assertIn("exit 1", fence)
+
+    def test_the_fence_is_checked_before_it_is_loaded_and_cannot_stop_the_firewall(self):
+        fence = self.PREPARE[self.PREPARE.index("# Which accounts may open which connections out."):self.PREPARE.index("# Monitoring.")]
+        self.assertLess(fence.index('nft --check --file "${OUTBOUND_FILE}.candidate"'), fence.index('install -m 0600 "${OUTBOUND_FILE}.candidate"'))
+        self.assertIn("PartOf=nftables.service", fence)
+        self.assertNotIn("include", fence.split("OUTBOUND\n")[1])
+
+    def test_only_the_web_server_reaches_the_counting_service(self):
+        fence = self.PREPARE[self.PREPARE.index("# Which accounts may open which connections out."):self.PREPARE.index("# Monitoring.")]
+        self.assertIn("web_server_uid=$(id -u nginx)", fence)
+        self.assertIn('counting_rule="ip daddr ${counting_host} tcp dport ${counting_port} meta skuid != ${web_server_uid} reject with tcp reset"', fence)
 
     def test_no_site_is_given_a_way_to_send(self):
         # The relay lives in the host's settings and in nothing a site loads.

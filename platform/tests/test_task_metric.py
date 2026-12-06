@@ -73,7 +73,11 @@ class Wiring(unittest.TestCase):
     def test_only_the_named_address_reaches_the_exporter_and_the_rule_survives_a_restart(self):
         self.assertIn('ip saddr "${metrics_from}" tcp dport 9100 accept', PREPARE)
         self.assertIn("nft --check --file", PREPARE)
-        self.assertNotIn("nft --file", PREPARE, "reloading the whole firewall would forget every address fail2ban shut out")
+        # Reloading the whole firewall would forget every address fail2ban shut out.
+        # The only file host-prepare ever loads is its own outbound table, which flushes nothing but itself.
+        self.assertEqual(set(re.findall(r"nft --file (\S+)", PREPARE)), {"/etc/nftables/research-web-hosting-outbound.nft"})
+        self.assertNotIn("flush ruleset", PREPARE)
+        self.assertNotIn("restart nftables", PREPARE)
 
 
 if __name__ == "__main__":

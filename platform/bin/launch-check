@@ -164,6 +164,17 @@ def judge(facts):
         say(NOTE, "The platform sends no mail of its own",
             "nothing it does needs to yet; host-prepare --mail-relay names your institution's relay when something does")
 
+    if facts.get("outbound_fenced"):
+        say(READY, "No account but root can open a mail connection out of this host",
+            "so a site that has been broken into cannot use your relay.  This read the rule; it did not try it")
+    elif settings.get("MAIL_RELAY"):
+        say(NOT_READY, "Any site on this host can send mail through %s as anyone" % settings["MAIL_RELAY"],
+            "the relay trusts this host's address and every site's code runs on it.  "
+            "host-prepare loads the rule that stops it; run it and read what it says")
+    else:
+        say(NOT_READY, "Any site on this host can open a mail connection out",
+            "host-prepare loads the rule that stops it; run it and read what it says")
+
     if facts["feed"]:
         say(READY, "A key for the vulnerability feed is in place", "vulnerability-feed --status says whether it works")
     else:
@@ -246,6 +257,8 @@ def gather():
         facts["terms"] = "none"
     facts["feed"] = FEED.is_file()
     facts["mail"] = os.access(SENDMAIL, os.X_OK)
+    rule = subprocess.run(["nft", "list", "table", "inet", "research_web_hosting_outbound"], capture_output=True, text=True)
+    facts["outbound_fenced"] = rule.returncode == 0 and outbound_fenced(rule.stdout)
     try:
         facts["forms_unkept"] = forms_unkept(json.loads((STATE / "fleet-report.json").read_text(encoding="utf-8")))
     except (OSError, ValueError):
@@ -254,6 +267,17 @@ def gather():
     names = subprocess.run(["virtualmin", "list-domains", "--no-alias", "--name-only"], capture_output=True, text=True)
     facts["sites"] = [line.strip() for line in names.stdout.splitlines() if line.strip()]
     return facts
+
+
+def outbound_fenced(listing):
+    """Whether the loaded outbound table lets root through and refuses the three mail ports to everyone else."""
+    if not re.search(r"hook output", listing) or not re.search(r"meta skuid 0 accept", listing):
+        return False
+    ports = re.search(r"tcp dport \{([^}]*)\}\s+reject", listing)
+    if not ports:
+        return False
+    refused = {part.strip() for part in ports.group(1).split(",")}
+    return {"25", "465", "587"} <= refused
 
 
 def main():

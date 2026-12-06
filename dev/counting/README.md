@@ -36,7 +36,7 @@ script and the collect endpoint (`/api/send`).  Nothing else, and never the
 admin side, should face the people a site serves.
 
 They do not get even those two from here.  Tell the host where this
-service is, `host-prepare --counting http://HOST:PORT`, and every site
+service is, `host-prepare --counting http://ADDRESS:PORT`, and every site
 answers `/_count/script.js` and `/_count/api/send` itself and passes them
 on.  With `"script": "/_count/script.js"` in the analytics file, the tag
 names only the site being read.  So this service needs to be reachable

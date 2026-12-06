@@ -21,7 +21,7 @@ def ready_host(**changes):
                      "MAIL_RELAY": "smtp.example.test:25", "MAIL_FROM": "web@example.test"},
         "settings_missing": False, "failed_units": [], "hook": "ok", "report_age": 3600, "report_asks": False,
         "backup_configured": True, "backup_worked": True, "terms": "ok", "feed": True, "identity": True, "mail": True,
-        "forms_unkept": [],
+        "forms_unkept": [], "outbound_fenced": True,
         "sites": ["guide.example.test", "sites.example.test"],
     }
     settings = changes.pop("settings", {})
@@ -61,6 +61,27 @@ class EachThingThatIsSilentByDefault(unittest.TestCase):
         self.assertTrue(found, word)
         self.assertEqual(found[0][0], tool.NOT_READY, found)
         return found[0]
+
+    def test_a_relay_every_site_could_use(self):
+        found = self.not_ready("can send mail through", outbound_fenced=False)
+        self.assertIn("smtp.example.test:25", found[1])
+
+    def test_no_relay_and_still_no_fence(self):
+        self.not_ready("can open a mail connection out", outbound_fenced=False, settings={"MAIL_RELAY": "", "MAIL_FROM": ""})
+
+    def test_the_fence_is_read_from_what_is_loaded(self):
+        loaded = """table inet research_web_hosting_outbound {
+	chain output {
+		type filter hook output priority filter; policy accept;
+		meta skuid 0 accept
+		tcp dport { 25, 465, 587, 2525 } reject with tcp reset
+	}
+}"""
+        self.assertTrue(tool.outbound_fenced(loaded))
+        self.assertFalse(tool.outbound_fenced(loaded.replace("25, 465, 587, 2525", "465, 587")))
+        self.assertFalse(tool.outbound_fenced(loaded.replace("meta skuid 0 accept", "")))
+        self.assertFalse(tool.outbound_fenced(loaded.replace("hook output", "hook input")))
+        self.assertFalse(tool.outbound_fenced(""))
 
     def test_nobody_hears_about_a_failure(self):
         self.not_ready("Nobody is told", hook="none")

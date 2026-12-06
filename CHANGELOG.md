@@ -16,8 +16,8 @@ The first release.  It is the first point at which everything below has run toge
 - **The rules every site carries** and no dashboard can switch off, including acceptance of your terms at sign-in.
 - **Smaller backups.**  The command-line tool that manages WordPress no longer keeps its downloads in each site's home.  Measured on a rehearsal host, that was 45 MB of a 183 MB site.  The two commands under "After taking it" clear what an existing host has gathered.
 - **Campus sign-in**, optional, with passwords switched off on a connected site.
-- **Mail from the platform itself**, through one relay you name, to the domains you list.  Sites still send none.
-- **Page views, counted by your own service** if you run one, reported through the site that was visited so the service never faces the public.
+- **Mail from the platform itself**, through one relay you name, to the domains you list.  Sites are given no way to send, and the host refuses any account but root a mail connection out, so a site that has been broken into cannot use your relay either.
+- **Page views, counted by your own service** if you run one, reported through the site that was visited so the service never faces the public.  The figures are the visitors' word: nothing checks that a report came from the site it names.
 - **A contact form that works without mail.**  Its messages are kept on the site, and the site's owners read them in their dashboard.  Nothing else about a sender is kept: the form's companion plugin would build an address book, and the rules stop it.
 - **Two read-only checks:** `launch-check`, for whether a host is ready for somebody else's site, and `last-night`.
 - **The playbook and the faculty guide.**
@@ -56,6 +56,7 @@ With no real sites on it yet, rebuilding such a host from the current template i
 - Certificates held on the host, with public names, on the new tooling.
 - Mail.  No site on a host built from these templates can send any.  Contact forms keep their messages on the site instead, and nothing tells an owner a message has arrived except their own dashboard.  The platform's own sender has been proven against a mail sink and not against a real relay.
 - Page-view counting against a running counting service.  The pass-through was proven against a stand-in.
+- The rule that keeps site accounts from opening mail connections, on any firewall but the one these templates write.  It was proven on a rehearsal host, including across a restart of the firewall, and not across a restart of the host.
 - Spam through the contact form.  Sends are counted per visitor; nothing filters what is sent.
 - Anyone who did not write the tools following the pages.
 - More than a handful of sites on one host.  The largest any of this has run with is eight.  One fault that only a long list of sites would show was found by reading, and fixed; there may be others.

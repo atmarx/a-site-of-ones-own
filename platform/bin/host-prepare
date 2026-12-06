@@ -44,7 +44,8 @@ set -Eeuo pipefail
 # lists the domains it may write to, such as "example.edu", and anything else
 # is refused; "any" lifts that.  "--mail-relay none" switches mail off.
 #
-# --counting names your own page-view counting service, as http://HOST:PORT.
+# --counting names your own page-view counting service, as http://ADDRESS:PORT
+# (an IPv4 address, not a name).
 # It is expected to be a self-hosted, cookieless one (the tag is Umami's).
 # Every site then answers two addresses of its own, /_count/script.js and
 # /_count/api/send, and passes them to the service.  A visitor's browser
@@ -189,8 +190,15 @@ if [[ -n "${mail_relay}" ]]; then
     exit 2
   fi
 fi
-if [[ -n "${counting}" && ! "${counting}" =~ ^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$ ]]; then
-  echo "Not a counting service address: ${counting}.  It is http://HOST or http://HOST:PORT, with nothing after it." >&2
+# A number and not a name.  Nginx looks a name up once, when it starts: with
+# a name here, a host that comes up before its name service does would start
+# with no web server at all, every site down for the sake of a visit counter.
+if [[ -n "${counting}" && ! "${counting}" =~ ^https?://[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(:[0-9]{1,5})?$ ]]; then
+  echo "Not a counting service address: ${counting}.  It is http://ADDRESS or http://ADDRESS:PORT, an IPv4 address and not a name, with nothing after it." >&2
+  exit 2
+fi
+if [[ -n "${mail_relay}" && "${mail_relay##*:}" =~ ^(80|443)$ ]]; then
+  echo "A mail relay on port ${mail_relay##*:} cannot be fenced off from the sites, which need that port for their own updates.  Use the relay's mail port." >&2
   exit 2
 fi
 case "${tls_mode}" in
@@ -322,24 +330,49 @@ install -m 0644 "${PLATFORM_DIR}/nginx/limits.conf" /etc/nginx/conf.d/research-w
   echo '# Written by host-prepare.  Empty when the host has no counting service.'
   if [[ -n "${counting}" ]]; then
     cat <<COUNTING
+# What comes back is served under the site's own name, to a browser that may
+# be signed in to the site.  So the service does not get to say what kind of
+# thing its answer is: one is a script and the other is data, whatever it
+# claims, and neither may be opened as a page.  A counting service that has
+# been taken over can then spoil the counting and nothing else.
 location = /_count/script.js {
+    if (\$research_web_hosting_held) { return 404; }
     proxy_pass ${counting}/script.js;
     proxy_set_header Cookie "";
     proxy_set_header Authorization "";
     proxy_hide_header Set-Cookie;
+    proxy_hide_header Content-Type;
+    proxy_hide_header Content-Security-Policy;
+    proxy_hide_header X-Content-Type-Options;
+    add_header Content-Type "application/javascript; charset=utf-8" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Content-Security-Policy "sandbox; default-src 'none'" always;
     proxy_connect_timeout 2s;
     proxy_read_timeout 5s;
     expires 1h;
 }
 location = /_count/api/send {
+    if (\$research_web_hosting_held) { return 404; }
     limit_except POST { deny all; }
+    limit_req zone=rwh_count burst=30 nodelay;
     client_max_body_size 16k;
     proxy_pass ${counting}/api/send;
     proxy_set_header Cookie "";
     proxy_set_header Authorization "";
     proxy_set_header X-Forwarded-For \$remote_addr;
     proxy_set_header X-Real-IP \$remote_addr;
+    proxy_set_header True-Client-IP "";
+    proxy_set_header CF-Connecting-IP "";
+    proxy_set_header Fastly-Client-IP "";
+    proxy_set_header X-NF-Client-Connection-IP "";
+    proxy_set_header DO-Connecting-IP "";
     proxy_hide_header Set-Cookie;
+    proxy_hide_header Content-Type;
+    proxy_hide_header Content-Security-Policy;
+    proxy_hide_header X-Content-Type-Options;
+    add_header Content-Type "application/json; charset=utf-8" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Content-Security-Policy "sandbox; default-src 'none'" always;
     proxy_connect_timeout 2s;
     proxy_read_timeout 5s;
 }
@@ -347,6 +380,13 @@ COUNTING
   fi
 } > "${NGINX_RULES_DIR}/counting.conf.candidate"
 chmod 0644 "${NGINX_RULES_DIR}/counting.conf.candidate"
+# The file every site includes is kept until Nginx has accepted the new one.
+# If it does not, the old one goes back: a file Nginx refuses, left in place,
+# would stop the next reload by anything, and the next start.
+rm -f -- "${NGINX_RULES_DIR}/counting.conf.before"
+if [[ -f "${NGINX_RULES_DIR}/counting.conf" ]]; then
+  cp -p -- "${NGINX_RULES_DIR}/counting.conf" "${NGINX_RULES_DIR}/counting.conf.before"
+fi
 mv -- "${NGINX_RULES_DIR}/counting.conf.candidate" "${NGINX_RULES_DIR}/counting.conf"
 # The list of shut-out addresses has to exist before Nginx will start.
 [[ -f "${BANNED_MAP}" ]] || install -m 0644 /dev/null "${BANNED_MAP}"
@@ -396,10 +436,15 @@ server {
 DEFAULT_SITE
 
 if ! nginx -t 2>/dev/null; then
-  nginx -t
+  nginx -t || true
+  if [[ -f "${NGINX_RULES_DIR}/counting.conf.before" ]]; then
+    mv -f -- "${NGINX_RULES_DIR}/counting.conf.before" "${NGINX_RULES_DIR}/counting.conf"
+    echo 'The page-view rules were put back as they were.' >&2
+  fi
   echo 'Nginx rejected the configuration; nothing was reloaded.' >&2
   exit 1
 fi
+rm -f -- "${NGINX_RULES_DIR}/counting.conf.before"
 systemctl reload nginx
 systemctl restart php-fpm
 
@@ -533,6 +578,93 @@ if [[ -f /etc/systemd/system/virtualmin-offhost-backup.service ]]; then
     > /etc/systemd/system/virtualmin-offhost-backup.service.d/notify.conf
   printf '[Service]\nExecStopPost=-%s/bin/task-metric backup\n' "${PLATFORM_DIR}" \
     > /etc/systemd/system/virtualmin-offhost-backup.service.d/metric.conf
+fi
+
+# Which accounts may open which connections out.
+#
+# A relay that takes mail from this host takes it from the host's address,
+# and every site's code runs on that address.  Keeping the relay's name out
+# of a site's reach is no protection: a campus relay's name is on a help
+# page.  So the fence is here, on the way out, by account:
+#
+#   - no account but root opens a connection to a mail port, anywhere, whether
+#     or not this host has a relay.  The platform's own sender runs as root.
+#   - where the host has a counting service, only root and the web server's
+#     account reach it.  A site's own code cannot ask it for anything.
+#
+# It is a table of its own, loaded by a unit of its own that follows the
+# firewall's, so a mistake here cannot stop the host's firewall loading.
+readonly OUTBOUND_FILE='/etc/nftables/research-web-hosting-outbound.nft'
+readonly OUTBOUND_UNIT='/etc/systemd/system/research-web-hosting-outbound.service'
+outbound_loaded=0
+if command -v nft >/dev/null 2>&1; then
+  mail_ports='25, 465, 587'
+  if [[ -n "${mail_relay}" && ! "${mail_relay##*:}" =~ ^(25|465|587)$ ]]; then
+    mail_ports+=", ${mail_relay##*:}"
+  fi
+  counting_rule=''
+  if [[ -n "${counting}" ]]; then
+    counting_host=${counting#*://}
+    counting_port=80
+    [[ "${counting}" == https://* ]] && counting_port=443
+    if [[ "${counting_host}" == *:* ]]; then
+      counting_port=${counting_host##*:}
+      counting_host=${counting_host%%:*}
+    fi
+    web_server_uid=$(id -u nginx)
+    counting_rule="ip daddr ${counting_host} tcp dport ${counting_port} meta skuid != ${web_server_uid} reject with tcp reset"
+  fi
+  install -d -m 0755 /etc/nftables
+  cat > "${OUTBOUND_FILE}.candidate" <<OUTBOUND
+# Written by host-prepare.  Which accounts on this host may open which
+# connections out.  Root may open any.  Nobody else may open one to a mail
+# port; nobody but the web server may reach the page-view counting service.
+table inet research_web_hosting_outbound
+delete table inet research_web_hosting_outbound
+table inet research_web_hosting_outbound {
+	chain output {
+		type filter hook output priority filter; policy accept;
+		meta skuid 0 accept
+		tcp dport { ${mail_ports} } reject with tcp reset
+		${counting_rule}
+	}
+}
+OUTBOUND
+  nft --check --file "${OUTBOUND_FILE}.candidate"
+  install -m 0600 "${OUTBOUND_FILE}.candidate" "${OUTBOUND_FILE}"
+  rm -f -- "${OUTBOUND_FILE}.candidate"
+  cat > "${OUTBOUND_UNIT}" <<'UNIT'
+[Unit]
+Description=Research Web Hosting: which accounts may open which connections out
+After=nftables.service
+PartOf=nftables.service
+ReloadPropagatedFrom=nftables.service
+ConditionPathExists=/etc/nftables/research-web-hosting-outbound.nft
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft --file /etc/nftables/research-web-hosting-outbound.nft
+ExecReload=/usr/sbin/nft --file /etc/nftables/research-web-hosting-outbound.nft
+ExecStop=-/usr/sbin/nft delete table inet research_web_hosting_outbound
+
+[Install]
+WantedBy=multi-user.target nftables.service
+UNIT
+  systemctl daemon-reload
+  systemctl enable --quiet research-web-hosting-outbound.service
+  systemctl restart research-web-hosting-outbound.service
+  if nft list table inet research_web_hosting_outbound >/dev/null 2>&1; then
+    outbound_loaded=1
+  fi
+fi
+if (( ! outbound_loaded )); then
+  if [[ -n "${mail_relay}" || -n "${counting}" ]]; then
+    echo 'The rule that keeps site accounts away from the mail relay and the counting service could not be loaded.' >&2
+    echo 'Without it every site on this host can use both.  Nothing else was undone; put this right before going on.' >&2
+    exit 1
+  fi
+  echo 'WARNING: the rule that keeps site accounts from opening mail connections could not be loaded (is nft installed?).'
 fi
 
 # Monitoring.  The node exporter reports the machine itself and, from one
@@ -833,7 +965,7 @@ else
 fi
 
 if [[ -n "${mail_relay}" ]]; then
-  echo "Mail: the platform sends through ${mail_relay} as ${mail_from}${mail_domains:+, to ${mail_domains} only}.  Sites cannot send.  Try it: send-mail --check"
+  echo "Mail: the platform sends through ${mail_relay} as ${mail_from}${mail_domains:+, to ${mail_domains} only}.  No account but root can open a mail connection out of this host.  Try it: send-mail --check"
 fi
 if [[ -n "${counting}" ]]; then
   echo "Page views: every site passes /_count/ to ${counting}.  A site is counted once the analytics file lists it."

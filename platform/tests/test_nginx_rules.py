@@ -247,10 +247,40 @@ class PageViewsThroughTheSite(unittest.TestCase):
 
     def test_the_address_is_checked_before_it_is_written_into_the_web_server(self):
         check = re.search(r'! "\$\{counting\}" =~ (\S+) \]\]', self.PREPARE).group(1)
-        for good in ("http://10.0.0.5:8313", "https://stats.internal.example.edu", "http://127.0.0.1:3000"):
+        check = check.replace("\\.", r"\.")
+        for good in ("http://10.0.0.5:8313", "https://192.0.2.7", "http://127.0.0.1:3000"):
             self.assertRegex(good, check)
-        for bad in ("http://10.0.0.5:8313/", "http://10.0.0.5:8313/x;return 200", "10.0.0.5:8313", "http://a b", "http://x/$uri", "ftp://x"):
+        for bad in ("http://10.0.0.5:8313/", "http://10.0.0.5:8313/x;return 200", "10.0.0.5:8313", "http://a b", "http://x/$uri", "ftp://x",
+                    # A name is looked up once, when Nginx starts.  No name service at boot would mean no web server.
+                    "https://stats.internal.example.edu", "http://localhost:3000"):
             self.assertNotRegex(bad, check)
+
+    def test_the_service_does_not_say_what_kind_of_thing_its_answer_is(self):
+        # Its answers are served under the site's own name to browsers that may be signed in.
+        for location, kind in zip(self.BLOCK.split("location = ")[1:], ("application/javascript", "application/json")):
+            self.assertIn("proxy_hide_header Content-Type;", location)
+            self.assertIn('add_header Content-Type "%s; charset=utf-8" always;' % kind, location)
+            self.assertIn('add_header X-Content-Type-Options "nosniff" always;', location)
+            self.assertIn("""add_header Content-Security-Policy "sandbox; default-src 'none'" always;""", location)
+
+    def test_reports_are_slowed_per_address(self):
+        send = self.BLOCK[self.BLOCK.index("= /_count/api/send"):]
+        self.assertIn("limit_req zone=rwh_count burst=30 nodelay;", send)
+        self.assertIn("limit_req_zone $binary_remote_addr zone=rwh_count:10m rate=5r/s;", (NGINX / "limits.conf").read_text(encoding="utf-8"))
+
+    def test_a_site_on_hold_answers_neither(self):
+        for location in self.BLOCK.split("location = ")[1:]:
+            self.assertIn("if (\\$research_web_hosting_held) { return 404; }", location)
+
+    def test_no_header_a_visitor_sends_can_name_their_address(self):
+        send = self.BLOCK[self.BLOCK.index("= /_count/api/send"):]
+        for header in ("True-Client-IP", "CF-Connecting-IP", "Fastly-Client-IP", "X-NF-Client-Connection-IP", "DO-Connecting-IP"):
+            self.assertIn('proxy_set_header %s "";' % header, send)
+
+    def test_a_file_nginx_refuses_is_not_left_in_place(self):
+        refused = self.PREPARE[self.PREPARE.index("if ! nginx -t 2>/dev/null; then"):self.PREPARE.index("systemctl reload nginx")]
+        self.assertIn('mv -f -- "${NGINX_RULES_DIR}/counting.conf.before" "${NGINX_RULES_DIR}/counting.conf"', refused)
+        self.assertLess(refused.index("counting.conf.before"), refused.index("exit 1"))
 
     def test_with_no_service_the_file_is_there_and_says_nothing(self):
         self.assertIn('if [[ -n "${counting}" ]]; then\n    cat <<COUNTING', self.PREPARE)

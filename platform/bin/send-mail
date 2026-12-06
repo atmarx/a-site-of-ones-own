@@ -7,8 +7,11 @@
 A host built from these templates runs no mail server and no site on it can
 send mail.  This is the one way mail leaves: the platform's own tools, as
 root, to a relay the hosting team has named (host-prepare --mail-relay).
-Sites still cannot send.  A site that has been broken into cannot use this,
-because it cannot become root and the relay's address is not in any site.
+Sites are given no way to send, and that alone would stop nothing: a relay
+that trusts this host's address trusts every site's code, which runs on it.
+What stops a site that has been broken into is a rule host-prepare loads, on
+the way out of the host: no account but root may open a mail connection.
+launch-check says whether that rule is loaded.
 
 What it will and will not do:
 
@@ -42,8 +45,10 @@ import sys
 from pathlib import Path
 
 SETTINGS = Path("/etc/research-web-hosting-platform.conf")
-ADDRESS = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,200}\.[A-Za-z]{2,24}$")
-RELAY = re.compile(r"^([A-Za-z0-9.-]{1,200}):([0-9]{1,5})$")
+# No "%" before the "@": some relays still read user%other.example@relay as
+# "pass this on to other.example".
+ADDRESS = re.compile(r"[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9.-]{1,200}\.[A-Za-z]{2,24}")
+RELAY = re.compile(r"([A-Za-z0-9.-]{1,200}):([0-9]{1,5})")
 BODY_LIMIT = 200_000
 TIMEOUT = 20
 
@@ -65,8 +70,8 @@ def read_settings(text):
 
 def relay_of(settings):
     """(host, port) of the relay, or None when the host has none."""
-    found = RELAY.match(settings.get("MAIL_RELAY", ""))
-    if not found or not ADDRESS.match(settings.get("MAIL_FROM", "")):
+    found = RELAY.fullmatch(settings.get("MAIL_RELAY", ""))
+    if not found or not ADDRESS.fullmatch(settings.get("MAIL_FROM", "")):
         return None
     return found.group(1), int(found.group(2))
 
@@ -77,7 +82,7 @@ def refusal(settings, recipients, subject):
         return "nobody to send it to"
     domains = settings.get("MAIL_DOMAINS", "").lower().split()
     for recipient in recipients:
-        if not ADDRESS.match(recipient):
+        if not ADDRESS.fullmatch(recipient):
             return "not an email address: %r" % recipient
         if domains and recipient.rsplit("@", 1)[1].lower() not in domains:
             return "%s is outside the domains this host may write to (%s)" % (recipient, ", ".join(domains))
@@ -95,7 +100,7 @@ def compose(settings, recipients, subject, body, now=None):
     message["Date"] = email.utils.formatdate(now, localtime=False, usegmt=True)
     message["Message-ID"] = email.utils.make_msgid(domain=sender.rsplit("@", 1)[1])
     message["Auto-Submitted"] = "auto-generated"
-    if ADDRESS.match(settings.get("SUPPORT_EMAIL", "")):
+    if ADDRESS.fullmatch(settings.get("SUPPORT_EMAIL", "")):
         message["Reply-To"] = settings["SUPPORT_EMAIL"]
     message.set_content(body if body.endswith("\n") else body + "\n")
     return message

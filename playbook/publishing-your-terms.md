@@ -25,7 +25,7 @@ The same decisions are the open cards in [`questions/`](../questions/), one ques
 
 There are 44 cards in [`questions/`](../questions/).  Not all of them stand between you and the first sign-in.  Three people can settle what does in one sitting: counsel, the service owner, and someone from the security office.  Card ids are in `questions/q-<category>-<slug>.md`.
 
-**Must be answered before the pages can be published (16).**  Six are lookups: a named document, a named person, or a number someone already knows.
+**Must be answered before the pages can be published (16).**  Four are lookups: a named document, a named person, or a number someone already knows.
 
 | Who | Cards |
 |---|---|

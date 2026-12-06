@@ -28,6 +28,11 @@ services:
       # is never linked across months, and "visitors this month" is a real
       # figure for owners.  Chosen, not defaulted (xram, 2026-12-06).
       SALT_ROTATION: month
+      # Hosts reach this through each site's /_count/api/send, and their web
+      # server sets X-Real-IP to the visitor's address (host-prepare).  Read
+      # that and nothing else, so a header a visitor sends cannot choose
+      # which address is counted.
+      CLIENT_IP_HEADER: x-real-ip
     ports:
       - "${UMAMI_BIND:-127.0.0.1:8313}:3000"
     healthcheck:

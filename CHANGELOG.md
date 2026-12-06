@@ -8,6 +8,8 @@ Every entry answers the same four questions: what is in it, what to run on a hos
 
 The first release.  It is the first point at which everything below has run together on a host for a night with nobody watching.
 
+Where that stands: the reference host has been through one night alone, on 6 December 2026, on tooling a day older than this list.  Security updates, the backup to another machine, putting each site's rules back, the update of every site and the weekly window each ran from their timers and worked, and the morning check asked for nobody.  It was brought up to this list that morning.  The tag waits for a night on all of it.
+
 **What is in it**
 
 - **Two templates** that build a host: Azure, and any VM you bring (`templates/`).
@@ -60,5 +62,6 @@ With no real sites on it yet, rebuilding such a host from the current template i
 - Page-view counting against a running counting service.  The pass-through was proven against a stand-in.
 - The rule that keeps site accounts from opening mail connections, on any firewall but the one these templates write.  It was proven on a rehearsal host, including across a restart of the firewall and a restart of the host.
 - Spam through the contact form.  A site keeps at most five messages from one address in ten minutes and sixty in an hour altogether, by whichever of its three ways the form is reached; nothing filters what the messages say.  Someone with many addresses can spend a site's sixty, and its form then refuses everyone until the hour turns.  The site reports that to the host once, as a line in the signal log (`form_closed`); nothing reads that log aloud.
+- A restart the host gives itself.  The reference host's first weekly window found nothing that owed one, so it stayed up.  A restart of the host has only ever been asked for by hand.
 - Anyone who did not write the tools following the pages.
 - More than a handful of sites on one host.  The largest any of this has run with is eight.  One fault that only a long list of sites would show was found by reading, and fixed; there may be others.

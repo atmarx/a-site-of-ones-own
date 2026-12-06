@@ -261,6 +261,15 @@ class MessagesKeptOnTheSite(unittest.TestCase):
         self.assertIn("const RESEARCH_WEB_HOSTING_FORM_PER_ADDRESS = 5;", self.KEPT)
         self.assertIn("const RESEARCH_WEB_HOSTING_FORM_PER_SITE    = 60;", self.KEPT)
 
+    def test_a_message_is_kept_without_the_writers_network_address_or_browser(self):
+        stripped = self.KEPT[self.KEPT.index("'flamingo_add_inbound'"):self.KEPT.index("// The address book refuses")]
+        self.assertIn("unset( $message['meta']['remote_ip'], $message['meta']['user_agent'] );", stripped)
+        self.assertIn("$message['akismet'] = array();", stripped)
+        self.assertIn("return $message;", stripped)
+        # What the writer typed, and who they said they were, is not touched.
+        for kept in ("'fields'", "'from_email'", "'from_name'", "'subject'"):
+            self.assertNotIn(kept, stripped)
+
     def test_no_address_book_is_kept(self):
         # Binning a message does not remove its sender from the companion
         # plugin's address book, so nothing is put in it to begin with.

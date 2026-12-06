@@ -21,7 +21,7 @@ Where that stands: the reference host has been through one night alone, on 6 Dec
 - **Campus sign-in**, optional, with passwords switched off on a connected site.
 - **Mail from the platform itself**, through one relay you name, to the domains you list.  Sites are given no way to send, and the host refuses any account but root a mail connection out, so a site that has been broken into cannot use your relay either.
 - **Page views, counted by your own service** if you run one, reported through the site that was visited so the service never faces the public.  The figures are the visitors' word: nothing checks that a report came from the site it names.
-- **A contact form that works without mail.**  Its messages are kept on the site, and the site's owners read them in their dashboard.  Nothing else about a sender is kept: the form's companion plugin would build an address book, and the rules stop it.  You say how long messages are kept (`host-prepare --messages-kept DAYS`), and the nightly update removes older ones; until you do, they stay until an owner deletes them.
+- **A contact form that works without mail.**  Its messages are kept on the site, and the site's owners read them in their dashboard.  Nothing else about a sender is kept: the form's companion plugin would build an address book, and record the sender's network address and browser beside each message, and the rules stop both.  You say how long messages are kept (`host-prepare --messages-kept DAYS`), and the nightly update removes older ones; until you do, they stay until an owner deletes them.
 - **Two read-only checks:** `launch-check`, for whether a host is ready for somebody else's site, and `last-night`.
 - **The playbook and the faculty guide.**
 

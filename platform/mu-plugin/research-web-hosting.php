@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Research Web Hosting platform rules
  * Description: Rules every site on this platform carries.  Installed and updated by the hosting team; it cannot be switched off from the dashboard.
- * Version: 19
+ * Version: 20
  *
  * Each rule here exists because a site owner should not have to know about
  * it, and should not be able to remove it by accident.  Keep this file
@@ -966,6 +966,8 @@ if ( ! ( defined( 'RESEARCH_WEB_HOSTING_SSO' ) && RESEARCH_WEB_HOSTING_SSO ) ) {
  *   once for that hour, the way it reports a changed role.
  * - Kept messages are strangers' names, addresses and words.  Where the host
  *   has been told how long to keep them, older ones are removed each night.
+ * - A message is kept without the writer's network address or the name of
+ *   their browser, which the form would otherwise record beside it.
  */
 const RESEARCH_WEB_HOSTING_FORM_PER_ADDRESS = 5;   // in ten minutes
 const RESEARCH_WEB_HOSTING_FORM_PER_SITE    = 60;  // in an hour
@@ -1088,6 +1090,25 @@ add_filter(
 		}
 		return $caps;
 	}
+);
+
+// With each message the form would also record the writer's network address
+// and the name of their browser, and show both to the site's owners.  Nothing
+// here uses either.  The web server's own log has them, for the short time
+// that is kept, for the people whose job is to refuse an attacker.  A kept
+// message is what somebody chose to write, and who they said they were.
+add_filter(
+	'flamingo_add_inbound',
+	function ( $message ) {
+		$message = (array) $message;
+		if ( isset( $message['meta'] ) && is_array( $message['meta'] ) ) {
+			unset( $message['meta']['remote_ip'], $message['meta']['user_agent'] );
+		}
+		// What a spam-checking service was sent about the writer: the same two things.
+		$message['akismet'] = array();
+		return $message;
+	},
+	999
 );
 
 // The address book refuses an entry with no address, so every entry is

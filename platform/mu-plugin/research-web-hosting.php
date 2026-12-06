@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Research Web Hosting platform rules
  * Description: Rules every site on this platform carries.  Installed and updated by the hosting team; it cannot be switched off from the dashboard.
- * Version: 14
+ * Version: 15
  *
  * Each rule here exists because a site owner should not have to know about
  * it, and should not be able to remove it by accident.  Keep this file
@@ -158,6 +158,13 @@ add_action(
  * self-hosted, cookieless one (the tag below is Umami's), so there is no
  * consent banner to add and nothing follows a visitor between sites.
  *
+ * The file names the script one of two ways.  "/_count/script.js" means the
+ * host has its own counting service and every site passes page views to it
+ * through the site's own address (see host-prepare --counting): the visitor's
+ * browser talks to nobody but the site it is reading.  A full https address
+ * means the browser fetches the script from, and reports to, that other
+ * host directly.
+ *
  * People who are signed in are not counted: an editor reloading their own
  * page forty times is not readership.
  */
@@ -180,11 +187,16 @@ add_action(
 		if ( ! preg_match( '/^[0-9a-f-]{36}$/i', $id ) ) {
 			return;
 		}
+		$through = '/_count/script.js' === $data['script'];
+		if ( ! $through && 0 !== strpos( (string) $data['script'], 'https://' ) ) {
+			return;
+		}
 		printf(
-			'<script defer src="%s" data-website-id="%s" data-domains="%s" data-do-not-track="true"></script>' . "\n",
-			esc_url( $data['script'] ),
+			'<script defer src="%s" data-website-id="%s" data-domains="%s" data-do-not-track="true"%s></script>' . "\n",
+			esc_url( $through ? home_url( '/_count/script.js' ) : $data['script'] ),
 			esc_attr( $id ),
-			esc_attr( $host )
+			esc_attr( $host ),
+			$through ? ' data-host-url="' . esc_url( home_url( '/_count' ) ) . '"' : '' // phpcs:ignore WordPress.Security.EscapeOutput
 		);
 	},
 	20

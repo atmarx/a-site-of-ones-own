@@ -35,6 +35,14 @@ Visitors' browsers need exactly two things from this service: the tracker
 script and the collect endpoint (`/api/send`).  Nothing else, and never the
 admin side, should face the people a site serves.
 
+They do not get even those two from here.  Tell the host where this
+service is, `host-prepare --counting http://HOST:PORT`, and every site
+answers `/_count/script.js` and `/_count/api/send` itself and passes them
+on.  With `"script": "/_count/script.js"` in the analytics file, the tag
+names only the site being read.  So this service needs to be reachable
+from the hosting VM and from nobody else, at home or at any institution,
+and a site that is public counts its public visitors.
+
 ## Turned off and kept off
 
 Session replay and heatmaps.  Umami can record both; this platform counts
@@ -44,5 +52,8 @@ page views and does not watch people.
 
 - A site's figures reaching its owner's dashboard.  That is the platform's
   nightly job, not this service.
-- Counting visitors from outside the LAN at home.  See the board for how
-  a public site would reach the collect endpoint.
+- A real page view arriving through a site.  The pass-through was proven
+  in a browser against a stand-in for this service, before this one was
+  running: the tag, the report going to the site's own address, no cookie
+  leaving the site, and this service's other screens unreachable through
+  one.  Umami's own tracker and a registered site have not been through it.

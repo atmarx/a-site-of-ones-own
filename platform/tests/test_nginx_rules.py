@@ -219,5 +219,61 @@ class ContactFormSends(unittest.TestCase):
         self.assertIn("limit_req zone=rwh_form burst=5 nodelay;", SITE)
 
 
+class PageViewsThroughTheSite(unittest.TestCase):
+    """A visitor's browser talks to the site it is reading and to nobody else.  Proven in a browser against a stand-in service."""
+
+    PREPARE = (BIN / "host-prepare").read_text(encoding="utf-8")
+    RULES = (BIN.parent / "mu-plugin" / "research-web-hosting.php").read_text(encoding="utf-8")
+    BLOCK = PREPARE[PREPARE.index("cat <<COUNTING"):PREPARE.index("\nCOUNTING\n")]
+
+    def test_a_site_answers_two_addresses_and_no_others(self):
+        self.assertEqual(re.findall(r"^location (.*) \{$", self.BLOCK, re.MULTILINE), ["= /_count/script.js", "= /_count/api/send"])
+
+    def test_only_a_post_reaches_the_collect_address(self):
+        send = self.BLOCK[self.BLOCK.index("= /_count/api/send"):]
+        self.assertIn("limit_except POST { deny all; }", send)
+        self.assertIn("client_max_body_size 16k;", send)
+
+    def test_no_session_leaves_the_site_and_none_comes_back(self):
+        for location in self.BLOCK.split("location = ")[1:]:
+            self.assertIn('proxy_set_header Cookie "";', location)
+            self.assertIn('proxy_set_header Authorization "";', location)
+            self.assertIn("proxy_hide_header Set-Cookie;", location)
+
+    def test_the_service_is_told_the_address_nginx_itself_settled_on(self):
+        # Set, never added to: whatever a visitor claims in a header of their own is replaced.
+        self.assertIn("proxy_set_header X-Forwarded-For \\$remote_addr;", self.BLOCK)
+        self.assertNotIn("proxy_add_x_forwarded_for", self.BLOCK)
+
+    def test_the_address_is_checked_before_it_is_written_into_the_web_server(self):
+        check = re.search(r'! "\$\{counting\}" =~ (\S+) \]\]', self.PREPARE).group(1)
+        for good in ("http://10.0.0.5:8313", "https://stats.internal.example.edu", "http://127.0.0.1:3000"):
+            self.assertRegex(good, check)
+        for bad in ("http://10.0.0.5:8313/", "http://10.0.0.5:8313/x;return 200", "10.0.0.5:8313", "http://a b", "http://x/$uri", "ftp://x"):
+            self.assertNotRegex(bad, check)
+
+    def test_with_no_service_the_file_is_there_and_says_nothing(self):
+        self.assertIn('if [[ -n "${counting}" ]]; then\n    cat <<COUNTING', self.PREPARE)
+        self.assertIn('mv -- "${NGINX_RULES_DIR}/counting.conf.candidate" "${NGINX_RULES_DIR}/counting.conf"', self.PREPARE)
+
+    def test_both_kinds_of_site_include_it(self):
+        line = "include /etc/nginx/research-web-hosting/counting.conf;"
+        self.assertIn(line, SITE)
+        self.assertIn(line, (NGINX / "static.conf").read_text(encoding="utf-8"))
+
+    def test_the_tag_names_only_the_site(self):
+        tag = self.RULES[self.RULES.index(" * Page-view counting, if the host has it."):self.RULES.index(" * The central off-switch.")]
+        self.assertIn("$through = '/_count/script.js' === $data['script'];", tag)
+        self.assertIn("home_url( '/_count/script.js' )", tag)
+        self.assertIn("data-host-url=\"' . esc_url( home_url( '/_count' ) )", tag)
+        self.assertIn("if ( ! $through && 0 !== strpos( (string) $data['script'], 'https://' ) ) {", tag)
+        self.assertIn("if ( is_user_logged_in() || is_preview() ) {", tag)
+
+    def test_the_example_shows_the_through_the_site_form(self):
+        import json
+        example = json.loads((BIN.parent / "analytics.example.json").read_text(encoding="utf-8"))
+        self.assertEqual(example["script"], "/_count/script.js")
+
+
 if __name__ == "__main__":
     unittest.main()

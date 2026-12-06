@@ -38,6 +38,15 @@ set -Eeuo pipefail
 # gets noticed without the host holding the address of anything to tell.
 # "none" switches it off.
 #
+# --counting names your own page-view counting service, as http://HOST:PORT.
+# It is expected to be a self-hosted, cookieless one (the tag is Umami's).
+# Every site then answers two addresses of its own, /_count/script.js and
+# /_count/api/send, and passes them to the service.  A visitor's browser
+# never talks to another host, the service never has to face the public, and
+# a site's pages name nobody but the site.  Nothing is counted until the
+# analytics file gives a site its identifier there (see analytics.example.json).
+# "none" switches it off.
+#
 # --desk-site names the WordPress site that carries the desk: the page where
 # the web team sees every site and can ask for one to be put on hold.  Who
 # may use it is that site's own list of accounts.  See desk-refresh.
@@ -92,6 +101,7 @@ STAGING=''
 DIRECTORY_SITE=''
 DESK_SITE=''
 METRICS_FROM=''
+COUNTING=''
 OS_UPDATES=''
 REBOOT_WINDOW=''
 ADMIN_NETWORKS=''
@@ -108,6 +118,7 @@ staging=${STAGING}
 directory_site=${DIRECTORY_SITE}
 desk_site=${DESK_SITE}
 metrics_from=${METRICS_FROM}
+counting=${COUNTING}
 os_updates=${OS_UPDATES}
 admin_networks=${ADMIN_NETWORKS}
 reboot_window=${REBOOT_WINDOW:-Sun *-*-* 05:30:00}
@@ -121,6 +132,7 @@ while (( $# > 0 )); do
     --staging) staging=1; shift ;;
     --directory-site) directory_site=${2:?--directory-site needs a site name}; shift 2 ;;
     --metrics-from) metrics_from=${2:?--metrics-from needs an address, or the word none}; [[ "${metrics_from}" == none ]] && metrics_from=''; shift 2 ;;
+    --counting) counting=${2:?--counting needs http://HOST:PORT, or the word none}; [[ "${counting}" == none ]] && counting=''; shift 2 ;;
     --desk-site) desk_site=${2:?--desk-site needs a site name, or the word none}; [[ "${desk_site}" == none ]] && desk_site=''; shift 2 ;;
     --not-staging) staging=''; shift ;;
     --os-updates)
@@ -146,6 +158,10 @@ fi
 if [[ ! -f /var/lib/research-web-hosting/bootstrap-complete ]]; then
   echo 'This host has not completed the template bootstrap.' >&2
   exit 1
+fi
+if [[ -n "${counting}" && ! "${counting}" =~ ^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$ ]]; then
+  echo "Not a counting service address: ${counting}.  It is http://HOST or http://HOST:PORT, with nothing after it." >&2
+  exit 2
 fi
 case "${tls_mode}" in
   host)
@@ -239,6 +255,43 @@ install -m 0644 "${PLATFORM_DIR}/nginx/limits.conf" /etc/nginx/conf.d/research-w
 [[ -f "${NGINX_RULES_DIR}/blocked.conf" ]] || install -m 0644 /dev/null "${NGINX_RULES_DIR}/blocked.conf"
 # And the list of sites on hold.
 [[ -f "${NGINX_RULES_DIR}/held.map" ]] || install -m 0644 /dev/null "${NGINX_RULES_DIR}/held.map"
+# Page views, if the host has its own counting service.  Two addresses on
+# every site and no others: the tracker script, and the one place it reports
+# to.  The service's sign-in and everything else it has stay unreachable
+# through a site.  Nothing of the visitor's goes along but what the tracker
+# itself sends, their browser's name, and their address so the service can
+# tell two visitors apart: no cookies, so a signed-in editor's session never
+# leaves the site.
+{
+  echo '# Written by host-prepare.  Empty when the host has no counting service.'
+  if [[ -n "${counting}" ]]; then
+    cat <<COUNTING
+location = /_count/script.js {
+    proxy_pass ${counting}/script.js;
+    proxy_set_header Cookie "";
+    proxy_set_header Authorization "";
+    proxy_hide_header Set-Cookie;
+    proxy_connect_timeout 2s;
+    proxy_read_timeout 5s;
+    expires 1h;
+}
+location = /_count/api/send {
+    limit_except POST { deny all; }
+    client_max_body_size 16k;
+    proxy_pass ${counting}/api/send;
+    proxy_set_header Cookie "";
+    proxy_set_header Authorization "";
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Real-IP \$remote_addr;
+    proxy_hide_header Set-Cookie;
+    proxy_connect_timeout 2s;
+    proxy_read_timeout 5s;
+}
+COUNTING
+  fi
+} > "${NGINX_RULES_DIR}/counting.conf.candidate"
+chmod 0644 "${NGINX_RULES_DIR}/counting.conf.candidate"
+mv -- "${NGINX_RULES_DIR}/counting.conf.candidate" "${NGINX_RULES_DIR}/counting.conf"
 # The list of shut-out addresses has to exist before Nginx will start.
 [[ -f "${BANNED_MAP}" ]] || install -m 0644 /dev/null "${BANNED_MAP}"
 install -m 0644 "${PLATFORM_DIR}/nginx/wordpress.conf" "${NGINX_RULES_DIR}/wordpress.conf"
@@ -613,6 +666,7 @@ STAGING=${staging}
 DIRECTORY_SITE=${directory_site}
 DESK_SITE=${desk_site}
 METRICS_FROM=${metrics_from}
+COUNTING=${counting}
 OS_UPDATES=${os_updates}
 REBOOT_WINDOW='${reboot_window}'
 ADMIN_NETWORKS=${admin_networks}
@@ -718,6 +772,9 @@ else
   systemctl disable --now research-web-hosting-desk.timer research-web-hosting-desk.path >/dev/null 2>&1 || true
 fi
 
+if [[ -n "${counting}" ]]; then
+  echo "Page views: every site passes /_count/ to ${counting}.  A site is counted once the analytics file lists it."
+fi
 if [[ -n "${metrics_from}" ]]; then
   echo "Monitoring: ${metrics_from} may read this host's metrics on port 9100."
 fi

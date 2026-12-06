@@ -34,6 +34,8 @@ People who edit a site — the faculty member who owns it, and anyone they name 
 
 **What the site receives.**  Your name, your campus email address, and a stable identifier that the campus sign-in service issues for you.  It does not receive your campus password; on a site connected to campus sign-in, the platform has switched off WordPress's own passwords entirely.  **(verify — this describes the optional [identity design](identity-and-access.md); if your deployment uses local WordPress accounts, say so here and describe those instead.)**
 
+**What the site keeps about you.**  Besides your name and email, the site may keep the name you sign in with at [Institution Name] (on many campuses this is not your email address), so that your account can always be matched to you.  It also keeps, beside your account, which version of these documents you accepted and when.  Only the latest acceptance is kept: each year's replaces the last.  Each site keeps its own, so a person who works on three sites accepts three times.  The hosting team's own account is never asked.
+
 **What is recorded about your role.**  The site records which role you hold: owner, editor, author, and so on.  Because a role is the way a site's safety can change, the platform reports every grant and removal of a role to [Institution Name]'s security office, including a student being made a maintainer.  **(planned)**
 
 **Who sees your sign-ins.**  The campus sign-in service logs that you signed in, as it does for every other service you use, and [Institution Name]'s security office reads those logs under the rules that already apply to them.  The hosting platform adds nothing to that picture.
@@ -49,7 +51,9 @@ People who edit a site — the faculty member who owns it, and anyone they name 
 The platform is built to watch the house, not the people in it.  It looks at the state of a site to ask "is this site compromised?"; it does not keep a record of what each person did in order to ask "what was Dr. Selwick doing on Tuesday?"
 
 - **Reported individually, as events:** a role granted, changed or removed (which is also how a new account shows up); an account deleted; a plugin switched on or off; the theme switched; code installed or updated.  An event says what happened and to which site, never who: the platform adds no name to a signal.  The platform writes these to the host's system log under a fixed name; they reach [Institution Name]'s security office only if the institution points its log shipper at that name **(verify — decide whether you do, and say so here)**.  A site that has been broken into can still tell lies about itself in the few words an event allows, so this is a tripwire for the ordinary case, not a guarantee.
-- **Reported individually, not yet built:** program code appearing in a site's uploads; a failed check of WordPress's own files; a change to a site's settings file; a site's code opening new outbound connections; a sudden rise in outgoing mail.  **(planned — several are checked nightly today and appear in the update report, but are not sent as events.  Delete this bullet until they are.)**
+- **Reported individually, from the host's own look at each site's files:** program code appearing in a site's uploads; WordPress's own or a plugin's files found altered; a changed settings file; a folder replaced by a link.  The host reads the files itself nightly and asks the site nothing.  An event says which site and which kind of finding, and the file name where the finding is about a file, never who.
+- **Reported individually, not yet built:** a site's code opening new outbound connections; a sudden rise in outgoing mail.  **(planned — delete this bullet until they are.)**
+- **Recorded as events too:** that someone accepted these documents, and which version, with no name.
 - **Reported as counts only:** how much a site's content changed in an hour, compared with that site's own usual rate — "340 posts changed against a usual two."  No titles, no text, no names.  **(planned)**
 - **Not reported at all:** what anyone read, which pages were visited, or what a visitor did.  The platform's tests fail if anyone adds a hook for it.
 
@@ -80,7 +84,8 @@ Every night each site's files and database are copied to a storage account separ
 | Web server access logs | [About five to six weeks (verify)] |
 | Refused-address list | One day, then it expires |
 | Page-view counts | [period — a counter keeps its tallies until told otherwise; decide]  |
-| Short-lived change record | [about 30 days] **(planned)** |
+| Short-lived change record, including the line for each acceptance | [about 30 days] |
+| Your latest acceptance of these documents, beside your account | As long as the account exists; deleted with it.  It also sits in backups until they expire |
 | Backups | [30 days] |
 | A site's own content and user list | As long as the site exists; see the terms of use for closure |
 | Hold records | [period — the platform never deletes them; decide] |
@@ -105,4 +110,4 @@ Every night each site's files and database are copied to a storage account separ
 
 **Where this template does not reach.**  A group that builds its own forms, embeds outside services, collects survey responses, or holds data about research participants has left the data story told here.  The service offering already says the host [must not store regulated or restricted research data without separate review](service-offering.md); this notice assumes that rule holds.  If it is relaxed for any site, that site needs its own notice and its own review.
 
-**Keep it true.**  The sentences marked **(planned)** are promises the platform has not yet kept.  The honest alternative to a notice that is slightly ahead of the build is one that is slightly behind it.  When a planned item ships, move it out of the bracket and change the date at the top.
+**Keep it true.**  The sentences marked **(planned)** or **(proposed)** are promises the platform has not yet kept.  The honest alternative to a notice that is slightly ahead of the build is one that is slightly behind it.  When a planned item ships, move it out of the bracket and change the date at the top.

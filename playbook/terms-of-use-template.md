@@ -28,9 +28,11 @@ Owners are responsible for what their delegates publish.  Choose delegates the w
 
 **Who can see a site.**  An owner chooses whether a site is public, limited to campus networks, or limited to signed-in people, and can narrow the choice at any moment.  Widening to public is a deliberate act.  A "campus networks only" setting keeps casual outsiders away; it is a convenience, not a security control, because guest wifi, visitors and shared addresses can look like campus.  It is never a reason to put restricted data here.  **(proposed — the visibility setting is not built; delete this paragraph until it is.)**
 
-**Outside collaborators.**  An owner may admit a collaborator from another institution through the federated sign-in, by adding them to the site's group.  They are bound by these terms through [the step counsel chooses — see the open question on delegates], their name and email come from their own institution, and their access ends when that account does.  The owner answers for who they have admitted.  **(proposed — not built.)**
+**Outside collaborators.**  An owner may admit a collaborator from another institution through the federated sign-in, by adding them to the site's group.  They are bound by these terms the same way anyone with an account is: by accepting them at first sign-in, and again each year and whenever the terms change.  Their name and email come from their own institution, and their access ends when that account does.  The owner answers for who they have admitted.  **(proposed — not built.)**
 
 **Student listings.**  If the institution offers students a listing on their department's page, it is a separate arrangement with its own short terms, because the owner there is a student, not faculty or staff.  It rests on the student's own informed choice, a revocable licence to display the work, and a lapse twelve months after the last sign-in.  [Write those terms once counsel has settled the open questions on student listings.]
+
+**Accepting these terms.**  Everyone with an account accepts these terms and the privacy notice before the dashboard opens: the first time they sign in, whenever a new version is published, and once a year.  Until they have, they cannot use the dashboard or the editor; public pages are unaffected.  Accepting is per site.  [Counsel: confirm that a click-through at sign-in is enough to bind employees, students and outside collaborators alike.]
 
 ### 3. What owners agree to
 

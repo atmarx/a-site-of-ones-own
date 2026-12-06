@@ -1,0 +1,54 @@
+# Publishing Your Terms and Privacy Notice
+
+The platform will not ask anyone to accept anything until a file on the host names two published pages.  This page is the work between the [two templates](terms-of-use-template.md) and [that file](first-sites.md): what to fill in, what to delete, what to check on a live host, and who has to say yes.
+
+The templates are drafts to adapt, not documents to publish as they stand.  Published as they stand, they would contain square brackets and promises about features your deployment may not have.  Not legal advice; your counsel reads the result.
+
+## 1. Fill in every bracket
+
+`grep '\[' playbook/terms-of-use-template.md playbook/privacy-notice-template.md` finds them.  Each is a decision, and most have an owner:
+
+| What | Who decides |
+|---|---|
+| Institution and service names, contact address, effective date | Service owner |
+| Retention periods: logs, page counts, backups, hold records, the change record | Service owner, with counsel |
+| Notice periods: non-emergency holds, ownerless sites, closure | Service owner |
+| Maintenance window and the recovery target | Service owner and hosting team |
+| Warranty and liability language | Counsel |
+| Copyright agent, takedown procedure | Counsel |
+| Student-information policy, accessibility standard | Counsel |
+| Your rights section of the privacy notice | Counsel; it is the most jurisdiction-dependent page in the set |
+
+The same decisions are the open cards in [`questions/`](../questions/), one question per card, so a meeting can walk them one at a time.
+
+## 2. Delete what is not true yet
+
+Each of these is marked **(planned)** or **(proposed)** in the templates.  A notice that promises more than the host does is worse than a short one.
+
+- The terms paragraphs on who can see a site, outside collaborators, and student listings, until those features exist.
+- The privacy notice's section on sites limited to certain viewers.
+- The bullets on outbound connections, mail volume and content counts, until they are built.
+- Anything else marked **(planned)**.  When an item ships, put it back and change the date at the top.
+
+## 3. Check the facts on your own host
+
+None of these can be read from the repository.
+
+1. **Access-log retention.**  Read the rotation policy on the deployed host.  The reference host keeps about five to six weeks.
+2. **The contact form.**  Submit a test and look for a stored copy in the database, uploads and mail system.
+3. **The page-view counter.**  If you run one: its retention, and who has an account on it.
+4. **Your sign-in mode.**  The notice describes campus sign-in.  If a site still uses local passwords, say that instead.
+5. **Embeds.**  Look at your sites for videos, maps and surveys from other providers.
+6. **Where your signals go.**  The platform writes them to the host's system log under a fixed name.  Whether your security office sees them depends on whether you pointed a log shipper at that name.  Say which in the notice.
+
+## 4. Get the approvals, then publish
+
+Counsel reads it.  The service owner approves every number.  Privacy officer or equivalent signs the notice, if you have one.  Record who approved what in the [decision register](governance-and-launch-gates.md), not in the page.
+
+Publish both pages somewhere stable that needs no sign-in: the guide's site is a natural home.  Put their addresses, a version label, and the number of days before people are asked again into `/etc/research-web-hosting-terms.json` (see `terms.example.json` in the platform directory).  From then on, everyone with an account accepts both at first sign-in, on each new version, and once a year.
+
+## 5. When to change the version
+
+Changing the version asks everyone to accept again.  Do it when the change alters what you ask of people or what you do with their data: a new kind of record, a longer retention, a new party who sees something, a changed rule.  Do not do it for typos, links, or reworded sentences that mean the same.  If you ask for every correction, people learn to click through without reading, which defeats the point of asking.
+
+Keep every published version, with its date, where you can find it.  The platform records which version a person accepted; only your archive can tell you what that version said.

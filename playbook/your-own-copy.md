@@ -46,6 +46,7 @@ And the words:
 | The key your pipeline uses to reach the host | nowhere on the host; its public half is in the administrator's `authorized_keys` |
 | The sign-in service's registrar secret | `/etc/research-web-hosting-identity.conf`, readable by root only |
 | The vulnerability feed's key | `/etc/research-web-hosting-vulnerability-feed.conf`, readable by root only |
+| The host's account at your page-view counting service, if you run one | `/etc/research-web-hosting-counting.conf`, readable by root only.  An ordinary account, not an administrator's. |
 | A chat webhook's address, if failures are reported that way | inside `/etc/research-web-hosting-notify`, owned by root, mode 0700.  Root runs this file when a job fails, so nothing but root may be able to write it. |
 
 Three rules for the pipeline that puts them there:

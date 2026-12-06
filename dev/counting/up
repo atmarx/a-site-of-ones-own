@@ -1,0 +1,62 @@
+#!/bin/sh
+# Start the counting service.  The first time, this also:
+#   1. writes .env (mode 0600) with a fresh database password, app secret
+#      and admin password, none of them printed;
+#   2. starts Umami bound to loopback only, so its default admin password
+#      ("umami", from Umami's docs) is never reachable from the network;
+#   3. replaces that password with the one in .env, and proves the default
+#      no longer works;
+#   4. restarts it on UMAMI_BIND.
+# Later runs just start it.  The admin password lives in .env; it belongs
+# in the same envelope as the host's other recovery secrets.
+set -eu
+cd "$(dirname "$0")"
+
+if [ ! -f .env ]; then
+	umask 077
+	{
+		echo "DB_PASSWORD=$(openssl rand -hex 24)"
+		echo "APP_SECRET=$(openssl rand -hex 32)"
+		echo "ADMIN_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-24)"
+		echo "UMAMI_BIND=${UMAMI_BIND:-127.0.0.1:8313}"
+	} > .env
+	echo "wrote .env (0600): database password, app secret, admin password"
+fi
+
+# shellcheck disable=SC1091
+. ./.env
+bind="$UMAMI_BIND"
+port="${bind##*:}"
+
+if [ ! -f .admin-password-set ]; then
+	UMAMI_BIND="127.0.0.1:$port" docker compose up -d --wait
+	ADMIN_PASSWORD="$ADMIN_PASSWORD" PORT="$port" python3 -I - <<'PY'
+import json, os, urllib.request, urllib.error
+base = f"http://127.0.0.1:{os.environ['PORT']}"
+def call(path, body, token=None):
+    req = urllib.request.Request(base + path, json.dumps(body).encode(),
+                                 {"Content-Type": "application/json"})
+    if token:
+        req.add_header("Authorization", "Bearer " + token)
+    with urllib.request.urlopen(req, timeout=15) as r:
+        return json.load(r)
+def login(pw):
+    try:
+        return call("/api/auth/login", {"username": "admin", "password": pw})
+    except urllib.error.HTTPError:
+        return None
+new = os.environ["ADMIN_PASSWORD"]
+first = login("umami")
+if first:
+    call(f"/api/users/{first['user']['id']}", {"password": new}, first["token"])
+if login("umami"):
+    raise SystemExit("the default admin password still works; stopping")
+if not login(new):
+    raise SystemExit("the new admin password does not work; stopping")
+print("admin password replaced; the default no longer works")
+PY
+	touch .admin-password-set
+fi
+
+docker compose up -d --wait
+echo "counting service up on $bind"

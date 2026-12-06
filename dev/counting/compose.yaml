@@ -1,0 +1,52 @@
+# The counting service: a self-hosted, cookieless Umami that every site on a
+# host reports page views to, and the one thing the platform reads each
+# site's figures from.  The platform's rules add the tag to a site only when
+# /etc/research-web-hosting-analytics.json lists it; see the mu-plugin.
+#
+#   ./up        # first time: makes .env with fresh secrets, starts, and
+#               # replaces Umami's default admin password before anything
+#               # can reach it
+#
+# Keep the admin side off the internet.  Visitors' browsers need only the
+# tracker script and the collect endpoint; see README.md.
+
+services:
+  umami:
+    # Pinned by tag and digest.  Bump both together, and not to a release
+    # younger than a week or two.
+    image: ghcr.io/umami-software/umami:3.5.0@sha256:b64f40400d77bcadd39cf5c62a1e368c99524ca442024f96e1133355a19a5dbc
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://umami:${DB_PASSWORD:?run ./up}@db:5432/umami
+      APP_SECRET: ${APP_SECRET:?run ./up}
+      # No phoning home.
+      DISABLE_TELEMETRY: "1"
+    ports:
+      - "${UMAMI_BIND:-127.0.0.1:8313}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/heartbeat || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  db:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    environment:
+      POSTGRES_DB: umami
+      POSTGRES_USER: umami
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?run ./up}
+    volumes:
+      - counting-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U umami -d umami"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  counting-db:

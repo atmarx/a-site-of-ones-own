@@ -23,6 +23,7 @@ class EveryPlanRunsARealTool(unittest.TestCase):
         return [
             tool.plan_look("sites"), tool.plan_look("stale"), tool.plan_look("people"), tool.plan_look("held"),
             tool.plan_look("off"), tool.plan_look("night"), tool.plan_look("site", "a.example.test"),
+            tool.plan_look("ready"), tool.plan_look("backups"), tool.plan_look("key"),
             tool.plan_export("a.example.test"),
             tool.plan_add_site("a.unit.example.test", "unit_a", "A Lab", "pat@example.test", "Pat", "/tmp/x"),
             tool.plan_person("a.example.test", "add", "pat@example.test", "editor", "Pat"),
@@ -171,3 +172,14 @@ class Asking(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LookingAtBackups(unittest.TestCase):
+    def test_the_two_looks_only_look(self):
+        # Fetching, minting, printing the sheet and deriving a password are not looks,
+        # and none of them is anywhere in the menu.
+        self.assertEqual(tool.plan_look("backups"), [[tool.tool("backup-fetch"), "--list"]])
+        self.assertEqual(tool.plan_look("key"), [[tool.tool("backup-key"), "status"]])
+        source = (Path(tool.tool("sites"))).read_text(encoding="utf-8")
+        for word in ('"sheet"', '"mint"', '"derive"', '"install"'):
+            self.assertNotIn(word, source, word)

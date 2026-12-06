@@ -47,7 +47,6 @@ And the words:
 | The sign-in service's registrar secret | `/etc/research-web-hosting-identity.conf`, readable by root only |
 | The vulnerability feed's key | `/etc/research-web-hosting-vulnerability-feed.conf`, readable by root only |
 | A chat webhook's address, if failures are reported that way | inside `/etc/research-web-hosting-notify`, owned by root, mode 0700.  Root runs this file when a job fails, so nothing but root may be able to write it. |
-| The password to an encrypted backup store, if you use one | a root-only file the backup job reads |
 
 Three rules for the pipeline that puts them there:
 
@@ -55,7 +54,17 @@ Three rules for the pipeline that puts them there:
 - **Never print one.**  Mask them in the pipeline's log, and do not echo a file to check it arrived.  Check its size and its owner.
 - **Root only, from the first moment.**  Set the mode before the content, not after.
 
-The best secrets are the ones that never exist anywhere else.  The backup key, each site's own sign-in secret and each site's database password are made on the host and never leave it.  Leave them out of the store.
+The best secrets are the ones that never exist anywhere else.  The key the host signs in to its backup store with, each site's own sign-in secret and each site's database password are made on the host and never leave it.  Leave them out of the store.
+
+### The one secret no pipeline delivers
+
+If the host's backups are restic repositories (`BACKUP_RESTIC`), they are encrypted with one key, and that key is not in the secret store either.  Nobody chooses it and nothing delivers it:
+
+- **The host makes it.**  `backup-key mint`, once, on a new host.  It lives in `/etc/rwh-backup.key`, readable by root, and deliberately outside the `research-web-hosting*` files a backup sweeps up: a key kept inside the backups it opens is no use on the day it is needed.
+- **A person copies it off.**  Making the key prints a recovery sheet and waits: the key, where the backups are, how to reach them.  On paper and on a flash drive, in one envelope, in a safe.  Until someone confirms the copy, every night's backup ends as a failure that says why.
+- **A rebuilt host is given it back by hand.**  `backup-key install`, from the sheet.
+
+That is on purpose.  A pipeline that could deliver the key is one more place it could leak from, and a lost pipeline would lock you out of your own backups.  The envelope is the copy that does not depend on anything else still working.
 
 ## What the host keeps for itself
 
@@ -66,7 +75,7 @@ Some files under `/etc` look like settings and are not yours to write:
 
 Those are decisions people made on the host, recorded by the tools that carried them out.  They are not in the overlay; putting them there would undo the last hold the next time the pipeline ran.  They are in the nightly backup, with every other `research-web-hosting*` file from `/etc`, which is how a rebuilt host gets them back.
 
-Note what that means: the backup contains the secrets in the table above.  Whoever can read the backups can read them.
+Note what that means: the backup contains the secrets in the table above.  Whoever can read the backups can read them.  With restic that is whoever holds the key on the recovery sheet, and nobody who merely reaches the storage.
 
 ## Putting it on a host
 
@@ -97,4 +106,4 @@ Said plainly, so nobody plans around something that does not exist:
 - **Your sites as a list.**  Sites are made by command and remembered by the host and its backups.  Nothing builds a host's sites from a file in the overlay.
 - **Changing the catalog or the starter pages from the overlay.**  Both live in the tooling.  A different catalog today means a change to the fork, which this page has just told you not to make.  Tell upstream what you needed.
 - **A reference pipeline.**  The order of steps above is proven by hand.  Nobody has published the pipeline that runs them.
-- **One command that proves a restore.**  Step 5 of moving the pin is done by hand today, with the control panel's own restore: the template's notes on [rebuilding a host from its backups](../templates/proxmox/README.md#rebuilding-a-host-from-its-backups) give the commands.
+- **One command that proves a restore.**  Step 5 of moving the pin is still several commands: fetch last night's copy of the test site (`backup-fetch`, where the backups are restic repositories; it prints the next command), restore it with the control panel's own restore, then `site-enforce`.  The template's notes on [rebuilding a host from its backups](../templates/proxmox/README.md#rebuilding-a-host-from-its-backups) give them in order.

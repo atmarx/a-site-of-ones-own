@@ -23,6 +23,11 @@ services:
       APP_SECRET: ${APP_SECRET:?run ./up}
       # No phoning home.
       DISABLE_TELEMETRY: "1"
+      # Visitors are told apart by a hash of address, browser and a salt;
+      # the address is not stored.  The salt changes monthly, so a visitor
+      # is never linked across months, and "visitors this month" is a real
+      # figure for owners.  Chosen, not defaulted (xram, 2026-12-06).
+      SALT_ROTATION: month
     ports:
       - "${UMAMI_BIND:-127.0.0.1:8313}:3000"
     healthcheck:

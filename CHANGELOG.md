@@ -28,6 +28,8 @@ sudo /opt/research-web-hosting/bin/site-enforce --all
 sudo /opt/research-web-hosting/bin/launch-check
 ```
 
+Then restore one test site from a backup and throw it away, as [moving the pin](playbook/your-own-copy.md#moving-the-pin) says.  That holds for every release, including the ones that say nothing about backups.
+
 **By hand, on a host bootstrapped before this release**
 
 The bootstrap installs once and is not run again.  A host built from an earlier copy of a template does not have:

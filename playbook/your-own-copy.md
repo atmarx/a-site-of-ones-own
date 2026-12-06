@@ -83,7 +83,8 @@ Step 4 is how a host was rebuilt from its backups: the settings went back into `
 2. Move the fork to the new tag.
 3. On a staging host first: put the new tooling on, run `host-prepare` with no options, then `site-enforce --all`.
 4. Leave it a night.  In the morning, `last-night`.
-5. Then the same on the real host.
+5. **Prove a restore.  Every time.**  Keep one test site on the staging host for this.  Remove it, restore it from last night's backup, run `site-enforce` on it, look at it in a browser.  An upgrade that has not restored anything has not been tested where it matters, and the day you learn a release broke your restores should not be the day you need one.  It is the step people skip when the upgrade is small and the hour is late, which is why it is written as a step.
+6. Then the same on the real host.
 
 `host-prepare` and `site-enforce` are written to be run again and to bring a host and its sites to where the new release says they should be.  The template's bootstrap is not: it installs once and refuses a second run.  A release that changes the bootstrap says so, and says what to do by hand on a host that already exists.
 
@@ -96,3 +97,4 @@ Said plainly, so nobody plans around something that does not exist:
 - **Your sites as a list.**  Sites are made by command and remembered by the host and its backups.  Nothing builds a host's sites from a file in the overlay.
 - **Changing the catalog or the starter pages from the overlay.**  Both live in the tooling.  A different catalog today means a change to the fork, which this page has just told you not to make.  Tell upstream what you needed.
 - **A reference pipeline.**  The order of steps above is proven by hand.  Nobody has published the pipeline that runs them.
+- **One command that proves a restore.**  Step 5 of moving the pin is done by hand today, with the control panel's own restore: the template's notes on [rebuilding a host from its backups](../templates/proxmox/README.md#rebuilding-a-host-from-its-backups) give the commands.

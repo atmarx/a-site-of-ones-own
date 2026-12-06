@@ -78,6 +78,20 @@ class WhatIsDropped(unittest.TestCase):
         said.update(changes)
         return tool.accept(entry(said=said), SITES)[0] is None
 
+    def test_a_contact_form_that_closed_for_the_hour(self):
+        said = {"id": "0123456789abcdef", "event": "form_closed", "origin": "web", "kind": "hour"}
+        name, record = tool.accept(entry(said=said), SITES)
+        self.assertEqual(name, "rwh-signal")
+        self.assertEqual((record["site"], record["event"], record["kind"]), ("alpha.chem.example.test", "form_closed", "hour"))
+        # Nothing a visitor wrote can ride along: a fact has to have a fact's shape.
+        self.assertIsNone(tool.accept(entry(said=dict(said, kind="hour <script>")), SITES)[0])
+
+    def test_the_rules_say_so_once_an_hour_and_send_nothing_a_visitor_wrote(self):
+        over = RULES[RULES.index("function research_web_hosting_form_over() {"):RULES.index("// A message the form would otherwise accept")]
+        self.assertIn("research_web_hosting_signal( 'form_closed', array( 'kind' => 'hour' ) );", over)
+        self.assertIn("if ( false === get_transient( $said_key ) ) {\n\t\t\tset_transient( $said_key, 1, 2 * HOUR_IN_SECONDS );", over)
+        self.assertEqual(over.count("research_web_hosting_signal("), 1)
+
     def test_an_event_nobody_defined(self):
         self.assertTrue(self.dropped(event="post_published"))
         self.assertTrue(self.dropped(event="role_set; rm -rf /"))

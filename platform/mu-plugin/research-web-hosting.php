@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Research Web Hosting platform rules
  * Description: Rules every site on this platform carries.  Installed and updated by the hosting team; it cannot be switched off from the dashboard.
- * Version: 17
+ * Version: 18
  *
  * Each rule here exists because a site owner should not have to know about
  * it, and should not be able to remove it by accident.  Keep this file
@@ -962,6 +962,8 @@ if ( ! ( defined( 'RESEARCH_WEB_HOSTING_SSO' ) && RESEARCH_WEB_HOSTING_SSO ) ) {
  *   those arrives: a few from one address in ten minutes, and a ceiling for
  *   the whole site in an hour, which is what stops one message each from a
  *   thousand addresses.  Past either, the message is refused and not kept.
+ *   When the whole site's ceiling is reached the site says so to the host,
+ *   once for that hour, the way it reports a changed role.
  */
 const RESEARCH_WEB_HOSTING_FORM_PER_ADDRESS = 5;   // in ten minutes
 const RESEARCH_WEB_HOSTING_FORM_PER_SITE    = 60;  // in an hour
@@ -978,6 +980,13 @@ function research_web_hosting_form_over() {
 	$site_key = 'rwh_form_site_' . gmdate( 'YmdH' );
 	$site     = (int) get_transient( $site_key );
 	if ( $site >= RESEARCH_WEB_HOSTING_FORM_PER_SITE ) {
+		// A form that has closed for the hour is worth one line on the host:
+		// somebody is either very popular or being used.  Said once an hour.
+		$said_key = 'rwh_form_said_' . gmdate( 'YmdH' );
+		if ( false === get_transient( $said_key ) ) {
+			set_transient( $said_key, 1, 2 * HOUR_IN_SECONDS );
+			research_web_hosting_signal( 'form_closed', array( 'kind' => 'hour' ) );
+		}
 		$over = true;
 		return $over;
 	}

@@ -242,7 +242,8 @@ class MessagesKeptOnTheSite(unittest.TestCase):
     def test_one_request_counts_once_however_often_it_is_asked(self):
         over = self.KEPT[self.KEPT.index("function research_web_hosting_form_over() {"):self.KEPT.index("// A message the form would otherwise accept")]
         self.assertIn("static $over = null;\n\tif ( null !== $over ) {\n\t\treturn $over;", over)
-        self.assertEqual(over.count("set_transient("), 2)
+        self.assertEqual(over.count("set_transient( $mine_key"), 1)
+        self.assertEqual(over.count("set_transient( $site_key"), 1)
 
     def test_the_windows_are_fixed_so_a_steady_trickle_never_adds_up_to_a_refusal(self):
         # A counter whose life is renewed by every message would climb for ever on a busy site.
@@ -253,8 +254,8 @@ class MessagesKeptOnTheSite(unittest.TestCase):
     def test_the_whole_site_is_checked_before_anything_is_written_for_one_address(self):
         # Otherwise every address that tried would leave a row behind.
         over = self.KEPT[self.KEPT.index("function research_web_hosting_form_over() {"):self.KEPT.index("// A message the form would otherwise accept")]
-        self.assertLess(over.index("$site >= RESEARCH_WEB_HOSTING_FORM_PER_SITE"), over.index("set_transient("))
-        self.assertLess(over.index("$mine >= RESEARCH_WEB_HOSTING_FORM_PER_ADDRESS"), over.index("set_transient("))
+        self.assertLess(over.index("$site >= RESEARCH_WEB_HOSTING_FORM_PER_SITE"), over.index("set_transient( $mine_key"))
+        self.assertLess(over.index("$mine >= RESEARCH_WEB_HOSTING_FORM_PER_ADDRESS"), over.index("set_transient( $mine_key"))
 
     def test_the_limits_are_what_the_page_says(self):
         self.assertIn("const RESEARCH_WEB_HOSTING_FORM_PER_ADDRESS = 5;", self.KEPT)

@@ -20,6 +20,7 @@ def ready_host(**changes):
                      "REBOOT_WINDOW": "Sun *-*-* 05:30:00", "DIRECTORY_SITE": "sites.example.test", "METRICS_FROM": ""},
         "settings_missing": False, "failed_units": [], "hook": "ok", "report_age": 3600, "report_asks": False,
         "backup_configured": True, "backup_worked": True, "terms": "ok", "feed": True, "identity": True, "mail": True,
+        "forms_unkept": [],
         "sites": ["guide.example.test", "sites.example.test"],
     }
     settings = changes.pop("settings", {})
@@ -82,9 +83,30 @@ class EachThingThatIsSilentByDefault(unittest.TestCase):
     def test_a_backup_that_has_never_worked(self):
         self.not_ready("has not yet worked", backup_worked=False)
 
-    def test_a_host_that_cannot_send_mail(self):
-        found = self.not_ready("cannot send mail", mail=False)
-        self.assertIn("contact form", found[2])
+    def test_a_host_that_cannot_send_mail_and_a_site_that_keeps_nothing(self):
+        found = self.not_ready("cannot send mail", mail=False, forms_unkept=["lab.example.test"])
+        self.assertIn("1 site keeps nothing", found[1])
+        self.assertIn("lab.example.test", found[2])
+        self.assertIn("flamingo", found[2])
+
+    def test_a_host_that_cannot_send_mail_before_any_night_has_said_what_sites_carry(self):
+        self.not_ready("nothing has yet said which sites keep their messages", mail=False, forms_unkept=None)
+
+    def test_a_host_that_cannot_send_mail_where_every_form_is_kept_is_a_note(self):
+        lines = tool.judge(ready_host(mail=False))
+        found = [line for line in lines if "cannot send mail" in line[1]]
+        self.assertEqual([line[0] for line in found], [tool.NOTE])
+        self.assertIn("under Messages", found[0][2])
+        self.assertNotIn(tool.NOT_READY, states(lines))
+
+    def test_which_sites_keep_nothing_is_read_from_the_nightly_report(self):
+        report = {"sites": [
+            {"domain": "kept.example.test", "plugins": [{"name": "contact-form-7", "status": "active"}, {"name": "flamingo", "status": "active"}]},
+            {"domain": "unkept.example.test", "plugins": [{"name": "contact-form-7", "status": "active"}, {"name": "flamingo", "status": "inactive"}]},
+            {"domain": "no-form.example.test", "plugins": [{"name": "team-members", "status": "active"}]},
+            {"domain": "static.example.test"},
+        ]}
+        self.assertEqual(tool.forms_unkept(report), ["unkept.example.test"])
 
     def test_no_feed(self):
         self.not_ready("Known vulnerabilities are not checked", feed=False)

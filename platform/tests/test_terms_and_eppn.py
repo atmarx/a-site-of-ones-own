@@ -218,5 +218,38 @@ class WhatAnOwnerSees(unittest.TestCase):
         self.assertIn("esc_html( 'This service does not send email", message)
 
 
+class MessagesKeptOnTheSite(unittest.TestCase):
+    """A contact form on a host that cannot send mail.  Proven in a browser; these hold the shape."""
+
+    KEPT = RULES[RULES.index(" * A contact form whose messages are kept on the site."):]
+
+    def test_mail_is_skipped_only_where_the_message_will_be_kept(self):
+        # Thanking a visitor for a message that went nowhere is worse than an error.
+        self.assertIn("return $skip || ( research_web_hosting_keeps_messages() && ! research_web_hosting_can_mail() );", self.KEPT)
+        self.assertIn("return class_exists( 'Flamingo_Inbound_Message' );", self.KEPT)
+
+    def test_owners_may_read_messages_and_not_the_address_book(self):
+        mapped = self.KEPT[self.KEPT.index("'flamingo_map_meta_cap'"):self.KEPT.index("'admin_menu'")]
+        for permission in ("edit_inbound_message", "edit_inbound_messages", "delete_inbound_message",
+                           "delete_inbound_messages", "spam_inbound_message", "unspam_inbound_message"):
+            self.assertIn("'flamingo_%s'" % permission, mapped)
+        self.assertIn("= 'edit_pages';", mapped)
+        self.assertNotIn("contact", mapped)
+        self.assertNotIn("flamingo_edit_options", mapped)
+
+    def test_the_menu_entry_says_what_it_is(self):
+        self.assertIn("$menu[ $position ][0] = 'Messages';", self.KEPT)
+
+    def test_everything_a_visitor_wrote_is_escaped_on_the_dashboard(self):
+        box = self.KEPT[self.KEPT.index("function research_web_hosting_messages_box"):]
+        self.assertIn("esc_html( get_the_date( '', $message ) . ' — ' . wp_strip_all_tags( $message->post_title ) )", box)
+        for line in box.splitlines():
+            if "echo" in line and "$message" in line:
+                self.assertIn("esc_html(", line)
+
+    def test_the_box_is_only_for_people_who_may_read_messages(self):
+        self.assertIn("research_web_hosting_keeps_messages() && current_user_can( 'flamingo_edit_inbound_messages' )", self.KEPT)
+
+
 if __name__ == "__main__":
     unittest.main()

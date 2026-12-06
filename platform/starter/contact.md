@@ -1,6 +1,8 @@
 # Contact
 
-[The contact form goes here.  Use the form rather than publishing an email address.]
+[contact-form-7 title="Contact form 1"]
+
+[The line above is your contact form; leave it exactly as it is.  Messages sent through it are kept under Messages in your dashboard.  Use the form rather than publishing an email address.  Delete this note.]
 
 ## Where to find us
 

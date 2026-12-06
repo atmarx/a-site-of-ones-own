@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Research Web Hosting platform rules
  * Description: Rules every site on this platform carries.  Installed and updated by the hosting team; it cannot be switched off from the dashboard.
- * Version: 13
+ * Version: 14
  *
  * Each rule here exists because a site owner should not have to know about
  * it, and should not be able to remove it by accident.  Keep this file
@@ -915,3 +915,111 @@ if ( ! ( defined( 'RESEARCH_WEB_HOSTING_SSO' ) && RESEARCH_WEB_HOSTING_SSO ) ) {
 		}
 	);
 }
+
+/*
+ * A contact form whose messages are kept on the site.
+ *
+ * The catalog's contact form sends each message as email and keeps nothing.
+ * On a host that cannot send mail, that means a visitor is told their message
+ * failed and the group never hears of it.  So every site also carries the
+ * same maintainer's companion plugin, which keeps each message in the site's
+ * own database, and these rules make that arrangement work:
+ *
+ * - Where the host cannot send mail and the message will be kept, the form
+ *   does not try to send it, so the visitor is thanked instead of shown an
+ *   error.  Where nothing would keep the message, the form is left to fail
+ *   honestly: thanking someone for a message that went nowhere is worse.
+ *   The day the host can send mail, the form sends and the copy is still kept.
+ * - The companion plugin lets only an administrator read what it keeps.  A
+ *   site's owners are editors, so the six permissions that cover messages are
+ *   theirs here.  Its address book, built from everyone who ever wrote in, is
+ *   not.
+ * - Its menu entry carries the plugin's own name, which tells an owner
+ *   nothing.  It reads "Messages".
+ * - Nothing emails an owner to say a message has arrived, so the dashboard
+ *   says so: how many since they last looked, and the latest few.
+ */
+function research_web_hosting_keeps_messages() {
+	return class_exists( 'Flamingo_Inbound_Message' );
+}
+
+add_filter(
+	'wpcf7_skip_mail',
+	function ( $skip ) {
+		return $skip || ( research_web_hosting_keeps_messages() && ! research_web_hosting_can_mail() );
+	}
+);
+
+add_filter(
+	'flamingo_map_meta_cap',
+	function ( $caps ) {
+		foreach ( array( 'flamingo_edit_inbound_message', 'flamingo_edit_inbound_messages', 'flamingo_delete_inbound_message', 'flamingo_delete_inbound_messages', 'flamingo_spam_inbound_message', 'flamingo_unspam_inbound_message' ) as $cap ) {
+			$caps[ $cap ] = 'edit_pages';
+		}
+		return $caps;
+	}
+);
+
+add_action(
+	'admin_menu',
+	function () {
+		global $menu;
+		foreach ( (array) $menu as $position => $entry ) {
+			if ( isset( $entry[2] ) && in_array( $entry[2], array( 'flamingo', 'flamingo_inbound' ), true ) ) {
+				$menu[ $position ][0] = 'Messages'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride
+			}
+		}
+	},
+	999
+);
+
+add_action(
+	'admin_init',
+	function () {
+		if ( isset( $_GET['page'] ) && 'flamingo_inbound' === $_GET['page'] && is_user_logged_in() ) { // phpcs:ignore WordPress.Security.NonceVerification
+			update_user_meta( get_current_user_id(), 'research_web_hosting_messages_seen', time() );
+		}
+	}
+);
+
+function research_web_hosting_messages_box() {
+	$seen   = (int) get_user_meta( get_current_user_id(), 'research_web_hosting_messages_seen', true );
+	$latest = get_posts(
+		array(
+			'post_type'      => 'flamingo_inbound',
+			'post_status'    => 'publish',
+			'posts_per_page' => 5,
+		)
+	);
+	$unread = get_posts(
+		array(
+			'post_type'      => 'flamingo_inbound',
+			'post_status'    => 'publish',
+			'posts_per_page' => 100,
+			'fields'         => 'ids',
+			'date_query'     => array( array( 'after' => gmdate( 'Y-m-d H:i:s', $seen ), 'column' => 'post_date_gmt' ) ),
+		)
+	);
+	if ( ! $latest ) {
+		echo '<p>' . esc_html( 'Nobody has written in yet.  When someone uses the form on your site, their message appears here.' ) . '</p>';
+	} else {
+		$count = count( $unread );
+		echo '<p><strong>' . esc_html( 0 === $count ? 'Nothing new since you last looked.' : ( 1 === $count ? '1 new message.' : ( $count >= 100 ? '100 or more new messages.' : $count . ' new messages.' ) ) ) . '</strong></p><ul>';
+		foreach ( $latest as $message ) {
+			echo '<li>' . esc_html( get_the_date( '', $message ) . ' — ' . wp_strip_all_tags( $message->post_title ) ) . '</li>';
+		}
+		echo '</ul><p><a href="' . esc_url( admin_url( 'admin.php?page=flamingo_inbound' ) ) . '">' . esc_html( 'Read them' ) . '</a></p>';
+	}
+	if ( ! research_web_hosting_can_mail() ) {
+		echo '<p>' . esc_html( 'This service does not send email, so nothing arrives in your inbox.  Messages wait here until you look.' ) . '</p>';
+	}
+}
+
+add_action(
+	'wp_dashboard_setup',
+	function () {
+		if ( research_web_hosting_keeps_messages() && current_user_can( 'flamingo_edit_inbound_messages' ) ) {
+			wp_add_dashboard_widget( 'research_web_hosting_messages', 'Messages from your contact form', 'research_web_hosting_messages_box' );
+		}
+	}
+);

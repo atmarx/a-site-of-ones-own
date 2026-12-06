@@ -77,6 +77,20 @@
       "requires_php": "8.3"
     },
     {
+      "slug": "flamingo",
+      "name": "Flamingo",
+      "need": "keeps contact form messages on the site",
+      "install": "every-site",
+      "standing": "supported",
+      "decision": "proposed",
+      "maintainer": "Rock Lobster Inc.",
+      "version_checked": "2.6.4",
+      "last_release": "2026-08-18",
+      "active_installs": 800000,
+      "requires_wordpress": "6.7",
+      "requires_php": "7.4"
+    },
+    {
       "slug": "team-members",
       "name": "Team Members",
       "need": "people page",

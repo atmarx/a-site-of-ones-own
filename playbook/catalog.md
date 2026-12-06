@@ -38,12 +38,23 @@ No premium themes and no page builders.  The reasons are in the guide, written f
 |---|---|---|---|
 | Accessibility checker | **Editoria11y** | Editoria11y LLC | Supported |
 | Contact form | **Contact Form 7** | Rock Lobster Inc. | Supported |
+| Keeps the form's messages on the site | **Flamingo** | Rock Lobster Inc. | Supported |
 | People page | **Team Members** | One developer | Provisional |
 | Publications list | **teachPress** | One developer | Provisional |
 
 **Editoria11y** checks a page as its author works on it and explains each problem in plain words.  It was released in November 2026 and is tested against current WordPress.  Its install count is small, which we accept because its maintainers are an organisation with the checker as their purpose, and because a checker that breaks takes no content with it.
 
-**Contact Form 7** is the most widely installed form plugin there is, sells nothing, and stays aggressively current: its latest release requires WordPress 7.1 and PHP 8.3, which a patched fleet already has.  Its forms are written in a small markup language that no faculty member should have to learn, so the starter contact page arrives with the form already built.  Two things it needs from the platform, neither of which is a plugin: a way to send mail, since the host deliberately runs no mail server, and something to keep spam out of the group's inbox.  Both are open items below.
+**Contact Form 7** is the most widely installed form plugin there is, sells nothing, and stays aggressively current: its latest release requires WordPress 7.1 and PHP 8.3, which a patched fleet already has.  Its forms are written in a small markup language that no faculty member should have to learn, so the starter contact page arrives with the form already on it.
+
+By itself it sends each message as email and keeps nothing, and a host built from these templates cannot send mail.  We confirmed what that means by submitting a form as a visitor would: *"There was an error trying to send your message."*  The group never hears.
+
+**Flamingo** is the same maintainer's answer, and the reason the form works here.  It keeps every message in the site's own database.  Three things about it are the platform's doing and not the plugin's, each proven in a browser:
+
+- **Where the host cannot send mail, the form does not try**, and the visitor is thanked.  Only where Flamingo is there to keep the message.  A site with the form and nothing to keep its messages is left to show the error, because thanking someone for a message that went nowhere is worse.  The day the host can send mail, the form sends and the copy is still kept.
+- **A site's owners can read the messages.**  As it comes, Flamingo shows them to Administrators only, and owners are Editors.  The platform's rules give Editors the messages and nothing else: the address book Flamingo builds from everyone who ever wrote in stays closed to them.
+- **It is called Messages** in the dashboard's menu, and the dashboard says how many have arrived since the owner last looked.  Nothing emails them, so something has to.
+
+A site made before Flamingo joined the list needs it once by hand, run as the site's own account: `wp plugin install flamingo --activate`.  `launch-check` names any site that has the form and not its keeper.
 
 **Team Members** and **teachPress** are the two weak bricks, and they are weak in the same way.  Each is one person's project.  Team Members has about twenty thousand installs and a changelog with repeated "fix vulnerability" entries that name no advisory.  teachPress has about two thousand installs, had four published vulnerabilities across 2025 and 2026, was last released in April 2026, and declares itself tested only as far as WordPress 6.9.  Both fail the bar we apply to themes.
 
@@ -111,8 +122,9 @@ For **pages**, there is no such path.  A Contributor cannot open a page at all, 
 
 ## Open items
 
-- **Outbound mail.**  The contact form has to send somewhere and the host runs no mail server.  The intended answer is the platform's must-use plugin pointing every site at your institution's mail relay, with the credentials held on the host and not in any site's database.
-- **Form spam.**  Undecided.  The options are a challenge service, a filtering service, or a honeypot field.  Each sends something to a third party or accepts some spam.
+- **Outbound mail.**  The host runs no mail server, and the contact form no longer depends on one: its messages are kept on the site.  Mail is still wanted, so that a message also reaches an inbox and so that owners are told one has arrived.  The intended answer is one relay for the whole host, your institution's, with the credentials held on the host and not in any site's database.
+- **Form spam.**  Half answered.  Sends are counted per visitor, which stops one script filling a site's database.  It does nothing about one unwanted message from each of many addresses.  The remaining options are a challenge service, a filtering service, or a honeypot field, and each sends something to a third party or accepts some spam.
+- **How long kept messages are kept.**  Undecided.  A site now holds the names, addresses and words of everyone who wrote to it, until an owner bins them.  Your privacy notice has to say so.
 - **The two provisional plugins.**  Tracked above.  The trial of plugin-free people and publications pages decides them.
 - **Vulnerability histories.**  The checks on this page used WordPress.org's own records and each plugin's changelog.  A pass through a vulnerability database for every entry has not been done yet.
 

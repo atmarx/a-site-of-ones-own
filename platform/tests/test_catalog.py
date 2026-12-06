@@ -72,5 +72,21 @@ class WhatOwnersNeed(unittest.TestCase):
         self.assertNotIn("cap add administrator", self.new_site)
 
 
+class TheContactFormKeepsItsMessages(unittest.TestCase):
+    """A host built from these templates cannot send mail, so the form's messages are kept on the site."""
+
+    def setUp(self):
+        self.catalog = json.loads((REPOSITORY / "platform" / "catalog.json").read_text(encoding="utf-8"))
+        self.every_site = [plugin["slug"] for plugin in self.catalog["plugins"] if plugin["install"] == "every-site"]
+
+    def test_wherever_the_form_goes_its_keeper_goes(self):
+        self.assertIn("contact-form-7", self.every_site)
+        self.assertIn("flamingo", self.every_site)
+
+    def test_the_starter_contact_page_carries_the_form(self):
+        page = (REPOSITORY / "platform" / "starter" / "contact.md").read_text(encoding="utf-8")
+        self.assertIn('\n[contact-form-7 title="Contact form 1"]\n', page)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -188,5 +188,36 @@ class VirtualminCanReadThem(unittest.TestCase):
                 self.assertTrue(known, "%s line %d: %s" % (path.name, number, line))
 
 
+class ContactFormSends(unittest.TestCase):
+    """A site keeps what its form is sent, so sends are counted per visitor."""
+
+    def key(self, method, request_uri):
+        """What Nginx's map would give: the visitor's address, or nothing."""
+        block = LIMITS[LIMITS.index("$research_web_hosting_form_key {"):]
+        block = block[:block.index("}")]
+        for pattern in re.findall(r'"~\*(\^POST:[^"]+)"\s+\$binary_remote_addr;', block):
+            if re.search(pattern, "%s:%s" % (method, request_uri), re.IGNORECASE):
+                return "counted"
+        return ""
+
+    def test_the_form_s_own_address_is_counted(self):
+        self.assertEqual(self.key("POST", "/wp-json/contact-form-7/v1/contact-forms/4/feedback"), "counted")
+
+    def test_so_are_the_other_two_spellings_wordpress_answers_to(self):
+        self.assertEqual(self.key("POST", "/index.php/wp-json/contact-form-7/v1/contact-forms/4/feedback"), "counted")
+        self.assertEqual(self.key("POST", "/?rest_route=/contact-form-7/v1/contact-forms/4/feedback"), "counted")
+        self.assertEqual(self.key("POST", "/?a=1&rest_route=%2Fcontact-form-7%2Fv1%2Fcontact-forms%2F4%2Ffeedback"), "counted")
+
+    def test_nothing_else_is(self):
+        self.assertEqual(self.key("GET", "/wp-json/contact-form-7/v1/contact-forms/4/feedback"), "")
+        self.assertEqual(self.key("POST", "/wp-json/wp/v2/pages/12"), "")
+        self.assertEqual(self.key("POST", "/wp-login.php"), "")
+        self.assertEqual(self.key("POST", "/contact/"), "")
+
+    def test_every_site_applies_it(self):
+        self.assertIn("limit_req_zone $research_web_hosting_form_key zone=rwh_form:10m rate=6r/m;", LIMITS)
+        self.assertIn("limit_req zone=rwh_form burst=5 nodelay;", SITE)
+
+
 if __name__ == "__main__":
     unittest.main()

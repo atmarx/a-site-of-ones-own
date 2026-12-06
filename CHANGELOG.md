@@ -15,6 +15,7 @@ The first release.  It is the first point at which everything below has run toge
 - **The night shift.**  The host patches itself, backs every site up to another machine, puts each site's rules back, updates every site one at a time, and looks at each site's files from outside the site.  One command in the morning says how it went.
 - **The rules every site carries** and no dashboard can switch off, including acceptance of your terms at sign-in.
 - **Campus sign-in**, optional, with passwords switched off on a connected site.
+- **A contact form that works without mail.**  Its messages are kept on the site, and the site's owners read them in their dashboard.
 - **Two read-only checks:** `launch-check`, for whether a host is ready for somebody else's site, and `last-night`.
 - **The playbook and the faculty guide.**
 
@@ -37,6 +38,11 @@ The bootstrap installs once and is not run again.  A host built from an earlier 
 - **The guest firewall as now written.**  Hosts built before the panel's version 8 were given a different firewall, and the panel's upgrade replaces it with a profile that opens more than this service uses.  Compare what is loaded against the table in the template's bootstrap.  `host-prepare --metrics-from` needs the new table and will say so.
 - **The backup script's newer half.**  Copy the template's backup script over the installed one; it now carries the platform's own settings files.
 
+And on any WordPress site made before this release, once, as the site's own account:
+
+- `wp plugin install flamingo --activate`, so the contact form's messages are kept.  Until then its visitors are shown an error, and `launch-check` names the site.
+- `wp cap add editor use_teachpress`, so the site's owners can open the publications plugin.
+
 With no real sites on it yet, rebuilding such a host from the current template is less work than converging it.  The Azure template's notes say how.
 
 **Not proven**
@@ -44,5 +50,6 @@ With no real sites on it yet, rebuilding such a host from the current template i
 - The Azure template has not been deployed since its bootstrap changed.  The bring-your-own-VM template has, on four empty machines.
 - Campus sign-in against a real campus identity provider.  Everything so far is against a stand-in.
 - Certificates held on the host, with public names, on the new tooling.
-- A host that cannot send mail cannot deliver a contact form, and no host built from these templates can send mail.  `launch-check` says so.
+- Mail.  No host built from these templates can send any.  Contact forms keep their messages on the site instead, and nothing tells an owner a message has arrived except their own dashboard.
+- Spam through the contact form.  Sends are counted per visitor; nothing filters what is sent.
 - Anyone who did not write the tools following the pages.

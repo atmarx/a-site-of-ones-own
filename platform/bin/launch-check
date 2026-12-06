@@ -70,6 +70,20 @@ def terms_ok(text):
     return all(isinstance(read.get(key), str) and read[key].startswith("https://") for key in ("terms", "privacy"))
 
 
+def forms_unkept(report):
+    """Sites whose contact form is switched on with nothing beside it to keep what it is sent.
+
+    From the nightly report's own list of each site's plugins.  On a host that
+    cannot send mail, such a form tells its visitor the message failed.
+    """
+    found = []
+    for site in report.get("sites") or []:
+        active = {plugin.get("name") for plugin in site.get("plugins") or [] if plugin.get("status") == "active"}
+        if "contact-form-7" in active and "flamingo" not in active:
+            found.append(site.get("domain", "?"))
+    return found
+
+
 def hook_ok(mode, owner):
     """Root's own, runnable, and writable by nobody else: root runs it when a job fails."""
     return owner == 0 and bool(mode & stat.S_IXUSR) and not mode & (stat.S_IWGRP | stat.S_IWOTH)
@@ -129,10 +143,19 @@ def judge(facts):
 
     if facts["mail"]:
         say(READY, "The host has a program to send mail with", "this did not send any; submit a site's contact form and see it arrive")
+    elif facts.get("forms_unkept"):
+        unkept = facts["forms_unkept"]
+        say(NOT_READY, "The host cannot send mail, and %d site%s keep%s nothing the contact form is sent"
+            % (len(unkept), "" if len(unkept) == 1 else "s", "s" if len(unkept) == 1 else ""),
+            "a visitor there is told the message failed, and the owners never hear: %s.  "
+            "As each site's own account: wp plugin install flamingo --activate" % ", ".join(unkept[:6]))
+    elif facts.get("forms_unkept") is None:
+        say(NOT_READY, "The host cannot send mail, and nothing has yet said which sites keep their messages",
+            "the nightly report says which plugins each site carries; this reads it, and there is none yet")
     else:
-        say(NOT_READY, "The host cannot send mail",
-            "a contact form tells its visitor the message failed, and the site's owner never hears; "
-            "WordPress's own notices go nowhere.  Leave the contact form off a group's site until this is settled")
+        say(NOTE, "The host cannot send mail",
+            "contact forms keep their messages on the site, under Messages; nothing is emailed to anyone, "
+            "so owners have to look.  A person chooses a password from a link you make, not by email")
 
     if facts["feed"]:
         say(READY, "A key for the vulnerability feed is in place", "vulnerability-feed --status says whether it works")
@@ -216,6 +239,10 @@ def gather():
         facts["terms"] = "none"
     facts["feed"] = FEED.is_file()
     facts["mail"] = os.access(SENDMAIL, os.X_OK)
+    try:
+        facts["forms_unkept"] = forms_unkept(json.loads((STATE / "fleet-report.json").read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        facts["forms_unkept"] = None
     facts["identity"] = IDENTITY.is_file()
     names = subprocess.run(["virtualmin", "list-domains", "--no-alias", "--name-only"], capture_output=True, text=True)
     facts["sites"] = [line.strip() for line in names.stdout.splitlines() if line.strip()]

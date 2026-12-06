@@ -19,7 +19,7 @@ def ready_host(**changes):
                      "STAGING": "", "ADMIN_NETWORKS": "192.0.2.0/24", "OS_UPDATES": "1",
                      "REBOOT_WINDOW": "Sun *-*-* 05:30:00", "DIRECTORY_SITE": "sites.example.test", "METRICS_FROM": ""},
         "settings_missing": False, "failed_units": [], "hook": "ok", "report_age": 3600, "report_asks": False,
-        "backup_configured": True, "backup_worked": True, "terms": "ok", "feed": True, "identity": True,
+        "backup_configured": True, "backup_worked": True, "terms": "ok", "feed": True, "identity": True, "mail": True,
         "sites": ["guide.example.test", "sites.example.test"],
     }
     settings = changes.pop("settings", {})
@@ -81,6 +81,10 @@ class EachThingThatIsSilentByDefault(unittest.TestCase):
 
     def test_a_backup_that_has_never_worked(self):
         self.not_ready("has not yet worked", backup_worked=False)
+
+    def test_a_host_that_cannot_send_mail(self):
+        found = self.not_ready("cannot send mail", mail=False)
+        self.assertIn("contact form", found[2])
 
     def test_no_feed(self):
         self.not_ready("Known vulnerabilities are not checked", feed=False)

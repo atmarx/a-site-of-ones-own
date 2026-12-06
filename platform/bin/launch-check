@@ -36,6 +36,8 @@ TERMS = Path("/etc/research-web-hosting-terms.json")
 IDENTITY = Path("/etc/research-web-hosting-identity.conf")
 STATE = Path("/var/lib/research-web-hosting")
 REPORT = STATE / "fleet-report.txt"
+# Where PHP hands a message to be sent.  A minimal host has nothing there.
+SENDMAIL = "/usr/sbin/sendmail"
 A_NIGHT = 36 * 3600
 READY, NOT_READY, NOTE = "ready", "NOT READY", "note"
 
@@ -125,6 +127,13 @@ def judge(facts):
     else:
         say(NOT_READY, "Nobody is asked to accept any terms", "publish the terms and the privacy notice, then see terms.example.json")
 
+    if facts["mail"]:
+        say(READY, "The host has a program to send mail with", "this did not send any; submit a site's contact form and see it arrive")
+    else:
+        say(NOT_READY, "The host cannot send mail",
+            "a contact form tells its visitor the message failed, and the site's owner never hears; "
+            "WordPress's own notices go nowhere.  Leave the contact form off a group's site until this is settled")
+
     if facts["feed"]:
         say(READY, "A key for the vulnerability feed is in place", "vulnerability-feed --status says whether it works")
     else:
@@ -152,8 +161,8 @@ def judge(facts):
     if facts["identity"]:
         say(READY, "New sites are connected to the campus sign-in as they are made")
     else:
-        say(NOTE, "Sites sign in with passwords, and this host sends no mail",
-            "a person gets a link to choose one from you: site-sso DOMAIN --password-link EMAIL")
+        say(NOTE, "Sites sign in with passwords",
+            "a person gets a link to choose one from you, not by email: site-sso DOMAIN --password-link EMAIL")
     if settings.get("DIRECTORY_SITE"):
         say(READY, "The directory of sites lives at %s" % settings["DIRECTORY_SITE"])
     else:
@@ -206,6 +215,7 @@ def gather():
     except OSError:
         facts["terms"] = "none"
     facts["feed"] = FEED.is_file()
+    facts["mail"] = os.access(SENDMAIL, os.X_OK)
     facts["identity"] = IDENTITY.is_file()
     names = subprocess.run(["virtualmin", "list-domains", "--no-alias", "--name-only"], capture_output=True, text=True)
     facts["sites"] = [line.strip() for line in names.stdout.splitlines() if line.strip()]

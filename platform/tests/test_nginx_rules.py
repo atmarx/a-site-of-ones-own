@@ -235,10 +235,12 @@ class PageViewsThroughTheSite(unittest.TestCase):
         self.assertIn("client_max_body_size 16k;", send)
 
     def test_no_session_leaves_the_site_and_none_comes_back(self):
-        for location in self.BLOCK.split("location = ")[1:]:
-            self.assertIn('proxy_set_header Cookie "";', location)
-            self.assertIn('proxy_set_header Authorization "";', location)
-            self.assertIn("proxy_hide_header Set-Cookie;", location)
+        # Only reports are passed on; the tracker is a file on the host.
+        location = self.BLOCK[self.BLOCK.index("= /_count/api/send"):]
+        self.assertIn('proxy_set_header Cookie "";', location)
+        self.assertIn('proxy_set_header Authorization "";', location)
+        self.assertIn("proxy_hide_header Set-Cookie;", location)
+        self.assertEqual(self.BLOCK.count("proxy_pass "), 1)
 
     def test_the_service_is_told_the_address_nginx_itself_settled_on(self):
         # Set, never added to: whatever a visitor claims in a header of their own is replaced.
@@ -257,9 +259,11 @@ class PageViewsThroughTheSite(unittest.TestCase):
 
     def test_the_service_does_not_say_what_kind_of_thing_its_answer_is(self):
         # Its answers are served under the site's own name to browsers that may be signed in.
-        for location, kind in zip(self.BLOCK.split("location = ")[1:], ("application/javascript", "application/json")):
-            self.assertIn("proxy_hide_header Content-Type;", location)
-            self.assertIn('add_header Content-Type "%s; charset=utf-8" always;' % kind, location)
+        script, send = self.BLOCK.split("location = ")[1:]
+        self.assertIn("proxy_hide_header Content-Type;", send)
+        self.assertIn('add_header Content-Type "application/json; charset=utf-8" always;', send)
+        self.assertIn('default_type "application/javascript; charset=utf-8";', script)
+        for location in (script, send):
             self.assertIn('add_header X-Content-Type-Options "nosniff" always;', location)
             self.assertIn("""add_header Content-Security-Policy "sandbox; default-src 'none'" always;""", location)
 

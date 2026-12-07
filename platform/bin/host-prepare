@@ -53,12 +53,14 @@ set -Eeuo pipefail
 # --counting names your own page-view counting service, as http://ADDRESS:PORT
 # (an IPv4 address, not a name).
 # It is expected to be a self-hosted, cookieless one (the tag is Umami's).
-# Every site then answers two addresses of its own, /_count/script.js and
-# /_count/api/send, and passes them to the service.  A visitor's browser
-# never talks to another host, the service never has to face the public, and
-# a site's pages name nobody but the site.  Nothing is counted until the
-# analytics file gives a site its identifier there (see analytics.example.json).
-# "none" switches it off.
+# Every site then answers two addresses of its own.  /_count/script.js is
+# the tracker, and it is a file on this host: a copy taken from the service
+# once, which only a person replaces (counting-sites --take-tracker).
+# /_count/api/send is passed to the service.  A visitor's browser never
+# talks to another host, the service never has to face the public, a site's
+# pages name nobody but the site, and nothing the service answers is ever
+# run as code.  Nothing is counted until the analytics file gives a site its
+# identifier there (see analytics.example.json).  "none" switches it off.
 #
 # --desk-site names the WordPress site that carries the desk: the page where
 # the web team sees every site and can ask for one to be put on hold.  Who
@@ -102,6 +104,7 @@ readonly DEFAULT_SITE_FILE='/etc/nginx/conf.d/research-web-hosting-default.conf'
 readonly SETTINGS_FILE='/etc/research-web-hosting-platform.conf'
 readonly BANNED_MAP='/etc/nginx/research-web-hosting/banned.map'
 readonly ADMIN_NETWORKS_FILE='/etc/nginx/research-web-hosting/admin-networks.geo'
+readonly TRACKER='/usr/local/lib/research-web-hosting/counting-script.js'
 readonly WP_CLI_VERSION='3.0.0'
 readonly WP_CLI_SHA512='52bf45fa89a98f67573a182cad2752a70c116611ea23bc8b086cc34897cf2479f487146ddb211431980f09a9b3df79bb4e32715abed53f5a6b77b1957729f9c2'
 
@@ -336,39 +339,35 @@ install -m 0644 "${PLATFORM_DIR}/nginx/limits.conf" /etc/nginx/conf.d/research-w
 [[ -f "${NGINX_RULES_DIR}/held.map" ]] || install -m 0644 /dev/null "${NGINX_RULES_DIR}/held.map"
 # Page views, if the host has its own counting service.  Two addresses on
 # every site and no others: the tracker script, and the one place it reports
-# to.  The service's sign-in and everything else it has stay unreachable
-# through a site.  Nothing of the visitor's goes along but what the tracker
-# itself sends, their browser's name, and their address so the service can
-# tell two visitors apart: no cookies, so a signed-in editor's session never
-# leaves the site.
+# to.  The script is served from this host's disk; only the reports are
+# passed on.  The service's sign-in and everything else it has stay
+# unreachable through a site.  Nothing of the visitor's goes along but what
+# the tracker itself sends, their browser's name, and their address so the
+# service can tell two visitors apart: no cookies, so a signed-in editor's
+# session never leaves the site.
 {
   echo '# Written by host-prepare.  Empty when the host has no counting service.'
   if [[ -n "${counting}" ]]; then
     cat <<COUNTING
-# What comes back is served under the site's own name, to a browser that may
-# be signed in to the site.  So the service does not get to say what kind of
-# thing its answer is: one is a script and the other is data, whatever it
-# claims, and neither may be opened as a page.  That is all these headers
-# do.  The script is still whatever the service answers at that moment, and
-# every counted page runs it for every visitor who is not signed in: a
-# counting service that has been taken over can change what those visitors
-# see, on every site.
+# Every counted page runs the tracker, so it is not the service's to write.
+# It is a file on this host: counting-sites took a copy from the service
+# once and wrote down its checksum, and only a person replaces it.  Nothing
+# the service answers is ever run as code, a site's pages load whether or
+# not the service is up, and a host with no copy yet answers 404 and counts
+# nothing.
 location = /_count/script.js {
     if (\$research_web_hosting_held) { return 404; }
-    proxy_pass ${counting}/script.js;
-    proxy_set_header Cookie "";
-    proxy_set_header Authorization "";
-    proxy_hide_header Set-Cookie;
-    proxy_hide_header Content-Type;
-    proxy_hide_header Content-Security-Policy;
-    proxy_hide_header X-Content-Type-Options;
-    add_header Content-Type "application/javascript; charset=utf-8" always;
+    alias ${TRACKER};
+    types { }
+    default_type "application/javascript; charset=utf-8";
     add_header X-Content-Type-Options "nosniff" always;
     add_header Content-Security-Policy "sandbox; default-src 'none'" always;
-    proxy_connect_timeout 2s;
-    proxy_read_timeout 5s;
     expires 1h;
 }
+# What comes back from the service is served under the site's own name, to a
+# browser that may be signed in to the site.  So the service does not get to
+# say what kind of thing its answer is: it is data, whatever it claims, and
+# it may not be opened as a page.
 location = /_count/api/send {
     if (\$research_web_hosting_held) { return 404; }
     limit_except POST { deny all; }
@@ -620,6 +619,10 @@ if command -v nft >/dev/null 2>&1; then
   if [[ -n "${mail_relay}" && ! "${mail_relay##*:}" =~ ^(25|465|587)$ ]]; then
     mail_ports+=", ${mail_relay##*:}"
   fi
+  # Only the packet that opens a connection is looked at.  A rule on the
+  # port alone would also match this host's answers to a visitor whose own
+  # connection happened to come from that port number, and reset them.
+  opening='tcp flags & (fin | syn | rst | ack) == syn'
   counting_rule=''
   if [[ -n "${counting}" ]]; then
     counting_host=${counting#*://}
@@ -630,7 +633,7 @@ if command -v nft >/dev/null 2>&1; then
       counting_host=${counting_host%%:*}
     fi
     web_server_uid=$(id -u nginx)
-    counting_rule="ip daddr ${counting_host} tcp dport ${counting_port} meta skuid != ${web_server_uid} reject with tcp reset"
+    counting_rule="${opening} ip daddr ${counting_host} tcp dport ${counting_port} meta skuid != ${web_server_uid} reject with tcp reset"
   fi
   install -d -m 0755 /etc/nftables
   cat > "${OUTBOUND_FILE}.candidate" <<OUTBOUND
@@ -643,7 +646,7 @@ table inet research_web_hosting_outbound {
 	chain output {
 		type filter hook output priority filter; policy accept;
 		meta skuid 0 accept
-		tcp dport { ${mail_ports} } reject with tcp reset
+		${opening} tcp dport { ${mail_ports} } reject with tcp reset
 		${counting_rule}
 	}
 }
@@ -990,7 +993,13 @@ if [[ -n "${messages_kept}" ]]; then
   echo "Contact messages: each site keeps them ${messages_kept} days; older ones are removed by the nightly update."
 fi
 if [[ -n "${counting}" ]]; then
-  echo "Page views: every site passes /_count/ to ${counting}.  A site is counted once the analytics file lists it."
+  # The first copy of the tracker is taken here.  After that it changes only
+  # when a person asks: counting-sites says when the service's differs.
+  if [[ ! -f "${TRACKER}" ]]; then
+    "${PLATFORM_DIR}/bin/counting-sites" --take-tracker \
+      || echo "WARNING: this host has no copy of the tracker yet, so nothing is counted.  When the service answers: counting-sites --take-tracker"
+  fi
+  echo "Page views: every site serves the tracker from this host's own copy and passes its reports to ${counting}.  A site is counted once the analytics file lists it."
 fi
 if [[ -n "${metrics_from}" ]]; then
   echo "Monitoring: ${metrics_from} may read this host's metrics on port 9100."

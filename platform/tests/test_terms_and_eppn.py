@@ -242,8 +242,8 @@ class MessagesKeptOnTheSite(unittest.TestCase):
     def test_one_request_counts_once_however_often_it_is_asked(self):
         over = self.KEPT[self.KEPT.index("function research_web_hosting_form_over() {"):self.KEPT.index("// A message the form would otherwise accept")]
         self.assertIn("static $over = null;\n\tif ( null !== $over ) {\n\t\treturn $over;", over)
-        self.assertEqual(over.count("set_transient( $mine_key"), 1)
-        self.assertEqual(over.count("set_transient( $site_key"), 1)
+        self.assertEqual(over.count("research_web_hosting_form_count( $mine_key"), 1)
+        self.assertEqual(over.count("research_web_hosting_form_count( 'rwh_form_site_'"), 1)
 
     def test_the_windows_are_fixed_so_a_steady_trickle_never_adds_up_to_a_refusal(self):
         # A counter whose life is renewed by every message would climb for ever on a busy site.
@@ -251,11 +251,45 @@ class MessagesKeptOnTheSite(unittest.TestCase):
         self.assertIn("'rwh_form_site_' . gmdate( 'YmdH' )", over)
         self.assertIn("(int) floor( time() / 600 )", over)
 
-    def test_the_whole_site_is_checked_before_anything_is_written_for_one_address(self):
-        # Otherwise every address that tried would leave a row behind.
-        over = self.KEPT[self.KEPT.index("function research_web_hosting_form_over() {"):self.KEPT.index("// A message the form would otherwise accept")]
-        self.assertLess(over.index("$site >= RESEARCH_WEB_HOSTING_FORM_PER_SITE"), over.index("set_transient( $mine_key"))
-        self.assertLess(over.index("$mine >= RESEARCH_WEB_HOSTING_FORM_PER_ADDRESS"), over.index("set_transient( $mine_key"))
+    def test_an_address_past_its_own_limit_adds_nothing_to_the_sites_count(self):
+        # Otherwise one address could close the form for everybody by being refused sixty times.
+        over = self.KEPT[self.KEPT.index("function research_web_hosting_form_over() {"):self.KEPT.index("function research_web_hosting_form_who(")]
+        mine, site = over.index("> RESEARCH_WEB_HOSTING_FORM_PER_ADDRESS"), over.index("research_web_hosting_form_count( 'rwh_form_site_'")
+        self.assertLess(mine, site)
+        self.assertIn("$over = true;\n\t\treturn $over;", over[mine:site])
+
+    def test_messages_that_arrive_together_are_each_counted(self):
+        # Reading a number and then writing it back lets six children all read the same one.
+        over = self.KEPT[self.KEPT.index("function research_web_hosting_form_over() {"):self.KEPT.index("function research_web_hosting_form_who(")]
+        self.assertNotIn("get_transient", over)
+        self.assertNotIn("set_transient", over)
+        count = self.KEPT[self.KEPT.index("function research_web_hosting_form_count("):self.KEPT.index("function research_web_hosting_forget_messages(")]
+        self.assertIn("ON DUPLICATE KEY UPDATE option_value = LAST_INSERT_ID(option_value + 1)", count)
+        self.assertIn("if ( 1 === (int) $wpdb->rows_affected ) {", count)
+        self.assertIn("return (int) $wpdb->insert_id;", count)
+        self.assertNotIn("SELECT", count)
+
+    def test_wordpress_s_own_clean_up_removes_the_counts(self):
+        count = self.KEPT[self.KEPT.index("function research_web_hosting_form_count("):self.KEPT.index("function research_web_hosting_forget_messages(")]
+        self.assertIn("'_transient_' . $name", count)
+        self.assertIn("'_transient_timeout_' . $name", count)
+        self.assertIn("INSERT IGNORE", count)
+
+    def test_the_host_is_told_once_by_the_one_request_that_crossed_the_ceiling(self):
+        over = self.KEPT[self.KEPT.index("function research_web_hosting_form_over() {"):self.KEPT.index("function research_web_hosting_form_who(")]
+        self.assertIn("if ( RESEARCH_WEB_HOSTING_FORM_PER_SITE + 1 === $site ) {\n\t\t\tresearch_web_hosting_signal( 'form_closed'", over)
+        self.assertEqual(over.count("research_web_hosting_signal("), 1)
+
+    def test_an_ipv6_address_is_counted_by_its_network(self):
+        who = self.KEPT[self.KEPT.index("function research_web_hosting_form_who("):self.KEPT.index("function research_web_hosting_form_count(")]
+        self.assertIn("return bin2hex( substr( $packed, 0, 8 ) );", who)
+        # An IPv4 address written the long way is still one address, not everybody.
+        self.assertIn("return (string) inet_ntop( substr( $packed, 12 ) );", who)
+
+    def test_the_name_a_count_is_filed_under_needs_the_sites_own_secret(self):
+        over = self.KEPT[self.KEPT.index("function research_web_hosting_form_over() {"):self.KEPT.index("function research_web_hosting_form_who(")]
+        self.assertIn("wp_hash( research_web_hosting_form_who( $address )", over)
+        self.assertNotIn("md5(", over)
 
     def test_the_limits_are_what_the_page_says(self):
         self.assertIn("const RESEARCH_WEB_HOSTING_FORM_PER_ADDRESS = 5;", self.KEPT)

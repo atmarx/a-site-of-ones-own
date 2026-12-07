@@ -157,7 +157,7 @@ class WhoCanUseIt(unittest.TestCase):
         # fence is on the way out, by account.
         fence = self.PREPARE[self.PREPARE.index("# Which accounts may open which connections out."):self.PREPARE.index("# Monitoring.")]
         self.assertIn("type filter hook output priority filter; policy accept;", fence)
-        self.assertLess(fence.index("meta skuid 0 accept"), fence.index("tcp dport { ${mail_ports} } reject with tcp reset"))
+        self.assertLess(fence.index("meta skuid 0 accept"), fence.index("${opening} tcp dport { ${mail_ports} } reject with tcp reset"))
         self.assertIn("mail_ports='25, 465, 587'", fence)
 
     def test_a_relay_on_another_port_is_fenced_too(self):
@@ -184,7 +184,16 @@ class WhoCanUseIt(unittest.TestCase):
     def test_only_the_web_server_reaches_the_counting_service(self):
         fence = self.PREPARE[self.PREPARE.index("# Which accounts may open which connections out."):self.PREPARE.index("# Monitoring.")]
         self.assertIn("web_server_uid=$(id -u nginx)", fence)
-        self.assertIn('counting_rule="ip daddr ${counting_host} tcp dport ${counting_port} meta skuid != ${web_server_uid} reject with tcp reset"', fence)
+        self.assertIn('counting_rule="${opening} ip daddr ${counting_host} tcp dport ${counting_port} meta skuid != ${web_server_uid} reject with tcp reset"', fence)
+
+    def test_only_the_packet_that_opens_a_connection_is_looked_at(self):
+        # A rule on the port alone also matches this host's answers to a
+        # visitor whose own connection came from that port number.
+        fence = self.PREPARE[self.PREPARE.index("# Which accounts may open which connections out."):self.PREPARE.index("# Monitoring.")]
+        self.assertIn("opening='tcp flags & (fin | syn | rst | ack) == syn'", fence)
+        rules = [line.strip() for line in fence.split("OUTBOUND\n")[1].splitlines() if "reject with" in line]
+        self.assertEqual(rules, ["${opening} tcp dport { ${mail_ports} } reject with tcp reset"])
+        self.assertEqual(fence.count("reject with tcp reset"), 2)
 
     def test_no_site_is_given_a_way_to_send(self):
         # The relay lives in the host's settings and in nothing a site loads.

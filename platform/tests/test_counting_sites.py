@@ -24,6 +24,7 @@ class FakeService:
 
     def __init__(self, websites=(), token="a-token", fail=None):
         self.websites, self.token, self.fail, self.seen = list(websites), token, fail or {}, []
+        self.script = b"!function(){/* a tracker */}();"
 
     def __call__(self, request, timeout=None):
         body = json.loads(request.data.decode("utf-8")) if request.data else None
@@ -37,6 +38,8 @@ class FakeService:
             if code == "junk":
                 return io.BytesIO(b"<html>not what it documents</html>")
             raise urllib.error.HTTPError(request.full_url, code, "no", {}, io.BytesIO(b""))
+        if key == ("GET", "/script.js"):
+            return io.BytesIO(self.script)
         if key == ("POST", "/api/auth/login"):
             return io.BytesIO(json.dumps({"token": self.token} if self.token else {"requiresTwoFactor": True, "partialToken": "p"}).encode())
         if key == ("GET", "/api/websites"):
@@ -169,6 +172,101 @@ class WhatItNeverDoes(unittest.TestCase):
 
     def test_only_root(self):
         self.assertIn("if os.geteuid() != 0:", SOURCE)
+
+
+
+class TheTrackerIsTheHostsOwn(unittest.TestCase):
+    """Whoever writes the script every counted page runs writes into every page.  So it is a file on the host."""
+
+    PREPARE = (BIN / "host-prepare").read_text(encoding="utf-8")
+
+    def test_an_error_page_is_not_taken_for_a_script(self):
+        self.assertIsNone(tool.not_a_tracker(b"!function(){}();"))
+        for bad in (b"", b"<!doctype html><title>502</title>", b"  <html>", b"\xff\xfe\x00\x01", b"a\x00b", b"x" * (tool.TRACKER_MOST + 1)):
+            self.assertIsNotNone(tool.not_a_tracker(bad), bad[:20])
+
+    def test_what_comparing_can_say(self):
+        self.assertEqual(tool.tracker_state(None, "a"), "none")
+        self.assertEqual(tool.tracker_state("a", None), "unknown")
+        self.assertEqual(tool.tracker_state("a", "a"), "same")
+        self.assertEqual(tool.tracker_state("a", "b"), "changed")
+
+    def test_it_is_asked_for_as_a_visitor_would(self):
+        fake = FakeService()
+        service = tool.Service("http://192.0.2.1:3000", opener=fake)
+        service.sign_in("platform", "a-password")
+        self.assertEqual(service.tracker(), fake.script)
+        self.assertEqual(fake.seen[-1], ("GET", "/script.js", None, None))
+
+    def test_a_page_where_the_script_should_be_is_refused(self):
+        fake = FakeService()
+        fake.script = b"<html>sign in</html>"
+        with self.assertRaises(tool.Trouble) as refused:
+            tool.Service("http://192.0.2.1:3000", opener=fake).tracker()
+        self.assertIn("Nothing was taken", str(refused.exception))
+
+    def test_a_service_that_is_down_is_said_plainly(self):
+        with self.assertRaises(tool.Trouble):
+            tool.Service("http://192.0.2.1:3000", opener=FakeService(fail={("GET", "/script.js"): "down"})).tracker()
+
+    def test_the_service_cannot_send_this_somewhere_else(self):
+        self.assertIsNone(tool.NoRedirect().redirect_request("request", "fp", 302, "Found", {}, "http://elsewhere.example/"))
+        self.assertIn("self.opener = opener or urllib.request.build_opener(NoRedirect).open", SOURCE)
+
+    def test_the_copy_and_its_checksum_are_written_whole_and_world_readable(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path, note = Path(folder) / "lib" / "counting-script.js", Path(folder) / "lib" / "counting-script.json"
+            about = tool.keep_tracker(b"!function(){}();", "http://192.0.2.1:3000", path=path, note=note)
+            self.assertEqual(path.read_bytes(), b"!function(){}();")
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o644)
+            self.assertEqual(json.loads(note.read_text())["sha256"], tool.checksum(b"!function(){}();"))
+            self.assertEqual(about["bytes"], 16)
+            self.assertEqual(tool.our_tracker(path), about["sha256"])
+            self.assertEqual(sorted(item.name for item in path.parent.iterdir()), ["counting-script.js", "counting-script.json"])
+
+    def test_the_checksum_is_read_from_the_file_served_not_from_the_note(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path, note = Path(folder) / "counting-script.js", Path(folder) / "counting-script.json"
+            tool.keep_tracker(b"one", "http://192.0.2.1:3000", path=path, note=note)
+            path.write_bytes(b"two")
+            self.assertEqual(tool.our_tracker(path), tool.checksum(b"two"))
+            line = tool.tracker_line(path, note)
+            self.assertIn(tool.checksum(b"two"), line)
+            self.assertNotIn("taken", line)
+
+    def test_no_copy_is_said_as_what_it_means(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertIn("no page is counted", tool.tracker_line(Path(folder) / "none.js", Path(folder) / "none.json"))
+
+    def test_a_changed_tracker_is_reported_and_never_taken_without_being_asked(self):
+        changed = SOURCE[SOURCE.index('elif state == "changed":'):SOURCE.index("missing = to_register(host_sites()")]
+        self.assertNotIn("keep_tracker", changed)
+        self.assertIn("counting-sites --take-tracker", changed)
+        # The first copy is the only one taken unasked, and never by --check.
+        self.assertIn('if state == "none" and theirs and not arguments.check:', SOURCE)
+        self.assertEqual(SOURCE.count("keep_tracker("), 3)
+
+    def test_the_web_server_serves_the_file_and_passes_only_reports_on(self):
+        block = self.PREPARE[self.PREPARE.index("cat <<COUNTING"):self.PREPARE.index("\nCOUNTING\n")]
+        script = block[block.index("location = /_count/script.js"):block.index("location = /_count/api/send")]
+        self.assertIn("alias ${TRACKER};", script)
+        self.assertNotIn("proxy_pass", script)
+        self.assertEqual(block.count("proxy_pass "), 1)
+        self.assertIn("proxy_pass ${counting}/api/send;", block)
+        self.assertIn("readonly TRACKER='%s'" % tool.TRACKER, self.PREPARE)
+
+    def test_the_file_is_a_script_whatever_it_is_called(self):
+        block = self.PREPARE[self.PREPARE.index("cat <<COUNTING"):self.PREPARE.index("\nCOUNTING\n")]
+        script = block[block.index("location = /_count/script.js"):block.index("location = /_count/api/send")]
+        self.assertIn('types { }\n    default_type "application/javascript; charset=utf-8";', script)
+        self.assertIn('add_header X-Content-Type-Options "nosniff" always;', script)
+
+    def test_host_prepare_takes_the_first_copy_and_no_other(self):
+        end = self.PREPARE[self.PREPARE.index("# The first copy of the tracker is taken here."):]
+        self.assertIn('if [[ ! -f "${TRACKER}" ]]; then\n    "${PLATFORM_DIR}/bin/counting-sites" --take-tracker', end)
+
+    def test_the_password_s_standing_is_said(self):
+        self.assertIn("over plain HTTP, with\nno encryption", SOURCE)
 
 
 if __name__ == "__main__":

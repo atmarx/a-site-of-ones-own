@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Give each site its entry in the host's page-view counting service.
 
-    sudo counting-sites            register every site that has none, and write them down
-    sudo counting-sites --check    say what that would do; change nothing
-    sudo counting-sites --list     which sites are counted, and under which identifier
+    sudo counting-sites                 register every site that has none, and write them down
+    sudo counting-sites --check         say what that would do; change nothing
+    sudo counting-sites --list          which sites are counted, and under which identifier
+    sudo counting-sites --take-tracker  replace this host's copy of the tracker with the service's
 
 A site is counted once two things are true: the counting service knows it as
 a "website" with an identifier, and /etc/research-web-hosting-analytics.json
@@ -21,6 +22,16 @@ only root may read:
 Give it an ordinary account, not an administrator's.  An ordinary account
 lists and creates its own websites and nobody else's, which is all this does.
 
+The tracker.  Every counted page runs one script, and the web server serves
+it from a file on this host, never from the service: whoever writes that
+script writes into every page of every site.  This takes the host's copy
+from the service the first time, writes down its checksum, and after that
+only compares.  When the service's tracker differs from the host's copy,
+which it will after you upgrade the service, this says so and changes
+nothing; --take-tracker is how a person says "yes, that was me".  Before you
+do, compare the checksum it prints with the release you installed if you
+want more than the service's own word.
+
 What it does not do:
 
   - It never removes anything from the counting service.  A site taken off
@@ -29,14 +40,20 @@ What it does not do:
     site's identifier to its new address, so a renamed site keeps its history.
   - It does not count the hosting team's desk, which only they ever open.
 
-The password and the token it is exchanged for are never printed.
+The password and the token it is exchanged for are never printed.  They are
+sent to the service as it was named to host-prepare: over plain HTTP, with
+no encryption, where that is an http:// address.  That suits a counting
+service on your own network beside the host and nothing else.
 
 Exit status: 0 every site is registered (or, with --check, would need nothing);
-1 something could not be registered, or --check found sites to register;
+1 something could not be registered, or --check found sites to register or a
+tracker that differs from the host's copy;
 2 it could not run; 3 this host has no counting service or no account for it.
 """
 
 import argparse
+import datetime
+import hashlib
 import json
 import os
 import re
@@ -52,6 +69,9 @@ PLATFORM_SETTINGS = Path("/etc/research-web-hosting-platform.conf")
 ACCOUNT = Path("/etc/research-web-hosting-counting.conf")
 ANALYTICS = Path("/etc/research-web-hosting-analytics.json")
 SCRIPT = "/_count/script.js"
+TRACKER = Path("/usr/local/lib/research-web-hosting/counting-script.js")
+TRACKER_NOTE = Path("/usr/local/lib/research-web-hosting/counting-script.json")
+TRACKER_MOST = 200 * 1024
 SERVICE = re.compile(r"https?://[0-9]{1,3}(\.[0-9]{1,3}){3}(:[0-9]{1,5})?")
 DOMAIN = re.compile(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+")
 IDENTIFIER = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
@@ -108,11 +128,62 @@ def merged(existing, added):
     return data
 
 
+def not_a_tracker(body):
+    """Why these bytes cannot be the tracker, or None.  It cannot tell a good script from a bad one; only a script from an error page."""
+    if not body:
+        return "nothing at all"
+    if len(body) > TRACKER_MOST:
+        return "%d bytes, where a tracker is a few thousand" % len(body)
+    try:
+        text = body.decode("utf-8")
+    except UnicodeDecodeError:
+        return "something that is not text"
+    if "\x00" in text or text.lstrip().startswith("<"):
+        return "a page, not a script"
+    return None
+
+
+def checksum(body):
+    return hashlib.sha256(body).hexdigest()
+
+
+def tracker_state(ours, theirs):
+    """none: the host has no copy.  same, changed: against what the service gives now.  unknown: the service could not be asked."""
+    if not ours:
+        return "none"
+    if not theirs:
+        return "unknown"
+    return "same" if ours == theirs else "changed"
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """The service is an address the operator named.  It does not get to send this somewhere else."""
+
+    def redirect_request(self, *anything, **named):
+        return None
+
+
 class Service:
     """The counting service's own interface, as much of it as this needs."""
 
-    def __init__(self, base, opener=urllib.request.urlopen):
-        self.base, self.opener, self.token = base.rstrip("/"), opener, None
+    def __init__(self, base, opener=None):
+        self.base, self.token = base.rstrip("/"), None
+        self.opener = opener or urllib.request.build_opener(NoRedirect).open
+
+    def tracker(self):
+        """The script the service would give a visitor.  Asked for as a visitor would: no account."""
+        request = urllib.request.Request(self.base + "/script.js", method="GET")
+        try:
+            with self.opener(request, timeout=TIMEOUT) as answer:
+                body = answer.read(TRACKER_MOST + 1)
+        except urllib.error.HTTPError as problem:
+            raise Trouble("The counting service answered %d when asked for its tracker." % problem.code)
+        except (urllib.error.URLError, OSError) as problem:
+            raise Trouble("The counting service at %s could not be reached: %s" % (self.base, getattr(problem, "reason", problem)))
+        reason = not_a_tracker(body)
+        if reason:
+            raise Trouble("The counting service answered its tracker's address with %s.  Nothing was taken." % reason)
+        return body
 
     def call(self, method, path, body=None):
         headers = {"Accept": "application/json"}
@@ -179,6 +250,47 @@ def write_file(data, path=ANALYTICS):
         raise
 
 
+def our_tracker(path=TRACKER):
+    """The checksum of the copy the web server serves, or None.  Read from the file itself, not from the note beside it."""
+    try:
+        return checksum(path.read_bytes())
+    except OSError:
+        return None
+
+
+def keep_tracker(body, base, path=TRACKER, note=TRACKER_NOTE, today=None):
+    """Whole, or not at all: every counted page asks for this."""
+    path.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+    about = {"sha256": checksum(body), "bytes": len(body), "from": base,
+             "taken": (today or datetime.date.today()).isoformat()}
+    for target, contents in ((path, body), (note, (json.dumps(about, indent=2) + "\n").encode("utf-8"))):
+        handle, name = tempfile.mkstemp(prefix=target.name + ".", dir=str(target.parent))
+        try:
+            with os.fdopen(handle, "wb") as out:
+                out.write(contents)
+            os.chmod(name, 0o644)
+            os.replace(name, target)
+        except BaseException:
+            try:
+                os.unlink(name)
+            except OSError:
+                pass
+            raise
+    return about
+
+
+def tracker_line(path=TRACKER, note=TRACKER_NOTE):
+    ours = our_tracker(path)
+    if not ours:
+        return "Tracker: this host has no copy, so no page is counted.  counting-sites --take-tracker"
+    try:
+        about = json.loads(note.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        about = {}
+    when = " taken %s from %s" % (about.get("taken"), about.get("from")) if about.get("sha256") == ours else ""
+    return "Tracker: this host's own copy,%s\n  sha256 %s" % (when, ours)
+
+
 def host_sites():
     listing = subprocess.run(["virtualmin", "list-domains", "--no-alias", "--name-only"], capture_output=True, text=True)
     if listing.returncode != 0:
@@ -202,6 +314,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--list", action="store_true")
+    parser.add_argument("--take-tracker", action="store_true")
     arguments = parser.parse_args(argv)
     if os.geteuid() != 0:
         print("Run this as root (sudo).", file=sys.stderr)
@@ -214,6 +327,7 @@ def main(argv=None):
                 print("No site on this host is counted.")
             for domain, identifier in sorted(written.items()):
                 print("  %-50s %s" % (domain, identifier))
+            print(tracker_line())
             return 0
         try:
             settings = read_settings(PLATFORM_SETTINGS.read_text(encoding="utf-8"))
@@ -222,10 +336,40 @@ def main(argv=None):
         base = settings.get("COUNTING", "")
         if not SERVICE.fullmatch(base):
             raise Trouble("This host has no counting service.  Name one with: host-prepare --counting http://ADDRESS:PORT", 3)
+        service = Service(base)
+        ours = our_tracker()
+        if arguments.take_tracker:
+            about = keep_tracker(service.tracker(), base)
+            if ours and ours != about["sha256"]:
+                print("It replaces the copy this host had, sha256 %s." % ours)
+            print("The tracker every counted page runs is this host's own copy: %d bytes, taken from %s.\n  sha256 %s"
+                  % (about["bytes"], base, about["sha256"]))
+            return 0
+        # The first copy is taken without being asked.  After that this only compares.
+        differs = False
+        try:
+            theirs = service.tracker()
+        except Trouble as problem:
+            theirs = None
+            print("The tracker could not be compared: %s" % problem)
+        state = tracker_state(ours, theirs and checksum(theirs))
+        if state == "none" and theirs and not arguments.check:
+            about = keep_tracker(theirs, base)
+            print("This host had no copy of the tracker.  Taken from %s: %d bytes.\n  sha256 %s" % (base, about["bytes"], about["sha256"]))
+        elif state == "none":
+            differs = True
+            print("This host has no copy of the tracker, so no page is counted.  counting-sites --take-tracker")
+        elif state == "changed":
+            differs = True
+            print("The counting service now gives a different tracker from the one this host serves.\n"
+                  "  this host's  sha256 %s\n  the service's sha256 %s\n"
+                  "Sites go on serving the host's copy.  If you have just upgraded the service, take the new one:\n"
+                  "  counting-sites --take-tracker\n"
+                  "If nobody has, find out why before you do." % (ours, checksum(theirs)))
         missing = to_register(host_sites(), written, leave_out=(settings.get("DESK_SITE", ""),))
         if not missing:
             print("Every site on this host is already counted (%d)." % len(written))
-            return 0
+            return 1 if differs and arguments.check else 0
         if arguments.check:
             print("%d site(s) would be registered with the counting service:" % len(missing))
             for domain in missing:
@@ -240,7 +384,6 @@ def main(argv=None):
         account = read_settings(ACCOUNT.read_text(encoding="utf-8"))
         if not account.get("COUNTING_USER") or not account.get("COUNTING_PASSWORD"):
             raise Trouble("%s needs two lines: COUNTING_USER= and COUNTING_PASSWORD=." % ACCOUNT, 3)
-        service = Service(base)
         service.sign_in(account["COUNTING_USER"], account["COUNTING_PASSWORD"])
         known = known_by_domain(service.websites())
         added, failed = {}, []

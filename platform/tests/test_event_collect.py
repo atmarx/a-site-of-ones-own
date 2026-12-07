@@ -89,7 +89,8 @@ class WhatIsDropped(unittest.TestCase):
     def test_the_rules_say_so_once_an_hour_and_send_nothing_a_visitor_wrote(self):
         over = RULES[RULES.index("function research_web_hosting_form_over() {"):RULES.index("// A message the form would otherwise accept")]
         self.assertIn("research_web_hosting_signal( 'form_closed', array( 'kind' => 'hour' ) );", over)
-        self.assertIn("if ( false === get_transient( $said_key ) ) {\n\t\t\tset_transient( $said_key, 1, 2 * HOUR_IN_SECONDS );", over)
+        # Exactly one request is the first past the ceiling; a marker read and then written could be read by two.
+        self.assertIn("if ( RESEARCH_WEB_HOSTING_FORM_PER_SITE + 1 === $site ) {\n\t\t\tresearch_web_hosting_signal(", over)
         self.assertEqual(over.count("research_web_hosting_signal("), 1)
 
     def test_an_event_nobody_defined(self):

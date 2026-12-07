@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Research Web Hosting platform rules
  * Description: Rules every site on this platform carries.  Installed and updated by the hosting team; it cannot be switched off from the dashboard.
- * Version: 20
+ * Version: 21
  *
  * Each rule here exists because a site owner should not have to know about
  * it, and should not be able to remove it by accident.  Keep this file
@@ -963,7 +963,12 @@ if ( ! ( defined( 'RESEARCH_WEB_HOSTING_SSO' ) && RESEARCH_WEB_HOSTING_SSO ) ) {
  *   the whole site in an hour, which is what stops one message each from a
  *   thousand addresses.  Past either, the message is refused and not kept.
  *   When the whole site's ceiling is reached the site says so to the host,
- *   once for that hour, the way it reports a changed role.
+ *   once for that hour, the way it reports a changed role.  Each count is
+ *   one statement that adds one and answers the new total, so messages that
+ *   arrive together are each counted.  An IPv6 address is counted by its
+ *   network, the first half of it: one person has as many of the rest as
+ *   they like.  The count for an address is filed under a name made from it
+ *   with the site's own secret, which is not in the database.
  * - Kept messages are strangers' names, addresses and words.  Where the host
  *   has been told how long to keep them, older ones are removed each night.
  * - A message is kept without the writer's network address or the name of
@@ -981,30 +986,72 @@ function research_web_hosting_form_over() {
 	if ( null !== $over ) {
 		return $over;
 	}
-	$site_key = 'rwh_form_site_' . gmdate( 'YmdH' );
-	$site     = (int) get_transient( $site_key );
-	if ( $site >= RESEARCH_WEB_HOSTING_FORM_PER_SITE ) {
+	$address  = isset( $_SERVER['REMOTE_ADDR'] ) ? (string) $_SERVER['REMOTE_ADDR'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+	$mine_key = 'rwh_form_' . substr( wp_hash( research_web_hosting_form_who( $address ) . '|' . (int) floor( time() / 600 ) ), 0, 32 );
+	if ( research_web_hosting_form_count( $mine_key, 20 * MINUTE_IN_SECONDS ) > RESEARCH_WEB_HOSTING_FORM_PER_ADDRESS ) {
+		// An address past its own limit adds nothing to the site's count.
+		$over = true;
+		return $over;
+	}
+	$site = research_web_hosting_form_count( 'rwh_form_site_' . gmdate( 'YmdH' ), 2 * HOUR_IN_SECONDS );
+	if ( $site > RESEARCH_WEB_HOSTING_FORM_PER_SITE ) {
 		// A form that has closed for the hour is worth one line on the host:
-		// somebody is either very popular or being used.  Said once an hour.
-		$said_key = 'rwh_form_said_' . gmdate( 'YmdH' );
-		if ( false === get_transient( $said_key ) ) {
-			set_transient( $said_key, 1, 2 * HOUR_IN_SECONDS );
+		// somebody is either very popular or being used.  Exactly one
+		// request is the first past the ceiling, and that one says so.
+		if ( RESEARCH_WEB_HOSTING_FORM_PER_SITE + 1 === $site ) {
 			research_web_hosting_signal( 'form_closed', array( 'kind' => 'hour' ) );
 		}
 		$over = true;
 		return $over;
 	}
-	$address = isset( $_SERVER['REMOTE_ADDR'] ) ? (string) $_SERVER['REMOTE_ADDR'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-	$mine_key = 'rwh_form_' . md5( $address . '|' . (int) floor( time() / 600 ) );
-	$mine     = (int) get_transient( $mine_key );
-	if ( $mine >= RESEARCH_WEB_HOSTING_FORM_PER_ADDRESS ) {
-		$over = true;
-		return $over;
-	}
-	set_transient( $mine_key, $mine + 1, 20 * MINUTE_IN_SECONDS );
-	set_transient( $site_key, $site + 1, 2 * HOUR_IN_SECONDS );
 	$over = false;
 	return $over;
+}
+
+/**
+ * Who a message is counted against.  An IPv4 address is itself.  An IPv6
+ * address is its first 64 bits, which is the network a person was given;
+ * the rest is theirs to change at will.
+ */
+function research_web_hosting_form_who( $address ) {
+	$packed = @inet_pton( (string) $address ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+	if ( false === $packed || 16 !== strlen( $packed ) ) {
+		return (string) $address;
+	}
+	if ( "\0\0\0\0\0\0\0\0\0\0\xff\xff" === substr( $packed, 0, 12 ) ) {
+		return (string) inet_ntop( substr( $packed, 12 ) ); // An IPv4 address written the long way.
+	}
+	return bin2hex( substr( $packed, 0, 8 ) );
+}
+
+/**
+ * Adds one to a count and answers the new total, in one statement.
+ *
+ * Read-then-write would let six messages that arrive together all read the
+ * same number.  The row is named and given an end the way WordPress names a
+ * transient, so WordPress's own daily clean-up removes it; nothing here
+ * reads it back through that interface, because the window is in the name.
+ */
+function research_web_hosting_form_count( $name, $kept_for ) {
+	global $wpdb;
+	$wpdb->query(
+		$wpdb->prepare(
+			"INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, '1', 'no') ON DUPLICATE KEY UPDATE option_value = LAST_INSERT_ID(option_value + 1)",
+			'_transient_' . $name
+		)
+	);
+	if ( 1 === (int) $wpdb->rows_affected ) {
+		// The first of its window.
+		$wpdb->query(
+			$wpdb->prepare(
+				"INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %d, 'no')",
+				'_transient_timeout_' . $name,
+				time() + (int) $kept_for
+			)
+		);
+		return 1;
+	}
+	return (int) $wpdb->insert_id;
 }
 
 /**

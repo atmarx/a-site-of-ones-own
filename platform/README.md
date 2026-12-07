@@ -169,6 +169,8 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   Not built: counting how much content changed, new outbound connections and mail volume.  And a site that has been broken into can stop sending or lie about itself; this is a tripwire for the ordinary case, not a guarantee.  `house-check`, next, is the half that does not depend on the site's word.
 
+- **`bin/shut-out-signal`** — says on the same signal log that an address has been shut out of signing in.  fail2ban runs it, as root, beside the action that does the shutting out; it is not for a person.  The signal says that it happened and after how many failed tries (`{"event": "address_shut_out", "origin": "limit", "count": 20, ...}`), names no site because failures are counted across every site together, and carries no address.  The address goes in the root-only audit log under the same `id`.  A shut-out that fail2ban is only putting back after a restart is not said again, and nothing this does can stop a shut-out.  `host-prepare` wires it in, and restarts fail2ban once on a host prepared before it existed, because a reload does not give a running jail a new action.  Proven on a rehearsal host: twenty-two wrong passwords from one address produced one line with no address in it, one kept line with it, the same id on both, and still one line after fail2ban was restarted with the shut-out in place.
+
 - **`bin/house-check`** — looks at each site's files from outside the site, for four things that should never be there.  It runs as root, reads the files themselves and asks the site nothing: no WP-CLI, no PHP, no database.  A site cannot answer falsely what it is never asked.
 
   ```

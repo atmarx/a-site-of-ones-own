@@ -1,0 +1,12 @@
+// A change that a site's owners cannot make, made by hand in a dashboard.
+// Either the hosting team doing something unusual, or someone who should not
+// be there.  Alert on any result.
+Syslog
+| where Facility == "local5" and ProcessName == "research-web-hosting"
+| where SyslogMessage startswith "signal "
+| extend s = parse_json(substring(SyslogMessage, 7))
+| extend Event = tostring(s.event), Origin = tostring(s.origin), Site = tostring(s.site), Id = tostring(s.id)
+| where Origin == "web"
+| where Event in ("role_set", "role_added", "role_removed", "account_deleted", "plugin_on", "plugin_off", "theme_switched", "code_changed")
+| project TimeGenerated, Computer, Site, Event, Role = tostring(s.role), Was = tostring(s.was), Plugin = tostring(s.plugin), Theme = tostring(s.theme), Kind = tostring(s.kind), Action = tostring(s.action), Id
+| order by TimeGenerated desc

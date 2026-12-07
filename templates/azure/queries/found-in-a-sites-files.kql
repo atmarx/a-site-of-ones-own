@@ -1,0 +1,12 @@
+// What the host's nightly look at each site's files found.  The site is not
+// asked, so this does not depend on the site still telling the truth.
+// Nothing here is ever ordinary.  Alert on any result.
+Syslog
+| where Facility == "local5" and ProcessName == "research-web-hosting"
+| where SyslogMessage startswith "signal "
+| extend s = parse_json(substring(SyslogMessage, 7))
+| extend Event = tostring(s.event), Origin = tostring(s.origin), Site = tostring(s.site), Id = tostring(s.id)
+| where Origin == "check"
+| where Event in ("scripts_in_uploads", "core_changed", "plugin_changed", "linked_folder", "config_changed")
+| project TimeGenerated, Computer, Site, Event, HowMany = toint(s["count"]), Id
+| order by TimeGenerated desc

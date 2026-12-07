@@ -27,6 +27,10 @@ itself.
            accounts involved.  Root only.  It never leaves the host, and
            logrotate deletes it after thirty days.
 
+Two other things file lines in the same two places, as root and not through
+here: the nightly look at each site's files (house-check), and the sign-in
+limit when it shuts an address out (shut-out-signal).
+
 A site that has been broken into can stop sending, or send nonsense about
 itself.  This is a tripwire for the ordinary case, where the change is the
 first thing an intruder does, and not a guarantee.  The nightly checks that

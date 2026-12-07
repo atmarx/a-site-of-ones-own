@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Say, on the host's signal log, that an address has been shut out of signing in.
+
+    shut-out-signal ADDRESS [FAILURES]
+
+fail2ban runs this, as root, at the moment it shuts an address out of every
+site's sign-in page.  It is not for a person to run.
+
+A shut-out is the host's own act, and the people who watch an institution's
+logs want to know how often it happens: twenty in an hour is somebody working
+through a list.  So it is filed the way a site's own signals are:
+
+    /var/log/research-web-hosting/signals.log   that it happened, and after
+        how many failed tries.  No address.  Also written to the system log
+        as "research-web-hosting", which is the line that may leave the host.
+    /var/log/research-web-hosting/audit.log     the same, with the address.
+        Root only.  It never leaves the host, and logrotate deletes it after
+        thirty days.
+
+The two lines share an id, so someone who sees the first and has a reason to
+ask "which address" opens the second on purpose.  The signal names no site:
+failed sign-ins are counted across every site together.
+
+It is not run for a shut-out that fail2ban is only putting back after a
+restart, so one shut-out is one line.
+
+This never stops a shut-out.  If the line cannot be filed it says so and
+still exits 0: the address is shut out by another action, and that one must
+not depend on this.
+"""
+
+import datetime
+import importlib.machinery
+import importlib.util
+import ipaddress
+import os
+import sys
+import syslog
+from pathlib import Path
+
+EVENT = "address_shut_out"
+ORIGIN = "limit"
+MOST_FAILURES = 100000
+
+
+def records(address, failures=None, now=None, make_id=None):
+    """(the signal, the kept line) for one shut-out.  ValueError if the address is not one."""
+    address = str(ipaddress.ip_address(str(address).strip()))
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    signal = {"time": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "id": (make_id or (lambda: os.urandom(8).hex()))(),
+              "event": EVENT, "origin": ORIGIN}
+    try:
+        count = int(failures)
+        if 0 < count <= MOST_FAILURES:
+            signal["count"] = count
+    except (TypeError, ValueError):
+        pass
+    kept = dict(signal, address=address)
+    return signal, kept
+
+
+def load_filing():
+    """The filing half of event-collect, which lives beside this file."""
+    loader = importlib.machinery.SourceFileLoader("event_collect", str(Path(__file__).resolve().parent / "event-collect"))
+    spec = importlib.util.spec_from_loader("event_collect", loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+def main(argv=None):
+    arguments = sys.argv[1:] if argv is None else argv
+    if not 1 <= len(arguments) <= 2 or arguments[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0 if arguments[:1] in (["-h"], ["--help"]) else 2
+    if os.geteuid() != 0:
+        print("Run by fail2ban, as root.", file=sys.stderr)
+        return 2
+    try:
+        signal, kept = records(arguments[0], arguments[1] if len(arguments) > 1 else None)
+    except ValueError:
+        print("shut-out-signal: not an address; nothing filed.", file=sys.stderr)
+        return 0
+    try:
+        filing = load_filing()
+        filing.LOG_DIR.mkdir(mode=0o750, exist_ok=True)
+        syslog.openlog("research-web-hosting", 0, syslog.LOG_LOCAL5)
+        filing.file_it("rwh-signal", signal)
+        filing.file_it("rwh-audit", kept)
+    except Exception as problem:  # noqa: BLE001 - a shut-out must not depend on this
+        print("shut-out-signal: could not file the line: %s" % problem, file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

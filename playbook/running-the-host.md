@@ -67,6 +67,10 @@ One of these deserves a rule of its own on day one.  Site owners cannot change r
 
 All of that is the site telling the host, and a site that has been broken into can stop telling.  So once a night the host also looks for itself, at the files and nothing else: a script among the uploads, one of WordPress's own files or a plugin's changed or added to, a settings file that is not as it was yesterday.  It asks the site nothing.  What it finds goes in the nightly report until someone puts it right, and out once as the same kind of nameless line, marked as something the host saw.  It still does not read a page.
 
+The host's own acts are said the same way.  When an address is shut out for failing to sign in too often, one line says that it happened and after how many tries.  The address is in the copy only root can read.
+
+[What each line means, and what to do about it](signals.md) is written for the people who will be watching them.
+
 ## The levers
 
 Each lever below is one command.  For the person who does not have the commands by heart there is a single one, `sudo sites`, that asks plain questions, shows the command it is about to run, and asks first; the [runbook](runbook.md) is written around it.

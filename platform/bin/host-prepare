@@ -842,6 +842,20 @@ fail2ban_unit=$(systemctl list-unit-files fail2ban.service --no-legend 2>/dev/nu
 if [[ -n "${fail2ban_unit}" ]]; then
   install -m 0644 "${PLATFORM_DIR}/fail2ban/research-web-hosting-login.conf" \
     /etc/fail2ban/filter.d/research-web-hosting-login.conf
+  # A shut-out is also said on the host's signal log, without the address.
+  # Not for one fail2ban is only putting back after a restart.
+  cat > /etc/fail2ban/action.d/research-web-hosting-signal.conf <<SIGNAL_ACTION
+# Written by host-prepare.  Says on the host's signal log that an address was
+# shut out of signing in.  The address stays in the root-only audit log.
+[Definition]
+norestored = 1
+actionstart =
+actionstop =
+actioncheck =
+actionban = ${PLATFORM_DIR}/bin/shut-out-signal <ip> <failures>
+actionunban =
+SIGNAL_ACTION
+  chmod 0644 /etc/fail2ban/action.d/research-web-hosting-signal.conf
   {
     echo '# Written by host-prepare.'
     echo '[research-web-hosting-login]'
@@ -853,12 +867,20 @@ if [[ -n "${fail2ban_unit}" ]]; then
     echo 'findtime = 1h'
     echo 'bantime  = 1d'
     echo "action   = nginx-block-map[blck_lst_file=\"${BANNED_MAP}\"]"
+    echo '           research-web-hosting-signal'
     if [[ -n "${never_ban}" ]]; then
       echo "ignoreip = 127.0.0.1/8 ::1 ${never_ban//,/ }"
     fi
   } > "${JAIL_FILE}"
   if compgen -G '/var/log/virtualmin/*_access_log' >/dev/null; then
     systemctl reload fail2ban >/dev/null 2>&1 || systemctl restart fail2ban >/dev/null 2>&1 || true
+    # A reload does not give a running jail an action it did not start with
+    # (seen on fail2ban 1.1.0), so a host prepared before the signal existed
+    # needs one restart.  The addresses already shut out are put back by it.
+    jail_actions=$(fail2ban-client get research-web-hosting-login actions 2>/dev/null || true)
+    if ! grep -q 'research-web-hosting-signal' <<< "${jail_actions}"; then
+      systemctl restart fail2ban >/dev/null 2>&1 || true
+    fi
   else
     # fail2ban will not start a jail with no log to read.  The first new-site
     # creates one and reloads it.

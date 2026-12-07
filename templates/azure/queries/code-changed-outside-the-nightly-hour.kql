@@ -1,0 +1,16 @@
+// Code installed or updated from the host, outside the nightly update.
+// Set the two hours below to your host's nightly update, in UTC, with an hour
+// to spare each side.  The hosting team working on a site by hand shows here
+// too, which is the point: it should match something they can name.
+let updateStartsUtc = 8;
+let updateEndsUtc = 11;
+Syslog
+| where Facility == "local5" and ProcessName == "research-web-hosting"
+| where SyslogMessage startswith "signal "
+| extend s = parse_json(substring(SyslogMessage, 7))
+| extend Event = tostring(s.event), Origin = tostring(s.origin), Site = tostring(s.site), Id = tostring(s.id)
+| where Event == "code_changed" and Origin == "host"
+| extend HourUtc = hourofday(TimeGenerated)
+| where HourUtc < updateStartsUtc or HourUtc >= updateEndsUtc
+| project TimeGenerated, Computer, Site, Kind = tostring(s.kind), Action = tostring(s.action), Id
+| order by TimeGenerated desc

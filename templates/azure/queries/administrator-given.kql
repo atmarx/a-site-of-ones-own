@@ -1,0 +1,11 @@
+// Any account made an Administrator, from anywhere.  A site's owners are
+// Editors; the only Administrator is the hosting team's own account, made when
+// the site is.  Expect one per new site and confirm any other.
+Syslog
+| where Facility == "local5" and ProcessName == "research-web-hosting"
+| where SyslogMessage startswith "signal "
+| extend s = parse_json(substring(SyslogMessage, 7))
+| extend Event = tostring(s.event), Origin = tostring(s.origin), Site = tostring(s.site), Id = tostring(s.id)
+| where Event in ("role_set", "role_added") and tostring(s.role) has "administrator"
+| project TimeGenerated, Computer, Site, Event, Origin, Was = tostring(s.was), Id
+| order by TimeGenerated desc

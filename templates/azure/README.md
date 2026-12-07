@@ -36,15 +36,16 @@ What the rule sends is the house, and not the people in it:
 |---|---|---|
 | SSH sign-ins and `sudo` | `auth` and `authpriv`, Info and above | The hosting team's own access to the host is what a security team most needs to see. |
 | Trouble from system services | `daemon`, Warning and above | |
-| The platform's event lines | `local5`, Notice and above | One line per change a site reports: a role given or taken, an account deleted, a plugin or theme switched, code changed, terms accepted, a contact form closed for the hour.  Each names the site and the event, and no person. |
+| The platform's event lines | `local5`, Notice and above | One line per thing worth a look: a role given or taken, an account deleted, a plugin or theme switched, code changed, terms accepted, a contact form closed for the hour; what the nightly look at each site's files found; an address shut out of signing in.  Each names the event, and the site where there is one, and no person and no address.  [What each means and what to do](../../playbook/signals.md), with a starter query for each in [`queries/`](queries/). |
 
 What it never sends:
 
 - **Web access logs.**  They hold every visitor's network address.  Sending them is a privacy decision for your security and privacy people together, and your privacy notice would have to say so.  It would be a second data source in the rule and a table of its own in the workspace; this template does not offer it.
-- **Who did it.**  The names behind a role change stay in the host's own audit log, readable by root only and kept thirty days.  An investigation opens that file on purpose.
+- **Who did it, or from where.**  The names behind a role change, and the address behind a shut-out, stay in the host's own audit log, readable by root only and kept thirty days.  Each line sent carries an `id`; an investigation asks the hosting team for the kept line with that id.
+- **The `user` facility.**  Do not add it to the rule.  A site's own lines pass through it on their way to being checked, and the copy with names is among them.
 - **Anything a person does inside a signed-in session.**
 
-What you might expect and will not find, because the platform does not write it to the system log today: addresses shut out for failed sign-ins (their own file on the host), sites put on hold, the nightly jobs' results (those go to the metrics exporter), and what the nightly check put right.
+What you might expect and will not find, because the platform does not write it to the system log today: sites put on hold or released, the nightly jobs' results (those go to the metrics exporter), and what the nightly check of each site's rules put right.
 
 Ingestion is billed by volume.  The platform's own lines are a handful a day; `auth` on a host whose SSH port is limited to your networks is small.
 

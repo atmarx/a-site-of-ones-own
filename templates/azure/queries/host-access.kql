@@ -1,0 +1,9 @@
+// Who got onto the host itself.  These are not the platform's lines: they are
+// the system's own record of SSH sign-ins and sudo, which is the hosting
+// team's access to every site at once.
+Syslog
+| where Facility in ("auth", "authpriv")
+| where (ProcessName == "sshd" and (SyslogMessage startswith "Accepted " or SyslogMessage startswith "Failed "))
+    or (ProcessName == "sudo" and SyslogMessage has "COMMAND=")
+| project TimeGenerated, Computer, ProcessName, SyslogMessage
+| order by TimeGenerated desc

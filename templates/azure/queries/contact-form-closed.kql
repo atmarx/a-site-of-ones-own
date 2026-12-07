@@ -1,0 +1,11 @@
+// A site's contact form took its sixtieth message of an hour and refused the
+// rest.  Once is a script passing through.  Hour after hour, or several
+// sites at once, is worth telling the hosting team about.
+Syslog
+| where Facility == "local5" and ProcessName == "research-web-hosting"
+| where SyslogMessage startswith "signal "
+| extend s = parse_json(substring(SyslogMessage, 7))
+| extend Event = tostring(s.event), Origin = tostring(s.origin), Site = tostring(s.site), Id = tostring(s.id)
+| where Event == "form_closed"
+| summarize HoursClosed = count(), First = min(TimeGenerated), Last = max(TimeGenerated) by Computer, Site, bin(TimeGenerated, 1d)
+| order by HoursClosed desc

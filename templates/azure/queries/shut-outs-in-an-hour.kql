@@ -1,0 +1,14 @@
+// Addresses shut out of signing in, per host, per hour.  One is the limit
+// working.  Several in an hour is somebody working through a list from many
+// addresses: check whether any sign-in succeeded in the same hour.  The
+// lines carry no address; give the hosting team the ids if you need them.
+let worthALook = 5;
+Syslog
+| where Facility == "local5" and ProcessName == "research-web-hosting"
+| where SyslogMessage startswith "signal "
+| extend s = parse_json(substring(SyslogMessage, 7))
+| extend Event = tostring(s.event), Origin = tostring(s.origin), Site = tostring(s.site), Id = tostring(s.id)
+| where Event == "address_shut_out"
+| summarize ShutOut = count(), Ids = make_list(Id, 50) by Computer, bin(TimeGenerated, 1h)
+| where ShutOut >= worthALook
+| order by TimeGenerated desc

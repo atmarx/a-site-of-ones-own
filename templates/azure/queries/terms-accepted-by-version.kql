@@ -1,0 +1,10 @@
+// Not an alert.  How many times each version of the terms has been
+// accepted, per site: the record that they were put in front of people.
+Syslog
+| where Facility == "local5" and ProcessName == "research-web-hosting"
+| where SyslogMessage startswith "signal "
+| extend s = parse_json(substring(SyslogMessage, 7))
+| extend Event = tostring(s.event), Origin = tostring(s.origin), Site = tostring(s.site), Id = tostring(s.id)
+| where Event == "terms_accepted"
+| summarize Accepted = count(), Latest = max(TimeGenerated) by Computer, Site, Version = tostring(s.version)
+| order by Site asc, Latest desc

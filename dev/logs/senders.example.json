@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "nomatch": "deny",
+  "type": "string",
+  "table": [
+    { "index": "192.0.2.10", "value": "allow" }
+  ]
+}

@@ -1,0 +1,18 @@
+#!/bin/sh
+# Enroll one sending host, from a machine that can reach both by SSH.  The
+# host makes its own key, which never leaves it; only the request and the
+# certificate travel.  Then the forwarding rule is installed and rsyslog
+# restarted.
+#   ./enroll SENDER_SSH COLLECTOR_SSH COLLECTOR_DIR COLLECTOR_ADDRESS NAME
+# COLLECTOR_DIR is where this directory was copied to on the collector.
+set -eu
+sender=$1 collector=$2 cdir=$3 address=$4 name=$5
+case $name in *[!a-z0-9.-]*|'') echo "enroll: bad name" >&2; exit 2;; esac
+dir=$(dirname "$0")
+ssh "$sender" "sudo dnf -q -y install rsyslog-openssl >/dev/null && sudo install -d -m 0700 /etc/pki/rsyslog && sudo sh -c 'umask 077; openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout /etc/pki/rsyslog/client.key -subj /CN=$name 2>/dev/null'" |
+    ssh "$collector" "$cdir/sign $name" |
+    ssh "$sender" "sudo tee /etc/pki/rsyslog/client.pem >/dev/null"
+ssh "$collector" "cat $cdir/tls/public/ca.pem" |
+    ssh "$sender" "sudo tee /etc/pki/rsyslog/collector-ca.pem >/dev/null"
+sed "s/COLLECTOR_ADDRESS/$address/" "$dir/forward.conf" |
+    ssh "$sender" "sudo tee /etc/rsyslog.d/90-collector.conf >/dev/null && sudo rsyslogd -N1 >/dev/null && sudo systemctl restart rsyslog && echo enrolled"

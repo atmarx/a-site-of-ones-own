@@ -1,0 +1,24 @@
+# A development stand-in for an institution's central log store: one
+# syslog collector that keeps, per sending host, the same lines a real
+# deployment's collection rule would ship.  On Azure that rule belongs to the
+# Azure Monitor Agent and the store is the security team's Log Analytics
+# workspace; this exists so the hosts' side can be proven before then.
+# See README.md.
+services:
+  collector:
+    image: rsyslog/rsyslog-collector:2026-10@sha256:d94de0a13a02bd243423808bdc85ba256814ee0edaace4b0fb1498ca70966341
+    # The image's own start script builds a config from switches; this one is
+    # complete in itself, so rsyslog is started on it directly.
+    entrypoint: ["rsyslogd", "-n", "-f", "/etc/rsyslog-collector.conf"]
+    # Not root: the listener is on an unprivileged port, and everything it
+    # writes belongs to the account that owns this directory.
+    user: "${LOG_UID:?run ./up}:${LOG_GID:?run ./up}"
+    ports:
+      - "${LOG_BIND:-127.0.0.1:6514}:6514"
+    volumes:
+      - ./rsyslog.conf:/etc/rsyslog-collector.conf:ro
+      - ./senders.json:/etc/rsyslog-senders.json:ro
+      - ./tls/public:/etc/rsyslog-tls:ro
+      - ./data:/var/log/remote
+      - ./spool:/var/spool/rsyslog
+    restart: unless-stopped

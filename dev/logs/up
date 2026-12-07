@@ -1,0 +1,48 @@
+#!/bin/sh
+# Make what the collector needs on first run (its CA, its certificate, the
+# list of senders), then start it.  Safe to run again: nothing is remade
+# that exists.  LOG_SENDERS is the space-separated list of addresses allowed
+# to send; LOG_BIND is where the listener is published.
+set -eu
+cd "$(dirname "$0")"
+# Settings from an earlier run, unless given again now.
+if [ -f .env ]; then
+    saved_senders=$(sed -n "s/^LOG_SENDERS=//p" .env | tr -d '"')
+    saved_bind=$(sed -n "s/^LOG_BIND=//p" .env)
+    LOG_SENDERS=${LOG_SENDERS:-$saved_senders}
+    LOG_BIND=${LOG_BIND:-$saved_bind}
+fi
+umask 077
+mkdir -p tls/private tls/public data spool
+if [ ! -f tls/private/ca.key ]; then
+    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+        -keyout tls/private/ca.key -out tls/public/ca.pem -days 1825 \
+        -subj "/CN=Development log collector CA" \
+        -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
+        -addext "keyUsage=critical,keyCertSign,cRLSign"
+fi
+if [ ! -f tls/public/collector.key ]; then
+    # The collector's own key sits with its certificate because the container
+    # reads one directory; the directory is readable by its owner only.
+    openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+        -keyout tls/public/collector.key -subj "/CN=collector.logs.invalid" |
+    openssl x509 -req -CA tls/public/ca.pem -CAkey tls/private/ca.key \
+        -days 825 -out tls/public/collector.pem \
+        -extfile /dev/fd/3 3<<'EXT'
+subjectAltName=DNS:collector.logs.invalid
+extendedKeyUsage=serverAuth
+EXT
+fi
+: "${LOG_SENDERS:?set LOG_SENDERS to the addresses allowed to send}"
+# Nothing secret here: where to listen, who may send, and whose account the
+# collector runs as.  docker compose reads it on every later command.
+printf 'LOG_BIND=%s\nLOG_SENDERS="%s"\nLOG_UID=%s\nLOG_GID=%s\n' \
+    "${LOG_BIND:-127.0.0.1:6514}" "$LOG_SENDERS" "$(id -u)" "$(id -g)" > .env
+python3 -I -c '
+import json, sys
+rows = [{"index": a, "value": "allow"} for a in sys.argv[1:]]
+print(json.dumps({"version": 1, "nomatch": "deny", "type": "string", "table": rows}, indent=2))
+' $LOG_SENDERS > senders.json
+chmod 0644 senders.json tls/public/ca.pem tls/public/collector.pem
+docker compose up -d
+docker compose kill -s HUP collector >/dev/null

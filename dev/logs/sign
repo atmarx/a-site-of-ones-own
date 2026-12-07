@@ -1,0 +1,14 @@
+#!/bin/sh
+# Sign one sender's certificate request.  Reads the request on standard
+# input, writes the certificate on standard output.  The sender's key never
+# comes here; ./enroll is the usual way to call this.
+set -eu
+cd "$(dirname "$0")"
+name=${1:?usage: sign NAME < request.csr}
+case $name in *[!a-z0-9.-]*|'') echo "sign: bad name" >&2; exit 2;; esac
+umask 077
+openssl x509 -req -CA tls/public/ca.pem -CAkey tls/private/ca.key -days 825 \
+    -extfile /dev/fd/3 3<<EXT
+subjectAltName=DNS:$name
+extendedKeyUsage=clientAuth
+EXT

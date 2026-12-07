@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Serve the desk: the page where the web team sees every site and can ask for a hold.
+"""Serve the desk: the page where the people who look after sites see theirs and can ask for a hold.
 
     sudo desk-refresh             act on anything asked for, then rewrite the list the page shows
     sudo desk-refresh --requests  act on anything asked for; rewrite the list only if
                                   something was done or the list is over an hour old
+    sudo desk-refresh --cut       cut what each person is shown again, from the list as it
+                                  stands, without asking every site about itself
 
 The desk is an ordinary WordPress site on this host, named once with
 `host-prepare --desk-site DOMAIN`.  The people who may use it are that
@@ -22,8 +24,28 @@ What it does each time:
      the ones that pass.  What it decided is recorded where the page can
      show it, and the hosting team is told through the same hook that
      reports a failed nightly job.
-  4. Writes the list of sites, from list-sites, into a folder only the desk
-     site can read.  The list names people, so no other site may see it.
+  4. Writes the list of sites, from list-sites, with what the night's
+     report said about each, into a folder only the desk site can read.  The
+     list names people, so no other site may see it.
+
+Who is shown what.  The host keeps a tree of units (see site-tree): where
+each site sits, and who is named on each part.  Once anyone is named
+anywhere, there is no longer one list.  Each account on the desk gets a file
+of its own, holding the parts of the tree that name its address and the
+sites under them, and nothing else is written where the page can read it.
+An account named nowhere gets an empty one.  Until someone is named, the
+desk shows every site to every account on it, as it did before the tree.
+
+The page decides nothing about this.  It reads the file that carries its
+reader's address.  The desk site's own account can read every such file, as
+it could always read the whole list; what the cut removes is a page that is
+handed everything and trusted to show a part.
+
+What the night said.  Each site carries the report's lines about it: what
+needs someone, what to look at, what was updated.  The detail of anything
+that looks like a break-in (a file that does not match, a hole with a
+published fix, something left where it can run) is shown only to people
+named on "top".  Everyone else is told the hosting team is looking.
 
 The rules.  A request is refused unless all of these hold:
 
@@ -36,6 +58,9 @@ The rules.  A request is refused unless all of these hold:
   - no more than five holds have been placed from the desk in the past
     hour.  A page that could hold every site at once would be an off switch
     for the whole service in the hands of whoever broke into it;
+  - once anyone is named on the tree, the site is under a part of it that
+    names the person asking.  This is read from the host's own copy of the
+    tree, never from what the page says it showed;
   - a release is for a hold that was itself asked for from the desk, and the
     site is not closed.  What the hosting team did at the host is theirs to
     undo.
@@ -46,6 +71,7 @@ hour, each one reported, and the release of holds the desk itself placed.
 
 import datetime
 import grp
+import hashlib
 import json
 import os
 import pwd
@@ -57,6 +83,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_tree  # noqa: E402  (beside this file)
 import tenant_files  # noqa: E402  (beside this file)
 
 TOOLS = Path(__file__).resolve().parent
@@ -64,6 +91,16 @@ SETTINGS = Path("/etc/research-web-hosting-platform.conf")
 HOLD_FILE = Path("/etc/research-web-hosting-held.json")
 HOOK = Path("/etc/research-web-hosting-notify")
 DESK_DIR = Path("/var/lib/research-web-hosting-desk")
+STATE = Path("/var/lib/research-web-hosting")
+# The whole list, with every notice in full.  Root's alone; the page is never given this.
+WHOLE_LIST = STATE / "desk-list.json"
+NIGHT_REPORT = STATE / "fleet-report.json"
+DIRECTORY_SETTINGS = Path("/etc/research-web-hosting-directory.json")
+PEOPLE = "people"
+SUPPORT_LOGIN = "platform-support"
+NOTICES_PER_SITE = 8
+RESULTS_SHOWN = 15
+LOOKING = "The hosting team is looking at something on this site."
 PAGE_SOURCE = TOOLS.parent / "mu-plugin" / "research-web-hosting-desk.php"
 WP = "/usr/local/bin/wp"
 DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
@@ -100,8 +137,12 @@ def holds_in_the_past_hour(results, now):
     return count
 
 
-def judge(request, sites, desk, may_ask, held, results, now):
-    """Decide one request.  Returns (command, "") to run it, or (None, why it is refused)."""
+def judge(request, sites, desk, may_ask, held, results, now, reach=None):
+    """Decide one request.  Returns (command, "") to run it, or (None, why it is refused).
+
+    reach is {address: the sites under the parts of the tree that name them},
+    or None while nobody is named on the tree and the cut is not in force.
+    """
     if not isinstance(request, dict):
         return None, "the request could not be read"
     action, site, by = request.get("action"), request.get("site"), request.get("by")
@@ -113,6 +154,8 @@ def judge(request, sites, desk, may_ask, held, results, now):
         return None, "the desk cannot be held from the desk"
     if not isinstance(by, str) or not EMAIL.match(by) or by.lower() not in may_ask:
         return None, "nobody with that address may ask for this"
+    if reach is not None and site not in reach.get(by.lower(), ()):
+        return None, "that site is not under any part of the tree that names the person asking"
     entry = held.get(site)
     if action == "hold":
         reason = clean(request.get("reason"))
@@ -228,14 +271,169 @@ def install_page(details):
         raise RuntimeError("; ".join(wrong))
 
 
-def may_ask(details):
-    """Lowercased addresses of the desk site's Editors and Administrators."""
+def desk_accounts(details):
+    """Everyone with an account on the desk site: {lowercased address: {"login", "roles"}}."""
     listing = subprocess.run(
         ["runuser", "-u", details["user"], "--", WP, "--path=%s" % details["web_root"], "--skip-plugins", "--skip-themes",
-         "user", "list", "--role__in=administrator,editor", "--field=user_email"], capture_output=True, text=True)
+         "user", "list", "--fields=user_login,user_email,roles", "--format=json"], capture_output=True, text=True)
     if listing.returncode != 0:
-        raise RuntimeError("the desk site would not say who its editors are: %s" % listing.stderr.strip())
-    return {line.strip().lower() for line in listing.stdout.splitlines() if line.strip()}
+        raise RuntimeError("the desk site would not say who has an account on it: %s" % listing.stderr.strip())
+    return read_accounts(listing.stdout)
+
+
+def read_accounts(text):
+    try:
+        rows = json.loads(text)
+    except ValueError:
+        raise RuntimeError("the desk site's list of accounts could not be read") from None
+    accounts = {}
+    for row in rows if isinstance(rows, list) else []:
+        address = str(row.get("user_email") or "").strip().lower()
+        if EMAIL.match(address):
+            roles = row.get("roles")
+            roles = roles.split(",") if isinstance(roles, str) else (roles if isinstance(roles, list) else [])
+            accounts[address] = {"login": str(row.get("user_login") or ""), "roles": [role.strip() for role in roles if role]}
+    return accounts
+
+
+def may_ask(accounts):
+    """The addresses of the desk site's Editors and Administrators."""
+    return {address for address, account in accounts.items() if {"administrator", "editor"} & set(account["roles"])}
+
+
+def person_file(address):
+    """The file that holds what one person is shown.
+
+    Named by a digest of the address, so the page can find its reader's file
+    without the address being a file name.  The page computes the same thing
+    with strtolower(), which changes only A to Z; an address with any other
+    capital in it finds nothing, and so is shown nothing.
+    """
+    return "%s/%s.json" % (PEOPLE, hashlib.sha256(address.strip().lower().encode("utf-8")).hexdigest())
+
+
+def notices(stock):
+    """What the night's report said about one site, as the lines the desk shows.
+
+    "private" marks the lines only the hosting team is shown in full.  A
+    report from before the night marked them marks every concern: better a
+    vague line for a night than a break-in described to the wrong reader.
+    """
+    lines = []
+    if stock.get("broken"):
+        lines.append({"level": "needs", "text": "It stopped answering after last night's update.", "private": False})
+    for item in stock.get("failures") or []:
+        lines.append({"level": "needs", "text": "Last night's update failed: %s" % clean(item), "private": False})
+    marked = stock.get("security")
+    for item in stock.get("concerns") or []:
+        private = not isinstance(marked, list) or item in marked
+        lines.append({"level": "needs" if private else "look", "text": clean(item), "private": private})
+    updated = [clean(item) for item in stock.get("updated") or []]
+    if updated:
+        lines.append({"level": "info", "text": "Updated last night: %s." % "; ".join(updated)[:400], "private": False})
+    return lines
+
+
+def with_night(data, report):
+    """The list, with what the night's report said about each site added to it."""
+    said = {stock.get("domain"): stock for stock in report.get("sites", []) if isinstance(stock, dict)} \
+        if isinstance(report, dict) and isinstance(report.get("sites"), list) else {}
+    for site in data.get("sites", []):
+        if isinstance(site, dict):
+            site["notices"] = notices(said[site["domain"]]) if site.get("domain") in said else []
+    data["night"] = report.get("when") if isinstance(report, dict) and isinstance(report.get("when"), str) else None
+    return data
+
+
+def shown(site, in_full):
+    """One site as one reader sees it: the same facts, and the notices that reader is given."""
+    entry = {key: value for key, value in site.items() if key != "notices"}
+    lines = [line for line in site.get("notices") or [] if isinstance(line, dict)]
+    kept = [{"level": line.get("level"), "text": line.get("text")} for line in lines if in_full or not line.get("private")]
+    if not in_full and any(line.get("private") for line in lines):
+        kept.insert(0, {"level": "needs", "text": LOOKING})
+    entry["notices"] = kept[:NOTICES_PER_SITE]
+    return entry
+
+
+def pages(whole, tree, accounts, names=None, results=()):
+    """Every file the desk page may read, as {name: contents}.
+
+    whole is the host's full list.  accounts is who has an account on the
+    desk.  With nobody named on the tree there is one file, as there always
+    was; with anyone named there is one per account and no file for all.
+    What was asked from the desk, and by whom, is cut the same way: a
+    person is shown the requests about sites they are shown.
+    """
+    common = {key: whole.get(key) for key in ("generated", "desk", "night")}
+    sites = [site for site in whole.get("sites", []) if isinstance(site, dict) and site.get("domain")]
+    top = set(tree["staff"].get(site_tree.TOP, []))
+    if not site_tree.cut_in_force(tree):
+        view = site_tree.view(tree, sites, None, names)
+        view["sites"] = [shown(site, False) for site in view["sites"]]
+        return {"sites.json": dict(common, cut=False, **view)}
+    files = {}
+    for address, account in sorted(accounts.items()):
+        view = site_tree.view(tree, sites, address, names)
+        view["sites"] = [shown(site, address in top) for site in view["sites"]]
+        mine = {site["domain"] for site in view["sites"]}
+        document = dict(common, cut=True, **view)
+        document["results"] = [result for result in results if isinstance(result, dict)
+                               and (address in top or result.get("site") in mine)][-RESULTS_SHOWN:]
+        if address in top:
+            document["checks"] = checks(tree, accounts)
+        files[person_file(address)] = document
+    return files
+
+
+def checks(tree, accounts):
+    """Things about the desk itself that the people named on "top" should know."""
+    found = []
+    top = set(tree["staff"].get(site_tree.TOP, []))
+    for address, account in sorted(accounts.items()):
+        if "administrator" in account["roles"] and account["login"] != SUPPORT_LOGIN and address not in top:
+            found.append("%s is an Administrator of the desk site.  An Administrator there can change any account's "
+                         "address, and so can be shown, and ask, as anyone.  Make them an Editor." % address)
+    named = {address for people in tree["staff"].values() for address in people}
+    for address in sorted(named - set(accounts)):
+        found.append("%s is named on the tree and has no account on the desk, so cannot sign in to see it." % address)
+    return found
+
+
+def write_pages(files, group, directory=None):
+    """Put the files in place and take away every other list the page could read."""
+    directory = Path(directory or DESK_DIR)
+    people = directory / PEOPLE
+    people.mkdir(mode=0o750, exist_ok=True)
+    shutil.chown(people, "root", group)
+    os.chmod(people, 0o750)
+    for name, document in files.items():
+        write_for_desk(directory / name, document, group)
+    keep = {Path(name).name for name in files if name.startswith(PEOPLE + "/")}
+    for entry in os.scandir(people):
+        if entry.name not in keep:
+            os.unlink(entry.path)
+    if "sites.json" not in files:
+        try:
+            os.unlink(directory / "sites.json")
+        except FileNotFoundError:
+            pass
+
+
+def save_whole(data):
+    """Keep the full list where only root can read it."""
+    STATE.mkdir(mode=0o700, exist_ok=True)
+    temporary = "%s.new" % WHOLE_LIST
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        json.dump(data, handle, indent=1, sort_keys=True)
+    os.chmod(temporary, 0o600)
+    os.replace(temporary, WHOLE_LIST)
+
+
+def unit_names():
+    units = load_json(DIRECTORY_SETTINGS, {}).get("units")
+    return units if isinstance(units, dict) else {}
 
 
 def tell(subject, body):
@@ -249,7 +447,8 @@ def tell(subject, body):
 
 def main():
     requests_only = sys.argv[1:] == ["--requests"]
-    if sys.argv[1:] and not requests_only:
+    cut_only = sys.argv[1:] == ["--cut"]
+    if sys.argv[1:] and not requests_only and not cut_only:
         print(__doc__.strip().split("\n\n")[0] + "\n\n" + __doc__.strip().split("\n\n")[1])
         return 0 if sys.argv[1] in ("-h", "--help") else 2
     if os.geteuid() != 0:
@@ -277,21 +476,32 @@ def main():
         print("Could not set the desk up: %s" % error, file=sys.stderr)
         return 1
 
+    tree, unread = site_tree.load()
+    for sentence in unread:
+        print("The tree: %s" % sentence, file=sys.stderr)
+    try:
+        accounts = desk_accounts(details)
+    except RuntimeError as error:
+        # Nobody can be shown anything without knowing who is there.  The
+        # lists already written stay as they are.
+        print(error, file=sys.stderr)
+        return 1
+    whole = load_json(WHOLE_LIST, None)
+    whole = whole if isinstance(whole, dict) and isinstance(whole.get("sites"), list) else None
+
     results_path = DESK_DIR / "results.json"
     results = load_json(results_path, {}).get("results", [])
     asked = collect(str(requests), pwd.getpwnam(details["user"]).pw_uid)
     if asked:
         names = subprocess.run(["virtualmin", "list-domains", "--no-alias", "--name-only"], capture_output=True, text=True)
         sites = {line.strip() for line in names.stdout.splitlines() if line.strip()}
-        try:
-            allowed = may_ask(details)
-        except RuntimeError as error:
-            print(error, file=sys.stderr)
-            allowed = set()
+        allowed = may_ask(accounts)
+        # A site made since the list was written is in nobody's reach until the list is written again.
+        reach = site_tree.reach(tree, whole["sites"] if whole else [])
         for request in asked:
             now = datetime.datetime.now(datetime.timezone.utc)
             held = load_json(HOLD_FILE, {}).get("sites", {})
-            command, refusal = judge(request, sites, desk, allowed, held, results, now)
+            command, refusal = judge(request, sites, desk, allowed, held, results, now, reach)
             shown = request if isinstance(request, dict) else {}
             result = {"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "action": clean(shown.get("action"))[:20],
                       "site": clean(shown.get("site"))[:253], "by": clean(shown.get("by"))[:254]}
@@ -310,21 +520,24 @@ def main():
                      result["by"] or "nobody named", desk, result["detail"], clean(shown.get("reason")) or "none"))
         write_for_desk(results_path, {"results": results[-RESULTS_KEPT:]}, details["group"])
 
-    list_path = DESK_DIR / "sites.json"
     try:
-        age = datetime.datetime.now().timestamp() - list_path.stat().st_mtime
+        age = datetime.datetime.now().timestamp() - WHOLE_LIST.stat().st_mtime
     except OSError:
         age = STALE_AFTER + 1
     if requests_only and not asked and age <= STALE_AFTER:
         return 0
-    if requests_only and asked and age <= STALE_AFTER:
-        # Something was just asked for.  The person is waiting to see it, and
-        # asking every site about itself again takes a while on a full host,
-        # so only what a request can change is brought up to date: who is held.
-        data = load_json(list_path, None)
-        if isinstance(data, dict) and isinstance(data.get("sites"), list):
-            write_for_desk(list_path, with_holds(data, load_json(HOLD_FILE, {}).get("sites", {})), details["group"])
-            return 0
+    if whole is not None and (cut_only or (requests_only and asked and age <= STALE_AFTER)):
+        # Something was just asked for, or the tree was just changed.  The
+        # person is waiting to see it, and asking every site about itself
+        # again takes a while on a full host, so only what can have changed is
+        # brought up to date: who is held, and who is shown what.
+        whole = with_holds(whole, load_json(HOLD_FILE, {}).get("sites", {}))
+        if not cut_only:
+            # The time on this file is how old the answers from the sites are,
+            # so a new cut alone does not make it look newer.
+            save_whole(whole)
+        write_pages(pages(whole, tree, accounts, unit_names(), results), details["group"])
+        return 0
     listing = subprocess.run([str(TOOLS / "list-sites"), "--json"], capture_output=True, text=True)
     if listing.returncode != 0:
         print("list-sites failed, so the desk keeps its old list: %s" % listing.stderr.strip(), file=sys.stderr)
@@ -333,9 +546,15 @@ def main():
     data.pop("people", None)
     data["generated"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     data["desk"] = desk
-    write_for_desk(list_path, data, details["group"])
+    data = with_night(data, load_json(NIGHT_REPORT, {}))
+    save_whole(data)
+    files = pages(data, tree, accounts, unit_names(), results)
+    write_pages(files, details["group"])
     if not requests_only:
-        print("The desk at %s shows %d site(s)." % (desk, len(data.get("sites", []))))
+        if site_tree.cut_in_force(tree):
+            print("The desk at %s: %d site(s) on the host, cut for %d account(s) by the tree." % (desk, len(data.get("sites", [])), len(files)))
+        else:
+            print("The desk at %s shows %d site(s) to everyone with an account on it." % (desk, len(data.get("sites", []))))
     return 0
 
 

@@ -155,9 +155,31 @@ It changes nothing about the site, so it is safe to run on a live one.  **Hand i
 
 ## The desk, for people without a shell
 
-If your host has a desk, the people who watch the sites have their own page: they sign in to the desk site and open "Sites" in its dashboard.  They see every site, who runs it, and when it was last edited, and an Editor there can ask for a hold or the release of a hold they asked for.  The host acts within a minute and shows what it did on the same page.
+If your host has a desk, the people who look after sites have their own page: they sign in to the desk site and open "Sites" in its dashboard.  They see their sites as an outline of your units.  Each site shows who runs it, when it was last edited, whether it is in view, how much space it has used, and anything the night's check said about it.  An Editor there can ask for a hold or the release of a hold they asked for.  The host acts within a minute and shows what it did on the same page.
 
-Giving someone that page is choice 3 above, on the desk site: Editor to ask for holds, Subscriber to look only.  Setting a desk up in the first place is in the [platform notes](../platform/README.md).
+Giving someone that page is two steps.
+
+1. **An account on the desk site.**  Choice 3 above, on the desk site: Editor to ask for holds, Subscriber to look only.  Never Administrator.
+2. **A place in the tree**, which decides what they are shown:
+
+   ```
+   sudo /opt/research-web-hosting/bin/site-tree --staff pat@example.edu --on eng
+   ```
+
+   Use the same address in both steps.  `eng` is a node: a college, a department, any level with someone responsible for the sites under it.  `top` is the whole host; put your own web team there.  `sudo site-tree` on its own shows the tree, every site under each node, and who is named where.  `sudo site-tree --who pat@example.edu` shows exactly what one person sees.
+
+Until you name the first person, everyone with a desk account sees every site, as on a host with no tree.  **From the moment you name one person, everyone on the desk sees only what names them**, and a desk account named nowhere sees nothing.  So name your own team on `top` first.
+
+Making the nodes is a job for the day you set the desk up:
+
+```
+sudo /opt/research-web-hosting/bin/site-tree --node eng --name "College of Engineering"
+sudo /opt/research-web-hosting/bin/site-tree --node ece --name "Electrical and Computer Engineering" --under eng
+```
+
+A site lands in the unit its account name starts with (`ece_voltlab` is in `ece`), so most sites need nothing more.  For one that belongs elsewhere, say so when you make it (`new-site ... --under CODE`) or afterwards (`site-tree --place ADDRESS --under CODE`).
+
+Setting a desk up in the first place is in the [platform notes](../platform/README.md).
 
 ## Launch a site
 

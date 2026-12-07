@@ -172,8 +172,243 @@ class Settings(unittest.TestCase):
         self.assertEqual(tool.setting("CANARY=x\n", "DESK_SITE"), "")
 
 
+def campus():
+    tree = tool.site_tree.empty()
+    tool.site_tree.set_node(tree, "eng", "College of Engineering")
+    tool.site_tree.set_node(tree, "ece", "Electrical and Computer Engineering", "eng")
+    tool.site_tree.set_node(tree, "chem", "Chemistry")
+    return tree
+
+
+def whole_list():
+    private = "wp-includes/load.php does not match what WordPress shipped"
+    return {"generated": "2026-12-07T09:00:00Z", "desk": "desk.example.test", "night": "2026-12-07 04:10", "sites": [
+        {"domain": "volt.ece.example.test", "account": "ece_volt", "title": "Volt", "held": None, "notices": tool.notices({
+            "concerns": [private, "50 MB left of its 2048 MB disk limit"], "security": [private],
+            "failures": ["plugin akismet: no room"], "updated": ["WordPress 7.1.4 -> 7.1.5"]})},
+        {"domain": "bond.chem.example.test", "account": "chem_bond", "title": "Bond", "held": None, "notices": []},
+        {"domain": "desk.example.test", "account": "desk", "title": "The Desk", "held": None, "notices": []},
+    ]}
+
+
+ACCOUNTS = {
+    "pat@example.test": {"login": "pat", "roles": ["editor"]},
+    "web@example.test": {"login": "web", "roles": ["editor"]},
+    "kim@example.test": {"login": "kim", "roles": ["subscriber"]},
+}
+
+
+class AskingWithinTheTree(unittest.TestCase):
+    def test_with_nobody_named_the_tree_refuses_nothing(self):
+        self.assertIsNotNone(tool.judge(hold(), SITES, "desk.example.test", MAY, {}, [], NOW, None)[0])
+
+    def test_a_hold_is_refused_outside_the_part_of_the_tree_that_names_the_asker(self):
+        reach = {"pat@example.test": {"b.example.test"}}
+        command, refusal = tool.judge(hold(), SITES, "desk.example.test", MAY, {}, [], NOW, reach)
+        self.assertIsNone(command)
+        self.assertIn("not under any part of the tree", refusal)
+        self.assertIsNotNone(tool.judge(hold(site="b.example.test"), SITES, "desk.example.test", MAY, {}, [], NOW, reach)[0])
+
+    def test_an_editor_of_the_desk_named_nowhere_may_ask_for_nothing(self):
+        self.assertIsNone(tool.judge(hold(), SITES, "desk.example.test", MAY, {}, [], NOW, {})[0])
+        self.assertIsNone(tool.judge(hold(), SITES, "desk.example.test", MAY, {}, [], NOW, {"pat@example.test": set()})[0])
+
+    def test_a_release_is_held_to_the_same_part(self):
+        held = {"a.example.test": {"reason": "x", "via": "desk"}}
+        self.assertIsNone(tool.judge(hold(action="release"), SITES, "desk.example.test", MAY, held, [], NOW, {"pat@example.test": set()})[0])
+
+    def test_being_named_on_the_tree_does_not_make_anyone_an_editor(self):
+        reach = {"mallory@example.test": {"a.example.test"}}
+        command, refusal = tool.judge(hold(by="mallory@example.test"), SITES, "desk.example.test", MAY, {}, [], NOW, reach)
+        self.assertIsNone(command)
+        self.assertIn("nobody with that address", refusal)
+
+    def test_the_reach_comes_from_the_hosts_own_tree_and_not_from_the_request(self):
+        source = (PLATFORM / "bin" / "desk-refresh").read_text(encoding="utf-8")
+        self.assertIn("reach = site_tree.reach(tree, whole[\"sites\"] if whole else [])", source)
+        self.assertNotIn("request.get(\"node\")", source)
+
+
+class WhatTheNightSaid(unittest.TestCase):
+    def test_failures_need_someone_concerns_are_looked_at_updates_are_for_information(self):
+        lines = tool.notices({"failures": ["plugin x: no room"], "concerns": ["50 MB left"], "security": [],
+                              "updated": ["WordPress 7.1.4 -> 7.1.5", "plugin y 1 -> 2"]})
+        self.assertEqual([line["level"] for line in lines], ["needs", "look", "info"])
+        self.assertIn("WordPress 7.1.4 -> 7.1.5; plugin y 1 -> 2", lines[2]["text"])
+        self.assertFalse(any(line["private"] for line in lines))
+
+    def test_a_security_finding_is_marked_private_and_needs_someone(self):
+        lines = tool.notices({"concerns": ["a hole in plugin x", "an untidy folder"], "security": ["a hole in plugin x"]})
+        self.assertEqual([(line["level"], line["private"]) for line in lines], [("needs", True), ("look", False)])
+
+    def test_a_report_from_before_the_night_marked_them_hides_every_concern(self):
+        lines = tool.notices({"concerns": ["a hole in plugin x", "50 MB left"]})
+        self.assertTrue(all(line["private"] for line in lines))
+
+    def test_a_site_that_stopped_answering_says_so(self):
+        self.assertEqual(tool.notices({"broken": [200, 500], "concerns": []})[0]["level"], "needs")
+
+    def test_a_site_the_night_did_not_see_has_no_notices(self):
+        data = tool.with_night({"sites": [{"domain": "new.example.test"}]}, {"when": "2026-12-07 04:10", "sites": []})
+        self.assertEqual(data["sites"][0]["notices"], [])
+        self.assertEqual(data["night"], "2026-12-07 04:10")
+        self.assertEqual(tool.with_night({"sites": [{"domain": "a"}]}, {})["sites"][0]["notices"], [], "no report at all is no notices")
+
+    def test_the_nightly_job_marks_the_three_kinds_of_security_finding(self):
+        night = (PLATFORM / "bin" / "fleet-update").read_text(encoding="utf-8")
+        self.assertIn('stock["security"] = list(planted)', night)
+        self.assertIn('stock["security"] = sentences + stock["security"]', night)
+        self.assertIn('stock["security"] = [finding["sentence"] for finding in findings] + stock.get("security", [])', night)
+
+
+class WhatEachPersonIsGiven(unittest.TestCase):
+    def setUp(self):
+        self.tree = campus()
+        tool.site_tree.add_staff(self.tree, "pat@example.test", "eng")
+        tool.site_tree.add_staff(self.tree, "web@example.test", "top")
+
+    def test_with_nobody_named_there_is_one_file_for_everyone_as_before(self):
+        files = tool.pages(whole_list(), campus(), ACCOUNTS)
+        self.assertEqual(list(files), ["sites.json"])
+        self.assertFalse(files["sites.json"]["cut"])
+        self.assertEqual(len(files["sites.json"]["sites"]), 3)
+
+    def test_with_anyone_named_there_is_a_file_per_account_and_none_for_all(self):
+        files = tool.pages(whole_list(), self.tree, ACCOUNTS)
+        self.assertNotIn("sites.json", files)
+        self.assertEqual(set(files), {tool.person_file(address) for address in ACCOUNTS})
+
+    def test_each_file_holds_only_that_persons_part(self):
+        files = tool.pages(whole_list(), self.tree, ACCOUNTS)
+        pat = files[tool.person_file("pat@example.test")]
+        self.assertEqual([site["domain"] for site in pat["sites"]], ["volt.ece.example.test"])
+        self.assertNotIn("chem", json.dumps(pat).lower())
+        self.assertNotIn("bond", json.dumps(pat).lower())
+        web = files[tool.person_file("web@example.test")]
+        self.assertEqual(len(web["sites"]), 3)
+        kim = files[tool.person_file("kim@example.test")]
+        self.assertEqual((kim["roots"], kim["nodes"], kim["sites"]), ([], [], []), "an account named nowhere gets an empty list")
+        self.assertTrue(kim["cut"])
+
+    def test_the_detail_of_a_security_finding_goes_only_to_people_named_on_top(self):
+        files = tool.pages(whole_list(), self.tree, ACCOUNTS)
+        pat = json.dumps(files[tool.person_file("pat@example.test")])
+        web = json.dumps(files[tool.person_file("web@example.test")])
+        self.assertIn("does not match what WordPress shipped", web)
+        self.assertNotIn("does not match", pat)
+        self.assertIn(tool.LOOKING, pat)
+        self.assertIn("50 MB left of its 2048 MB disk limit", pat, "what an overseer can act on is still shown")
+        self.assertNotIn('"private"', pat + web, "the mark itself never reaches the page")
+
+    def test_with_nobody_named_nobody_is_given_the_detail(self):
+        text = json.dumps(tool.pages(whole_list(), campus(), ACCOUNTS))
+        self.assertNotIn("does not match", text)
+        self.assertIn(tool.LOOKING, text)
+
+    def test_what_was_asked_is_cut_the_same_way(self):
+        results = [{"action": "hold", "site": "bond.chem.example.test", "by": "web@example.test", "outcome": "done"},
+                   {"action": "hold", "site": "volt.ece.example.test", "by": "pat@example.test", "outcome": "done"}]
+        files = tool.pages(whole_list(), self.tree, ACCOUNTS, None, results)
+        self.assertEqual([r["site"] for r in files[tool.person_file("pat@example.test")]["results"]], ["volt.ece.example.test"])
+        self.assertEqual(len(files[tool.person_file("web@example.test")]["results"]), 2)
+        self.assertEqual(files[tool.person_file("kim@example.test")]["results"], [])
+
+    def test_people_on_top_are_told_about_an_administrator_who_could_pass_as_anyone(self):
+        accounts = dict(ACCOUNTS, **{"sam@example.test": {"login": "sam", "roles": ["administrator"]},
+                                     "support@example.test": {"login": "platform-support", "roles": ["administrator"]}})
+        tool.site_tree.add_staff(self.tree, "ghost@example.test", "chem")
+        files = tool.pages(whole_list(), self.tree, accounts)
+        said = " ".join(files[tool.person_file("web@example.test")]["checks"])
+        self.assertIn("sam@example.test is an Administrator of the desk site", said)
+        self.assertNotIn("support@example.test", said)
+        self.assertIn("ghost@example.test is named on the tree and has no account on the desk", said)
+        self.assertNotIn("checks", files[tool.person_file("pat@example.test")])
+
+    def test_the_file_name_is_a_digest_of_the_address_in_lower_case(self):
+        self.assertEqual(tool.person_file(" Pat@Example.TEST "), tool.person_file("pat@example.test"))
+        self.assertRegex(tool.person_file("pat@example.test"), r"^people/[0-9a-f]{64}\.json$")
+        self.assertIn("'people/' . hash( 'sha256', strtolower( trim( (string) wp_get_current_user()->user_email ) ) ) . '.json'", PAGE)
+
+    def test_accounts_are_read_with_their_roles(self):
+        text = json.dumps([{"user_login": "pat", "user_email": "Pat@Example.test", "roles": "editor,author"},
+                           {"user_login": "odd", "user_email": "not-an-address", "roles": "administrator"}])
+        accounts = tool.read_accounts(text)
+        self.assertEqual(accounts, {"pat@example.test": {"login": "pat", "roles": ["editor", "author"]}})
+        self.assertEqual(tool.may_ask(dict(accounts, **ACCOUNTS)), {"pat@example.test", "web@example.test"})
+        with self.assertRaises(RuntimeError):
+            tool.read_accounts("Error: could not connect")
+
+
+class WritingTheFiles(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.mkdtemp()
+        self.group = __import__("grp").getgrgid(os.getgid()).gr_name
+        self._chown = tool.shutil.chown
+        tool.shutil.chown = lambda *arguments, **more: None
+        self.addCleanup(setattr, tool.shutil, "chown", self._chown)
+
+    def names(self):
+        found = []
+        for base, _, files in os.walk(self.folder):
+            found += [os.path.relpath(os.path.join(base, name), self.folder) for name in files]
+        return sorted(found)
+
+    def test_when_the_cut_starts_the_list_for_everyone_is_removed(self):
+        tool.write_pages({"sites.json": {"sites": []}}, self.group, self.folder)
+        self.assertEqual(self.names(), ["sites.json"])
+        tree = campus()
+        tool.site_tree.add_staff(tree, "pat@example.test", "eng")
+        tool.write_pages(tool.pages(whole_list(), tree, ACCOUNTS), self.group, self.folder)
+        self.assertEqual(self.names(), sorted(tool.person_file(address) for address in ACCOUNTS))
+
+    def test_an_account_that_has_gone_loses_its_file(self):
+        tree = campus()
+        tool.site_tree.add_staff(tree, "pat@example.test", "eng")
+        tool.write_pages(tool.pages(whole_list(), tree, ACCOUNTS), self.group, self.folder)
+        fewer = {address: account for address, account in ACCOUNTS.items() if address != "kim@example.test"}
+        tool.write_pages(tool.pages(whole_list(), tree, fewer), self.group, self.folder)
+        self.assertNotIn(tool.person_file("kim@example.test"), self.names())
+        self.assertEqual(len(self.names()), 2)
+
+    def test_when_the_last_person_is_un_named_the_per_person_files_go_and_the_one_list_returns(self):
+        tree = campus()
+        tool.site_tree.add_staff(tree, "pat@example.test", "eng")
+        tool.write_pages(tool.pages(whole_list(), tree, ACCOUNTS), self.group, self.folder)
+        tool.write_pages(tool.pages(whole_list(), campus(), ACCOUNTS), self.group, self.folder)
+        self.assertEqual(self.names(), ["sites.json"])
+
+    def test_the_whole_list_is_kept_outside_the_folder_the_page_reads_and_for_root_alone(self):
+        self.assertNotEqual(tool.WHOLE_LIST.parent, tool.DESK_DIR)
+        source = (PLATFORM / "bin" / "desk-refresh").read_text(encoding="utf-8")
+        keep = source[source.index("def save_whole("):source.index("def unit_names(")]
+        self.assertIn("0o600", keep)
+        self.assertNotIn("chown", keep)
+
+
 class ThePage(unittest.TestCase):
     """The WordPress half, read as text."""
+
+    def test_it_reads_its_readers_own_list_first_and_the_one_for_everyone_only_if_there_is_none(self):
+        reader = PAGE[PAGE.index("function research_web_hosting_desk_data()"):PAGE.index("function research_web_hosting_desk_may_ask")]
+        self.assertLess(reader.index("$mine"), reader.index("'sites.json'"))
+        self.assertEqual(PAGE.count("research_web_hosting_desk_read( 'sites.json' )"), 1, "nothing else on the page reads the list for everyone")
+
+    def test_a_site_can_only_be_asked_about_from_the_readers_own_list(self):
+        handler = PAGE[PAGE.index("'admin_post_research_web_hosting_desk_request'"):PAGE.index("function research_web_hosting_desk_owners")]
+        self.assertIn("$data   = research_web_hosting_desk_data();", handler)
+
+    def test_everything_a_notice_says_is_escaped_and_starts_with_a_word(self):
+        notices = PAGE[PAGE.index("function research_web_hosting_desk_notices"):PAGE.index("function research_web_hosting_desk_needs")]
+        self.assertIn("esc_html( $text )", notices)
+        for word in ("Needs someone", "Look at", "For your information"):
+            self.assertIn(word, notices)
+
+    def test_the_outline_needs_no_script(self):
+        self.assertNotIn("<script", PAGE)
+        self.assertIn("<details", PAGE)
+
+    def test_under_the_cut_the_record_of_requests_comes_from_the_readers_own_list(self):
+        self.assertIn("$results = ! empty( $data['cut'] ) ? $data : research_web_hosting_desk_read( 'results.json' );", PAGE)
 
     def test_it_runs_nothing(self):
         for forbidden in ("exec(", "shell_exec", "system(", "proc_open", "popen(", "passthru", "eval("):

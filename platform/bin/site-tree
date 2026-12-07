@@ -1,0 +1,265 @@
+#!/usr/bin/env python3
+"""Keep the tree of units: where each site sits, and who looks after each part of it.
+
+    sudo site-tree                                   the tree: every node, its sites, who is named on it
+    sudo site-tree --node CODE --name "Name" [--under CODE]
+                                                     make a node, or rename or move one
+    sudo site-tree --remove-node CODE                remove a node with nothing under it
+    sudo site-tree --place DOMAIN --under CODE       put a site under a node
+    sudo site-tree --unplace DOMAIN                  back to where its account name puts it
+    sudo site-tree --staff EMAIL --on CODE           name someone on a node
+    sudo site-tree --unstaff EMAIL [--on CODE]       take them off one node, or off all of them
+    sudo site-tree --who EMAIL                       what one person is shown
+    sudo site-tree --json                            all of it, for another program
+
+A node is a college, a department, an institute: any level that has people
+who look after the sites under it.  "top" is the whole host and is always
+there.  Someone named on a node is shown, on the desk, every site under that
+node and under every node beneath it, and can ask for a hold on any of
+them.  They are shown nothing else.  Name the web team on "top".
+
+A site nobody has placed sits in the unit its account name starts with,
+which is where the directory of sites already lists it.  So --place is for
+the site that belongs somewhere its account name does not say.
+
+Being named here gives nobody an account.  The desk is a site like any
+other and its own accounts decide who can sign in to it:
+
+    sudo site-sso DESK --grant pat@example.edu --role editor
+    sudo site-tree --staff pat@example.edu --on eng
+
+The first lets Pat in; the second decides what Pat is shown.  The address
+has to be the same in both.
+
+Until someone is named somewhere, the desk shows every site to everyone
+with an account on it, as it did before there was a tree.  The moment one
+person is named, everyone on the desk is shown only what names them.
+
+Every change is written, with the time and who ran this, to
+/var/log/research-web-hosting/tree.log, which only root can read.
+"""
+
+import argparse
+import datetime
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_tree  # noqa: E402  (beside this file)
+
+TOOLS = Path(__file__).resolve().parent
+LOG_DIR = Path("/var/log/research-web-hosting")
+LOG = LOG_DIR / "tree.log"
+DIRECTORY_SETTINGS = Path("/etc/research-web-hosting-directory.json")
+SETTINGS = Path("/etc/research-web-hosting-platform.conf")
+
+
+def host_sites():
+    """{address: account} for every site on this host, old names left out."""
+    listing = subprocess.run(["virtualmin", "list-domains", "--no-alias", "--multiline"], capture_output=True, text=True)
+    if listing.returncode != 0:
+        raise RuntimeError("Virtualmin would not list its sites: %s" % listing.stderr.strip())
+    return parse_sites(listing.stdout)
+
+
+def parse_sites(listing):
+    sites, domain = {}, None
+    for line in listing.splitlines():
+        if line and not line.startswith(" "):
+            domain = line.strip()
+        elif domain and line.strip().startswith("Username: "):
+            sites.setdefault(domain, line.strip().partition(": ")[2])
+    return sites
+
+
+def unit_names(path=DIRECTORY_SETTINGS):
+    """The directory's own names for units, used for a unit nobody has made a node for."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            units = json.load(handle).get("units")
+        return units if isinstance(units, dict) else {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def outline(tree, sites, names=None, address=None):
+    """The tree as indented text."""
+    entries = [{"domain": domain, "account": account} for domain, account in sorted(sites.items())]
+    shown = site_tree.view(tree, entries, address, names)
+    below = {}
+    for node in shown["nodes"]:
+        below.setdefault(node["parent"], []).append(node)
+    here = {}
+    for entry in shown["sites"]:
+        here.setdefault(entry["node"], []).append(entry["domain"])
+    lines = []
+
+    def walk(node, depth):
+        pad = "  " * depth
+        people = tree["staff"].get(node["code"], [])
+        lines.append("%s%s  (%s)%s" % (pad, node["name"], node["code"], "  staff: " + ", ".join(people) if people else ""))
+        for domain in here.get(node["code"], []):
+            lines.append("%s  - %s%s" % (pad, domain, "  (placed)" if domain in tree["sites"] else ""))
+        for child in below.get(node["code"], []):
+            walk(child, depth + 1)
+
+    for root in shown["roots"]:
+        if root["above"]:
+            lines.append("under %s:" % " > ".join(root["above"]))
+        for node in shown["nodes"]:
+            if node["code"] == root["code"]:
+                walk(node, 0)
+    if address is not None and not shown["roots"]:
+        lines.append("%s is not named on any node, so the desk shows them nothing." % address)
+    return lines
+
+
+def checks(tree, sites, dropped):
+    """Things in the tree that no longer match the host."""
+    found = list(dropped)
+    for domain, code in sorted(tree["sites"].items()):
+        if domain not in sites:
+            found.append("%s is placed under %s and is not a site on this host any more.  --unplace %s tidies it away." % (domain, code, domain))
+        elif code != site_tree.TOP and code not in tree["nodes"]:
+            found.append("%s is placed under %s, which is not a node.  It is shown where its account name puts it." % (domain, code))
+    for code in sorted(tree["staff"]):
+        if code != site_tree.TOP and code not in tree["nodes"]:
+            found.append("staff are named on %s, which nobody has made a node.  They see the sites whose account names start with it." % code)
+    return found
+
+
+def record(what, by):
+    """One line per change, kept where only root can read it: the lines name people."""
+    LOG_DIR.mkdir(mode=0o750, exist_ok=True)
+    line = json.dumps({"time": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                       "by": by, "change": what}, sort_keys=True)
+    descriptor = os.open(LOG, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    with os.fdopen(descriptor, "a", encoding="utf-8") as handle:
+        handle.write(line + "\n")
+
+
+def desk_named():
+    try:
+        for line in SETTINGS.read_text(encoding="utf-8").splitlines():
+            if line.startswith("DESK_SITE="):
+                return line.partition("=")[2].strip().strip("'\"")
+    except OSError:
+        pass
+    return ""
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter,
+                                     epilog="\n\n".join(__doc__.split("\n\n")[1:]))
+    parser.add_argument("--node", metavar="CODE")
+    parser.add_argument("--name")
+    parser.add_argument("--under", metavar="CODE")
+    parser.add_argument("--remove-node", metavar="CODE")
+    parser.add_argument("--place", metavar="DOMAIN")
+    parser.add_argument("--unplace", metavar="DOMAIN")
+    parser.add_argument("--renamed", nargs=2, metavar=("OLD", "NEW"), help=argparse.SUPPRESS)
+    parser.add_argument("--removed", metavar="DOMAIN", help=argparse.SUPPRESS)
+    parser.add_argument("--has-node", metavar="CODE", help=argparse.SUPPRESS)
+    parser.add_argument("--staff", metavar="EMAIL")
+    parser.add_argument("--unstaff", metavar="EMAIL")
+    parser.add_argument("--on", metavar="CODE")
+    parser.add_argument("--who", metavar="EMAIL")
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--by", default="", help="who asked, when that is not whoever is running this")
+    arguments = parser.parse_args(argv)
+
+    if os.geteuid() != 0:
+        print("Run this as root (sudo).", file=sys.stderr)
+        return 2
+    asked = [name for name in ("node", "remove_node", "place", "unplace", "renamed", "removed", "staff", "unstaff")
+             if getattr(arguments, name)]
+    if len(asked) > 1:
+        print("One change at a time: %s were all asked for." % ", ".join("--" + name.replace("_", "-") for name in asked), file=sys.stderr)
+        return 2
+
+    tree, dropped = site_tree.load()
+    if arguments.has_node:
+        # For new-site: is this a node a site could be placed under?
+        code = arguments.has_node.strip().lower()
+        return 0 if code == site_tree.TOP or code in tree["nodes"] else 1
+    if arguments.removed and arguments.removed.strip().lower() not in tree["sites"]:
+        return 0
+    if asked and dropped:
+        # Saving now would make the loss permanent.  A person has to look first.
+        print("The tree file has things in it that could not be read, so nothing was changed:", file=sys.stderr)
+        for sentence in dropped:
+            print("  %s" % sentence, file=sys.stderr)
+        print("Put %s right by hand, or move it aside, and run this again." % site_tree.TREE_FILE, file=sys.stderr)
+        return 1
+
+    if asked:
+        try:
+            if arguments.node:
+                if arguments.name is None and arguments.under is None:
+                    raise ValueError("Say what to do with %s: --name \"...\" to make or rename it, --under CODE to move it." % arguments.node)
+                said = site_tree.set_node(tree, arguments.node, arguments.name, arguments.under)
+            elif arguments.remove_node:
+                said = site_tree.remove_node(tree, arguments.remove_node)
+            elif arguments.place:
+                if not arguments.under:
+                    raise ValueError("Say where: --place %s --under CODE." % arguments.place)
+                said = site_tree.place(tree, arguments.place, arguments.under, host_sites())
+            elif arguments.unplace:
+                said = site_tree.unplace(tree, arguments.unplace)
+            elif arguments.renamed:
+                said = site_tree.renamed(tree, *arguments.renamed)
+                if not said:
+                    return 0
+            elif arguments.removed:
+                said = site_tree.unplace(tree, arguments.removed).replace(
+                    "is back where its account name puts it", "has been removed, and its place in the tree with it")
+            elif arguments.staff:
+                if not arguments.on:
+                    raise ValueError("Say where: --staff %s --on CODE.  \"top\" is the whole host." % arguments.staff)
+                said = site_tree.add_staff(tree, arguments.staff, arguments.on)
+            else:
+                said = site_tree.remove_staff(tree, arguments.unstaff, arguments.on)
+        except (ValueError, RuntimeError) as refusal:
+            print(refusal, file=sys.stderr)
+            return 1
+        site_tree.save(tree)
+        record(said, arguments.by.strip() or os.environ.get("SUDO_USER") or "root")
+        print(said)
+        if desk_named():
+            # What the desk shows is cut from this tree, so it is cut again now.
+            cut = subprocess.run([str(TOOLS / "desk-refresh"), "--cut"], capture_output=True, text=True)
+            if cut.returncode != 0:
+                print("The desk could not be brought up to date (%s).  It will be within the hour, or run desk-refresh."
+                      % (cut.stderr.strip().splitlines() or ["no reason given"])[-1], file=sys.stderr)
+        return 0
+
+    try:
+        sites = host_sites()
+    except RuntimeError as problem:
+        print(problem, file=sys.stderr)
+        return 1
+    if arguments.json:
+        entries = [{"domain": domain, "account": account} for domain, account in sorted(sites.items())]
+        print(json.dumps({"tree": tree, "view": site_tree.view(tree, entries, arguments.who, unit_names())}, indent=2))
+        return 0
+    for line in outline(tree, sites, unit_names(), arguments.who):
+        print(line)
+    if arguments.who is not None and not site_tree.cut_in_force(tree):
+        print("")
+        print("Nobody is named on any node yet, so this is what everyone on the desk is shown.")
+    if arguments.who is None:
+        print("")
+        if site_tree.cut_in_force(tree):
+            print("People on the desk are shown only the parts of this tree that name them.")
+        else:
+            print("Nobody is named on any node, so the desk shows every site to everyone with an account on it.")
+        for sentence in checks(tree, sites, dropped):
+            print("CHECK: %s" % sentence)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -327,6 +327,7 @@ def add_house(report, found, reported):
         stock["house"] = [{"event": finding["event"], "count": finding["count"]} for finding in findings]
         stock["house_notes"] = list(found[stock["domain"]][1])
         stock["concerns"] = [finding["sentence"] for finding in findings] + stock["concerns"]
+        stock["security"] = [finding["sentence"] for finding in findings] + stock.get("security", [])
 
 
 def known_holes(stock, feed_tool, index):
@@ -366,6 +367,10 @@ def take_stock(site, catalog, today, themes_known=None, blocked=None, feed=None)
     planted = footholds(site.user, site.home())
     stock["footholds"] = len(planted)
     stock["concerns"] = planted + stock["concerns"]
+    # The concerns that read like a break-in, or tell a reader how to cause
+    # one.  The desk shows these in full to the hosting team alone; anyone
+    # else looking after the site is told only that someone is looking.
+    stock["security"] = list(planted)
     short = room_concern(getattr(site, "limit_kb", None), getattr(site, "used_kb", None))
     if short:
         stock["concerns"].append(short)
@@ -373,6 +378,7 @@ def take_stock(site, catalog, today, themes_known=None, blocked=None, feed=None)
         sentences, stock["known_holes"] = known_holes(stock, *feed)
         # First in the list: a published hole outranks an untidy plugin folder.
         stock["concerns"] = sentences + stock["concerns"]
+        stock["security"] = sentences + stock["security"]
     return stock
 
 
@@ -620,7 +626,7 @@ def main():
     # Entered from each account's home, never by path: see tenant_files.py.
     for site in swapped:
         report["sites"].append({"domain": site.domain, "account": site.user, "wordpress": "", "plugins": [], "themes": [],
-                                "administrators": [], "concerns": []})
+                                "administrators": [], "concerns": [], "security": []})
     found = {site.domain: house.look(site.web_root, checksums, house.home_of(site.user) or "/nonexistent")
              for site in sites + swapped}
     looked = {domain: (findings, settings) for domain, (findings, _, settings) in found.items()}

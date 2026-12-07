@@ -84,7 +84,8 @@ platform/
   bin/sites                    The everyday jobs by answering questions; shows each command before running it
   bin/fleet-block              Switch one plugin or theme off on every site, reversibly
   bin/site-hold                Take one site out of public view, reversibly; its owners can still get in
-  bin/desk-refresh             The root-side half of the desk: decide what the web team's page asked for
+  bin/desk-refresh             The root-side half of the desk: decide what the page asked for, and cut what each person is shown
+  bin/site-tree                The tree of units: where each site sits, and who looks after each part
   bin/site-export              Make a take-away copy of a site for its owners: content, uploads and a plain read-me
   bin/last-night               Say what the host's own jobs did overnight and what they found, in plain words
   bin/task-metric              Record when each nightly task last ran and last worked, for monitoring to read

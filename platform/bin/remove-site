@@ -124,6 +124,8 @@ fi
 if [[ -f /etc/research-web-hosting-held.json ]] && jq -e --arg d "${domain}" '.sites[$d]' /etc/research-web-hosting-held.json >/dev/null 2>&1; then
   "${PLATFORM_DIR}/bin/site-hold" "${domain}" --release --by remove-site >/dev/null 2>&1 || true
 fi
+# Its place in the tree of units, if it was given one by hand.
+"${PLATFORM_DIR}/bin/site-tree" --removed "${domain}" >/dev/null 2>&1 || true
 if [[ -f /etc/fail2ban/jail.d/research-web-hosting.conf ]]; then
   systemctl reload fail2ban >/dev/null 2>&1 || true
 fi

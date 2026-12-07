@@ -1,13 +1,16 @@
 <?php
 /**
  * Plugin Name: Research Web Hosting desk
- * Description: The list of every site on this host, for the people who look after them.  Installed by the hosting team on one site only; it cannot be switched off from the dashboard.
- * Version: 1
+ * Description: The sites on this host, for the people who look after them.  Installed by the hosting team on one site only; it cannot be switched off from the dashboard.
+ * Version: 2
  *
  * This draws a page.  It has no power over any site, this one included.
  *
  * The list it shows is written by the host, as root, into a folder only this
- * site can read.  When someone here asks for a site to be put on hold, this
+ * site can read.  Once the host's tree of units names anyone, the host
+ * writes a list for each account here, holding the parts of the tree that
+ * name that person, and this page reads the one that carries its reader's
+ * address.  What a person is shown is decided there, not here.  When someone here asks for a site to be put on hold, this
  * writes that request down as a file and stops.  A job on the host, outside
  * WordPress, reads the request, checks it against rules of its own (see
  * desk-refresh), and decides.  So if this site were ever broken into, what
@@ -28,6 +31,24 @@ function research_web_hosting_desk_read( $name ) {
 	}
 	$data = json_decode( (string) file_get_contents( $file ), true );
 	return is_array( $data ) ? $data : null;
+}
+
+/*
+ * The list for whoever is reading.  Their own, where the host has cut one for
+ * them; the list for everyone otherwise, which the host removes the moment
+ * it starts cutting.  The file is named by a digest of the address, the same
+ * one desk-refresh computes.
+ */
+function research_web_hosting_desk_data() {
+	static $data = false;
+	if ( false === $data ) {
+		$mine = 'people/' . hash( 'sha256', strtolower( trim( (string) wp_get_current_user()->user_email ) ) ) . '.json';
+		$data = research_web_hosting_desk_read( $mine );
+		if ( null === $data ) {
+			$data = research_web_hosting_desk_read( 'sites.json' );
+		}
+	}
+	return $data;
 }
 
 // Anyone with an account here may look.  Asking takes an Editor.
@@ -56,7 +77,7 @@ add_action(
 		$site   = isset( $_POST['site'] ) ? strtolower( sanitize_text_field( wp_unslash( $_POST['site'] ) ) ) : '';
 		$what   = ( isset( $_POST['what'] ) && 'release' === $_POST['what'] ) ? 'release' : 'hold';
 		$reason = isset( $_POST['reason'] ) ? sanitize_text_field( wp_unslash( $_POST['reason'] ) ) : '';
-		$data   = research_web_hosting_desk_read( 'sites.json' );
+		$data   = research_web_hosting_desk_data();
 		$known  = false;
 		foreach ( ( $data && isset( $data['sites'] ) && is_array( $data['sites'] ) ) ? $data['sites'] : array() as $entry ) {
 			if ( isset( $entry['domain'] ) && $entry['domain'] === $site ) {
@@ -145,15 +166,121 @@ function research_web_hosting_desk_action( $entry, $data ) {
 	return '<a class="button" href="' . esc_url( research_web_hosting_desk_url( array( 'hold' => $entry['domain'] ) ) ) . '">' . esc_html( 'Ask for a hold' ) . '</a>';
 }
 
-function research_web_hosting_desk_page() {
-	$data  = research_web_hosting_desk_read( 'sites.json' );
-	$sites = ( $data && isset( $data['sites'] ) && is_array( $data['sites'] ) ) ? $data['sites'] : array();
+function research_web_hosting_desk_space( $entry ) {
+	$used  = isset( $entry['used'] ) ? trim( (string) $entry['used'] ) : '';
+	$limit = isset( $entry['quota'] ) ? trim( (string) $entry['quota'] ) : '';
+	if ( '' === $used ) {
+		return '';
+	}
+	return esc_html( ( '' === $limit || 'Unlimited' === $limit ) ? $used : $used . ' of ' . $limit );
+}
 
-	echo '<div class="wrap"><h1>' . esc_html( 'Sites on this host' ) . '</h1>';
+// Each notice starts with a word, so its weight never rests on colour alone.
+function research_web_hosting_desk_notices( $entry ) {
+	$words = array(
+		'needs' => 'Needs someone',
+		'look'  => 'Look at',
+		'info'  => 'For your information',
+	);
+	$lines = array();
+	foreach ( isset( $entry['notices'] ) && is_array( $entry['notices'] ) ? $entry['notices'] : array() as $notice ) {
+		$level = isset( $notice['level'], $words[ $notice['level'] ] ) ? $notice['level'] : 'look';
+		$text  = isset( $notice['text'] ) ? (string) $notice['text'] : '';
+		if ( '' === $text ) {
+			continue;
+		}
+		$word    = 'needs' === $level ? '<strong>' . esc_html( $words[ $level ] ) . ':</strong> ' : esc_html( $words[ $level ] ) . ': ';
+		$lines[] = '<li class="rwh-desk-' . esc_attr( $level ) . '">' . $word . esc_html( $text ) . '</li>';
+	}
+	return $lines ? '<ul class="rwh-desk-notices">' . implode( '', $lines ) . '</ul>' : '';
+}
+
+function research_web_hosting_desk_needs( $entry ) {
+	if ( ! empty( $entry['held'] ) ) {
+		return true;
+	}
+	foreach ( isset( $entry['notices'] ) && is_array( $entry['notices'] ) ? $entry['notices'] : array() as $notice ) {
+		if ( isset( $notice['level'] ) && 'needs' === $notice['level'] ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function research_web_hosting_desk_table( $sites, $data, $heading ) {
+	$out = '<table class="widefat striped"><thead><tr>'
+		. '<th>' . $heading( 'title', 'Site' ) . ' / ' . $heading( 'domain', 'address' ) . '</th>'
+		. '<th>' . esc_html( 'Who runs it' ) . '</th>'
+		. '<th>' . $heading( 'changed', 'Last edited' ) . '</th>'
+		. '<th>' . esc_html( 'In view' ) . '</th>'
+		. '<th>' . esc_html( 'Space used' ) . '</th>'
+		. '<th>' . esc_html( 'What the host has to say' ) . '</th>'
+		. '<th></th></tr></thead><tbody>';
+	foreach ( $sites as $entry ) {
+		$title = ! empty( $entry['title'] ) ? wp_specialchars_decode( $entry['title'], ENT_QUOTES ) : $entry['domain'];
+		$out  .= '<tr><td><strong>' . esc_html( $title ) . '</strong><br><a href="' . esc_url( 'https://' . $entry['domain'] . '/' ) . '">' . esc_html( $entry['domain'] ) . '</a></td>'
+			. '<td>' . research_web_hosting_desk_owners( $entry ) . '</td>'
+			. '<td>' . research_web_hosting_desk_edited( $entry ) . '</td>'
+			. '<td>' . research_web_hosting_desk_view( $entry ) . '</td>'
+			. '<td>' . research_web_hosting_desk_space( $entry ) . '</td>'
+			. '<td>' . research_web_hosting_desk_notices( $entry ) . '</td>'
+			. '<td>' . research_web_hosting_desk_action( $entry, $data ) . '</td></tr>';
+	}
+	return $out . '</tbody></table>';
+}
+
+/*
+ * One node of the tree and everything under it, as an outline that opens and
+ * closes without any script.  Returns the markup, how many sites are under
+ * the node, and how many of those need someone.
+ */
+function research_web_hosting_desk_branch( $node, $below, $here, $data, $heading, $depth ) {
+	$code  = isset( $node['code'] ) ? (string) $node['code'] : '';
+	$mine  = isset( $here[ $code ] ) ? $here[ $code ] : array();
+	$count = count( $mine );
+	$needs = count( array_filter( $mine, 'research_web_hosting_desk_needs' ) );
+	$inner = $mine ? research_web_hosting_desk_table( $mine, $data, $heading ) : '';
+	// A tree that came out of a badly edited file could loop; ten levels is deeper than any institution.
+	foreach ( ( $depth < 10 && isset( $below[ $code ] ) ) ? $below[ $code ] : array() as $child ) {
+		list( $markup, $under, $wanting ) = research_web_hosting_desk_branch( $child, $below, $here, $data, $heading, $depth + 1 );
+		$inner .= $markup;
+		$count += $under;
+		$needs += $wanting;
+	}
+	$said = sprintf( '%d %s', $count, 1 === $count ? 'site' : 'sites' );
+	if ( $needs ) {
+		$said .= sprintf( ', %d %s', $needs, 1 === $needs ? 'needs someone' : 'need someone' );
+	}
+	if ( 0 === $count ) {
+		$inner = '<p class="description">' . esc_html( 'No sites here yet.' ) . '</p>' . $inner;
+	}
+	$open   = ( 0 === $depth || $needs || $count <= 12 ) ? ' open' : '';
+	$markup = '<details class="rwh-desk-node"' . $open . '><summary><strong>' . esc_html( isset( $node['name'] ) ? $node['name'] : $code ) . '</strong> '
+		. '<span class="description">' . esc_html( $said ) . '</span></summary>' . $inner . '</details>';
+	return array( $markup, $count, $needs );
+}
+
+function research_web_hosting_desk_page() {
+	$data  = research_web_hosting_desk_data();
+	$sites = array();
+	foreach ( ( $data && isset( $data['sites'] ) && is_array( $data['sites'] ) ) ? $data['sites'] : array() as $entry ) {
+		if ( is_array( $entry ) && ! empty( $entry['domain'] ) ) {
+			$sites[] = $entry;
+		}
+	}
+
+	echo '<div class="wrap"><h1>' . esc_html( 'Sites you look after' ) . '</h1>';
 	if ( ! $data ) {
-		echo '<div class="notice notice-warning"><p>' . esc_html( 'The host has not written the list of sites yet.  It does so within the hour; the hosting team can run desk-refresh to do it now.' ) . '</p></div></div>';
+		echo '<div class="notice notice-warning"><p>' . esc_html( 'The host has not written your list of sites yet.  It does so within the hour; the hosting team can run desk-refresh to do it now.' ) . '</p></div></div>';
 		return;
 	}
+	echo '<style>.rwh-desk-node{margin:.75rem 0 .75rem 0}.rwh-desk-node .rwh-desk-node{margin-left:1.5rem}'
+		. '.rwh-desk-node>summary{cursor:pointer;font-size:1.05rem;padding:.35rem 0}.rwh-desk-node>table{margin:.35rem 0 .75rem}'
+		. '.rwh-desk-notices{margin:0}.rwh-desk-notices li{margin:0 0 .3rem}'
+		// The same widths in every table, so the columns line up down the outline.
+		. '.rwh-desk-node table{table-layout:fixed}.rwh-desk-node th:nth-child(1){width:22%}.rwh-desk-node th:nth-child(2){width:13%}'
+		. '.rwh-desk-node th:nth-child(3){width:10%}.rwh-desk-node th:nth-child(4){width:9%}.rwh-desk-node th:nth-child(5){width:11%}'
+		. '.rwh-desk-node th:nth-child(7){width:9rem}.rwh-desk-node td{overflow-wrap:anywhere}</style>';
 
 	$asked = isset( $_GET['asked'] ) ? sanitize_key( wp_unslash( $_GET['asked'] ) ) : ''; // phpcs:ignore
 	if ( 'yes' === $asked ) {
@@ -163,9 +290,19 @@ function research_web_hosting_desk_page() {
 	} elseif ( 'failed' === $asked ) {
 		echo '<div class="notice notice-error"><p>' . esc_html( 'The request could not be written down, so nothing was asked.  Tell the hosting team.' ) . '</p></div>';
 	}
+	foreach ( isset( $data['checks'] ) && is_array( $data['checks'] ) ? $data['checks'] : array() as $check ) {
+		echo '<div class="notice notice-warning"><p>' . esc_html( (string) $check ) . '</p></div>';
+	}
+
+	$roots = ( isset( $data['roots'] ) && is_array( $data['roots'] ) ) ? $data['roots'] : array();
+	$nodes = ( isset( $data['nodes'] ) && is_array( $data['nodes'] ) ) ? $data['nodes'] : array();
+	if ( ! empty( $data['cut'] ) && ! $roots ) {
+		echo '<p>' . esc_html( 'No part of the tree of units names you yet, so there is nothing here to show.  The hosting team places people; ask them.' ) . '</p></div>';
+		return;
+	}
 
 	$generated = ! empty( $data['generated'] ) ? strtotime( $data['generated'] ) : 0;
-	echo '<p>' . esc_html( sprintf( '%d sites.  This list was written by the host %s ago.', count( $sites ), $generated ? human_time_diff( $generated, time() ) : 'some time' ) ) . '  '
+	echo '<p>' . esc_html( sprintf( '%d %s.  This list was written by the host %s ago.', count( $sites ), 1 === count( $sites ) ? 'site' : 'sites', $generated ? human_time_diff( $generated, time() ) : 'some time' ) ) . '  '
 		. esc_html( research_web_hosting_desk_may_ask() ? 'You can ask for a site to be put on hold.' : 'Your account can look; asking for a hold takes an Editor account here.' ) . '</p>';
 
 	// The form for one hold, when someone has pressed "Ask for a hold".
@@ -211,29 +348,42 @@ function research_web_hosting_desk_page() {
 		return '<a href="' . esc_url( research_web_hosting_desk_url( array( 'orderby' => $key, 'order' => $next ) ) ) . '">' . esc_html( $text . $arrow ) . '</a>';
 	};
 
-	echo '<table class="widefat striped"><thead><tr>'
-		. '<th>' . $heading( 'title', 'Site' ) . ' / ' . $heading( 'domain', 'address' ) . '</th>'
-		. '<th>' . esc_html( 'Who runs it' ) . '</th>'
-		. '<th>' . $heading( 'changed', 'Last edited' ) . '</th>'
-		. '<th>' . esc_html( 'In view' ) . '</th>'
-		. '<th>' . esc_html( 'Sign-in' ) . '</th>'
-		. '<th></th></tr></thead><tbody>';
-	foreach ( $sites as $entry ) {
-		if ( empty( $entry['domain'] ) ) {
-			continue;
+	if ( ! $nodes ) {
+		// A list from before the host kept a tree: one table, as it was.
+		echo research_web_hosting_desk_table( $sites, $data, $heading ); // phpcs:ignore -- every value is escaped where the table is built.
+	} else {
+		$below = array();
+		$known = array();
+		foreach ( $nodes as $node ) {
+			if ( is_array( $node ) && isset( $node['code'] ) ) {
+				$below[ isset( $node['parent'] ) ? (string) $node['parent'] : '' ][] = $node;
+				$known[ (string) $node['code'] ]                                     = $node;
+			}
 		}
-		$title = ! empty( $entry['title'] ) ? wp_specialchars_decode( $entry['title'], ENT_QUOTES ) : $entry['domain'];
-		echo '<tr><td><strong>' . esc_html( $title ) . '</strong><br><a href="' . esc_url( 'https://' . $entry['domain'] . '/' ) . '">' . esc_html( $entry['domain'] ) . '</a></td>'
-			. '<td>' . research_web_hosting_desk_owners( $entry ) . '</td>'
-			. '<td>' . research_web_hosting_desk_edited( $entry ) . '</td>'
-			. '<td>' . research_web_hosting_desk_view( $entry ) . '</td>'
-			. '<td>' . esc_html( ! empty( $entry['sign_in'] ) ? $entry['sign_in'] : '' ) . '</td>'
-			. '<td>' . research_web_hosting_desk_action( $entry, $data ) . '</td></tr>';
+		$here = array();
+		foreach ( $sites as $entry ) {
+			$here[ isset( $entry['node'] ) ? (string) $entry['node'] : '' ][] = $entry;
+		}
+		foreach ( $roots as $root ) {
+			$code = isset( $root['code'] ) ? (string) $root['code'] : '';
+			if ( ! isset( $known[ $code ] ) ) {
+				continue;
+			}
+			// Where this part sits: the names of what is above it, and nothing else about them.
+			if ( ! empty( $root['above'] ) && is_array( $root['above'] ) ) {
+				echo '<p class="description">' . esc_html( 'Part of ' . implode( ' › ', array_map( 'strval', $root['above'] ) ) ) . '</p>';
+			}
+			list( $markup ) = research_web_hosting_desk_branch( $known[ $code ], $below, $here, $data, $heading, 0 );
+			echo $markup; // phpcs:ignore -- every value is escaped where the outline is built.
+		}
+		if ( ! empty( $data['night'] ) ) {
+			echo '<p class="description">' . esc_html( 'What the host has to say comes from its nightly check of every site, last run ' . $data['night'] . '.' ) . '</p>';
+		}
 	}
-	echo '</tbody></table>';
 
-	// What the host did with what was asked here, newest first.
-	$results = research_web_hosting_desk_read( 'results.json' );
+	// What the host did with what was asked here, newest first.  Where the
+	// host cuts a list per person it cuts this too, and the cut one is shown.
+	$results = ! empty( $data['cut'] ) ? $data : research_web_hosting_desk_read( 'results.json' );
 	$results = ( $results && isset( $results['results'] ) && is_array( $results['results'] ) ) ? array_slice( array_reverse( $results['results'] ), 0, 15 ) : array();
 	if ( $results ) {
 		echo '<h2>' . esc_html( 'What was asked here, and what the host did' ) . '</h2><table class="widefat striped"><thead><tr><th>'

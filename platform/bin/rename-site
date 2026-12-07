@@ -143,6 +143,9 @@ if (( keep_old )); then
 fi
 
 # Per-site records the platform keeps by address.
+# Where the site was placed in the tree of units.  Says nothing, and changes
+# nothing, for a site that sits where its account name puts it.
+"${PLATFORM_DIR}/bin/site-tree" --renamed "${old}" "${new}" >/dev/null 2>&1 || true
 analytics='/etc/research-web-hosting-analytics.json'
 if [[ -f "${analytics}" ]] && jq -e --arg old "${old}" '.sites[$old]' "${analytics}" >/dev/null 2>&1; then
   step='moving the page-view counter to the new address'

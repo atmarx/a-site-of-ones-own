@@ -7,10 +7,10 @@ set -Eeuo pipefail
 #   sudo /opt/research-web-hosting/bin/new-site \
 #        --domain lab.unit.example.edu --user unit_lab --title "The Example Lab" \
 #        [--content BUILD_DIR [--drafts]] [--plugins "slug slug"] [--theme slug] [--public]
-#        [--owner EMAIL [--owner-name "Full Name"]]
+#        [--owner EMAIL [--owner-name "Full Name"]] [--under NODE]
 #
 #   sudo /opt/research-web-hosting/bin/new-site --kind static \
-#        --domain docs.unit.example.edu --user unit_docs --title "The Example Docs"
+#        --domain docs.unit.example.edu --user unit_docs --title "The Example Docs" [--under NODE]
 #
 #   --kind     wordpress (the default) or static.  A static site is a folder
 #              of files and nothing else: no WordPress, no PHP, no database,
@@ -35,6 +35,9 @@ set -Eeuo pipefail
 #              which is right until the group says the site is ready.
 #   --owner    the campus email address of the person who will run the site.
 #              They get an Editor account.
+#   --under    where the site sits in the host's tree of units (see
+#              site-tree), when that is not the unit its account name
+#              starts with.  The node has to exist already.
 #
 # The site's only other account is a support administrator whose password
 # nobody holds.
@@ -62,6 +65,7 @@ content_flags=''
 public=0
 owner=''
 owner_name=''
+under=''
 
 while (( $# > 0 )); do
   case "$1" in
@@ -76,7 +80,8 @@ while (( $# > 0 )); do
     --public)  public=1; shift ;;
     --owner)   owner=${2:?}; shift 2 ;;
     --owner-name) owner_name=${2:?}; shift 2 ;;
-    -h|--help) sed -n '4,33p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --under)   under=${2:?}; shift 2 ;;
+    -h|--help) sed -n '4,36p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -108,6 +113,11 @@ if [[ "${kind}" == static && ( -n "${content}" || -n "${theme}" || -n "${owner}"
 fi
 if id -u "${site_user}" >/dev/null 2>&1; then
   fail "The account ${site_user} already exists."
+fi
+if [[ -n "${under}" ]]; then
+  # Asked now, so a mistyped node stops this before anything is made.
+  "${PLATFORM_DIR}/bin/site-tree" --has-node "${under}" \
+    || fail "There is no node ${under} in the tree of units.  \`site-tree\` shows it; make the node first, or leave --under off."
 fi
 existing_domains=$(virtualmin list-domains --name-only)
 if grep -Fxq "${domain}" <<< "${existing_domains}"; then
@@ -334,6 +344,13 @@ if [[ -n "${owner}" ]]; then
   "${PLATFORM_DIR}/bin/site-sso" "${domain}" --grant "${owner}" --role editor ${owner_name:+--name "${owner_name}"} >/dev/null
 fi
 
+placed='the unit its account name starts with'
+if [[ -n "${under}" ]]; then
+  step='placing the site in the tree of units'
+  "${PLATFORM_DIR}/bin/site-tree" --place "${domain}" --under "${under}" >/dev/null
+  placed="${under}"
+fi
+
 systemctl start --no-block research-web-hosting-directory.service >/dev/null 2>&1 || true
 
 # Switching a site's CGI off, renaming it or removing it leaves the control
@@ -359,6 +376,7 @@ Site created.
   indexed   $([[ ${public} -eq 1 ]] && echo yes || echo 'no (search engines asked to stay away)')
   sign-in   ${sign_in}
   owner     ${owner:-nobody yet}
+  sits under ${placed}
 
 To let someone else in:
   sudo ${PLATFORM_DIR}/bin/site-sso ${domain} --grant EMAIL --role editor

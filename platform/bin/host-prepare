@@ -348,8 +348,11 @@ install -m 0644 "${PLATFORM_DIR}/nginx/limits.conf" /etc/nginx/conf.d/research-w
 # What comes back is served under the site's own name, to a browser that may
 # be signed in to the site.  So the service does not get to say what kind of
 # thing its answer is: one is a script and the other is data, whatever it
-# claims, and neither may be opened as a page.  A counting service that has
-# been taken over can then spoil the counting and nothing else.
+# claims, and neither may be opened as a page.  That is all these headers
+# do.  The script is still whatever the service answers at that moment, and
+# every counted page runs it for every visitor who is not signed in: a
+# counting service that has been taken over can change what those visitors
+# see, on every site.
 location = /_count/script.js {
     if (\$research_web_hosting_held) { return 404; }
     proxy_pass ${counting}/script.js;

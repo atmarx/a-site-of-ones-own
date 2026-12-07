@@ -229,6 +229,20 @@ def judge(facts):
         say(READY, "The host patches itself", "window: %s" % (settings.get("REBOOT_WINDOW") or "the default"))
     else:
         say(NOTE, "The host does not patch itself", "right only if something outside it does")
+    tracker = facts.get("tracker")
+    if tracker == "same":
+        say(READY, "Counted pages run this host's own copy of the tracker",
+            "and it is what the counting service gives today")
+    elif tracker == "changed":
+        say(NOTE, "The counting service now gives a different tracker from the one this host serves",
+            "sites go on serving the host's copy.  After an upgrade of the service that you made: "
+            "counting-sites --take-tracker.  If nobody upgraded it, find out why first")
+    elif tracker == "none":
+        say(NOTE, "Page views are switched on and nothing is counted",
+            "this host has no copy of the tracker: counting-sites --take-tracker")
+    elif tracker == "unknown":
+        say(NOTE, "The tracker could not be compared with the counting service's",
+            "the service did not answer, or this could not ask.  Sites serve the host's copy either way")
     if facts["identity"]:
         say(READY, "New sites are connected to the campus sign-in as they are made")
     else:
@@ -305,6 +319,15 @@ def gather():
     except (OSError, ValueError):
         facts["forms_unkept"] = None
     facts["identity"] = IDENTITY.is_file()
+    facts["tracker"] = None
+    if facts["settings"].get("COUNTING"):
+        try:
+            asked = subprocess.run([str(Path(__file__).resolve().parent / "counting-sites"), "--tracker-state"],
+                                   capture_output=True, text=True, timeout=40)
+            word = asked.stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            word = ""
+        facts["tracker"] = word if word in ("same", "changed", "none") else "unknown"
     names = subprocess.run(["virtualmin", "list-domains", "--no-alias", "--name-only"], capture_output=True, text=True)
     facts["sites"] = [line.strip() for line in names.stdout.splitlines() if line.strip()]
     return facts

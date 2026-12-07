@@ -268,6 +268,12 @@ class TheTrackerIsTheHostsOwn(unittest.TestCase):
         end = self.PREPARE[self.PREPARE.index("# The first copy of the tracker is taken here."):]
         self.assertIn('if [[ ! -f "${TRACKER}" ]]; then\n    "${PLATFORM_DIR}/bin/counting-sites" --take-tracker', end)
 
+    def test_other_tools_can_ask_for_one_word_and_nothing_is_changed_by_asking(self):
+        asked = SOURCE[SOURCE.index("if arguments.tracker_state:"):SOURCE.index("# The first copy is taken without being asked.")]
+        self.assertIn("print(tracker_state(ours, theirs))", asked)
+        self.assertNotIn("keep_tracker", asked)
+        self.assertNotIn("sign_in", asked)
+
     def test_the_password_s_standing_is_said(self):
         self.assertIn("over plain HTTP, with\nno encryption", SOURCE)
 

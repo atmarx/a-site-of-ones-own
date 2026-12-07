@@ -5,6 +5,7 @@
     sudo counting-sites --check         say what that would do; change nothing
     sudo counting-sites --list          which sites are counted, and under which identifier
     sudo counting-sites --take-tracker  replace this host's copy of the tracker with the service's
+    sudo counting-sites --tracker-state one word, for other tools: same, changed, none or unknown
 
 A site is counted once two things are true: the counting service knows it as
 a "website" with an identifier, and /etc/research-web-hosting-analytics.json
@@ -315,6 +316,7 @@ def main(argv=None):
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--take-tracker", action="store_true")
+    parser.add_argument("--tracker-state", action="store_true")
     arguments = parser.parse_args(argv)
     if os.geteuid() != 0:
         print("Run this as root (sudo).", file=sys.stderr)
@@ -344,6 +346,13 @@ def main(argv=None):
                 print("It replaces the copy this host had, sha256 %s." % ours)
             print("The tracker every counted page runs is this host's own copy: %d bytes, taken from %s.\n  sha256 %s"
                   % (about["bytes"], base, about["sha256"]))
+            return 0
+        if arguments.tracker_state:
+            try:
+                theirs = checksum(service.tracker())
+            except Trouble:
+                theirs = None
+            print(tracker_state(ours, theirs))
             return 0
         # The first copy is taken without being asked.  After that this only compares.
         differs = False

@@ -133,6 +133,33 @@ class EachThingThatIsSilentByDefault(unittest.TestCase):
         self.assertFalse(tool.outbound_fenced(loaded.replace("hook output", "hook input")))
         self.assertFalse(tool.outbound_fenced(""))
 
+    def test_a_host_that_counts_nothing_is_asked_nothing_about_a_tracker(self):
+        self.assertEqual(about(tool.judge(ready_host()), "tracker"), [])
+
+    def test_the_hosts_own_tracker_matching_the_services_is_said(self):
+        lines = about(tool.judge(ready_host(tracker="same")), "tracker")
+        self.assertEqual([state for state, _, _ in lines], [tool.READY])
+
+    def test_a_tracker_the_service_has_changed_is_a_line_somebody_sees(self):
+        lines = about(tool.judge(ready_host(tracker="changed")), "tracker")
+        self.assertEqual([state for state, _, _ in lines], [tool.NOTE])
+        self.assertIn("counting-sites --take-tracker", lines[0][2])
+        self.assertIn("find out why first", lines[0][2])
+        # Sites serve the host's copy whatever the service says, so this does not refuse the host.
+        self.assertNotIn(tool.NOT_READY, states(tool.judge(ready_host(tracker="changed"))))
+
+    def test_no_copy_means_nothing_is_counted_and_says_so(self):
+        lines = about(tool.judge(ready_host(tracker="none")), "tracker")
+        self.assertEqual(lines[0][1], "Page views are switched on and nothing is counted")
+
+    def test_a_service_that_did_not_answer_is_not_called_the_same(self):
+        self.assertEqual([state for state, _, _ in about(tool.judge(ready_host(tracker="unknown")), "tracker")], [tool.NOTE])
+        self.assertIn('facts["tracker"] = word if word in ("same", "changed", "none") else "unknown"', SOURCE)
+
+    def test_the_tracker_is_asked_about_only_where_pages_are_counted(self):
+        self.assertIn('if facts["settings"].get("COUNTING"):', SOURCE)
+        self.assertIn('"counting-sites"), "--tracker-state"]', SOURCE)
+
     def test_nobody_hears_about_a_failure(self):
         self.not_ready("Nobody is told", hook="none")
 

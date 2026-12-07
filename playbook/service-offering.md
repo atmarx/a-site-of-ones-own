@@ -361,12 +361,18 @@ A request should capture:
 The hosting team will:
 
 1. Review suitability, data classification, capacity, and naming.
-2. Confirm the canonical hostname, aliases, DNS owner, and certificate names.
-3. Create the site with the platform's tooling, as the approved kind and
+   Nothing here is self-service: a site exists because the hosting team
+   made it, in answer to a request.
+2. Confirm that the communications office of the group's school or unit
+   knows the site is coming, where your institution has one. The desk gives
+   that office its own view of every site, who is on each, and when each
+   was last edited.
+3. Confirm the canonical hostname, aliases, DNS owner, and certificate names.
+4. Create the site with the platform's tooling, as the approved kind and
    with the approved quota.
-4. Coordinate the explicit DNS record and verify public resolution.
-5. Issue HTTPS, provide site-scoped access, and complete a functional check.
-6. Add the owner, hostnames, DNS details, backup state, and lifecycle dates to
+5. Coordinate the explicit DNS record and verify public resolution.
+6. Issue HTTPS, provide site-scoped access, and complete a functional check.
+7. Add the owner, hostnames, DNS details, backup state, and lifecycle dates to
    the service inventory.
 
 ## 7. Responsibilities

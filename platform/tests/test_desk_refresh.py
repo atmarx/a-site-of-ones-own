@@ -375,6 +375,119 @@ class WhatEachPersonIsGiven(unittest.TestCase):
             tool.read_accounts("Error: could not connect")
 
 
+class HowABackupStands(unittest.TestCase):
+    NOW = 1796700000
+
+    def at(self, hours_ago):
+        return datetime.datetime.fromtimestamp(self.NOW - hours_ago * 3600, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def line(self, hours_ago=5, **more):
+        entry = {"last_attempt": self.at(5), "last_good": self.at(hours_ago), "checked": True, "kept_bytes": 1000, "kept_backups": 3}
+        entry.update(more)
+        return tool.backup_line(entry, self.NOW)
+
+    def test_backed_up_last_night_and_checked_is_one_quiet_line(self):
+        line = self.line()
+        self.assertEqual(line["level"], "info")
+        self.assertRegex(line["text"], r"^Backed up \d{4}-\d{2}-\d{2}; 3 night\(s\) kept\.$")
+
+    def test_more_than_a_day_and_six_hours_is_late_and_says_who_knows(self):
+        self.assertEqual(self.line(29)["level"], "info")
+        late = self.line(31)
+        self.assertEqual(late["level"], "look")
+        self.assertIn("late", late["text"])
+        self.assertIn(tool.TOLD, late["text"])
+
+    def test_three_nights_without_one_is_not_backed_up(self):
+        self.assertEqual(self.line(24 * 2 + 7)["level"], "look", "two nights missed is late")
+        self.assertEqual(self.line(24 * 3 + 5)["level"], "look", "the third night has the same six hours' grace as the first")
+        missing = self.line(24 * 3 + 7)
+        self.assertEqual(missing["level"], "needs")
+        self.assertIn("Not backed up since", missing["text"])
+        self.assertIn(tool.TOLD, missing["text"])
+
+    def test_never_backed_up_needs_someone(self):
+        for never in (None, "", "yesterday", 5):
+            self.assertEqual(self.line(last_good=never)["level"], "needs")
+
+    def test_sent_last_night_but_a_check_failed_is_not_fine(self):
+        for checked in (False, None, "true", 1):
+            line = self.line(checked=checked)
+            self.assertEqual(line["level"], "look", checked)
+            self.assertIn("did not finish it or could not check it", line["text"])
+
+    def test_a_site_the_last_run_did_not_know_is_new_and_not_late(self):
+        self.assertEqual(tool.backup_line(None, self.NOW)["level"], "info")
+        self.assertIn("next one", tool.backup_line(None, self.NOW)["text"])
+
+    def test_sizes_restic_could_not_give_are_not_a_failed_backup(self):
+        line = self.line(kept_bytes=None, kept_backups=None)
+        self.assertEqual(line["level"], "info")
+        self.assertNotIn("night(s)", line["text"])
+
+    def record(self, written_hours_ago=5, **sites):
+        return {"written": self.at(written_hours_ago), "restore_proven": "2026-12-07",
+                "host": {"last_good": self.at(5), "checked": True, "kept_backups": 3},
+                "sites": sites or {"a.example.test": {"last_good": self.at(5), "checked": True, "kept_backups": 2}}}
+
+    def sites(self):
+        return {"sites": [{"domain": "a.example.test", "notices": [{"level": "look", "text": "50 MB left"}]},
+                          {"domain": "new.example.test", "notices": []}]}
+
+    def test_each_site_gains_its_line_after_what_the_night_said(self):
+        data = tool.with_backups(self.sites(), self.record(), self.NOW)
+        self.assertEqual([line["text"][:9] for line in data["sites"][0]["notices"]], ["50 MB lef", "Backed up"])
+        self.assertIn("next one", data["sites"][1]["notices"][0]["text"])
+        self.assertEqual(data["rehearsed"], "2026-12-07")
+        self.assertIsNone(data["host_backup"])
+
+    def test_a_host_that_keeps_no_record_says_nothing_about_backups(self):
+        for record in (None, {}, [], {"sites": []}, "x"):
+            data = tool.with_backups(self.sites(), record, self.NOW)
+            self.assertEqual(len(data["sites"][0]["notices"]), 1, record)
+            self.assertEqual(data["sites"][1]["notices"], [])
+            self.assertIsNone(data["rehearsed"])
+
+    def test_a_record_nobody_has_renewed_makes_every_site_late(self):
+        data = tool.with_backups(self.sites(), self.record(written_hours_ago=40), self.NOW)
+        self.assertEqual(data["sites"][0]["notices"][1]["level"], "look")
+        self.assertIn("late", data["sites"][0]["notices"][1]["text"])
+        self.assertEqual(data["sites"][1]["notices"][0]["level"], "look")
+        self.assertIn("nothing is known", data["sites"][1]["notices"][0]["text"])
+        self.assertEqual(tool.with_backups(self.sites(), dict(self.record(), written="soon"), self.NOW)["sites"][0]["notices"][1]["level"], "look")
+
+    def test_the_hosts_own_backup_is_told_to_people_on_top_only_when_it_is_not_fine(self):
+        record = self.record()
+        record["host"] = {"last_good": self.at(50), "checked": True}
+        whole = whole_list()
+        tool.with_backups(whole, record, self.NOW)
+        self.assertIn("The host's own settings: Its backup is late", whole["host_backup"])
+        tree = campus()
+        tool.site_tree.add_staff(tree, "web@example.test", "top")
+        tool.site_tree.add_staff(tree, "pat@example.test", "eng")
+        files = tool.pages(whole, tree, ACCOUNTS)
+        self.assertIn(whole["host_backup"], files[tool.person_file("web@example.test")]["checks"])
+        self.assertNotIn("host's own settings", json.dumps(files[tool.person_file("pat@example.test")]))
+        self.assertEqual(files[tool.person_file("pat@example.test")]["rehearsed"], "2026-12-07")
+
+    def test_the_day_a_restore_was_rehearsed_is_shown_only_if_it_is_a_day(self):
+        for word in ("soon", "2026-12-07T00:00:00Z", 20261207, None, "<b>"):
+            self.assertIsNone(tool.with_backups(self.sites(), dict(self.record(), restore_proven=word), self.NOW)["rehearsed"])
+        self.assertIn("'Rebuilding this host from its backups was last rehearsed on ' . $data['rehearsed']", PAGE)
+
+    def test_nothing_from_the_record_is_shown_but_days_and_counts(self):
+        record = self.record(**{"a.example.test": {"last_good": self.at(5), "checked": True, "kept_backups": "<script>", "note": "PWNED"}})
+        text = json.dumps(tool.with_backups(self.sites(), record, self.NOW))
+        self.assertNotIn("PWNED", text)
+        self.assertNotIn("script", text)
+
+    def test_it_reads_the_file_the_backup_writes(self):
+        backups = (PLATFORM / "bin" / "site_backups.py").read_text(encoding="utf-8")
+        self.assertIn('STATUS_NAME = "%s"' % tool.BACKUP_RECORD.name, backups)
+        for field in ("last_good", "checked", "kept_backups"):
+            self.assertIn('"%s"' % field, backups)
+
+
 class AnAddressThatMoved(unittest.TestCase):
     NOW = 1796650000
 

@@ -61,6 +61,14 @@ read whole, this does not fall back to showing everyone everything.  It
 refuses whatever was asked, leaves every list as it was last written, and
 fails, which tells the hosting team.  site-tree says what is wrong with it.
 
+How each site's backup stands.  The nightly backup leaves a record (see
+backup-sites): for each site, when it was last sent and checked, and how
+many nights are kept.  Each row says which of three things is true: backed
+up, late, or not backed up.  Nobody on the desk can mend a backup, so the
+last two say the hosting team has been told, which is true because a site
+that fails fails the night's job.  A host that leaves no record has no such
+line on any row.
+
 An address that moved.  This remembers the address on each desk account.
 The page's own rules stop anything on the desk site from changing one, so
 an address that changed without the hosting team's doing means those rules
@@ -123,6 +131,19 @@ LOOKING = "The hosting team is looking at something on this site."
 AT_THE_HOST = "The night found %d thing(s) here that are told in full only at the host.  Run last-night there."
 UNREADABLE = "the tree of units cannot be read, so nothing can be asked for until the hosting team has put it right"
 REMEMBERED = STATE / "desk-accounts.json"
+BACKUP_RECORD = STATE / "backup-status.json"
+# A night's backup is late once the last good one is this old: a day, and
+# six hours for a run that started late or took long.
+BACKUP_LATE_AFTER = 30 * 3600
+# The record is written at the end of every run.  One this old means the run
+# did not finish or did not start, and then no site's line can be believed.
+BACKUP_RECORD_STALE_AFTER = 36 * 3600
+# How many nights without a good backup before a site is "not backed up"
+# and not merely late.  A starting value; the institution's to choose.
+BACKUP_NIGHTS_BEFORE_MISSING = 3
+TOLD = "The hosting team has been told."
+MOMENT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 CHANGES_SHOWN_FOR = 14 * 86400
 PAGE_SOURCE = TOOLS.parent / "mu-plugin" / "research-web-hosting-desk.php"
 WP = "/usr/local/bin/wp"
@@ -377,6 +398,68 @@ def with_night(data, report):
     return data
 
 
+def moment(text):
+    """Seconds since 1970 for a time as the backup record writes it, or None."""
+    if not isinstance(text, str) or not MOMENT.match(text):
+        return None
+    try:
+        return datetime.datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc).timestamp()
+    except ValueError:
+        return None
+
+
+def backup_line(entry, now, record_is_stale=False):
+    """What to say about one repository's backup, from its line in the record.
+
+    entry is None for a site the last run did not know: one made since.
+    """
+    if not isinstance(entry, dict):
+        return {"level": "info", "text": "Made since the last backup ran.  It is in the next one."}
+    good = moment(entry.get("last_good"))
+    if good is None:
+        return {"level": "needs", "text": "Not backed up: no backup of it has ever passed its check.  " + TOLD}
+    day = datetime.datetime.fromtimestamp(good, datetime.timezone.utc).strftime("%Y-%m-%d")
+    age = now - good
+    if age > BACKUP_NIGHTS_BEFORE_MISSING * 86400 + BACKUP_LATE_AFTER - 86400:
+        return {"level": "needs", "text": "Not backed up since %s.  %s" % (day, TOLD)}
+    if age > BACKUP_LATE_AFTER or record_is_stale:
+        return {"level": "look", "text": "Its backup is late: the last good one was %s.  %s" % (day, TOLD)}
+    if entry.get("checked") is not True:
+        # The last run did not send it, or its check failed, or the weekly reading-back could not read something.
+        return {"level": "look", "text": "Last backed up %s; the latest run did not finish it or could not check it.  %s" % (day, TOLD)}
+    kept = entry.get("kept_backups")
+    nights = "; %d night(s) kept" % kept if type(kept) is int and kept > 0 else ""
+    return {"level": "info", "text": "Backed up %s%s." % (day, nights)}
+
+
+def with_backups(data, record, now):
+    """The list, with how each site's backup stands added to its notices.
+
+    record is the backup's own file as read, or anything else when there is
+    none; then nothing is added, because a host that keeps no record has
+    nothing to say and silence is not "backed up".
+    """
+    data["rehearsed"], data["host_backup"] = None, None
+    if not isinstance(record, dict) or not isinstance(record.get("sites"), dict):
+        return data
+    written = moment(record.get("written"))
+    stale = written is None or now - written > BACKUP_RECORD_STALE_AFTER
+    for site in data.get("sites", []):
+        if isinstance(site, dict) and site.get("domain"):
+            line = backup_line(record["sites"].get(site["domain"]), now, stale)
+            if stale and line["level"] == "info":
+                # A site made since a record nobody has renewed is not "in the next one" on anyone's word.
+                line = {"level": "look", "text": "The backup has not reported for more than a day, so nothing is known about this site's.  " + TOLD}
+            site.setdefault("notices", []).append(line)
+    host = backup_line(record.get("host"), now, stale) if isinstance(record.get("host"), dict) else None
+    if host and host["level"] != "info":
+        data["host_backup"] = "The host's own settings: %s" % host["text"].replace("  " + TOLD, "")
+    proven = record.get("restore_proven")
+    if isinstance(proven, str) and DAY.match(proven):
+        data["rehearsed"] = proven
+    return data
+
+
 def shown(site, on_top):
     """One site as one reader sees it: the same facts, and a word about what was kept back."""
     entry = {key: value for key, value in site.items() if key not in ("notices", "kept_back")}
@@ -397,7 +480,7 @@ def pages(whole, tree, accounts, names=None, results=(), moved=()):
     What was asked from the desk, and by whom, is cut the same way: a
     person is shown the requests about sites they are shown.
     """
-    common = {key: whole.get(key) for key in ("generated", "desk", "night")}
+    common = {key: whole.get(key) for key in ("generated", "desk", "night", "rehearsed")}
     sites = [site for site in whole.get("sites", []) if isinstance(site, dict) and site.get("domain")]
     top = set(tree["staff"].get(site_tree.TOP, []))
     if not site_tree.cut_in_force(tree):
@@ -413,7 +496,7 @@ def pages(whole, tree, accounts, names=None, results=(), moved=()):
         document["results"] = [result for result in results if isinstance(result, dict)
                                and (address in top or result.get("site") in mine)][-RESULTS_SHOWN:]
         if address in top:
-            document["checks"] = checks(tree, accounts) + list(moved)
+            document["checks"] = checks(tree, accounts) + list(moved) + ([whole["host_backup"]] if whole.get("host_backup") else [])
         files[person_file(address)] = document
     return files
 
@@ -620,6 +703,7 @@ def main():
     data["generated"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     data["desk"] = desk
     data = with_night(data, load_json(NIGHT_REPORT, {}))
+    data = with_backups(data, load_json(BACKUP_RECORD, None), datetime.datetime.now().timestamp())
     save_whole(data)
     files = pages(data, tree, accounts, unit_names(), results, moved)
     write_pages(files, details["group"])

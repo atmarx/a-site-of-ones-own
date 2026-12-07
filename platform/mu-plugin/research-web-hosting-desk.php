@@ -410,6 +410,10 @@ function research_web_hosting_desk_page() {
 		if ( ! empty( $data['night'] ) ) {
 			echo '<p class="description">' . esc_html( 'What the host has to say comes from its nightly check of every site, last run ' . $data['night'] . '.' ) . '</p>';
 		}
+		// A person's word, written down at the host; nothing tests it.
+		if ( ! empty( $data['rehearsed'] ) ) {
+			echo '<p class="description">' . esc_html( 'Rebuilding this host from its backups was last rehearsed on ' . $data['rehearsed'] . '.' ) . '</p>';
+		}
 	}
 
 	// What the host did with what was asked here, newest first.  Where the

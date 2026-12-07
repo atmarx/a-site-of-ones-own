@@ -35,10 +35,10 @@ sudo /opt/research-web-hosting/bin/launch-check
 **Not proven**
 
 - Host logs sent to a Log Analytics workspace from the Azure template.  It is one optional setting, off unless a workspace is named, and it sends sign-ins and sudo, daemon warnings and the platform's own event lines, never web access logs.  It follows Microsoft's documentation and has been neither compiled nor deployed.
-- The tracker served from the host's own disk, anywhere but a rehearsal host.  There, a stand-in service offering a different script was ignored by every site and reported by `counting-sites`.  A host prepared before this change passes the script through from the service until `host-prepare` is run on it again.
+- The tracker served from the host's own disk, on a host visitors reach directly.  It runs on the reference host and a rehearsal host, both behind a front door: on the first a visit in a real browser was still counted after the change; on the second a stand-in service offering a different script was ignored by every site and reported by `counting-sites`.  A host prepared before this change passes the script through from the service until `host-prepare` is run on it again.
 - The outbound rule on a host that visitors reach directly.  It now looks only at the packet that opens a connection; that was loaded and tried on a rehearsal host behind a front door.
 - The contact form's limits under a real burst from many networks at once; they were tried on a rehearsal host from one machine.
-- The list of sites longest left alone, with a plugin's own kind of content counted, on any host.
+- The list of sites longest left alone, with a plugin's own kind of content counted, on a site whose roster has real entries.  On the reference host a throwaway roster entry moved a site's date and a throwaway kept message did not; both were then removed.
 
 ## 0.1.0 — 7 December 2026
 

@@ -25,5 +25,5 @@ Recommendation, not a ruling.  The counts are the point of the service, not a si
 - **Anything that could tell one visitor from another** (the per-visitor identifier): discarded when the salt period rolls over, which is the price of counting without cookies.
 - **Who looks:** owners see their own site; the hosting team can see all; nobody else gets a site-by-site view.
 
-If counsel wants a ceiling on the totals, a long one (five years) costs little.  Shorter than that makes a lab's first-year numbers vanish before its first renewal.
+If counsel wants a ceiling on the totals, **24 months is the floor worth having**: it is the shortest period that shows a full year-over-year comparison, which is what a communications office will ask for first.  Longer is better for a lab (five years costs little); shorter than 24 months leaves nobody able to say whether this year beat last.
 

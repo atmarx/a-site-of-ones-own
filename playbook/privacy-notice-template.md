@@ -20,7 +20,7 @@ Checked against the platform: 2026-12-05.
 
 **What the web server records.**  Every request to a site is written to that site's access log: your network address, the time, the page asked for, the browser's name, and the page you came from if it said.  The log exists to keep the service running and to refuse people who are attacking it.  It is kept for about [five to six weeks (verify — this is Virtualmin's own default, weekly rotation keeping five; the platform does not set it)] and is readable by the hosting team.  [Institution Name] does not use it to find out who you are.
 
-**What the platform counts.**  A site may count page views with a self-hosted, cookieless counter.  It sets no cookie, and nothing follows you from one site to another.  It honors the browser's "Do Not Track" setting.  It does not count anyone who is signed in to the site.  It does not record sessions, keystrokes, mouse movement, or heatmaps; those features are turned off and kept off by the platform.  The counts go to the group that owns the site so they can see whether anyone reads it.  They are not sent to anyone's security office.  [Delete this paragraph if the host has no counter.]
+**What the platform counts.**  A site may count page views with a self-hosted, cookieless counter.  It sets no cookie, and nothing follows you from one site to another.  It honors the browser's "Do Not Track" setting.  It does not count anyone who is signed in to the site.  It does not record sessions, keystrokes, mouse movement, or heatmaps; those features are turned off and kept off by the platform.  The counts go to the group that owns the site so they can see whether anyone reads it, and what their work reaches over the years.  They are not sent to anyone's security office.  [Delete this paragraph if the host has no counter.]
 
 **What the platform sets and loads.**  Sites do not take comments, so no one is asked for a name or email to leave one.  The platform adds no advertising, no social-media buttons, and no third-party tracking code.  A site owner can embed outside material — a video, a map — and that material may do what its own provider says it does.  The platform does not stop this and the faculty guide does not yet address it.  **(verify)** Look at your own sites before you keep the sentence above it, and decide whether the terms should require owners to disclose embeds.
 
@@ -85,7 +85,7 @@ Every night each site's files and database are copied to a storage account separ
 |---|---|
 | Web server access logs | [About five to six weeks (verify)] |
 | Refused-address list | One day, then it expires |
-| Page-view counts | [period — a counter keeps its tallies until told otherwise; decide]  |
+| Page-view totals (no per-visitor identifier) | [as long as the site exists, or a ceiling such as five years; decide].  The identifier that tells one visitor from another is discarded when the counter's salt period rolls over |
 | Messages sent through a site's contact form | [12 months], then deleted by the nightly update; an owner may delete sooner.  Also sit in backups until they expire |
 | Short-lived change record, including the line for each acceptance | [about 30 days] |
 | Your latest acceptance of these documents, beside your account | As long as the account exists; deleted with it.  It also sits in backups until they expire |

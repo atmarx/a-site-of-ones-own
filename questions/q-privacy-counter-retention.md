@@ -17,3 +17,13 @@ The platform tells a site which counter to report to and under which identifier.
 
 ## In plain language
 Sites can count how many people read them, without cookies.  Those counts have to live somewhere, for some length of time, and someone has to be allowed to look.
+
+## Our answer
+Recommendation, not a ruling.  The counts are the point of the service, not a side effect: a group that publishes wants to know whether anyone reads its work, the way it wants citation counts, and without them everyone is guessing at impact.  So keep them, and keep them long.
+
+- **Totals** (views per page per day, referring sites, countries): kept for as long as the site exists, with the site's closure deleting them.  They name no one, and impact is read over years, not months.
+- **Anything that could tell one visitor from another** (the per-visitor identifier): discarded when the salt period rolls over, which is the price of counting without cookies.
+- **Who looks:** owners see their own site; the hosting team can see all; nobody else gets a site-by-site view.
+
+If counsel wants a ceiling on the totals, a long one (five years) costs little.  Shorter than that makes a lab's first-year numbers vanish before its first renewal.
+

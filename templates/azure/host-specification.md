@@ -505,8 +505,11 @@ database to an isolated temporary host and record elapsed time and findings.
 - Before production, alert on VM unavailable, sustained CPU pressure, low OS or
   data disk free space, high disk latency, failed backup timer, failed bootstrap,
   and HTTP/HTTPS unavailability.
-- Forward authentication, Webmin, Nginx, MariaDB, and system logs to the
-  institution's approved log destination when one is selected. Do not place
+- Send host logs to the institution's approved log destination when one is
+  selected. The template does this for a Log Analytics workspace: sign-ins
+  and sudo, daemon warnings and the platform's own event lines (see "Host
+  logs" in the README). Web access logs hold every visitor's address and are
+  not sent; adding them is a privacy decision, not a default. Do not place
   credentials or website secrets in logs.
 - Review Virtualmin administrators, Unix users, hosted domains, TLS expiry,
   package updates, NSG rules, effective routes, and backup success monthly.

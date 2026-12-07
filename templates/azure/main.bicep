@@ -72,6 +72,12 @@ param enableDeletionLocks bool = true
 @description('Additional Azure resource tags. Required service tags override duplicate keys.')
 param tags object = {}
 
+@description('Resource ID of a Log Analytics workspace owned by whoever watches your institution\'s logs. Empty, the default, ships no logs anywhere. Set, the deployment installs the Azure Monitor Agent and one data collection rule that sends this host\'s sign-ins and sudo, daemon warnings, and the platform\'s own event lines to that workspace. It never sends web access logs, and nothing about what a person does inside a signed-in session.')
+param logAnalyticsWorkspaceId string = ''
+
+@description('Region of that workspace. A data collection rule has to be in the same region as the workspace it sends to; the VM may be anywhere. Empty means the VM\'s region.')
+param logAnalyticsWorkspaceLocation string = ''
+
 var rockyCommunityGalleryName = 'rocky-dc1c6aa6-905b-4d9c-9577-63ccc28c482a'
 var rockyImageDefinitionName = 'RESF-Rocky-10-x86_64-LVM'
 var rockyImageVersion = '10.2.20260525'
@@ -90,6 +96,16 @@ var nicName = '${namePrefix}-${environment}-nic'
 var dataDiskName = '${namePrefix}-${environment}-data-01'
 var backupStorageAccountName = take('${compactPrefix}${uniqueSuffix}', 24)
 var backupContainerName = 'virtualmin-backups'
+var shipLogs = !empty(logAnalyticsWorkspaceId)
+var logRuleName = '${namePrefix}-${environment}-host-logs'
+var logRuleLocation = empty(logAnalyticsWorkspaceLocation) ? location : logAnalyticsWorkspaceLocation
+var warningAndAbove = [
+  'Warning'
+  'Error'
+  'Critical'
+  'Alert'
+  'Emergency'
+]
 
 var requiredTags = {
   Application: 'Research Web Hosting'
@@ -506,6 +522,118 @@ resource virtualMachine 'Microsoft.Compute/virtualMachines@2024-11-01' = {
   }
 }
 
+// Host logs, only when a workspace was named.  The agent, one rule, and the
+// rule's attachment to this VM.  The workspace itself is not made here: it,
+// how long it keeps things and where they go next belong to whoever watches
+// the institution's logs.
+//
+// What the rule sends is the house, not the people in it:
+//   - auth and authpriv at Info and above: SSH sign-ins and sudo, which is
+//     the hosting team's own access to the host.
+//   - daemon at Warning and above.
+//   - local5 at Notice and above: the platform's own event lines, one per
+//     change a site reports (a role given or taken, a plugin switched, code
+//     changed, terms accepted, a contact form closed for the hour).  They
+//     name the site and the event and no person; names stay in the host's
+//     root-only audit log.
+// What it does not send: web access logs, which hold every visitor's
+// address, and anything a person does inside a signed-in session.
+resource logAgent 'Microsoft.Compute/virtualMachines/extensions@2024-11-01' = if (shipLogs) {
+  parent: virtualMachine
+  name: 'AzureMonitorLinuxAgent'
+  location: location
+  tags: resourceTags
+  properties: {
+    publisher: 'Microsoft.Azure.Monitor'
+    type: 'AzureMonitorLinuxAgent'
+    // 1.44 is the first agent that supports Rocky Linux 10.
+    typeHandlerVersion: '1.44'
+    autoUpgradeMinorVersion: true
+    enableAutomaticUpgrade: true
+  }
+}
+
+resource logRule 'Microsoft.Insights/dataCollectionRules@2024-03-11' = if (shipLogs) {
+  name: logRuleName
+  location: logRuleLocation
+  kind: 'Linux'
+  tags: resourceTags
+  properties: {
+    description: 'Research web hosting: sign-ins and sudo, daemon warnings and the platform\'s own event lines. No web access logs.'
+    dataSources: {
+      syslog: [
+        {
+          name: 'signInsAndSudo'
+          streams: [
+            'Microsoft-Syslog'
+          ]
+          facilityNames: [
+            'auth'
+            'authpriv'
+          ]
+          logLevels: concat([
+            'Info'
+            'Notice'
+          ], warningAndAbove)
+        }
+        {
+          name: 'daemonWarnings'
+          streams: [
+            'Microsoft-Syslog'
+          ]
+          facilityNames: [
+            'daemon'
+          ]
+          logLevels: warningAndAbove
+        }
+        {
+          name: 'platformEvents'
+          streams: [
+            'Microsoft-Syslog'
+          ]
+          facilityNames: [
+            'local5'
+          ]
+          logLevels: concat([
+            'Notice'
+          ], warningAndAbove)
+        }
+      ]
+    }
+    destinations: {
+      logAnalytics: [
+        {
+          name: 'securityWorkspace'
+          workspaceResourceId: logAnalyticsWorkspaceId
+        }
+      ]
+    }
+    dataFlows: [
+      {
+        streams: [
+          'Microsoft-Syslog'
+        ]
+        destinations: [
+          'securityWorkspace'
+        ]
+      }
+    ]
+  }
+}
+
+resource logRuleAssociation 'Microsoft.Insights/dataCollectionRuleAssociations@2024-03-11' = if (shipLogs) {
+  name: '${logRuleName}-vm'
+  scope: virtualMachine
+  properties: {
+    description: 'Sends this host\'s logs to the security workspace.'
+    dataCollectionRuleId: resourceId('Microsoft.Insights/dataCollectionRules', logRuleName)
+  }
+  dependsOn: [
+    logRule
+    logAgent
+  ]
+}
+
 var storageBlobDataContributorRoleId = subscriptionResourceId(
   'Microsoft.Authorization/roleDefinitions',
   'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
@@ -553,6 +681,7 @@ output hostFqdn string = publicIp.properties.dnsSettings.fqdn
 output sshCommand string = 'ssh ${adminUsername}@${publicIp.properties.dnsSettings.fqdn}'
 output virtualminUrl string = 'https://${publicIp.properties.dnsSettings.fqdn}:10000/'
 output vmName string = virtualMachine.name
+output hostLogs string = shipLogs ? 'Sent to ${logAnalyticsWorkspaceId} by rule ${logRuleName}.' : 'Not sent anywhere. Name a workspace with logAnalyticsWorkspaceId.'
 output vmResourceId string = virtualMachine.id
 output dataDiskResourceId string = dataDisk.id
 output backupContainerUri string = 'https://${backupStorageAccount.name}.blob.${az.environment().suffixes.storage}/${backupContainer.name}'

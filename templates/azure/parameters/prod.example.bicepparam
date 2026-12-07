@@ -24,6 +24,12 @@ param dataDiskSizeGB = 64
 param dataDiskSku = 'StandardSSD_LRS'
 param enableDeletionLocks = true
 
+// Host logs.  Leave empty to send none.  To send them, give the resource ID
+// of a workspace your security team owns, and its region if that is not the
+// VM's.  See "Host logs" in the README for exactly what is sent.
+param logAnalyticsWorkspaceId = ''
+param logAnalyticsWorkspaceLocation = ''
+
 param tags = {
   CostCenter: 'REPLACE_WITH_COST_CENTER'
   Service: 'ResearchWebHosting'

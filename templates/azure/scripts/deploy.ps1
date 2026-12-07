@@ -20,6 +20,12 @@ param(
     [ValidateRange(64, 32767)]
     [int]$DataDiskSizeGB = 64,
     [bool]$EnableDeletionLocks = $true,
+    # Resource ID of a Log Analytics workspace your security team owns.
+    # Empty ships no host logs anywhere.
+    [ValidatePattern('^$|^/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft\.OperationalInsights/workspaces/[^/]+$')]
+    [string]$LogAnalyticsWorkspaceId = '',
+    # That workspace's region, when it is not the VM's.
+    [string]$LogAnalyticsWorkspaceLocation = '',
     [switch]$SkipWhatIf,
     [switch]$Deploy,
     [ValidateRange(10, 180)]
@@ -163,6 +169,8 @@ $parameterDocument = [ordered]@{
         osDiskSizeGB = @{ value = $OsDiskSizeGB }
         dataDiskSizeGB = @{ value = $DataDiskSizeGB }
         enableDeletionLocks = @{ value = $EnableDeletionLocks }
+        logAnalyticsWorkspaceId = @{ value = $LogAnalyticsWorkspaceId }
+        logAnalyticsWorkspaceLocation = @{ value = $LogAnalyticsWorkspaceLocation }
     }
 }
 

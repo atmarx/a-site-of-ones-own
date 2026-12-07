@@ -16,12 +16,39 @@ Virtualmin is installed as a minimal LEMP stack: Nginx, PHP-FPM, and MariaDB.  A
 - One detachable 64 GiB data managed disk at LUN 0.
 - One GRS storage account and private Blob container for off-host backups.
 - A system-assigned VM identity, container-scoped Blob role, and deletion locks.
+- Optionally, the Azure Monitor Agent and one data collection rule, when you name a Log Analytics workspace.  See [Host logs](#host-logs).
 
 The data disk is GPT + LVM + XFS.  It mounts at `/home`; MariaDB uses a bind mount from that volume.  The boot-time growth service extends the partition, PV, LV, and XFS filesystem after `dataDiskSizeGB` is increased in Azure.
 
-Boot diagnostics uses Azure-managed storage.  The deployment's GRS storage account is only for private Virtualmin backups; centralized logs are not enabled by this template.  Guest update assessment uses native Azure Update Manager through the Azure Linux VM Agent.  Do not install the Azure Arc Connected Machine agent on this Azure VM; Arc is the onboarding path for non-Azure hosts.
+Boot diagnostics uses Azure-managed storage.  The deployment's GRS storage account is only for private Virtualmin backups.  Centralized logs are off unless you name a workspace; see [Host logs](#host-logs).  Guest update assessment uses native Azure Update Manager through the Azure Linux VM Agent.  Do not install the Azure Arc Connected Machine agent on this Azure VM; Arc is the onboarding path for non-Azure hosts.
 
 Virtualmin's Enterprise Linux installer leaves SELinux in Permissive mode.  The bootstrap retains SELinux labels (including the relocated MariaDB context) and audit visibility.  Enforcing mode requires a separately tested policy baseline and is not silently enabled by this deployment.
+
+## Host logs
+
+By default this template sends the host's logs nowhere.  Give it the resource ID of a Log Analytics workspace (`-LogAnalyticsWorkspaceId`, or `logAnalyticsWorkspaceId` in a parameters file) and it adds three things: the Azure Monitor Agent on the VM, one data collection rule, and the rule's attachment to the VM.
+
+**It does not make the workspace.**  The workspace, how long it keeps things, and whether they go on to a SIEM belong to whoever watches your institution's logs.  The rule is created in this resource group, in the workspace's region (`-LogAnalyticsWorkspaceLocation` when that is not the VM's; a rule has to sit beside its destination).
+
+What the rule sends is the house, and not the people in it:
+
+| Sent | From | Why |
+|---|---|---|
+| SSH sign-ins and `sudo` | `auth` and `authpriv`, Info and above | The hosting team's own access to the host is what a security team most needs to see. |
+| Trouble from system services | `daemon`, Warning and above | |
+| The platform's event lines | `local5`, Notice and above | One line per change a site reports: a role given or taken, an account deleted, a plugin or theme switched, code changed, terms accepted, a contact form closed for the hour.  Each names the site and the event, and no person. |
+
+What it never sends:
+
+- **Web access logs.**  They hold every visitor's network address.  Sending them is a privacy decision for your security and privacy people together, and your privacy notice would have to say so.  It would be a second data source in the rule and a table of its own in the workspace; this template does not offer it.
+- **Who did it.**  The names behind a role change stay in the host's own audit log, readable by root only and kept thirty days.  An investigation opens that file on purpose.
+- **Anything a person does inside a signed-in session.**
+
+What you might expect and will not find, because the platform does not write it to the system log today: addresses shut out for failed sign-ins (their own file on the host), sites put on hold, the nightly jobs' results (those go to the metrics exporter), and what the nightly check put right.
+
+Ingestion is billed by volume.  The platform's own lines are a handful a day; `auth` on a host whose SSH port is limited to your networks is small.
+
+**Not deployed.**  The resource shapes follow Microsoft's documentation as read in December 2026: the agent supports Rocky Linux 10 from version 1.44, a rule must be in its workspace's region, and syslog collection needs rsyslog, which a host built from this template runs.  Nobody has compiled or deployed this part of the template.  Run the validation below first, and expect the identity that deploys to need whatever your security team requires before a rule may point at their workspace.
 
 ## Prerequisites
 

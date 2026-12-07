@@ -55,6 +55,7 @@ With no real sites on it yet, rebuilding such a host from the current template i
 **Not proven**
 
 - The Azure template has not been deployed since its bootstrap changed.  The bring-your-own-VM template has, on four empty machines.
+- Host logs sent to a Log Analytics workspace from the Azure template.  It is one optional setting, off unless a workspace is named, and it sends sign-ins and sudo, daemon warnings and the platform's own event lines, never web access logs.  It follows Microsoft's documentation and has been neither compiled nor deployed.
 - Restic backups beyond one rehearsal host: a whole host rebuilt from them, Azure Blob as the place they are kept, pruning over months, and the recovery sheet in a person's hands.  One site was deleted and brought back from its repository, identical.
 - Campus sign-in against a real campus identity provider.  Everything so far is against a stand-in.
 - Certificates held on the host, with public names, on the new tooling.

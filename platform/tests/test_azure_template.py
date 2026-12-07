@@ -120,5 +120,65 @@ class TheBackupJobHasOneNameOnEveryHost(unittest.TestCase):
         self.assertIn("%s.timer" % self.NAME, (AZURE / "scripts" / "verify.ps1").read_text(encoding="utf-8"))
 
 
+
+class HostLogs(unittest.TestCase):
+    """Optional, off by default, and the house rather than the people.  Not compiled and not deployed: these hold the shape."""
+
+    DEPLOY = (AZURE / "scripts" / "deploy.ps1").read_text(encoding="utf-8")
+    RULE = BICEP[BICEP.index("resource logRule 'Microsoft.Insights/dataCollectionRules@"):BICEP.index("resource logRuleAssociation ")]
+
+    def test_no_workspace_named_means_nothing_is_sent(self):
+        self.assertIn("param logAnalyticsWorkspaceId string = ''", BICEP)
+        self.assertIn("var shipLogs = !empty(logAnalyticsWorkspaceId)", BICEP)
+        for resource in ("logAgent", "logRule", "logRuleAssociation"):
+            self.assertRegex(BICEP, r"resource %s '[^']+' = if \(shipLogs\) \{" % resource)
+
+    def test_the_template_never_makes_the_workspace(self):
+        # It, its retention and where its contents go next are the security team's.
+        self.assertNotIn("Microsoft.OperationalInsights/workspaces@", BICEP)
+
+    def test_what_is_sent_is_four_facilities_and_no_files(self):
+        self.assertEqual(re.findall(r"^            '([a-z0-9]+)'$", self.RULE, re.MULTILINE), ["auth", "authpriv", "daemon", "local5"])
+        self.assertEqual(self.RULE.count("'Microsoft-Syslog'"), 4)
+        for never in ("logFiles", "access_log", "filePatterns", "'*'", "Debug"):
+            self.assertNotIn(never, self.RULE)
+
+    def test_the_platforms_lines_are_the_facility_its_tools_write_to(self):
+        collect = (AZURE.parents[1] / "platform" / "bin" / "event-collect").read_text(encoding="utf-8")
+        self.assertIn('syslog.openlog("research-web-hosting", 0, syslog.LOG_LOCAL5)', collect)
+        self.assertIn("syslog.syslog(syslog.LOG_NOTICE,", collect)
+        platform = self.RULE[self.RULE.index("name: 'platformEvents'"):self.RULE.index("destinations:")]
+        self.assertIn("'local5'", platform)
+        self.assertIn("'Notice'", platform)
+
+    def test_the_rule_sits_in_the_workspaces_region(self):
+        self.assertIn("var logRuleLocation = empty(logAnalyticsWorkspaceLocation) ? location : logAnalyticsWorkspaceLocation", BICEP)
+        self.assertIn("location: logRuleLocation", self.RULE)
+
+    def test_the_agent_is_one_that_knows_this_operating_system(self):
+        agent = BICEP[BICEP.index("resource logAgent "):BICEP.index("resource logRule ")]
+        self.assertIn("publisher: 'Microsoft.Azure.Monitor'", agent)
+        self.assertIn("type: 'AzureMonitorLinuxAgent'", agent)
+        version = re.search(r"typeHandlerVersion: '1\.(\d+)'", agent)
+        self.assertGreaterEqual(int(version.group(1)), 44)
+
+    def test_the_deploy_script_can_name_the_workspace(self):
+        self.assertIn("[string]$LogAnalyticsWorkspaceId = '',", self.DEPLOY)
+        self.assertIn("logAnalyticsWorkspaceId = @{ value = $LogAnalyticsWorkspaceId }", self.DEPLOY)
+        self.assertIn("logAnalyticsWorkspaceLocation = @{ value = $LogAnalyticsWorkspaceLocation }", self.DEPLOY)
+
+    def test_the_template_still_closes_everything_it_opens(self):
+        # No compiler here.  This catches a dropped bracket and nothing subtler.
+        for opening, closing in ("{}", "[]", "()"):
+            self.assertEqual(BICEP.count(opening), BICEP.count(closing), opening)
+        self.assertEqual(BICEP.count("'") % 2, 0)
+
+    def test_the_page_says_what_is_not_sent_and_that_this_was_not_deployed(self):
+        page = (AZURE / "README.md").read_text(encoding="utf-8")
+        logs = page[page.index("## Host logs"):page.index("## Prerequisites")]
+        for said in ("It does not make the workspace.", "Web access logs.", "no person", "Not deployed."):
+            self.assertIn(said, logs)
+
+
 if __name__ == "__main__":
     unittest.main()

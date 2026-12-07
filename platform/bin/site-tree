@@ -192,7 +192,8 @@ def main(argv=None):
         print("The tree file has things in it that could not be read, so nothing was changed:", file=sys.stderr)
         for sentence in dropped:
             print("  %s" % sentence, file=sys.stderr)
-        print("Put %s right by hand, or move it aside, and run this again." % site_tree.TREE_FILE, file=sys.stderr)
+        print("Put %s right by hand and run this again.  Do not move it aside: with no file at all, the desk shows every "
+              "site to everyone on it." % site_tree.TREE_FILE, file=sys.stderr)
         return 1
 
     if asked:

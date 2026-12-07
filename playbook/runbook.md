@@ -124,7 +124,7 @@ The summary says where the final backup is and prints the two commands that brin
 
 Choice 7.  This is for the day a vulnerability is announced and no fixed version exists yet.  You need the plugin's or theme's short name, which is the last part of its address on WordPress.org.
 
-Nothing is removed.  On every site the plugin simply stops loading, and site owners see your reason on their dashboard.  "Allow one again" puts everything back.
+Nothing is removed.  On every site the plugin simply stops loading, and site owners see your reason on their dashboard.  So does everyone on the desk who looks after a site that had it.  Write the reason for those readers: what is switched off and until when, not how the fault works.  "Allow one again" puts everything back.
 
 Switching a theme off changes how every site using it looks until it is allowed again.  Keep that for the serious cases.
 
@@ -178,6 +178,10 @@ sudo /opt/research-web-hosting/bin/site-tree --node ece --name "Electrical and C
 ```
 
 A site lands in the unit its account name starts with (`ece_voltlab` is in `ece`), so most sites need nothing more.  For one that belongs elsewhere, say so when you make it (`new-site ... --under CODE`) or afterwards (`site-tree --place ADDRESS --under CODE`).
+
+**If the host reports that the desk failed** and says the tree of units cannot be read, someone edited `/etc/research-web-hosting-tree.json` by hand and left it broken.  The desk has not opened up: it refuses every request and shows everyone the lists it last wrote.  `sudo site-tree` says what is wrong.  Put the file right and run `sudo desk-refresh`.  Do not move the file aside to get going again; with no file the desk shows every site to everyone on it.
+
+**If the head of your own desk page says an account's address changed**, and nobody on the hosting team changed it, treat the desk site as broken into: close it (choice 5) and look.  Nothing on the desk site is able to change an address.
 
 Setting a desk up in the first place is in the [platform notes](../platform/README.md).
 

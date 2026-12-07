@@ -362,8 +362,13 @@ def take_stock(site, catalog, today, themes_known=None, blocked=None, feed=None)
     stock["concerns"] = concerns(stock, catalog, today, themes_known, blocked)
     fatals = recent_fatals(read_site_tail(site.home(), site.php_log()), datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None), home=site.web_root)
     stock["php_fatals"] = sum(fatals.values())
+    # The concerns that repeat words the site itself wrote.  A site that has
+    # been broken into chooses those words, so the desk gives the count and
+    # leaves the words here, where the people reading know whose they are.
+    stock["quoted"] = []
     if fatals:
         stock["concerns"].insert(0, fatal_concern(fatals))
+        stock["quoted"].append(stock["concerns"][0])
     planted = footholds(site.user, site.home())
     stock["footholds"] = len(planted)
     stock["concerns"] = planted + stock["concerns"]
@@ -626,7 +631,7 @@ def main():
     # Entered from each account's home, never by path: see tenant_files.py.
     for site in swapped:
         report["sites"].append({"domain": site.domain, "account": site.user, "wordpress": "", "plugins": [], "themes": [],
-                                "administrators": [], "concerns": [], "security": []})
+                                "administrators": [], "concerns": [], "security": [], "quoted": []})
     found = {site.domain: house.look(site.web_root, checksums, house.home_of(site.user) or "/nonexistent")
              for site in sites + swapped}
     looked = {domain: (findings, settings) for domain, (findings, _, settings) in found.items()}

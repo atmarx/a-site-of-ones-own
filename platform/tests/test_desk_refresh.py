@@ -180,15 +180,20 @@ def campus():
     return tree
 
 
+PRIVATE = "wp-includes/load.php does not match what WordPress shipped"
+SPOKEN = "PHP stopped with a fatal error 5 time(s) in the last day; most often: Your desk session has expired, sign in again at"
+
+
 def whole_list():
-    private = "wp-includes/load.php does not match what WordPress shipped"
-    return {"generated": "2026-12-07T09:00:00Z", "desk": "desk.example.test", "night": "2026-12-07 04:10", "sites": [
-        {"domain": "volt.ece.example.test", "account": "ece_volt", "title": "Volt", "held": None, "notices": tool.notices({
-            "concerns": [private, "50 MB left of its 2048 MB disk limit"], "security": [private],
-            "failures": ["plugin akismet: no room"], "updated": ["WordPress 7.1.4 -> 7.1.5"]})},
-        {"domain": "bond.chem.example.test", "account": "chem_bond", "title": "Bond", "held": None, "notices": []},
-        {"domain": "desk.example.test", "account": "desk", "title": "The Desk", "held": None, "notices": []},
-    ]}
+    report = {"when": "2026-12-07 04:10", "sites": [{
+        "domain": "volt.ece.example.test", "php_fatals": 5,
+        "concerns": [PRIVATE, SPOKEN, "50 MB left of its 2048 MB disk limit"], "security": [PRIVATE], "quoted": [SPOKEN],
+        "failures": ["plugin akismet: PWNED says the site"], "updated": ["WordPress 7.1.4 -> 7.1.5"]}]}
+    return tool.with_night({"generated": "2026-12-07T09:00:00Z", "desk": "desk.example.test", "sites": [
+        {"domain": "volt.ece.example.test", "account": "ece_volt", "title": "Volt", "held": None},
+        {"domain": "bond.chem.example.test", "account": "chem_bond", "title": "Bond", "held": None},
+        {"domain": "desk.example.test", "account": "desk", "title": "The Desk", "held": None},
+    ]}, report)
 
 
 ACCOUNTS = {
@@ -231,34 +236,57 @@ class AskingWithinTheTree(unittest.TestCase):
 
 class WhatTheNightSaid(unittest.TestCase):
     def test_failures_need_someone_concerns_are_looked_at_updates_are_for_information(self):
-        lines = tool.notices({"failures": ["plugin x: no room"], "concerns": ["50 MB left"], "security": [],
-                              "updated": ["WordPress 7.1.4 -> 7.1.5", "plugin y 1 -> 2"]})
+        lines, kept_back = tool.notices({"failures": ["plugin x: no room"], "concerns": ["50 MB left"], "security": [], "quoted": [],
+                                         "updated": ["WordPress 7.1.4 -> 7.1.5", "plugin y 1 -> 2"]})
         self.assertEqual([line["level"] for line in lines], ["needs", "look", "info"])
         self.assertIn("WordPress 7.1.4 -> 7.1.5; plugin y 1 -> 2", lines[2]["text"])
-        self.assertFalse(any(line["private"] for line in lines))
+        self.assertEqual(kept_back, 0)
 
-    def test_a_security_finding_is_marked_private_and_needs_someone(self):
-        lines = tool.notices({"concerns": ["a hole in plugin x", "an untidy folder"], "security": ["a hole in plugin x"]})
-        self.assertEqual([(line["level"], line["private"]) for line in lines], [("needs", True), ("look", False)])
+    def test_a_security_finding_is_counted_and_its_words_are_not_copied(self):
+        lines, kept_back = tool.notices({"concerns": ["a hole in plugin x", "an untidy folder"], "security": ["a hole in plugin x"], "quoted": []})
+        self.assertEqual(kept_back, 1)
+        self.assertEqual([line["text"] for line in lines], ["an untidy folder"])
 
-    def test_a_report_from_before_the_night_marked_them_hides_every_concern(self):
-        lines = tool.notices({"concerns": ["a hole in plugin x", "50 MB left"]})
-        self.assertTrue(all(line["private"] for line in lines))
+    def test_a_report_from_before_the_night_marked_its_lines_keeps_every_concern_back(self):
+        for stock in ({"concerns": ["a hole in plugin x", "50 MB left"]},
+                      {"concerns": ["a hole in plugin x", "50 MB left"], "security": []},
+                      {"concerns": ["a hole in plugin x", "50 MB left"], "quoted": []},
+                      {"concerns": ["a hole in plugin x", "50 MB left"], "security": "none", "quoted": []}):
+            self.assertEqual(tool.notices(stock), ([], 2), stock)
+
+    def test_words_a_site_wrote_in_its_own_log_are_never_repeated(self):
+        lines, kept_back = tool.notices({"concerns": [SPOKEN], "security": [], "quoted": [SPOKEN], "php_fatals": 5})
+        self.assertEqual(kept_back, 0)
+        self.assertEqual(len(lines), 1)
+        self.assertIn("5 time(s)", lines[0]["text"])
+        self.assertNotIn("session has expired", json.dumps(lines))
+
+    def test_why_an_update_failed_is_whatever_the_site_printed_so_only_the_count_is_shown(self):
+        lines, _ = tool.notices({"failures": ["plugin x: Sign in again at the address below", "theme y: z"], "security": [], "quoted": []})
+        self.assertEqual(len(lines), 1)
+        self.assertIn("failed for 2 thing(s)", lines[0]["text"])
+        self.assertNotIn("Sign in again", lines[0]["text"])
 
     def test_a_site_that_stopped_answering_says_so(self):
-        self.assertEqual(tool.notices({"broken": [200, 500], "concerns": []})[0]["level"], "needs")
+        self.assertEqual(tool.notices({"broken": [200, 500], "concerns": []})[0][0]["level"], "needs")
 
     def test_a_site_the_night_did_not_see_has_no_notices(self):
         data = tool.with_night({"sites": [{"domain": "new.example.test"}]}, {"when": "2026-12-07 04:10", "sites": []})
-        self.assertEqual(data["sites"][0]["notices"], [])
+        self.assertEqual((data["sites"][0]["notices"], data["sites"][0]["kept_back"]), ([], 0))
         self.assertEqual(data["night"], "2026-12-07 04:10")
         self.assertEqual(tool.with_night({"sites": [{"domain": "a"}]}, {})["sites"][0]["notices"], [], "no report at all is no notices")
 
-    def test_the_nightly_job_marks_the_three_kinds_of_security_finding(self):
+    def test_the_nightly_job_marks_security_findings_and_what_it_quotes(self):
         night = (PLATFORM / "bin" / "fleet-update").read_text(encoding="utf-8")
         self.assertIn('stock["security"] = list(planted)', night)
         self.assertIn('stock["security"] = sentences + stock["security"]', night)
         self.assertIn('stock["security"] = [finding["sentence"] for finding in findings] + stock.get("security", [])', night)
+        self.assertIn('stock["quoted"].append(stock["concerns"][0])', night)
+
+    def test_nothing_kept_back_is_written_anywhere_but_the_nights_own_report(self):
+        text = json.dumps(whole_list())
+        for words in ("does not match", "session has expired", "PWNED"):
+            self.assertNotIn(words, text, "even root's own copy of the list holds a count and not the words")
 
 
 class WhatEachPersonIsGiven(unittest.TestCase):
@@ -290,19 +318,26 @@ class WhatEachPersonIsGiven(unittest.TestCase):
         self.assertEqual((kim["roots"], kim["nodes"], kim["sites"]), ([], [], []), "an account named nowhere gets an empty list")
         self.assertTrue(kim["cut"])
 
-    def test_the_detail_of_a_security_finding_goes_only_to_people_named_on_top(self):
+    def test_the_detail_of_a_security_finding_reaches_no_file_the_desk_can_read(self):
         files = tool.pages(whole_list(), self.tree, ACCOUNTS)
+        everything = json.dumps(files)
+        for words in ("does not match", "session has expired", "PWNED"):
+            self.assertNotIn(words, everything)
         pat = json.dumps(files[tool.person_file("pat@example.test")])
         web = json.dumps(files[tool.person_file("web@example.test")])
-        self.assertIn("does not match what WordPress shipped", web)
-        self.assertNotIn("does not match", pat)
         self.assertIn(tool.LOOKING, pat)
-        self.assertIn("50 MB left of its 2048 MB disk limit", pat, "what an overseer can act on is still shown")
-        self.assertNotIn('"private"', pat + web, "the mark itself never reaches the page")
+        self.assertNotIn(tool.LOOKING, web)
+        self.assertIn(tool.AT_THE_HOST % 1, web, "people on top are told how many, and where the detail is")
+        self.assertNotIn("last-night", pat)
+        for text in (pat, web):
+            self.assertIn("50 MB left of its 2048 MB disk limit", text, "what an overseer can act on is still shown")
+            self.assertIn("PHP stopped with a fatal error 5 time(s) in the past day", text)
+            self.assertNotIn("kept_back", text, "the count itself is not handed over, only the sentence")
 
-    def test_with_nobody_named_nobody_is_given_the_detail(self):
+    def test_with_nobody_named_nobody_is_told_more_than_that_someone_is_looking(self):
         text = json.dumps(tool.pages(whole_list(), campus(), ACCOUNTS))
         self.assertNotIn("does not match", text)
+        self.assertNotIn("last-night", text)
         self.assertIn(tool.LOOKING, text)
 
     def test_what_was_asked_is_cut_the_same_way(self):
@@ -320,6 +355,7 @@ class WhatEachPersonIsGiven(unittest.TestCase):
         files = tool.pages(whole_list(), self.tree, accounts)
         said = " ".join(files[tool.person_file("web@example.test")]["checks"])
         self.assertIn("sam@example.test is an Administrator of the desk site", said)
+        self.assertIn("decide who may ask for holds", said)
         self.assertNotIn("support@example.test", said)
         self.assertIn("ghost@example.test is named on the tree and has no account on the desk", said)
         self.assertNotIn("checks", files[tool.person_file("pat@example.test")])
@@ -337,6 +373,101 @@ class WhatEachPersonIsGiven(unittest.TestCase):
         self.assertEqual(tool.may_ask(dict(accounts, **ACCOUNTS)), {"pat@example.test", "web@example.test"})
         with self.assertRaises(RuntimeError):
             tool.read_accounts("Error: could not connect")
+
+
+class AnAddressThatMoved(unittest.TestCase):
+    NOW = 1796650000
+
+    def accounts(self, **addresses):
+        return {address: {"login": login, "roles": ["subscriber"]} for login, address in addresses.items()}
+
+    def test_the_first_look_remembers_and_says_nothing(self):
+        kept, said = tool.remember(self.accounts(pat="pat@example.test"), {}, self.NOW)
+        self.assertEqual((kept["accounts"], said), ({"pat": "pat@example.test"}, []))
+
+    def test_an_account_whose_address_changed_is_told_to_people_on_top(self):
+        before = {"accounts": {"mallory": "mallory@example.test", "pat": "pat@example.test"}}
+        kept, said = tool.remember(self.accounts(mallory="dean@example.test", pat="pat@example.test"), before, self.NOW)
+        self.assertEqual(len(said), 1)
+        self.assertIn("mallory changed from mallory@example.test to dean@example.test", said[0])
+        self.assertEqual(kept["accounts"]["mallory"], "dean@example.test")
+        tree = campus()
+        tool.site_tree.add_staff(tree, "web@example.test", "top")
+        tool.site_tree.add_staff(tree, "pat@example.test", "eng")
+        files = tool.pages(whole_list(), tree, ACCOUNTS, None, (), said)
+        self.assertIn(said[0], files[tool.person_file("web@example.test")]["checks"])
+        self.assertNotIn("checks", files[tool.person_file("pat@example.test")])
+
+    def test_it_goes_on_being_said_for_two_weeks_and_then_stops(self):
+        before = {"accounts": {"mallory": "dean@example.test"},
+                  "changes": [{"at": self.NOW - 86400, "login": "mallory", "was": "mallory@example.test", "now": "dean@example.test"}]}
+        self.assertEqual(len(tool.remember(self.accounts(mallory="dean@example.test"), before, self.NOW)[1]), 1)
+        later = self.NOW + tool.CHANGES_SHOWN_FOR
+        kept, said = tool.remember(self.accounts(mallory="dean@example.test"), before, later)
+        self.assertEqual((kept["changes"], said), ([], []))
+
+    def test_a_new_account_and_a_removed_one_are_not_changes(self):
+        before = {"accounts": {"pat": "pat@example.test"}}
+        self.assertEqual(tool.remember(self.accounts(kim="kim@example.test"), before, self.NOW)[1], [])
+
+    def test_a_remembered_file_that_is_not_one_is_treated_as_none(self):
+        for before in (None, [], {"accounts": "x"}, {"accounts": {}, "changes": ["x", {"at": "soon"}]}):
+            self.assertEqual(tool.remember(self.accounts(pat="pat@example.test"), before, self.NOW)[1], [])
+
+    def test_it_is_kept_for_root_alone(self):
+        source = (PLATFORM / "bin" / "desk-refresh").read_text(encoding="utf-8")
+        self.assertIn("0o600", source[source.index("def save_remembered("):source.index("def unit_names(")])
+        self.assertNotEqual(tool.REMEMBERED.parent, tool.DESK_DIR)
+
+
+class ATreeThatCannotBeRead(unittest.TestCase):
+    def load(self, text):
+        with tempfile.NamedTemporaryFile("w", suffix=".json") as handle:
+            handle.write(text)
+            handle.flush()
+            return tool.site_tree.load(handle.name)
+
+    def test_one_missing_comma_is_not_an_empty_tree_that_can_be_trusted(self):
+        tree, unread = self.load('{"nodes": {"eng": {"name": "Eng"}} "staff": {"eng": ["pat@example.test"]}}')
+        self.assertFalse(tool.site_tree.cut_in_force(tree), "read alone, this looks like a host where nobody is named")
+        self.assertTrue(unread, "so the reader is told the file could not be read, and must not go on")
+
+    def test_staff_typed_as_a_word_and_not_a_list_is_said_too(self):
+        tree, unread = self.load('{"nodes": {"eng": {"name": "Eng"}}, "staff": {"eng": "pat@example.test"}}')
+        self.assertFalse(tool.site_tree.cut_in_force(tree))
+        self.assertTrue(unread)
+
+    def test_no_file_at_all_is_a_host_with_no_tree_and_nothing_is_wrong(self):
+        self.assertEqual(tool.site_tree.load("/nonexistent/tree.json")[1], [])
+
+    def test_the_desk_refuses_what_was_asked_writes_no_list_and_fails(self):
+        source = (PLATFORM / "bin" / "desk-refresh").read_text(encoding="utf-8")
+        main = source[source.index("def main():"):]
+        self.assertIn("command, refusal = (None, UNREADABLE) if unread else judge(", main)
+        stop = main.index("    if unread:\n")
+        self.assertIn("return 1", main[stop:stop + 700])
+        self.assertLess(stop, main.index("write_pages("), "it stops before any list is written")
+        self.assertLess(main.index("collect(str(requests)"), stop, "what was asked is still read, refused and removed")
+
+
+class NothingOnTheDeskSetsAnAddress(unittest.TestCase):
+    def setUp(self):
+        self.rule = PAGE[PAGE.index("'wp_pre_insert_user_data'"):PAGE.index("// Anyone with an account here may look.")]
+
+    def test_every_save_of_an_account_keeps_the_address_it_had(self):
+        self.assertIn("$data['user_email'] = $held->user_email;", self.rule)
+        self.assertIn("get_userdata( (int) $user_id )", self.rule)
+
+    def test_a_new_account_is_refused(self):
+        self.assertIn("$held = $update ? get_userdata( (int) $user_id ) : false;", self.rule)
+        self.assertIn("return array();", self.rule)
+
+    def test_only_the_command_line_is_let_through(self):
+        self.assertIn("if ( defined( 'WP_CLI' ) && WP_CLI ) {", self.rule)
+        self.assertNotIn("current_user_can", self.rule, "not even an Administrator of the desk")
+
+    def test_it_runs_after_anything_else_on_the_same_filter(self):
+        self.assertIn("PHP_INT_MAX,", self.rule)
 
 
 class WritingTheFiles(unittest.TestCase):

@@ -19,7 +19,8 @@ lists what is switched off, and two things read it:
 
 It takes effect on the next page view, on every site, including sites
 created later.  A site owner sees the plugin as inactive, with the reason you
-gave.  Lifting the block puts everything back exactly as it was: each site's
+gave, and so does everyone on the desk who looks after a site that has it.
+Write the reason for those readers.  Lifting the block puts everything back exactly as it was: each site's
 own record of what it had active is never touched.
 
 A blocked theme changes how a site looks until the block is lifted.  Use it

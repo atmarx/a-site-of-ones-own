@@ -51,6 +51,37 @@ function research_web_hosting_desk_data() {
 	return $data;
 }
 
+/*
+ * The address on an account here decides what its holder is shown and may
+ * ask for, so nothing on this site sets one.  Without this, anyone signed in
+ * could change their own address through the REST API, with no confirming
+ * mail, to that of someone the tree names who has no account here yet, and
+ * be shown that person's sites.
+ *
+ * Every way WordPress has of saving an account passes through this filter:
+ * the REST API, the profile form, an Administrator editing someone else.
+ * An existing account keeps the address it has.  A new account is refused.
+ * The hosting team's tool makes and changes accounts from the command line,
+ * as root's choice, and that is the one hand let through.
+ */
+add_filter(
+	'wp_pre_insert_user_data',
+	function ( $data, $update, $user_id ) {
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			return $data;
+		}
+		$held = $update ? get_userdata( (int) $user_id ) : false;
+		if ( ! $held || ! is_array( $data ) ) {
+			// WordPress answers an empty array with "Not enough data to create this user."
+			return array();
+		}
+		$data['user_email'] = $held->user_email;
+		return $data;
+	},
+	PHP_INT_MAX,
+	3
+);
+
 // Anyone with an account here may look.  Asking takes an Editor.
 function research_web_hosting_desk_may_ask() {
 	return current_user_can( 'edit_others_posts' );

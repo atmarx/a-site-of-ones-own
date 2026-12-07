@@ -42,10 +42,29 @@ it could always read the whole list; what the cut removes is a page that is
 handed everything and trusted to show a part.
 
 What the night said.  Each site carries the report's lines about it: what
-needs someone, what to look at, what was updated.  The detail of anything
-that looks like a break-in (a file that does not match, a hole with a
-published fix, something left where it can run) is shown only to people
-named on "top".  Everyone else is told the hosting team is looking.
+needs someone, what to look at, what was updated.  Three kinds of line stay
+at the host and never reach the folder the desk can read:
+
+  - anything that looks like a break-in, or would tell a reader how to cause
+    one (a file that does not match, a hole with a published fix, something
+    left where it can run).  People named on "top" are told how many and to
+    run last-night at the host; everyone else is told the hosting team is
+    looking.  A desk site that had been broken into would otherwise be
+    handed a list of what is open on every other site;
+  - words a site wrote itself, in its error log.  A site that has been
+    broken into chooses those words, and here they would be read as the
+    host's.  The desk gives the count;
+  - why an update failed, which is whatever the site's own code printed.
+
+A tree that cannot be trusted.  If the tree file is there and cannot be
+read whole, this does not fall back to showing everyone everything.  It
+refuses whatever was asked, leaves every list as it was last written, and
+fails, which tells the hosting team.  site-tree says what is wrong with it.
+
+An address that moved.  This remembers the address on each desk account.
+The page's own rules stop anything on the desk site from changing one, so
+an address that changed without the hosting team's doing means those rules
+were not in force; people named on "top" are told for two weeks.
 
 The rules.  A request is refused unless all of these hold:
 
@@ -101,6 +120,10 @@ SUPPORT_LOGIN = "platform-support"
 NOTICES_PER_SITE = 8
 RESULTS_SHOWN = 15
 LOOKING = "The hosting team is looking at something on this site."
+AT_THE_HOST = "The night found %d thing(s) here that are told in full only at the host.  Run last-night there."
+UNREADABLE = "the tree of units cannot be read, so nothing can be asked for until the hosting team has put it right"
+REMEMBERED = STATE / "desk-accounts.json"
+CHANGES_SHOWN_FOR = 14 * 86400
 PAGE_SOURCE = TOOLS.parent / "mu-plugin" / "research-web-hosting-desk.php"
 WP = "/usr/local/bin/wp"
 DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
@@ -313,25 +336,34 @@ def person_file(address):
 
 
 def notices(stock):
-    """What the night's report said about one site, as the lines the desk shows.
+    """What the night's report said about one site: (the lines the desk may show, how many were kept back).
 
-    "private" marks the lines only the hosting team is shown in full.  A
-    report from before the night marked them marks every concern: better a
-    vague line for a night than a break-in described to the wrong reader.
+    What is kept back is counted and never copied, so its words exist only
+    in the night's own report.  A report from before the night marked its
+    lines has every concern kept back: better a vague line for a night than
+    a break-in described to the wrong reader.
     """
-    lines = []
+    lines, kept_back = [], 0
     if stock.get("broken"):
-        lines.append({"level": "needs", "text": "It stopped answering after last night's update.", "private": False})
-    for item in stock.get("failures") or []:
-        lines.append({"level": "needs", "text": "Last night's update failed: %s" % clean(item), "private": False})
-    marked = stock.get("security")
+        lines.append({"level": "needs", "text": "It stopped answering after last night's update."})
+    failed = len(stock.get("failures") or [])
+    if failed:
+        lines.append({"level": "needs", "text": "Last night's update failed for %d thing(s).  The hosting team has been told why." % failed})
+    marked, quoted = stock.get("security"), stock.get("quoted")
+    known = isinstance(marked, list) and isinstance(quoted, list)
     for item in stock.get("concerns") or []:
-        private = not isinstance(marked, list) or item in marked
-        lines.append({"level": "needs" if private else "look", "text": clean(item), "private": private})
+        if not known or item in marked:
+            kept_back += 1
+        elif item not in quoted:
+            lines.append({"level": "look", "text": clean(item)})
+    stopped = stock.get("php_fatals")
+    if known and isinstance(stopped, int) and not isinstance(stopped, bool) and stopped > 0:
+        lines.append({"level": "look", "text": "PHP stopped with a fatal error %d time(s) in the past day.  "
+                                              "The site's own error log says where." % stopped})
     updated = [clean(item) for item in stock.get("updated") or []]
     if updated:
-        lines.append({"level": "info", "text": "Updated last night: %s." % "; ".join(updated)[:400], "private": False})
-    return lines
+        lines.append({"level": "info", "text": "Updated last night: %s." % "; ".join(updated)[:400]})
+    return lines, kept_back
 
 
 def with_night(data, report):
@@ -340,23 +372,23 @@ def with_night(data, report):
         if isinstance(report, dict) and isinstance(report.get("sites"), list) else {}
     for site in data.get("sites", []):
         if isinstance(site, dict):
-            site["notices"] = notices(said[site["domain"]]) if site.get("domain") in said else []
+            site["notices"], site["kept_back"] = notices(said[site["domain"]]) if site.get("domain") in said else ([], 0)
     data["night"] = report.get("when") if isinstance(report, dict) and isinstance(report.get("when"), str) else None
     return data
 
 
-def shown(site, in_full):
-    """One site as one reader sees it: the same facts, and the notices that reader is given."""
-    entry = {key: value for key, value in site.items() if key != "notices"}
-    lines = [line for line in site.get("notices") or [] if isinstance(line, dict)]
-    kept = [{"level": line.get("level"), "text": line.get("text")} for line in lines if in_full or not line.get("private")]
-    if not in_full and any(line.get("private") for line in lines):
-        kept.insert(0, {"level": "needs", "text": LOOKING})
+def shown(site, on_top):
+    """One site as one reader sees it: the same facts, and a word about what was kept back."""
+    entry = {key: value for key, value in site.items() if key not in ("notices", "kept_back")}
+    kept = [{"level": line.get("level"), "text": line.get("text")} for line in site.get("notices") or [] if isinstance(line, dict)]
+    kept_back = site.get("kept_back")
+    if isinstance(kept_back, int) and kept_back > 0:
+        kept.insert(0, {"level": "needs", "text": AT_THE_HOST % kept_back if on_top else LOOKING})
     entry["notices"] = kept[:NOTICES_PER_SITE]
     return entry
 
 
-def pages(whole, tree, accounts, names=None, results=()):
+def pages(whole, tree, accounts, names=None, results=(), moved=()):
     """Every file the desk page may read, as {name: contents}.
 
     whole is the host's full list.  accounts is who has an account on the
@@ -381,7 +413,7 @@ def pages(whole, tree, accounts, names=None, results=()):
         document["results"] = [result for result in results if isinstance(result, dict)
                                and (address in top or result.get("site") in mine)][-RESULTS_SHOWN:]
         if address in top:
-            document["checks"] = checks(tree, accounts)
+            document["checks"] = checks(tree, accounts) + list(moved)
         files[person_file(address)] = document
     return files
 
@@ -392,8 +424,8 @@ def checks(tree, accounts):
     top = set(tree["staff"].get(site_tree.TOP, []))
     for address, account in sorted(accounts.items()):
         if "administrator" in account["roles"] and account["login"] != SUPPORT_LOGIN and address not in top:
-            found.append("%s is an Administrator of the desk site.  An Administrator there can change any account's "
-                         "address, and so can be shown, and ask, as anyone.  Make them an Editor." % address)
+            found.append("%s is an Administrator of the desk site.  An Administrator there can make anyone an Editor, "
+                         "and so decide who may ask for holds.  Make them an Editor." % address)
     named = {address for people in tree["staff"].values() for address in people}
     for address in sorted(named - set(accounts)):
         found.append("%s is named on the tree and has no account on the desk, so cannot sign in to see it." % address)
@@ -429,6 +461,36 @@ def save_whole(data):
         json.dump(data, handle, indent=1, sort_keys=True)
     os.chmod(temporary, 0o600)
     os.replace(temporary, WHOLE_LIST)
+
+
+def remember(accounts, before, now):
+    """Compare each desk account's address with the one it had.  Returns (what to keep, sentences for "top").
+
+    before is what was kept last time: {"accounts": {login: address},
+    "changes": [{at, login, was, now}]}.  now is seconds since 1970.
+    """
+    held = before.get("accounts") if isinstance(before, dict) and isinstance(before.get("accounts"), dict) else {}
+    changes = [change for change in (before.get("changes") if isinstance(before, dict) else None) or []
+               if isinstance(change, dict) and isinstance(change.get("at"), (int, float)) and now - change["at"] < CHANGES_SHOWN_FOR]
+    current = {account["login"]: address for address, account in accounts.items() if account["login"]}
+    for login, address in sorted(current.items()):
+        if login in held and held[login] != address:
+            changes.append({"at": now, "login": login, "was": held[login], "now": address})
+    sentences = ["The address on the desk account %s changed from %s to %s on %s.  Nothing on the desk site can change an "
+                 "address; only site-sso does.  If the hosting team did not do this, treat the desk site as broken into."
+                 % (clean(change.get("login")), clean(change.get("was")), clean(change.get("now")),
+                    datetime.datetime.fromtimestamp(change["at"], datetime.timezone.utc).strftime("%Y-%m-%d"))
+                 for change in changes]
+    return {"accounts": current, "changes": changes}, sentences
+
+
+def save_remembered(data):
+    STATE.mkdir(mode=0o700, exist_ok=True)
+    temporary = "%s.new" % REMEMBERED
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        json.dump(data, handle, indent=1, sort_keys=True)
+    os.replace(temporary, REMEMBERED)
 
 
 def unit_names():
@@ -478,7 +540,7 @@ def main():
 
     tree, unread = site_tree.load()
     for sentence in unread:
-        print("The tree: %s" % sentence, file=sys.stderr)
+        print("The tree of units: %s" % sentence, file=sys.stderr)
     try:
         accounts = desk_accounts(details)
     except RuntimeError as error:
@@ -488,6 +550,10 @@ def main():
         return 1
     whole = load_json(WHOLE_LIST, None)
     whole = whole if isinstance(whole, dict) and isinstance(whole.get("sites"), list) else None
+    kept, moved = remember(accounts, load_json(REMEMBERED, {}), datetime.datetime.now().timestamp())
+    save_remembered(kept)
+    for sentence in moved:
+        print(sentence, file=sys.stderr)
 
     results_path = DESK_DIR / "results.json"
     results = load_json(results_path, {}).get("results", [])
@@ -501,7 +567,8 @@ def main():
         for request in asked:
             now = datetime.datetime.now(datetime.timezone.utc)
             held = load_json(HOLD_FILE, {}).get("sites", {})
-            command, refusal = judge(request, sites, desk, allowed, held, results, now, reach)
+            # With a tree that cannot be read there is no knowing who may ask about what.
+            command, refusal = (None, UNREADABLE) if unread else judge(request, sites, desk, allowed, held, results, now, reach)
             shown = request if isinstance(request, dict) else {}
             result = {"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "action": clean(shown.get("action"))[:20],
                       "site": clean(shown.get("site"))[:253], "by": clean(shown.get("by"))[:254]}
@@ -520,6 +587,12 @@ def main():
                      result["by"] or "nobody named", desk, result["detail"], clean(shown.get("reason")) or "none"))
         write_for_desk(results_path, {"results": results[-RESULTS_KEPT:]}, details["group"])
 
+    if unread:
+        # Not a tree with nobody named, which would show everyone everything:
+        # a tree nobody can vouch for.  Every list stays as it was last written.
+        print("The desk's lists were left as they were.  `site-tree` says what is wrong with %s; put it right, then run desk-refresh."
+              % site_tree.TREE_FILE, file=sys.stderr)
+        return 1
     try:
         age = datetime.datetime.now().timestamp() - WHOLE_LIST.stat().st_mtime
     except OSError:
@@ -536,7 +609,7 @@ def main():
             # The time on this file is how old the answers from the sites are,
             # so a new cut alone does not make it look newer.
             save_whole(whole)
-        write_pages(pages(whole, tree, accounts, unit_names(), results), details["group"])
+        write_pages(pages(whole, tree, accounts, unit_names(), results, moved), details["group"])
         return 0
     listing = subprocess.run([str(TOOLS / "list-sites"), "--json"], capture_output=True, text=True)
     if listing.returncode != 0:
@@ -548,7 +621,7 @@ def main():
     data["desk"] = desk
     data = with_night(data, load_json(NIGHT_REPORT, {}))
     save_whole(data)
-    files = pages(data, tree, accounts, unit_names(), results)
+    files = pages(data, tree, accounts, unit_names(), results, moved)
     write_pages(files, details["group"])
     if not requests_only:
         if site_tree.cut_in_force(tree):

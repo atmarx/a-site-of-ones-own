@@ -204,7 +204,17 @@ def night(conf, restic, run=subprocess.run, say=print, now=None, room=has_room):
     return sent, failed
 
 
-def main():
+def main(argv=None):
+    given = sys.argv[1:] if argv is None else argv
+    if given:
+        # It takes nothing.  Say so rather than start a night's backup for
+        # someone who only asked what it does.
+        if given[0] in ("-h", "--help"):
+            print(__doc__.strip())
+            return 0
+        print("backup-sites takes nothing after its name: %s.  Run it bare to send tonight's backup, "
+              "or with --help to read what it does." % " ".join(given), file=sys.stderr)
+        return 2
     if os.geteuid() != 0:
         print("backup-sites must be run as root.", file=sys.stderr)
         return 2

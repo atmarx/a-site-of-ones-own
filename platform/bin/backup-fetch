@@ -103,7 +103,12 @@ def target(path):
         missing.append(probe)
         probe = os.path.dirname(probe)
     for each in reversed(missing):
-        os.mkdir(each, 0o700)
+        try:
+            os.mkdir(each, 0o700)
+        except FileExistsError:
+            raise backups.BackupError(
+                "%s appeared while this was making it, and this did not make it.  Nothing was fetched.  "
+                "Look at what is there, then fetch into a folder only root can reach." % each)
     # Again now that it is all there, so that what is said about the folder
     # is said about the folder restic will write into.
     refuse_weak(full)

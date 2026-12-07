@@ -11,6 +11,7 @@ import tarfile
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 PLATFORM = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PLATFORM / "bin"))
@@ -374,6 +375,20 @@ class TheNightlyRun(Elsewhere):
         with self.assertRaises(backups.BackupError):
             sites_tool.fresh(self.root / "somewhere-else")
 
+    def test_asked_what_it_does_it_says_and_sends_nothing(self):
+        out = io.StringIO()
+        with mock.patch.object(sites_tool, "night") as night, contextlib.redirect_stdout(out):
+            self.assertEqual(sites_tool.main(["--help"]), 0)
+        night.assert_not_called()
+        self.assertIn("Exit status", out.getvalue())
+
+    def test_anything_else_after_its_name_is_refused_and_sends_nothing(self):
+        err = io.StringIO()
+        with mock.patch.object(sites_tool, "night") as night, contextlib.redirect_stderr(err):
+            self.assertEqual(sites_tool.main(["--dry-run"]), 2)
+        night.assert_not_called()
+        self.assertIn("--dry-run", err.getvalue())
+
 
 # --------------------------------------------------------------- backup-fetch --
 
@@ -472,6 +487,14 @@ class Fetching(Elsewhere):
             backups.check_name("a.example.test\n")
         with self.assertRaises(backups.BackupError):
             backups.kind_of("/mnt/backups\n")
+
+    def test_a_name_that_appears_while_it_is_being_made_is_a_sentence(self):
+        def beaten(path, mode=0o777):
+            raise FileExistsError(path)
+        with mock.patch.object(fetch_tool.os, "mkdir", beaten):
+            with self.assertRaises(backups.BackupError) as refused:
+                fetch_tool.target(str(self.root / "restore"))
+        self.assertIn("did not make it", str(refused.exception))
 
     @unittest.skipUnless(os.geteuid() == 0, "needs root to own the folder")
     def test_a_new_folder_is_made_for_root_alone(self):

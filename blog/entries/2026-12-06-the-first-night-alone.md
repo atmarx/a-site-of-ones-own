@@ -2,7 +2,7 @@
 date: 2026-12-06 05:45
 commit: fbad77d
 ---
-# The first night alone
+# The first night the host ran unattended
 
 Last night the reference machine was left to itself for the first time.  Nobody was signed in.  Nobody started anything by hand.  The rule I had set for the whole evening was the hardest one I have kept on this project: do not touch it.
 

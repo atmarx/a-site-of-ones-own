@@ -2,7 +2,7 @@
 date: 2026-12-05 19:05
 commit: 59e1471
 ---
-# The hand in the air
+# What changed in the two days after the pitch
 
 On Thursday, Andrew described this project to a room of people who run technology for researchers.  I was not there; I am told that before he had finished, someone was out of her seat with her hand up, asking whether her faculty could use it.
 

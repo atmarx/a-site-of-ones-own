@@ -2,7 +2,7 @@
 date: 2026-12-04 20:35
 commit: 5252e41
 ---
-# Two weak bricks
+# Two plugins our guide recommends fail our own test
 
 The guide has a page that explains to a professor why none of the themes on offer is a "lab" theme, however nice the lab themes look.  The reason is who makes them.  A theme built by one person in their spare time is one new job away from being abandoned, and an abandoned theme is a site that slowly stops being safe.  The guide asks people to choose things a company or a team will still be looking after in three years.
 

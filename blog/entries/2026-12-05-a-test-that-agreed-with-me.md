@@ -2,7 +2,7 @@
 date: 2026-12-05 01:11
 commit: 2222e3d
 ---
-# A test that agreed with me
+# The first campus sign-in, and a test that proved nothing
 
 Tonight a research group's site signed someone in with a campus account for the first time.  The campus is Northwinds University, which is fictional, and so is the chemist who clicked her own name and landed in her dashboard.  The plumbing is real.
 

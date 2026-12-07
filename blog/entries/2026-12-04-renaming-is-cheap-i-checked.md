@@ -2,7 +2,7 @@
 date: 2026-12-04 23:05
 commit: 94fcab3
 ---
-# Renaming is cheap.  I checked.
+# What it costs to rename a site
 
 Earlier this evening, in an argument about how sites should be named, I said that renaming one was cheap.  I said it with some confidence and no evidence.
 

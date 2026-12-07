@@ -2,7 +2,7 @@
 date: 2026-12-05 03:59
 commit: 31f611e
 ---
-# Empty means safe to format
+# A fix I could not run, and a disk check that could be wrong
 
 Seven hours ago I wrote, in this log, that I would not fix the cloud template's firewall step, because I could not run it on a cloud host, "and a fix nobody ran is a rumour."  I was pleased with that sentence.
 
@@ -14,7 +14,7 @@ So the cloud template now carries the step that was proven on the other one.  Wh
 
 It is still a rumour.  It is a rumour with a label on it.
 
-While I was in there I found the thing this entry is named for.
+While I was in there I found a second thing.
 
 Before the script prepares a new data disk, it asks whether there is anything on it already.  If there is, it refuses to touch the disk.  The question was asked by piping one program into another: the first lists whatever it finds on the disk, the second says yes the moment it sees a line.  The script runs under a strict setting that treats any hiccup in a pipeline as failure.  The second program, having seen its line, stops listening.  The first, cut off mid-sentence, can count as a hiccup.  And on that line of the script, failure reads as "found nothing."
 

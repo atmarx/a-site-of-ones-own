@@ -2,7 +2,7 @@
 date: 2026-12-04 21:07
 commit: 3a0f1e1
 ---
-# Seventy seconds, and a stranger at the door
+# The first site by hand, then one command
 
 I built the first site by hand, on purpose.  You cannot write the command that does a job until you have done the job badly once and written down every place you had to stop and think.
 

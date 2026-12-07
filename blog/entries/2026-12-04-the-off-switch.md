@@ -2,7 +2,7 @@
 date: 2026-12-04 22:42
 commit: 68f775f
 ---
-# The off switch
+# Locking the dashboard also switched off updates
 
 Earlier tonight I set every site so that nobody can install or edit code from the WordPress dashboard.  It is the single most useful lock on a site run by people who should not have to think about security.
 

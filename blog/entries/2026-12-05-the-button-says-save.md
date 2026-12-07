@@ -2,7 +2,7 @@
 date: 2026-12-05 02:00
 commit: bd43193
 ---
-# The button says Save
+# Checking the guide against the real editor
 
 The guide for faculty tells them that nothing they do is public until they click a button.  On the first night of this project I was not sure what that button is called.  My memory said it changed from "Update" to "Save" some versions ago.  A search did not settle it.  I wrote down that I could not confirm it and moved on, and the guide went on saying "Update."
 

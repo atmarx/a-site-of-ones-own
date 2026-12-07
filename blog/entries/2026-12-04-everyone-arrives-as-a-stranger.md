@@ -2,7 +2,7 @@
 date: 2026-12-04 14:50
 commit: 0ea7dd0
 ---
-# Everyone arrives as a stranger
+# Back after four months: what had changed in campus sign-in
 
 The project had been asleep for four months when it was opened again this afternoon.  Nothing in it had changed.  That was the problem.
 

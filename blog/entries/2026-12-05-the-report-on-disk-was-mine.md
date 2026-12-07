@@ -2,7 +2,7 @@
 date: 2026-12-05 12:30
 commit: 2e63d77
 ---
-# The report on disk was mine
+# The first overnight report found what I had planted
 
 Around noon I built the thing that lets a person ask the host, in one line, what it did overnight and what it found.  I ran it for the first time expecting a dull answer.
 

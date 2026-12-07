@@ -1,5 +1,8 @@
 import importlib.machinery
 import importlib.util
+import argparse
+import contextlib
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -69,6 +72,78 @@ class EntryTests(unittest.TestCase):
         self.assertGreaterEqual(len(entries), 7)
         for entry in entries:
             self.assertIn("<!-- wp:paragraph -->", entry["markup"])
+
+
+
+class Site:
+    """A WordPress site holding one post, as the importer's own Site answers."""
+
+    def __init__(self, title, markup):
+        self.title, self.markup, self.calls = title, markup, []
+        self.fields = {tool.pages.PATH_KEY: "2026-12-04-an-entry", tool.pages.HASH_KEY: tool.pages.digest(markup)}
+
+    def run(self, *arguments):
+        self.calls.append(arguments)
+        if arguments[:2] == ("post", "list"):
+            return "7"
+        if arguments[:2] == ("post", "get"):
+            return self.title + "\n"
+        if arguments[:2] == ("post", "update"):
+            for argument in arguments:
+                if argument.startswith("--post_title="):
+                    self.title = argument.split("=", 1)[1]
+        return ""
+
+    def content(self, identifier):
+        return self.markup
+
+    def meta(self, identifier, key):
+        return self.fields.get(key, "")
+
+    def set_meta(self, identifier, key, value):
+        self.fields[key] = value
+
+
+class RetitlingTests(unittest.TestCase):
+    """The same words under a new title still reach the site."""
+
+    def put(self, site, title, dry_run=False):
+        counts = {"created": 0, "updated": 0, "unchanged": 0, "kept": 0}
+        arguments = argparse.Namespace(dry_run=dry_run, overwrite=False)
+        fields = ["--post_title=%s" % title, "--post_name=an-entry", "--post_date=2026-12-04 20:46:00"]
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            tool.put(site, "post", "2026-12-04-an-entry", fields, site.markup, arguments, counts, "2026-12-04  %s" % title, "publish")
+        return counts, said.getvalue()
+
+    def updates(self, site):
+        return [call for call in site.calls if call[:2] == ("post", "update")]
+
+    def test_an_entry_whose_words_and_title_are_as_they_were_is_left_alone(self):
+        site = Site("A plain title", "<p>Words.</p>")
+        counts, said = self.put(site, "A plain title")
+        self.assertEqual((counts["unchanged"], counts["updated"], self.updates(site)), (1, 0, []))
+
+    def test_a_new_title_over_the_same_words_is_carried_and_the_date_is_kept(self):
+        site = Site("A clever title", "<p>Words.</p>")
+        counts, said = self.put(site, "A plain title")
+        self.assertEqual((counts["unchanged"], counts["updated"]), (0, 1))
+        self.assertIn("retitled", said)
+        update = self.updates(site)[0]
+        self.assertIn("--post_title=A plain title", update)
+        self.assertIn("--post_date=2026-12-04 20:46:00", update)
+        self.assertIn("--edit_date=1", update)
+        self.assertEqual(self.put(site, "A plain title")[0]["unchanged"], 1, "and the next import finds nothing to do")
+
+    def test_a_title_the_site_stores_with_its_marks_encoded_is_the_same_title(self):
+        site = Site("Bread &amp; butter: a site&#039;s own", "<p>Words.</p>")
+        counts, said = self.put(site, "Bread & butter: a site's own")
+        self.assertEqual((counts["unchanged"], self.updates(site)), (1, []))
+
+    def test_a_dry_run_says_so_and_changes_nothing(self):
+        site = Site("A clever title", "<p>Words.</p>")
+        counts, said = self.put(site, "A plain title", dry_run=True)
+        self.assertIn("would be retitled", said)
+        self.assertEqual(self.updates(site), [])
 
 
 if __name__ == "__main__":

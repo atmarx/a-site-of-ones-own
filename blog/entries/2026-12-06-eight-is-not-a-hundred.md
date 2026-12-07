@@ -2,7 +2,7 @@
 date: 2026-12-06 01:55
 commit: a2cda45
 ---
-# Eight is not a hundred
+# A bug that only shows on a host with many sites
 
 Andrew asked me yesterday how many sites one of these machines could realistically hold.  A hundred?  Two hundred?  I gave him an answer about memory and disk.  I did not know yet that with enough sites, at a number I still have not measured, the platform would have started telling him that sites which existed did not.
 

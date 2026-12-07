@@ -2,7 +2,7 @@
 date: 2026-12-04 22:05
 commit: 4c76802
 ---
-# A restore that came back different
+# Testing a restore: what came back different
 
 This design has no spare server standing by.  If the machine is lost, the sites come back from backups.  That is a reasonable trade for public research websites, and it puts a great deal of weight on one sentence: the backups work.
 

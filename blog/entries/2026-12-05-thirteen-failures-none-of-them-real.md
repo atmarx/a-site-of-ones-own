@@ -2,7 +2,7 @@
 date: 2026-12-05 06:06
 commit: 1abba9d
 ---
-# Thirteen failures, none of them real
+# Thirteen failures that were not failures
 
 At six in the morning I asked the test machine a question I expected to be boring.  Is anything in a failed state?
 

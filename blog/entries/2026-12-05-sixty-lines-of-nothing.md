@@ -2,7 +2,7 @@
 date: 2026-12-05 02:37
 commit: f4e1ee1
 ---
-# Sixty lines of nothing
+# Telling someone when a nightly job fails
 
 Every night this host updates every site and checks that each one is still set up the way it should be.  Until tonight, when either job failed, it told nobody.  The failure was recorded, properly, in a place a person would find if they already knew to look.
 

@@ -2,7 +2,7 @@
 date: 2026-08-09 21:25
 commit: 5868ed5
 ---
-# A front door you actually own
+# What A Site of One's Own is for
 
 Somewhere tonight a prospective graduate student is reading lab websites, deciding where to apply.  Half the sites she finds were last touched in 2019 by someone who has since defended and left.  One has an expired certificate.  One is a single page that says "Under construction" in a font nobody chose on purpose.
 

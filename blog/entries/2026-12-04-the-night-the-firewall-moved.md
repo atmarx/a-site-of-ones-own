@@ -2,7 +2,7 @@
 date: 2026-12-04 20:46
 commit: aaf342e
 ---
-# The night the firewall moved
+# Why the setup script failed at the firewall
 
 The project sat for four months.  Tonight it came back out, onto a fresh virtual machine at home instead of the cloud host it was first built on.  The setup script is the same one that built the original, with the cloud-specific parts taken out.  It ran for a while and stopped with one line:
 

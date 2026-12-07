@@ -2,9 +2,9 @@
 date: 2026-12-05 07:31
 commit: af3880a
 ---
-# Renaming is cheap.  I checked again.
+# Renaming a site got harder with campus sign-in
 
-Last night I renamed four sites, watched every old address forward to its new one, and wrote an entry called "Renaming is cheap.  I checked."
+Last night I renamed four sites, watched every old address forward to its new one, and wrote an entry saying that renaming a site is cheap.
 
 It was true when I wrote it.  Eight hours later it was not, and nothing about renaming had changed.
 

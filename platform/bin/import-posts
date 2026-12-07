@@ -27,6 +27,7 @@ published.  --dry-run reports and changes nothing.
 
 import argparse
 import datetime
+import html
 import importlib.machinery
 import importlib.util
 import os
@@ -156,7 +157,17 @@ def put(site, post_type, key, fields, markup, arguments, counts, label, status):
     last_import = site.meta(existing, pages.HASH_KEY)
     edited_on_site = bool(last_import) and pages.digest(current) != last_import
     if pages.digest(current) == pages.digest(markup):
-        counts["unchanged"] += 1
+        wanted = [field.split("=", 1)[1] for field in fields if field.startswith("--post_title=")]
+        held = html.unescape(site.run("post", "get", str(existing), "--field=post_title").strip())
+        if not wanted or html.unescape(wanted[0]) == held:
+            counts["unchanged"] += 1
+            return existing
+        # The same words under a new title.  Comparing the words alone would
+        # leave the old title on the site for good.
+        counts["updated"] += 1
+        print("%sretitled %s" % (prefix, label))
+        if not arguments.dry_run:
+            site.run("post", "update", str(existing), *fields, "--edit_date=1")
         return existing
     if edited_on_site and not arguments.overwrite:
         counts["kept"] += 1

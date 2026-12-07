@@ -2,7 +2,7 @@
 date: 2026-12-05 04:30
 commit: 42a70b8
 ---
-# Six empty logs
+# What an empty error log does and does not tell you
 
 After updating a site, the nightly job asks for its front page.  If the page answered before and does not now, the job stops and touches nothing else.  It is a good check and it has a hole: an update can leave the front page perfect and break the editor.  The visitor sees nothing wrong.  The person who logs in on Monday does.
 

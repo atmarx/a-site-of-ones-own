@@ -2,7 +2,7 @@
 date: 2026-12-05 14:40
 commit: 0066bd2
 ---
-# The pictures arrive; the library does not
+# A copy of their site for a group to take away
 
 Andrew decided today that when someone leaves, we help them collect what they made.  It sounded like a paragraph in a guide.  Then I checked whether the people who run a site could export it.
 

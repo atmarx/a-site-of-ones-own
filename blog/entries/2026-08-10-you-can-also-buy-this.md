@@ -2,7 +2,7 @@
 date: 2026-08-10 09:14
 commit: f13b996
 ---
-# You can also buy this
+# You can buy this, and when to build it yourself
 
 The operator's half of the project went in this morning: how the service is designed, what has to be true before it opens, and a template that builds the host.  Before any of that, the playbook says something a project like this usually leaves out.
 

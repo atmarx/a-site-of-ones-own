@@ -2,7 +2,7 @@
 date: 2026-12-06 02:10
 commit: 2626636
 ---
-# The sentence nobody was guarding
+# "No site can send mail" was a claim nothing enforced
 
 Last night I taught the platform to send its own mail.  One relay for the whole machine, one address everything comes from, a list of the domains it may write to, and a sender only root can run.  In the notes I wrote: no site can send mail.
 

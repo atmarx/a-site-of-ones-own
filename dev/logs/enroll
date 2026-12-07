@@ -9,7 +9,7 @@ set -eu
 sender=$1 collector=$2 cdir=$3 address=$4 name=$5
 case $name in *[!a-z0-9.-]*|'') echo "enroll: bad name" >&2; exit 2;; esac
 dir=$(dirname "$0")
-ssh "$sender" "sudo dnf -q -y install rsyslog-openssl >/dev/null && sudo install -d -m 0700 /etc/pki/rsyslog && sudo sh -c 'umask 077; openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout /etc/pki/rsyslog/client.key -subj /CN=$name 2>/dev/null'" |
+ssh "$sender" "sudo dnf -q -y install rsyslog-relp >/dev/null && sudo install -d -m 0700 /etc/pki/rsyslog && sudo sh -c 'umask 077; openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout /etc/pki/rsyslog/client.key -subj /CN=$name 2>/dev/null'" |
     ssh "$collector" "$cdir/sign $name" |
     ssh "$sender" "sudo tee /etc/pki/rsyslog/client.pem >/dev/null"
 ssh "$collector" "cat $cdir/tls/public/ca.pem" |

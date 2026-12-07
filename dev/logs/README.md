@@ -31,7 +31,7 @@ Not sent, on purpose:
 - **Each host makes its own key**, which never leaves the host.  Only the signing request and the certificate travel (`enroll`).
 - **A second lock:** an address not in `LOG_SENDERS` is dropped even with a valid certificate.
 - **Not root.**  The collector runs as the account that owns its directory, on an unprivileged port.
-- **Nothing lost in an outage.**  The host queues up to 64 MB on disk while the collector is unreachable and sends it when it is back.
+- **Nothing lost in an outage.**  Lines travel over RELP, which waits for the collector to acknowledge each one, and the host queues up to 64 MB on disk while the collector is unreachable.  Plain TCP syslog was tried first and lost the lines written in the few seconds before the sender noticed the collector had stopped; RELP was then tested the same way.
 
 ## Run it
 
@@ -49,7 +49,7 @@ Then, from a machine that can reach both by SSH:
 ./enroll SENDER_SSH COLLECTOR_SSH COLLECTOR_DIR COLLECTOR_ADDRESS NAME
 ```
 
-`enroll` installs `rsyslog-openssl` on the host, has the host make its key,
+`enroll` installs `rsyslog-relp` on the host, has the host make its key,
 signs its request, installs the certificates and the rule, checks rsyslog's
 configuration, and restarts it.
 

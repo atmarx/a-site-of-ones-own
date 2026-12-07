@@ -13,7 +13,7 @@ updated: 2026-12-06
 ---
 
 ## The question
-Every site's contact form now keeps each message in the site's database: the sender's name, email address and words.  Owners can read them and delete them.  Nothing removes them on its own, so without a rule they stay for as long as the site does.  The address book the plugin would build from senders is no longer kept at all.  Each message may also carry the sender's network address and browser name, which the notice has to mention or the platform has to stop recording.
+Every site's contact form now keeps each message in the site's database: the sender's name, email address and words.  Owners can read them and delete them.  Nothing removes them on its own, so without a rule they stay for as long as the site does.  The address book the plugin would build from senders is no longer kept at all.  The sender's network address and browser name, which the form plugin records as it comes, are removed by the platform before a message is kept.
 
 ## In plain language
 People write to a lab through the website.  We keep what they wrote.  For how long?

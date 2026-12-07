@@ -20,8 +20,12 @@ with it.  So making the key is not finished until a person has copied it off.
 person needs in hand to bring the host back from nothing: the key, where the
 backups are, how to reach them, and blanks for the two things this tool does
 not know.  Print it, put a copy on a flash drive, seal both in one envelope,
-and keep the envelope in a safe.  Then type the check printed on the sheet,
-and the copy is recorded: by whom and when, never the key.
+and keep the envelope in a safe.  Then it asks for one group of four from
+the key, read from your copy, and the copy is recorded: by whom and when,
+never the key.  It asks for part of the key and not the check because the
+check is also shown by "status" and "mint"; only the sheet shows the key.
+That proves a person had the sheet in front of them.  It cannot prove the
+envelope was sealed.
 
 Until that is recorded the nightly backup still runs, and ends as a failure
 every night, saying why.  A backup nobody can open is not one.
@@ -40,6 +44,7 @@ finished; 2 it could not run; 3 a key nobody has confirmed copying; 4 no key.
 import argparse
 import datetime
 import os
+import secrets
 import socket
 import subprocess
 import sys
@@ -96,10 +101,24 @@ def where_lines(conf):
     return lines
 
 
-def sheet_text(raw, conf, host, when, by, version=""):
-    """The recovery sheet, as plain text that prints on one page."""
+def key_lines(raw):
+    """The key as the sheet prints it: two lines of groups of four."""
     key = backups.key_text(raw)
     half = len(key) // 2 + (4 - (len(key) // 2) % 4) % 4
+    return [backups.grouped(key[:half]).split(), backups.grouped(key[half:]).split()]
+
+
+def group_to_ask(raw, pick=secrets.randbelow):
+    """One group of the key, chosen by chance: (line, place on it, what it says)."""
+    lines = key_lines(raw)
+    places = [(line, place) for line, groups in enumerate(lines) for place in range(len(groups))]
+    line, place = places[pick(len(places))]
+    return line + 1, place + 1, lines[line][place]
+
+
+def sheet_text(raw, conf, host, when, by, version=""):
+    """The recovery sheet, as plain text that prints on one page."""
+    first, second = key_lines(raw)
     lines = [
         RULE,
         "RECOVERY SHEET: research web hosting backups",
@@ -113,8 +132,8 @@ def sheet_text(raw, conf, host, when, by, version=""):
         "",
         "1. THE BACKUP KEY",
         "",
-        "   %s" % backups.grouped(key[:half]),
-        "   %s" % backups.grouped(key[half:]),
+        "   %s" % " ".join(first),
+        "   %s" % " ".join(second),
         "",
         "   Check: %s" % backups.fingerprint(raw),
         "   Letters A to Z and digits 2 to 7.  There is no 0, 1, 8 or 9 in a key.",
@@ -171,7 +190,7 @@ def needs_terminal():
     return True
 
 
-def do_sheet(raw, conf, to=None, ask=input, out=sys.stdout):
+def do_sheet(raw, conf, to=None, ask=input, out=sys.stdout, pick=secrets.randbelow):
     text = sheet_text(raw, conf, socket.getfqdn(), now(), who(), platform_version())
     if to:
         try:
@@ -188,21 +207,24 @@ def do_sheet(raw, conf, to=None, ask=input, out=sys.stdout):
     out.write("Copy this off the host now: print it, put a copy on a flash drive, seal both\n"
               "in one envelope, and put the envelope in a safe.  The key was not chosen by\n"
               "anyone and is written nowhere else.\n\n")
+    line, place, group = group_to_ask(raw, pick)
+    question = ("From your copy, not this screen: the key is on two lines, in groups of four.\n"
+                "Type group %d on line %d, counting from the left (or q to stop): " % (place, line))
     while True:
         try:
-            typed = ask("Type the check from your copy to confirm it has left this machine (or q to stop): ")
+            typed = ask(question)
         except EOFError:
             typed = "q"
         if typed.strip().lower() == "q":
             out.write("Not confirmed.  The nightly backup will end as a failure until it is:\n"
                       "    sudo backup-key sheet\n")
             return NOT_COPIED
-        if same_check(typed, raw):
+        if "".join(typed.split()).upper() == group:
             backups.record_copied(raw, who(), now(), "sheet")
             out.write("Recorded: the key was copied off by %s.  Clear this screen, and if your terminal\n"
                       "keeps a history of what it showed, clear that too.\n" % who())
             return 0
-        out.write("That is not the check on the sheet.\n")
+        out.write("That is not what the sheet has there.\n")
 
 
 def do_mint(conf, sheet=True):

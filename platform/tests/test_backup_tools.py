@@ -108,22 +108,47 @@ class TheRecoverySheet(unittest.TestCase):
 
 
 class CopyingItOff(Elsewhere):
-    def test_typing_the_check_records_who_and_when_and_not_the_key(self):
-        out = io.StringIO()
-        status = key_tool.do_sheet(KEY, SFTP_CONF, ask=lambda prompt: CHECK.lower().replace("-", " "), out=out)
+    def test_typing_the_group_asked_for_records_who_and_when_and_not_the_key(self):
+        out, asked = io.StringIO(), []
+
+        def answer(prompt):
+            asked.append(prompt)
+            return " " + backups.grouped(KEY_TEXT[28:]).split()[2].lower() + " "
+        # Place 9 of 13: line 2, group 3.
+        status = key_tool.do_sheet(KEY, SFTP_CONF, ask=answer, out=out, pick=lambda count: 9)
         self.assertEqual(status, 0)
+        self.assertIn("group 3 on line 2", asked[0])
         record = backups.copied_record(KEY)
         self.assertEqual(record["how"], "sheet")
         self.assertNotIn(KEY_TEXT, backups.COPIED.read_text())
         self.assertIn(backups.grouped(KEY_TEXT[:28]), out.getvalue())
 
-    def test_a_wrong_check_is_asked_again_and_stopping_records_nothing(self):
-        answers = iter(["0000-0000-0000", "q"])
+    def test_any_of_the_thirteen_groups_can_be_asked_for_and_each_is_on_the_sheet(self):
+        sheet = key_tool.sheet_text(KEY, SFTP_CONF, "host.example.test", "2026-12-06 12:00 UTC", "root")
+        printed = [line.split() for line in sheet.splitlines() if line.startswith("   ") and len(line.split()) in (6, 7)
+                   and all(len(group) == 4 for group in line.split())]
+        seen = set()
+        for number in range(13):
+            line, place, group = key_tool.group_to_ask(KEY, pick=lambda count: number)
+            self.assertEqual(printed[line - 1][place - 1], group)
+            seen.add((line, place))
+        self.assertEqual(len(seen), 13)
+        self.assertEqual("".join("".join(row) for row in printed), KEY_TEXT)
+
+    def test_the_check_is_not_enough_because_other_commands_show_it(self):
+        answers = iter([CHECK, "q"])
         out = io.StringIO()
-        status = key_tool.do_sheet(KEY, SFTP_CONF, ask=lambda prompt: next(answers), out=out)
+        status = key_tool.do_sheet(KEY, SFTP_CONF, ask=lambda prompt: next(answers), out=out, pick=lambda count: 0)
         self.assertEqual(status, key_tool.NOT_COPIED)
         self.assertIsNone(backups.copied_record(KEY))
-        self.assertIn("That is not the check on the sheet", out.getvalue())
+        self.assertIn("That is not what the sheet has there", out.getvalue())
+
+    def test_a_wrong_group_is_asked_again_and_stopping_records_nothing(self):
+        answers = iter([KEY_TEXT[4:8], "q"])
+        out = io.StringIO()
+        status = key_tool.do_sheet(KEY, SFTP_CONF, ask=lambda prompt: next(answers), out=out, pick=lambda count: 0)
+        self.assertEqual(status, key_tool.NOT_COPIED)
+        self.assertIsNone(backups.copied_record(KEY))
 
     def test_a_closed_terminal_is_a_stop_and_not_a_confirmation(self):
         def gone(prompt):
@@ -133,7 +158,8 @@ class CopyingItOff(Elsewhere):
 
     def test_the_sheet_can_be_written_to_a_file_and_never_over_one(self):
         target = self.root / "sheet.txt"
-        key_tool.do_sheet(KEY, SFTP_CONF, to=str(target), ask=lambda prompt: CHECK, out=io.StringIO())
+        key_tool.do_sheet(KEY, SFTP_CONF, to=str(target), ask=lambda prompt: KEY_TEXT[:4], out=io.StringIO(),
+                          pick=lambda count: 0)
         self.assertEqual(target.stat().st_mode & 0o777, 0o600)
         self.assertIn(CHECK, target.read_text())
         self.assertEqual(key_tool.do_sheet(KEY, SFTP_CONF, to=str(target), ask=lambda prompt: CHECK, out=io.StringIO()), 1)
@@ -400,6 +426,52 @@ class Fetching(Elsewhere):
         os.symlink(str(self.root), str(self.root / "link"))
         with self.assertRaises(backups.BackupError):
             fetch_tool.target(str(self.root / "link"))
+
+    def test_a_folder_above_that_others_can_write_in_is_named_and_nothing_is_made(self):
+        # The 2 a.m. mistake: --to /home/SITE/restore.  Here "others can write" stands in for "a site owns it".
+        loose = self.root / "site-home"
+        loose.mkdir()
+        os.chmod(loose, 0o777)
+        with self.assertRaises(backups.BackupError) as refused:
+            fetch_tool.target(str(loose / "restore" / "tonight"))
+        self.assertIn(str(loose), str(refused.exception))
+        self.assertIn("never into a site's home", str(refused.exception))
+        self.assertEqual(list(loose.iterdir()), [])
+
+    def test_a_link_anywhere_on_the_way_is_refused(self):
+        (self.root / "real").mkdir()
+        os.symlink(str(self.root / "real"), str(self.root / "link"))
+        self.assertEqual(fetch_tool.weak_folder(str(self.root / "link" / "restore")), str(self.root / "link"))
+        with self.assertRaises(backups.BackupError):
+            fetch_tool.target(str(self.root / "link" / "restore"))
+        self.assertEqual(list((self.root / "real").iterdir()), [])
+
+    def test_a_sticky_folder_passes_only_while_the_next_name_is_ours_or_not_there(self):
+        sticky = self.root / "shared"
+        sticky.mkdir()
+        os.chmod(sticky, 0o1777)
+        self.assertIsNone(fetch_tool.weak_folder(str(sticky / "restore")))
+        (sticky / "restore").mkdir()
+        os.chmod(sticky / "restore", 0o700)
+        self.assertIsNone(fetch_tool.weak_folder(str(sticky / "restore" / "deeper")))
+        os.chmod(sticky, 0o777)
+        self.assertEqual(fetch_tool.weak_folder(str(sticky / "restore" / "deeper")), str(sticky))
+
+    def test_dots_in_the_path_do_not_step_around_the_check(self):
+        loose = self.root / "site-home"
+        loose.mkdir()
+        os.chmod(loose, 0o777)
+        with self.assertRaises(backups.BackupError):
+            fetch_tool.target(str(self.root / "elsewhere" / ".." / "site-home" / "restore"))
+        self.assertFalse((self.root / "elsewhere").exists())
+
+    def test_a_site_name_with_a_line_end_on_it_is_not_a_site_name(self):
+        (self.root / "sites.txt").write_bytes(b"a.example.test\n\nb.example.test\n")
+        self.assertEqual(fetch_tool.listed_sites(self.root), ["a.example.test", "b.example.test"])
+        with self.assertRaises(backups.BackupError):
+            backups.check_name("a.example.test\n")
+        with self.assertRaises(backups.BackupError):
+            backups.kind_of("/mnt/backups\n")
 
     @unittest.skipUnless(os.geteuid() == 0, "needs root to own the folder")
     def test_a_new_folder_is_made_for_root_alone(self):

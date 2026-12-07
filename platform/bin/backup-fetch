@@ -25,12 +25,18 @@ DIRECTORY is made if it is not there, readable by root only.  Put it on the
 data disk, /home/.virtualmin-data/restore say, and remove it when the restore
 is done: it holds every site's passwords and keys, in the clear.
 
+It is refused if any folder on the way to it belongs to someone other than
+root, or can be written by anyone else, or is a link.  Whoever can change a
+folder above DIRECTORY can put a folder of their own in its place, and would
+be handed every fetched site's passwords.  So never fetch into a site's home.
+
 Exit status: 0 fetched; 1 something could not be fetched; 2 it could not run;
 4 this host has no backup key.
 """
 
 import argparse
 import os
+import stat
 import sys
 from pathlib import Path
 
@@ -38,16 +44,70 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import site_backups as backups  # noqa: E402  (beside this file)
 
 
+def weak_folder(path):
+    """The first folder on the way to path that someone other than root could change, or None.
+
+    Every folder above path must be a real folder, not a link, that belongs
+    to root (or to whoever is running this) and that nobody else can write
+    in.  A sticky folder such as /tmp passes when the next name in it is
+    not there yet or is root's, since nobody else can then replace it.
+    The walk stops at the first name that does not exist: nothing below it
+    is there to be checked, and this tool is about to make it.
+    """
+    mine = (0, os.geteuid())
+    above = os.sep
+    for name in [part for part in path.split(os.sep) if part]:
+        try:
+            folder = os.stat(above, follow_symlinks=False)
+        except OSError:
+            return above
+        if not stat.S_ISDIR(folder.st_mode) or folder.st_uid not in mine:
+            return above
+        here = os.path.join(above, name)
+        try:
+            below = os.stat(here, follow_symlinks=False)
+        except FileNotFoundError:
+            below = None
+        except OSError:
+            return above
+        if folder.st_mode & 0o022:
+            if not folder.st_mode & stat.S_ISVTX or (below is not None and below.st_uid not in mine):
+                return above
+        if below is None:
+            return None
+        above = here
+    return None
+
+
+def refuse_weak(full):
+    weak = weak_folder(full)
+    if weak:
+        raise backups.BackupError(
+            "%s is on the way to %s, and it is a link, or someone other than root owns it or can write in it.  "
+            "Whoever can change that folder could be handed every fetched site's passwords.  Fetch into a "
+            "folder only root can reach, /home/.virtualmin-data/restore say, and never into a site's home."
+            % (weak, full))
+
+
 def target(path):
-    """The folder to fetch into: root's, and not a link to somewhere else."""
-    folder = Path(path)
-    if not folder.is_absolute():
+    """The folder to fetch into: root's, with nothing above it that anyone else could change."""
+    if not os.path.isabs(path):
         raise backups.BackupError("Give the folder as a full path: %s" % path)
+    full = os.path.normpath(path)
+    folder = Path(full)
     if folder.is_symlink():
         raise backups.BackupError("%s is a link.  Name a real folder." % folder)
-    if not folder.exists():
-        folder.mkdir(mode=0o700, parents=True)
-    if not folder.is_dir():
+    refuse_weak(full)
+    missing, probe = [], full
+    while not os.path.lexists(probe):
+        missing.append(probe)
+        probe = os.path.dirname(probe)
+    for each in reversed(missing):
+        os.mkdir(each, 0o700)
+    # Again now that it is all there, so that what is said about the folder
+    # is said about the folder restic will write into.
+    refuse_weak(full)
+    if folder.is_symlink() or not folder.is_dir():
         raise backups.BackupError("%s is not a folder." % folder)
     owner = folder.stat()
     if owner.st_uid != 0 or owner.st_mode & 0o022:
@@ -74,7 +134,7 @@ def listed_sites(folder):
         raise backups.BackupError("The host's backup has no list of sites (sites.txt).  Fetch each site by name.")
     names = [line.strip() for line in lines if line.strip()]
     for name in names:
-        if not backups.DOMAIN.match(name):
+        if not backups.DOMAIN.fullmatch(name):
             raise backups.BackupError("The list of sites in the host's backup holds something that is not a site address: %r" % name)
     return names
 
@@ -126,12 +186,12 @@ def main(argv=None):
             print("The host's backup of %s lists:" % str(snapshot.get("time", "?"))[:19].replace("T", " "))
             for name in listing.stdout.split():
                 try:
-                    newest = restic.latest(name) if backups.DOMAIN.match(name) else None
+                    newest = restic.latest(name) if backups.DOMAIN.fullmatch(name) else None
                     print("  %-50s %s" % (name, str(newest.get("time", "?"))[:19].replace("T", " ") if newest else "not a site address"))
                 except backups.BackupError as problem:
                     print("  %-50s %s" % (name, problem))
             return 0
-        made = not Path(arguments.to).exists()
+        made = not os.path.lexists(arguments.to)
         folder = target(arguments.to)
         try:
             if arguments.all:

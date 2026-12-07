@@ -88,7 +88,7 @@ def read_conf(path=CONF):
 def kind_of(base):
     """'sftp', 'azure' or 'local' for a place restic can be told to keep things."""
     for kind, pattern in (("sftp", SFTP), ("azure", AZURE), ("local", LOCAL)):
-        if pattern.match(base or ""):
+        if pattern.fullmatch(base or ""):
             return kind
     raise BackupError(
         "BACKUP_RESTIC is not a place this knows how to use: %r.  It takes "
@@ -96,7 +96,7 @@ def kind_of(base):
 
 
 def check_name(name):
-    if name != HOST_REPOSITORY and not DOMAIN.match(name or ""):
+    if name != HOST_REPOSITORY and not DOMAIN.fullmatch(name or ""):
         raise BackupError("not a site address: %r" % (name,))
     return name
 
@@ -236,7 +236,7 @@ class Restic:
         env["RESTIC_CACHE_DIR"] = str(self.cache)
         if self.kind == "azure":
             account = self.conf.get("BACKUP_STORAGE_ACCOUNT", "")
-            if not ACCOUNT.match(account):
+            if not ACCOUNT.fullmatch(account):
                 raise BackupError("An azure: destination needs BACKUP_STORAGE_ACCOUNT, the storage account's name.")
             # No key and no token: restic uses the VM's own identity.
             env["AZURE_ACCOUNT_NAME"] = account

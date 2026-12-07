@@ -358,8 +358,9 @@ install -m 0644 "${PLATFORM_DIR}/nginx/limits.conf" /etc/nginx/conf.d/research-w
 location = /_count/script.js {
     if (\$research_web_hosting_held) { return 404; }
     alias ${TRACKER};
-    types { }
-    default_type "application/javascript; charset=utf-8";
+    types { application/javascript js; }
+    default_type application/javascript;
+    charset utf-8;
     add_header X-Content-Type-Options "nosniff" always;
     add_header Content-Security-Policy "sandbox; default-src 'none'" always;
     expires 1h;

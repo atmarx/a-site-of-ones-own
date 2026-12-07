@@ -258,7 +258,10 @@ class TheTrackerIsTheHostsOwn(unittest.TestCase):
     def test_the_file_is_a_script_whatever_it_is_called(self):
         block = self.PREPARE[self.PREPARE.index("cat <<COUNTING"):self.PREPARE.index("\nCOUNTING\n")]
         script = block[block.index("location = /_count/script.js"):block.index("location = /_count/api/send")]
-        self.assertIn('types { }\n    default_type "application/javascript; charset=utf-8";', script)
+        self.assertIn("types { application/javascript js; }\n    default_type application/javascript;\n    charset utf-8;", script)
+        # The control panel reads this file too, a line at a time, and calls a
+        # block with nothing in it an invalid line on every command it runs.
+        self.assertNotRegex(self.PREPARE[self.PREPARE.index("cat <<COUNTING"):self.PREPARE.index("\nCOUNTING\n")], r"\{\s*\}")
         self.assertIn('add_header X-Content-Type-Options "nosniff" always;', script)
 
     def test_host_prepare_takes_the_first_copy_and_no_other(self):

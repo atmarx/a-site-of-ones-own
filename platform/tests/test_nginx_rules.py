@@ -187,6 +187,18 @@ class VirtualminCanReadThem(unittest.TestCase):
                 known = self.OPENS.match(line) or self.CLOSES.match(line) or self.DIRECTIVE.match(line)
                 self.assertTrue(known, "%s line %d: %s" % (path.name, number, line))
 
+    def test_so_is_every_line_host_prepare_writes_for_page_views(self):
+        # Every site includes this file too.  The empty block came back here
+        # once, in a file this test did not read, and the panel said so nine
+        # times per command until another agent's backups showed it.
+        prepare = (BIN / "host-prepare").read_text(encoding="utf-8")
+        block = prepare[prepare.index("cat <<COUNTING\n") + len("cat <<COUNTING\n"):prepare.index("\nCOUNTING\n")]
+        for number, line in enumerate(block.replace("\\$", "$").splitlines(), 1):
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            known = self.OPENS.match(line) or self.CLOSES.match(line) or self.DIRECTIVE.match(line)
+            self.assertTrue(known, "counting.conf line %d: %s" % (number, line))
+
 
 class ContactFormSends(unittest.TestCase):
     """A site keeps what its form is sent, so sends are counted per visitor."""
@@ -262,7 +274,8 @@ class PageViewsThroughTheSite(unittest.TestCase):
         script, send = self.BLOCK.split("location = ")[1:]
         self.assertIn("proxy_hide_header Content-Type;", send)
         self.assertIn('add_header Content-Type "application/json; charset=utf-8" always;', send)
-        self.assertIn('default_type "application/javascript; charset=utf-8";', script)
+        self.assertIn("types { application/javascript js; }", script)
+        self.assertIn("default_type application/javascript;", script)
         for location in (script, send):
             self.assertIn('add_header X-Content-Type-Options "nosniff" always;', location)
             self.assertIn("""add_header Content-Security-Policy "sandbox; default-src 'none'" always;""", location)

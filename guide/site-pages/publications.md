@@ -8,6 +8,16 @@ You almost certainly already have your publication list in a citation manager â€
 
 The workflow is: export the BibTeX file from wherever your references live, import it into teachPress, done.  In the dashboard's menu teachPress appears as **Publications**, and the import is under **Import/Export**.  The plugin formats everything into a list grouped by year, and it handles hundreds of entries without complaint.  The first import is the big one; after that, you only add what is new.
 
+## Where the list appears
+
+Your Publications page already carries the list.  Near the top of that page in the editor is a short line in square brackets, `[tplist]`.  That line *is* the list: wherever it sits, visitors see your papers, newest first and grouped by year, each with a BibTeX link and a link to the paper where you gave one.  Leave the line as it is and write around it.
+
+Until the first import, the page says that no publications matched.  That is the list being empty, not the page being broken.
+
+To show the list somewhere else as well, add a **Shortcode** block to that page and type `[tplist]` into it.  If you would like visitors to be able to narrow the list by year, type or author, type `[tpcloud show_user_filter="0"]` in place of `[tplist]`; it is the same list with three menus above it.  (Without the last part there is a fourth menu, which lists people with accounts on your site and is of no use to a visitor.)
+
+One thing to know before you rely on those menus: **everything you import is public.**  A list can be set to show one author or one year, but a visitor can widen it again from the address bar.  Narrowing a list tidies a page; it does not hide a paper.  If something should not be seen, do not import it.
+
 ## Keeping it current
 
 Two approaches, both fine:

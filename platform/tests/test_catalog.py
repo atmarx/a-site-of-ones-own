@@ -83,6 +83,16 @@ class TheContactFormKeepsItsMessages(unittest.TestCase):
         self.assertIn("contact-form-7", self.every_site)
         self.assertIn("flamingo", self.every_site)
 
+    def test_the_starter_publications_page_carries_the_list(self):
+        page = (REPOSITORY / "platform" / "starter" / "publications.md").read_text(encoding="utf-8")
+        self.assertIn("\n[tplist]\n", page)
+        self.assertIn("teachpress", self.every_site)
+
+    def test_the_guide_says_how_the_list_gets_onto_a_page(self):
+        guide = (REPOSITORY / "guide" / "site-pages" / "publications.md").read_text(encoding="utf-8")
+        for said in ("`[tplist]`", '`[tpcloud show_user_filter="0"]`', "everything you import is public"):
+            self.assertIn(said, guide)
+
     def test_a_kind_of_content_is_a_plain_name(self):
         for plugin in self.catalog["plugins"]:
             for kind in plugin.get("content_types", []):

@@ -139,6 +139,10 @@ chmod 0700 "${secret_dir}"
 # Password logins over SSH are off and the site gets no control-panel login.
 ( umask 077; openssl rand -base64 30 > "${secret_dir}/account" )
 # Virtualmin also wants a "prefix" for the site, and refuses underscores in it.
+# And it keeps a description of each site, in which it refuses a colon, so
+# "The Example Lab: Catalysis" would stop here.  The title visitors see is
+# set further down and keeps its colon; only Virtualmin's note loses it.
+panel_note=${title//:/ -}
 database=(--db "${site_user}" --mysql)
 [[ "${kind}" == static ]] && database=()
 if ! created=$(virtualmin create-domain \
@@ -146,7 +150,7 @@ if ! created=$(virtualmin create-domain \
     --user "${site_user}" \
     --prefix "${site_user//_/-}" \
     --passfile "${secret_dir}/account" \
-    --desc "${title}" \
+    --desc "${panel_note}" \
     --unix --dir --logrotate "${database[@]}" \
     --virtualmin-nginx --virtualmin-nginx-ssl \
     --limits-from-plan --acme-never 2>&1); then

@@ -18,6 +18,8 @@ What has landed since the tag.  If you pin to a commit and not a tag, this is wh
 - **A take-away copy leaves visitors' messages behind.**  What strangers sent through the contact form is not the group's to carry off; the copy's read-me says the messages stayed and where to read them.
 - **A shut-out is a line a security team can be sent.**  When an address is shut out for failing to sign in, the host's signal log says so, with the number of tries and without the address; the address stays in the root-only audit log under the same id.
 - **A guide for whoever watches the host's signals** (`playbook/signals.md`): each of the sixteen lines, what is ordinary, the platform's own lookalikes and the first move, with a starter query for each alert in `templates/azure/queries/`.  The queries have not been run against a workspace.
+- **The starter Publications page carries the list,** as the starter Contact page carries its form, and the guide says how the list gets onto any other page.  Until now neither said, and a group that imported its papers had nothing showing them.
+- **A site's title may have a colon in it.**  The control panel refuses one in its own note about a site, so `new-site --title "The Example Lab: Catalysis"` stopped before making anything.  The panel's note now loses the colon and the site keeps it.
 - **A tended roster counts as a tended site.**  The list of sites longest left alone (`list-sites --stale`) looked only at pages and posts, so a group that kept its people page current and touched nothing else read as neglected.  The catalog now names the kinds of content a plugin keeps for itself, and those count too.  A visitor's kept message never does.  Not yet run on a host.
 
 **After taking it**

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Research Web Hosting desk
  * Description: The sites on this host, for the people who look after them.  Installed by the hosting team on one site only; it cannot be switched off from the dashboard.
- * Version: 2
+ * Version: 3
  *
  * This draws a page.  It has no power over any site, this one included.
  *
@@ -206,13 +206,26 @@ function research_web_hosting_desk_space( $entry ) {
 	return esc_html( ( '' === $limit || 'Unlimited' === $limit ) ? $used : $used . ' of ' . $limit );
 }
 
-// Each notice starts with a word, so its weight never rests on colour alone.
-function research_web_hosting_desk_notices( $entry ) {
+// What each dial is called here: the host's own names, or the institution's.
+function research_web_hosting_desk_dial_names( $data ) {
+	$names = array();
+	foreach ( isset( $data['dials'] ) && is_array( $data['dials'] ) ? $data['dials'] : array() as $dial ) {
+		if ( is_array( $dial ) && isset( $dial['code'], $dial['name'] ) && is_string( $dial['code'] ) && is_string( $dial['name'] ) ) {
+			$names[ $dial['code'] ] = $dial['name'];
+		}
+	}
+	return $names;
+}
+
+// Each notice starts with the dial it belongs to and then a word, so its
+// weight never rests on colour alone.
+function research_web_hosting_desk_notices( $entry, $data = array() ) {
 	$words = array(
 		'needs' => 'Needs someone',
 		'look'  => 'Look at',
 		'info'  => 'For your information',
 	);
+	$names = research_web_hosting_desk_dial_names( $data );
 	$lines = array();
 	foreach ( isset( $entry['notices'] ) && is_array( $entry['notices'] ) ? $entry['notices'] : array() as $notice ) {
 		$level = isset( $notice['level'], $words[ $notice['level'] ] ) ? $notice['level'] : 'look';
@@ -220,10 +233,53 @@ function research_web_hosting_desk_notices( $entry ) {
 		if ( '' === $text ) {
 			continue;
 		}
-		$word    = 'needs' === $level ? '<strong>' . esc_html( $words[ $level ] ) . ':</strong> ' : esc_html( $words[ $level ] ) . ': ';
-		$lines[] = '<li class="rwh-desk-' . esc_attr( $level ) . '">' . $word . esc_html( $text ) . '</li>';
+		$dial = ( isset( $notice['dial'] ) && is_string( $notice['dial'] ) && isset( $names[ $notice['dial'] ] ) ) ? $names[ $notice['dial'] ] : '';
+		$dial = '' !== $dial ? '<span class="rwh-desk-dial">' . esc_html( $dial ) . '</span> ' : '';
+		$word = 'needs' === $level ? '<strong>' . esc_html( $words[ $level ] ) . ':</strong> ' : esc_html( $words[ $level ] ) . ': ';
+		// The host checked where a link goes before it wrote one; this page still takes nothing but https.
+		$link    = ( isset( $notice['link'] ) && is_string( $notice['link'] ) && 0 === strpos( $notice['link'], 'https://' ) )
+			? ' <a href="' . esc_url( $notice['link'], array( 'https' ) ) . '" rel="noopener noreferrer">' . esc_html( 'See the report' ) . '</a>' : '';
+		$lines[] = '<li class="rwh-desk-' . esc_attr( $level ) . '">' . $dial . $word . esc_html( $text ) . $link . '</li>';
 	}
 	return $lines ? '<ul class="rwh-desk-notices">' . implode( '', $lines ) . '</ul>' : '';
+}
+
+// Across every site this reader is shown: how many need someone, and how
+// many want a look, on each dial.  Counted here from the reader's own list.
+function research_web_hosting_desk_dials( $sites, $data ) {
+	$counts = array();
+	foreach ( $sites as $entry ) {
+		$seen = array();
+		foreach ( isset( $entry['notices'] ) && is_array( $entry['notices'] ) ? $entry['notices'] : array() as $notice ) {
+			$dial  = ( isset( $notice['dial'] ) && is_string( $notice['dial'] ) ) ? $notice['dial'] : '';
+			$level = isset( $notice['level'] ) ? $notice['level'] : '';
+			// A site counts once on a dial, at its worst.
+			if ( '' === $dial || ! in_array( $level, array( 'needs', 'look' ), true ) || ( isset( $seen[ $dial ] ) && 'needs' === $seen[ $dial ] ) ) {
+				continue;
+			}
+			$seen[ $dial ] = $level;
+		}
+		foreach ( $seen as $dial => $level ) {
+			$counts[ $dial ][ $level ] = ( isset( $counts[ $dial ][ $level ] ) ? $counts[ $dial ][ $level ] : 0 ) + 1;
+		}
+	}
+	$lines = array();
+	foreach ( research_web_hosting_desk_dial_names( $data ) as $code => $name ) {
+		$needs = isset( $counts[ $code ]['needs'] ) ? $counts[ $code ]['needs'] : 0;
+		$look  = isset( $counts[ $code ]['look'] ) ? $counts[ $code ]['look'] : 0;
+		if ( ! $needs && ! $look ) {
+			continue;
+		}
+		$parts = array();
+		if ( $needs ) {
+			$parts[] = '<strong>' . esc_html( sprintf( '%d %s', $needs, 1 === $needs ? 'site needs someone' : 'sites need someone' ) ) . '</strong>';
+		}
+		if ( $look ) {
+			$parts[] = esc_html( sprintf( '%d to look at', $look ) );
+		}
+		$lines[] = '<li><span class="rwh-desk-dial">' . esc_html( $name ) . '</span> ' . implode( ', ', $parts ) . '</li>';
+	}
+	return $lines ? '<ul class="rwh-desk-dials">' . implode( '', $lines ) . '</ul>' : '';
 }
 
 function research_web_hosting_desk_needs( $entry ) {
@@ -254,7 +310,7 @@ function research_web_hosting_desk_table( $sites, $data, $heading ) {
 			. '<td>' . research_web_hosting_desk_edited( $entry ) . '</td>'
 			. '<td>' . research_web_hosting_desk_view( $entry ) . '</td>'
 			. '<td>' . research_web_hosting_desk_space( $entry ) . '</td>'
-			. '<td>' . research_web_hosting_desk_notices( $entry ) . '</td>'
+			. '<td>' . research_web_hosting_desk_notices( $entry, $data ) . '</td>'
 			. '<td>' . research_web_hosting_desk_action( $entry, $data ) . '</td></tr>';
 	}
 	return $out . '</tbody></table>';
@@ -308,6 +364,7 @@ function research_web_hosting_desk_page() {
 	echo '<style>.rwh-desk-node{margin:.75rem 0 .75rem 0}.rwh-desk-node .rwh-desk-node{margin-left:1.5rem}'
 		. '.rwh-desk-node>summary{cursor:pointer;font-size:1.05rem;padding:.35rem 0}.rwh-desk-node>table{margin:.35rem 0 .75rem}'
 		. '.rwh-desk-notices{margin:0}.rwh-desk-notices li{margin:0 0 .3rem}'
+		. '.rwh-desk-dial{font-weight:600}.rwh-desk-dial::after{content:" ·"}.rwh-desk-dials{margin:.25rem 0 1rem;columns:2 22rem}'
 		// The same widths in every table, so the columns line up down the outline.
 		. '.rwh-desk-node table{table-layout:fixed}.rwh-desk-node th:nth-child(1){width:22%}.rwh-desk-node th:nth-child(2){width:13%}'
 		. '.rwh-desk-node th:nth-child(3){width:10%}.rwh-desk-node th:nth-child(4){width:9%}.rwh-desk-node th:nth-child(5){width:11%}'
@@ -335,6 +392,8 @@ function research_web_hosting_desk_page() {
 	$generated = ! empty( $data['generated'] ) ? strtotime( $data['generated'] ) : 0;
 	echo '<p>' . esc_html( sprintf( '%d %s.  This list was written by the host %s ago.', count( $sites ), 1 === count( $sites ) ? 'site' : 'sites', $generated ? human_time_diff( $generated, time() ) : 'some time' ) ) . '  '
 		. esc_html( research_web_hosting_desk_may_ask() ? 'You can ask for a site to be put on hold.' : 'Your account can look; asking for a hold takes an Editor account here.' ) . '</p>';
+
+	echo research_web_hosting_desk_dials( $sites, $data ); // phpcs:ignore -- every value is escaped where the list is built.
 
 	// The form for one hold, when someone has pressed "Ask for a hold".
 	$hold = isset( $_GET['hold'] ) ? strtolower( sanitize_text_field( wp_unslash( $_GET['hold'] ) ) ) : ''; // phpcs:ignore

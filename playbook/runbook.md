@@ -179,6 +179,13 @@ sudo /opt/research-web-hosting/bin/site-tree --node ece --name "Electrical and C
 
 A site lands in the unit its account name starts with (`ece_voltlab` is in `ece`), so most sites need nothing more.  For one that belongs elsewhere, say so when you make it (`new-site ... --under CODE`) or afterwards (`site-tree --place ADDRESS --under CODE`).
 
+**What each line on the desk is about.**  Every line starts with its dial: Security, Backups, Updates, The site itself.  Those four are the host's own.  If your institution already runs something that checks pages (accessibility, broken links, spelling), its results can be a dial too, in your words:
+
+1. Name the dial in `/etc/research-web-hosting-dials.json`: what it is called, and what "fine", "look at" and "needs someone" say.  Copy `/opt/research-web-hosting/dials.example.json` and change it.  The same file switches on Content freshness, by saying how many days without an edit is too many.
+2. Have whatever runs your checker leave one file a night in `/var/lib/research-web-hosting/dials/`, named for the dial (`accessibility.json`), owned by root, with a state and a number for each site.  The [platform notes](../platform/README.md) give the shape.
+
+The desk picks both up within the hour.  If a dial stops being filled, the rows go quiet on it and the head of your own desk page says which dial has gone silent; nobody is shown last week's reading as today's.
+
 **If the host reports that the desk failed** and says the tree of units cannot be read, someone edited `/etc/research-web-hosting-tree.json` by hand and left it broken.  The desk has not opened up: it refuses every request and shows everyone the lists it last wrote.  `sudo site-tree` says what is wrong.  Put the file right and run `sudo desk-refresh`.  Do not move the file aside to get going again; with no file the desk shows every site to everyone on it.
 
 **If the head of your own desk page says an account's address changed**, and nobody on the hosting team changed it, treat the desk site as broken into: close it (choice 5) and look.  Nothing on the desk site is able to change an address.

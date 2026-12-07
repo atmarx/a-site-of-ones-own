@@ -107,6 +107,7 @@ platform/
   catalog.json                 The supported themes and plugins, as data
   bar.example.json             The common top bar every site can carry, set once per host
   analytics.example.json       Optional page-view counting, set once per host
+  dials.example.json           The desk's dials in an institution's own words, and the ones its own tools fill
   notify.example               Three ways to be told a nightly job failed: mail, chat webhook, push
   tests/                       Unit tests; one of them builds the guide
 dev/

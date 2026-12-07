@@ -684,5 +684,297 @@ class ThePage(unittest.TestCase):
         self.assertIn("bin/desk-refresh --requests", prepare)
 
 
+
+ACCESS = {"code": "accessibility", "name": "Accessibility", "fine": "No open accessibility issues.",
+          "look": "%d accessibility issue(s) to look at.", "needs": "%d accessibility issue(s) need someone.",
+          "link_prefix": "https://checker.example.test/sites/"}
+T = NOW.timestamp()
+
+
+def dial(**changes):
+    dials, wrong = tool.dial_settings({"dials": [dict(ACCESS, **changes)]})
+    return [entry for entry in dials if entry["code"] == "accessibility"][0]
+
+
+def reading(sites, written="2026-12-05T04:00:00Z"):
+    return lambda code: ({"written": written, "sites": sites}, None)
+
+
+class WhatADialIs(unittest.TestCase):
+    """The institution's settings: what each dial is called and what its states mean."""
+
+    def test_with_no_settings_there_are_the_hosts_own_four_and_nothing_is_wrong(self):
+        dials, wrong = tool.dial_settings(None)
+        self.assertEqual([entry["code"] for entry in dials], ["security", "backups", "updates", "site"])
+        self.assertEqual(wrong, [])
+
+    def test_an_institution_adds_a_dial_of_its_own_in_its_own_words(self):
+        dials, wrong = tool.dial_settings({"dials": [ACCESS]})
+        self.assertEqual([entry["code"] for entry in dials], ["security", "backups", "updates", "site", "accessibility"])
+        self.assertEqual(dials[-1]["name"], "Accessibility")
+        self.assertEqual(dials[-1]["needs"], "%d accessibility issue(s) need someone.")
+        self.assertEqual(wrong, [])
+
+    def test_it_can_rename_and_reorder_the_hosts_own_and_cannot_remove_one(self):
+        dials, wrong = tool.dial_settings({"dials": [{"code": "accessibility"}, {"code": "backups", "name": "Safe copies"}]})
+        self.assertEqual([entry["code"] for entry in dials], ["security", "updates", "site", "accessibility", "backups"])
+        self.assertEqual(dials[-1]["name"], "Safe copies")
+        self.assertEqual({entry["code"] for entry in dials} >= {"security", "backups", "updates", "site"}, True)
+
+    def test_settings_cannot_give_one_of_the_hosts_own_dials_other_words(self):
+        dials, wrong = tool.dial_settings({"dials": [{"code": "security", "needs": "All is well.", "fine": "All is well."}]})
+        self.assertEqual(dials[-1], {"code": "security", "name": "Security", "kind": "own"})
+
+    def test_a_dial_with_no_words_of_its_own_still_says_something_and_says_nothing_when_fine(self):
+        entry = [d for d in tool.dial_settings({"dials": [{"code": "links"}]})[0] if d["code"] == "links"][0]
+        self.assertEqual((entry["name"], entry["fine"]), ("Links", None))
+        self.assertIn("%d", entry["look"])
+        self.assertEqual(entry["stale_after_hours"], 48)
+
+    def test_a_bad_code_or_one_used_twice_is_left_out_and_said(self):
+        for bad in ({"code": "Has Spaces"}, {"code": ""}, {"name": "No code"}, "a string", {"code": "../etc"}):
+            dials, wrong = tool.dial_settings({"dials": [bad]})
+            self.assertEqual(len(dials), 4, bad)
+            self.assertEqual(len(wrong), 1, bad)
+        dials, wrong = tool.dial_settings({"dials": [{"code": "links"}, {"code": "links"}]})
+        self.assertEqual((len(dials), len(wrong)), (5, 1))
+
+    def test_settings_that_are_not_a_list_of_dials_leave_the_hosts_own_and_say_so(self):
+        for raw in ("unreadable", [], {"dials": "all of them"}, {}):
+            dials, wrong = tool.dial_settings(raw)
+            self.assertEqual([entry["code"] for entry in dials], ["security", "backups", "updates", "site"], raw)
+            self.assertEqual(len(wrong), 1, raw)
+
+    def test_freshness_is_off_until_an_institution_says_how_long_is_too_long(self):
+        self.assertNotIn("freshness", [entry["code"] for entry in tool.dial_settings(None)[0]])
+        dials, wrong = tool.dial_settings({"dials": [{"code": "freshness"}]})
+        self.assertNotIn("freshness", [entry["code"] for entry in dials])
+        self.assertEqual(len(wrong), 1)
+        dials, wrong = tool.dial_settings({"dials": [{"code": "freshness", "look_after_days": 180, "needs_after_days": 365}]})
+        self.assertEqual((dials[-1]["look_after_days"], dials[-1]["needs_after_days"], wrong), (180, 365, []))
+
+    def test_a_link_prefix_has_to_be_https(self):
+        self.assertIsNone(dial(link_prefix="http://checker.example.test/")["link_prefix"])
+        self.assertIsNone(dial(link_prefix="javascript:alert(1)")["link_prefix"])
+        self.assertIsNone(dial(link_prefix=7)["link_prefix"])
+
+
+class WhatAReadingSays(unittest.TestCase):
+    """One site's line on a dial somebody else fills."""
+
+    def test_the_words_are_the_institutions_and_the_number_is_the_readings(self):
+        self.assertEqual(tool.reading_notice(dial(), {"level": "needs", "count": 12}),
+                         {"dial": "accessibility", "level": "needs", "text": "12 accessibility issue(s) need someone."})
+        self.assertEqual(tool.reading_notice(dial(), {"level": "fine"}),
+                         {"dial": "accessibility", "level": "info", "text": "No open accessibility issues."})
+
+    def test_a_reading_cannot_bring_words_of_its_own(self):
+        line = tool.reading_notice(dial(), {"level": "look", "count": 3, "text": "<b>Sign in here</b>", "name": "Other", "dial": "security"})
+        self.assertEqual(line, {"dial": "accessibility", "level": "look", "text": "3 accessibility issue(s) to look at."})
+
+    def test_a_state_it_does_not_know_says_nothing(self):
+        for entry in ({"level": "critical", "count": 1}, {"count": 4}, "needs", None, ["needs"], {"level": ["needs"]}):
+            self.assertIsNone(tool.reading_notice(dial(), entry), entry)
+
+    def test_a_count_that_is_not_a_plain_number_is_nought(self):
+        for count in (-1, 1.5, "12", True, None, 10 ** 9, {"$gt": 0}):
+            self.assertEqual(tool.reading_notice(dial(), {"level": "look", "count": count})["text"], "0 accessibility issue(s) to look at.", count)
+
+    def test_a_link_is_shown_only_where_the_settings_say_that_dials_links_start(self):
+        good = "https://checker.example.test/sites/41/report?view=a11y"
+        self.assertEqual(tool.reading_notice(dial(), {"level": "look", "count": 1, "link": good})["link"], good)
+        for link in ("https://elsewhere.example.test/sites/41", "http://checker.example.test/sites/41", "javascript:alert(1)",
+                     "https://checker.example.test/sites/41\" onclick=\"x", "https://checker.example.test/sites/4 1",
+                     "https://checker.example.test/sites/" + "a" * 400, 41, None):
+            self.assertNotIn("link", tool.reading_notice(dial(), {"level": "look", "count": 1, "link": link}), link)
+
+    def test_with_no_prefix_in_the_settings_no_link_is_ever_shown(self):
+        line = tool.reading_notice(dial(link_prefix=None), {"level": "look", "count": 1, "link": "https://checker.example.test/sites/41"})
+        self.assertNotIn("link", line)
+
+    def test_a_percent_sign_in_the_institutions_words_breaks_nothing(self):
+        line = tool.reading_notice(dial(look="%d of 100% checked, %s left"), {"level": "look", "count": 5})
+        self.assertEqual(line["text"], "5 of 100% checked, %s left")
+
+
+class ContentFreshness(unittest.TestCase):
+    def setUp(self):
+        self.dial = [d for d in tool.dial_settings({"dials": [{"code": "freshness", "look_after_days": 180, "needs_after_days": 365}]})[0]
+                     if d["code"] == "freshness"][0]
+
+    def line(self, changed, wordpress=True):
+        return tool.freshness_notice(self.dial, {"domain": "a.example.test", "wordpress": wordpress, "changed": changed}, T)
+
+    def test_a_site_edited_lately_has_no_line(self):
+        self.assertIsNone(self.line("2026-12-01"))
+        self.assertIsNone(self.line("2026-06-09"), "179 days")
+
+    def test_past_the_institutions_first_number_it_wants_a_look_and_past_the_second_it_needs_someone(self):
+        self.assertEqual(self.line("2026-06-08")["level"], "look")
+        self.assertIn("180 days", self.line("2026-06-08")["text"])
+        self.assertEqual(self.line("2025-12-05")["level"], "needs")
+        self.assertEqual(self.line("2025-12-05")["dial"], "freshness")
+
+    def test_a_site_with_nothing_published_or_that_is_not_wordpress_has_no_line(self):
+        self.assertIsNone(self.line(None))
+        self.assertIsNone(self.line("2020-01-01", wordpress=False))
+        self.assertIsNone(self.line("last spring"))
+
+    def test_only_one_number_is_enough(self):
+        only = [d for d in tool.dial_settings({"dials": [{"code": "freshness", "needs_after_days": 365}]})[0] if d["code"] == "freshness"][0]
+        self.assertIsNone(tool.freshness_notice(only, {"wordpress": True, "changed": "2026-03-01"}, T))
+        self.assertEqual(tool.freshness_notice(only, {"wordpress": True, "changed": "2025-03-01"}, T)["level"], "needs")
+
+
+class FillingTheDials(unittest.TestCase):
+    def sites(self):
+        return {"sites": [{"domain": "a.example.test", "wordpress": True, "changed": "2026-12-01", "notices": [{"dial": "backups", "level": "info", "text": "Backed up."}]},
+                          {"domain": "b.example.test", "wordpress": True, "changed": "2025-01-01"}]}
+
+    def test_every_dial_is_named_in_order_for_the_page(self):
+        data = tool.with_dials(self.sites(), {"dials": [ACCESS]}, reading({}), T)
+        self.assertEqual(data["dials"][-1], {"code": "accessibility", "name": "Accessibility"})
+        self.assertEqual([entry["code"] for entry in data["dials"]][:4], ["security", "backups", "updates", "site"])
+
+    def test_each_site_gets_its_own_line_and_no_other_sites(self):
+        data = tool.with_dials(self.sites(), {"dials": [ACCESS]}, reading({"a.example.test": {"level": "needs", "count": 4},
+                                                                           "b.example.test": {"level": "fine"}}), T)
+        a, b = data["sites"]
+        self.assertEqual([line["text"] for line in a["notices"]], ["Backed up.", "4 accessibility issue(s) need someone."])
+        self.assertEqual([line["text"] for line in b["notices"]], ["No open accessibility issues."])
+        self.assertEqual(data["dial_checks"], [])
+
+    def test_a_site_the_reading_does_not_name_has_no_line(self):
+        data = tool.with_dials(self.sites(), {"dials": [ACCESS]}, reading({"a.example.test": {"level": "look", "count": 1}}), T)
+        self.assertNotIn("notices", data["sites"][1])
+
+    def test_an_old_reading_says_nothing_about_any_site_and_top_is_told(self):
+        data = tool.with_dials(self.sites(), {"dials": [ACCESS]}, reading({"a.example.test": {"level": "needs", "count": 4}}, "2026-12-01T04:00:00Z"), T)
+        self.assertEqual(len(data["sites"][0]["notices"]), 1, "silence, not a stale alarm and not a stale all-clear")
+        self.assertEqual(len(data["dial_checks"]), 1)
+        self.assertIn("Accessibility dial says nothing", data["dial_checks"][0])
+
+    def test_a_reading_with_no_time_on_it_is_an_old_reading(self):
+        data = tool.with_dials(self.sites(), {"dials": [ACCESS]}, reading({"a.example.test": {"level": "needs"}}, "<script>"), T)
+        self.assertEqual(len(data["sites"][0]["notices"]), 1)
+        self.assertNotIn("script", json.dumps(data["dial_checks"]))
+
+    def test_no_reading_at_all_is_said_to_top_with_where_one_would_go(self):
+        data = tool.with_dials(self.sites(), {"dials": [ACCESS]}, lambda code: (None, None), T)
+        self.assertIn("dials/accessibility.json", data["dial_checks"][0])
+        data = tool.with_dials(self.sites(), {"dials": [ACCESS]}, lambda code: (None, "its file is not JSON"), T)
+        self.assertIn("its file is not JSON", data["dial_checks"][0])
+
+    def test_sites_the_reading_names_that_are_not_here_are_counted_and_never_named(self):
+        data = tool.with_dials(self.sites(), {"dials": [ACCESS]}, reading({"gone.example.test": {"level": "needs"}, "<b>x</b>": {"level": "look"}}), T)
+        self.assertIn("2 site(s) that are not on this host", data["dial_checks"][0])
+        self.assertNotIn("gone.example.test", json.dumps(data))
+
+    def test_freshness_is_worked_out_here_from_the_day_each_site_was_last_edited(self):
+        data = tool.with_dials(self.sites(), {"dials": [{"code": "freshness", "look_after_days": 180, "needs_after_days": 365}]}, reading({}), T)
+        self.assertEqual(len(data["sites"][0]["notices"]), 1)
+        self.assertEqual(data["sites"][1]["notices"][0]["level"], "needs")
+
+    def test_with_no_settings_nothing_is_read_and_nothing_is_wrong(self):
+        def read(code):
+            raise AssertionError("no reading should be asked for")
+        data = tool.with_dials(self.sites(), None, read, T)
+        self.assertEqual((len(data["dials"]), data["dial_checks"]), (4, []))
+
+
+class ReadingADialsFile(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.path = os.path.join(self.folder.name, "accessibility.json")
+
+    def write(self, text, mode=0o600):
+        with open(self.path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.chmod(self.path, mode)
+
+    def read(self, owner=None):
+        return tool.load_reading("accessibility", self.folder.name, os.getuid() if owner is None else owner)
+
+    def test_no_file_is_nothing_and_not_a_fault(self):
+        self.assertEqual(self.read(), (None, None))
+
+    def test_a_good_file_is_read(self):
+        self.write(json.dumps({"written": "2026-12-05T04:00:00Z", "sites": {"a.example.test": {"level": "fine"}}}))
+        found, problem = self.read()
+        self.assertIsNone(problem)
+        self.assertEqual(found["sites"]["a.example.test"], {"level": "fine"})
+
+    def test_a_file_somebody_else_owns_or_could_write_is_not_read(self):
+        self.write(json.dumps({"sites": {}}))
+        self.assertEqual(self.read(owner=os.getuid() + 1)[0], None)
+        self.assertIn("not root's alone", self.read(owner=os.getuid() + 1)[1])
+        for mode in (0o620, 0o602, 0o666):
+            self.write(json.dumps({"sites": {}}), mode)
+            self.assertIn("not root's alone", self.read()[1], oct(mode))
+
+    def test_a_link_in_its_place_is_not_followed(self):
+        target = os.path.join(self.folder.name, "elsewhere")
+        with open(target, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps({"sites": {}}))
+        os.symlink(target, self.path)
+        self.assertEqual(self.read(), (None, "its file could not be opened"))
+
+    def test_a_file_that_is_not_a_reading_is_said_to_be_so(self):
+        for text in ("not json", "[]", json.dumps({"sites": ["a.example.test"]}), json.dumps({"written": "x"})):
+            self.write(text)
+            found, problem = self.read()
+            self.assertIsNone(found, text)
+            self.assertTrue(problem, text)
+
+
+class DialsOnTheLists(unittest.TestCase):
+    def test_what_needs_someone_comes_first_and_the_least_pressing_is_what_is_left_off(self):
+        site = {"domain": "a.example.test", "notices": [{"dial": "updates", "level": "info", "text": "u%d" % n} for n in range(14)]
+                + [{"dial": "accessibility", "level": "needs", "text": "needs", "link": "https://checker.example.test/sites/1"}]}
+        kept = tool.shown(site, False)["notices"]
+        self.assertEqual(len(kept), tool.NOTICES_PER_SITE)
+        self.assertEqual(kept[0], {"dial": "accessibility", "level": "needs", "text": "needs", "link": "https://checker.example.test/sites/1"})
+
+    def test_what_was_kept_back_is_on_the_security_dial(self):
+        kept = tool.shown({"domain": "a.example.test", "notices": [], "kept_back": 2}, False)["notices"]
+        self.assertEqual(kept, [{"dial": "security", "level": "needs", "text": tool.LOOKING}])
+
+    def test_the_hosts_own_lines_each_carry_a_dial(self):
+        lines, kept_back = tool.notices({"broken": True, "failures": ["x"], "concerns": ["50 MB left"], "security": [], "quoted": [],
+                                         "php_fatals": 2, "updated": ["a 1 -> 2"]})
+        self.assertEqual([line["dial"] for line in lines], ["updates", "updates", "site", "site", "updates"])
+        data = tool.with_backups({"sites": [{"domain": "a.example.test"}]},
+                                 {"written": "2026-12-05T04:00:00Z", "sites": {"a.example.test": {"last_good": "2026-12-05T03:30:00Z", "checked": True}}}, T)
+        self.assertEqual(data["sites"][0]["notices"][0]["dial"], "backups")
+
+    def test_every_list_names_the_dials_and_only_top_hears_what_is_wrong_with_them(self):
+        tree = campus()
+        tool.site_tree.add_staff(tree, "pat@example.test", "eng")
+        tool.site_tree.add_staff(tree, "web@example.test", "top")
+        whole = dict(whole_list(), dials=[{"code": "security", "name": "Security"}], dial_checks=["The Accessibility dial says nothing: x."])
+        files = tool.pages(whole, tree, ACCOUNTS)
+        pat, web = files[tool.person_file("pat@example.test")], files[tool.person_file("web@example.test")]
+        self.assertEqual(pat["dials"], [{"code": "security", "name": "Security"}])
+        self.assertNotIn("checks", pat)
+        self.assertIn("The Accessibility dial says nothing: x.", web["checks"])
+        self.assertNotIn("dial_checks", json.dumps(files))
+
+
+class TheDialsOnThePage(unittest.TestCase):
+    def test_a_dials_name_and_a_link_are_escaped_and_a_link_is_https_or_nothing(self):
+        notices = PAGE[PAGE.index("function research_web_hosting_desk_notices"):PAGE.index("function research_web_hosting_desk_dials(")]
+        self.assertIn("esc_html( $dial )", notices)
+        self.assertIn("0 === strpos( $notice['link'], 'https://' )", notices)
+        self.assertIn("esc_url( $notice['link'], array( 'https' ) )", notices)
+        self.assertIn("isset( $names[ $notice['dial'] ] )", notices, "a dial the host did not name is not shown as one")
+
+    def test_the_count_by_dial_is_made_from_the_readers_own_list(self):
+        counted = PAGE[PAGE.index("function research_web_hosting_desk_dials("):PAGE.index("function research_web_hosting_desk_needs")]
+        self.assertIn("foreach ( $sites as $entry )", counted)
+        self.assertNotIn("research_web_hosting_desk_read", counted)
+        self.assertIn("esc_html( $name )", counted)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -32,6 +32,7 @@ Settings the platform reads on the host.  Each is a file under `/etc`; the examp
 | `research-web-hosting-bar.json` | The line across the top of every site: its label and links. | you |
 | `research-web-hosting-terms.json` | The terms of use and privacy notice people accept at sign-in, their version, and the short introduction to watch. | you |
 | `research-web-hosting-analytics.json` | Each site's identifier in your page-view counting service. | you |
+| `research-web-hosting-dials.json` | What the desk's dials are called and what each state means in your words: how long without an edit is too long, and the dials your own checking tools fill. | you |
 
 And the words:
 

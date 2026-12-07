@@ -125,7 +125,7 @@ NIGHT_REPORT = STATE / "fleet-report.json"
 DIRECTORY_SETTINGS = Path("/etc/research-web-hosting-directory.json")
 PEOPLE = "people"
 SUPPORT_LOGIN = "platform-support"
-NOTICES_PER_SITE = 8
+NOTICES_PER_SITE = 12
 RESULTS_SHOWN = 15
 LOOKING = "The hosting team is looking at something on this site."
 AT_THE_HOST = "The night found %d thing(s) here that are told in full only at the host.  Run last-night there."
@@ -142,6 +142,22 @@ BACKUP_RECORD_STALE_AFTER = 36 * 3600
 # and not merely late.  A starting value; the institution's to choose.
 BACKUP_NIGHTS_BEFORE_MISSING = 3
 TOLD = "The hosting team has been told."
+# The dials: the kinds of thing the desk has something to say about.  Four
+# are the host's own.  Any other is the institution's: its settings say what
+# the dial is called and what each state means in words, and whatever the
+# institution already runs writes one small file a night to fill it.
+DIAL_SETTINGS = Path("/etc/research-web-hosting-dials.json")
+DIAL_READINGS = STATE / "dials"
+DIAL_CODE = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
+OWN_DIALS = (("security", "Security"), ("backups", "Backups"), ("updates", "Updates"), ("site", "The site itself"))
+FRESHNESS = "freshness"
+FRESHNESS_WORDS = "Nothing published on it has been edited for %d days."
+DIAL_WORDS = {"fine": None, "look": "%d thing(s) to look at.", "needs": "%d thing(s) need someone."}
+DIAL_STALE_AFTER_HOURS = 48
+DIAL_READING_LIMIT = 4 * 1024 * 1024
+DIAL_COUNT_LIMIT = 10 ** 7
+DIAL_LINK = re.compile(r"^https://[A-Za-z0-9._~:/?#\[\]@!$&()*+,;=%-]{1,290}$")
+LEVELS = {"needs": 0, "look": 1, "info": 2}
 MOMENT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 CHANGES_SHOWN_FOR = 14 * 86400
@@ -366,24 +382,25 @@ def notices(stock):
     """
     lines, kept_back = [], 0
     if stock.get("broken"):
-        lines.append({"level": "needs", "text": "It stopped answering after last night's update."})
+        lines.append({"dial": "updates", "level": "needs", "text": "It stopped answering after last night's update."})
     failed = len(stock.get("failures") or [])
     if failed:
-        lines.append({"level": "needs", "text": "Last night's update failed for %d thing(s).  The hosting team has been told why." % failed})
+        lines.append({"dial": "updates", "level": "needs",
+                      "text": "Last night's update failed for %d thing(s).  The hosting team has been told why." % failed})
     marked, quoted = stock.get("security"), stock.get("quoted")
     known = isinstance(marked, list) and isinstance(quoted, list)
     for item in stock.get("concerns") or []:
         if not known or item in marked:
             kept_back += 1
         elif item not in quoted:
-            lines.append({"level": "look", "text": clean(item)})
+            lines.append({"dial": "site", "level": "look", "text": clean(item)})
     stopped = stock.get("php_fatals")
     if known and isinstance(stopped, int) and not isinstance(stopped, bool) and stopped > 0:
-        lines.append({"level": "look", "text": "PHP stopped with a fatal error %d time(s) in the past day.  "
+        lines.append({"dial": "site", "level": "look", "text": "PHP stopped with a fatal error %d time(s) in the past day.  "
                                               "The site's own error log says where." % stopped})
     updated = [clean(item) for item in stock.get("updated") or []]
     if updated:
-        lines.append({"level": "info", "text": "Updated last night: %s." % "; ".join(updated)[:400]})
+        lines.append({"dial": "updates", "level": "info", "text": "Updated last night: %s." % "; ".join(updated)[:400]})
     return lines, kept_back
 
 
@@ -450,7 +467,7 @@ def with_backups(data, record, now):
             if stale and line["level"] == "info":
                 # A site made since a record nobody has renewed is not "in the next one" on anyone's word.
                 line = {"level": "look", "text": "The backup has not reported for more than a day, so nothing is known about this site's.  " + TOLD}
-            site.setdefault("notices", []).append(line)
+            site.setdefault("notices", []).append(dict(line, dial="backups"))
     host = backup_line(record.get("host"), now, stale) if isinstance(record.get("host"), dict) else None
     if host and host["level"] != "info":
         data["host_backup"] = "The host's own settings: %s" % host["text"].replace("  " + TOLD, "")
@@ -460,13 +477,185 @@ def with_backups(data, record, now):
     return data
 
 
+def words(value, limit=200):
+    """A sentence from the institution's settings, or None when it gave none."""
+    return clean(value)[:limit] or None if isinstance(value, str) else None
+
+
+def whole_number(value, low, high):
+    return type(value) is int and low <= value <= high
+
+
+def dial_settings(raw):
+    """(every dial in the order the desk shows them, what was wrong with the settings).
+
+    raw is the institution's settings file as read, or None when there is
+    none.  The host's own four are always there: settings can give one of
+    them another name and a place in the order, and nothing else.  Any other
+    code is a dial somebody else fills.
+    """
+    own, dials, wrong, seen = dict(OWN_DIALS), [], [], set()
+    listed = raw.get("dials") if isinstance(raw, dict) else None
+    if raw is not None and not isinstance(listed, list):
+        wrong.append("%s could not be read as a list of dials, so the desk shows only the host's own." % DIAL_SETTINGS)
+        listed = []
+    for entry in listed or []:
+        code = entry.get("code") if isinstance(entry, dict) else None
+        if not isinstance(code, str) or not DIAL_CODE.match(code) or code in seen:
+            wrong.append("A dial in %s was left out: its code is missing, not a short lowercase word, or used twice." % DIAL_SETTINGS)
+            continue
+        seen.add(code)
+        name = words(entry.get("name"), 60)
+        if code in own:
+            dials.append({"code": code, "name": name or own[code], "kind": "own"})
+        elif code == FRESHNESS:
+            look, needs = entry.get("look_after_days"), entry.get("needs_after_days")
+            look = look if whole_number(look, 1, 36500) else None
+            needs = needs if whole_number(needs, 1, 36500) else None
+            if look is None and needs is None:
+                wrong.append("The freshness dial in %s says neither look_after_days nor needs_after_days, so it is off." % DIAL_SETTINGS)
+                continue
+            dials.append({"code": code, "name": name or "Content freshness", "kind": FRESHNESS, "look_after_days": look,
+                          "needs_after_days": needs, "look": words(entry.get("look")) or FRESHNESS_WORDS,
+                          "needs": words(entry.get("needs")) or FRESHNESS_WORDS})
+        else:
+            hours = entry.get("stale_after_hours")
+            prefix = entry.get("link_prefix")
+            dials.append({"code": code, "name": name or code.capitalize(), "kind": "reading",
+                          "fine": words(entry.get("fine")) or DIAL_WORDS["fine"],
+                          "look": words(entry.get("look")) or DIAL_WORDS["look"],
+                          "needs": words(entry.get("needs")) or DIAL_WORDS["needs"],
+                          "stale_after_hours": hours if whole_number(hours, 1, 24 * 60) else DIAL_STALE_AFTER_HOURS,
+                          "link_prefix": prefix if isinstance(prefix, str) and DIAL_LINK.match(prefix) else None})
+    missing = [{"code": code, "name": name, "kind": "own"} for code, name in OWN_DIALS if code not in seen]
+    return missing + dials, wrong
+
+
+def load_reading(code, directory=None, owner_uid=0):
+    """(last night's reading for one dial, what was wrong with its file).
+
+    The file is whatever the institution's own job left: read only if it is
+    a plain file that root owns and nobody else can write, never through a
+    link.  No file at all is (None, None): nothing has filled the dial yet.
+    """
+    path = os.path.join(str(directory or DIAL_READINGS), "%s.json" % code)
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return None, None
+    except OSError:
+        return None, "its file could not be opened"
+    try:
+        status = os.fstat(descriptor)
+        if not stat.S_ISREG(status.st_mode) or status.st_uid != owner_uid or status.st_mode & 0o022:
+            return None, "its file is not root's alone to write, so it was not read"
+        if status.st_size > DIAL_READING_LIMIT:
+            return None, "its file is too large to be a reading"
+        with os.fdopen(os.dup(descriptor), "rb") as handle:
+            reading = json.loads(handle.read(DIAL_READING_LIMIT + 1).decode("utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return None, "its file is not JSON"
+    finally:
+        os.close(descriptor)
+    if not isinstance(reading, dict) or not isinstance(reading.get("sites"), dict):
+        return None, "its file has no list of sites"
+    return reading, None
+
+
+def reading_notice(dial, entry):
+    """One site's line on a dial somebody else fills, or None when there is nothing to say.
+
+    The reading gives a state, a number and perhaps a link.  It gives no
+    words: every word shown is from the institution's settings, so nothing
+    a checker copied off a page can reach the desk.  A link is shown only
+    if it starts as the settings say that dial's links start.
+    """
+    if not isinstance(entry, dict) or entry.get("level") not in ("fine", "look", "needs"):
+        return None
+    sentence = dial.get(entry["level"])
+    if not sentence:
+        return None
+    count = entry.get("count")
+    count = count if whole_number(count, 0, DIAL_COUNT_LIMIT) else 0
+    notice = {"dial": dial["code"], "level": "info" if entry["level"] == "fine" else entry["level"],
+              "text": sentence.replace("%d", str(count))}
+    link, prefix = entry.get("link"), dial.get("link_prefix")
+    if prefix and isinstance(link, str) and link.startswith(prefix) and DIAL_LINK.match(link):
+        notice["link"] = link
+    return notice
+
+
+def freshness_notice(dial, site, now):
+    """A line for a WordPress site nothing published on has been edited in a long while, or None."""
+    changed = site.get("changed")
+    if not site.get("wordpress") or not isinstance(changed, str) or not DAY.match(changed):
+        return None
+    edited = moment(changed + "T00:00:00Z")
+    if edited is None:
+        return None
+    days = int((now - edited) // 86400)
+    for level in ("needs", "look"):
+        after = dial.get("%s_after_days" % level)
+        if after is not None and days >= after:
+            return {"dial": dial["code"], "level": level, "text": dial[level].replace("%d", str(days))}
+    return None
+
+
+def with_dials(data, raw, read, now):
+    """The list, with every dial named and each site's line on the dials the host does not fill itself.
+
+    raw is the institution's settings as read, or None.  read(code) gives
+    (the reading, what was wrong with it), as load_reading does.  What is
+    wrong with the settings or a reading is told to the people named on
+    "top", and to nobody as a line on a site.
+    """
+    dials, wrong = dial_settings(raw)
+    sites = [site for site in data.get("sites", []) if isinstance(site, dict) and site.get("domain")]
+    for dial in dials:
+        if dial["kind"] == FRESHNESS:
+            for site in sites:
+                line = freshness_notice(dial, site, now)
+                if line:
+                    site.setdefault("notices", []).append(line)
+        elif dial["kind"] == "reading":
+            reading, problem = read(dial["code"])
+            if reading is None:
+                wrong.append("The %s dial says nothing: %s." % (dial["name"], problem or "nothing has written %s/%s.json yet"
+                                                                % (DIAL_READINGS, dial["code"])))
+                continue
+            written = moment(reading.get("written"))
+            if written is None or now - written > dial["stale_after_hours"] * 3600:
+                wrong.append("The %s dial says nothing: its last reading was written %s, more than %d hours ago." % (
+                    dial["name"], clean(reading.get("written"))[:20] if written is not None else "at no time it gives",
+                    dial["stale_after_hours"]))
+                continue
+            known = set()
+            for site in sites:
+                known.add(site["domain"])
+                line = reading_notice(dial, reading["sites"].get(site["domain"]))
+                if line:
+                    site.setdefault("notices", []).append(line)
+            strangers = len([name for name in reading["sites"] if name not in known])
+            if strangers:
+                wrong.append("The %s reading names %d site(s) that are not on this host." % (dial["name"], strangers))
+    data["dials"] = [{"code": dial["code"], "name": dial["name"]} for dial in dials]
+    data["dial_checks"] = wrong
+    return data
+
+
 def shown(site, on_top):
-    """One site as one reader sees it: the same facts, and a word about what was kept back."""
+    """One site as one reader sees it: the same facts, and a word about what was kept back.
+
+    What needs someone comes first, so that when a site has more to say
+    than the desk has room for, it is the least pressing that is left off.
+    """
     entry = {key: value for key, value in site.items() if key not in ("notices", "kept_back")}
-    kept = [{"level": line.get("level"), "text": line.get("text")} for line in site.get("notices") or [] if isinstance(line, dict)]
+    kept = [{key: line[key] for key in ("dial", "level", "text", "link") if line.get(key) is not None}
+            for line in site.get("notices") or [] if isinstance(line, dict)]
     kept_back = site.get("kept_back")
     if isinstance(kept_back, int) and kept_back > 0:
-        kept.insert(0, {"level": "needs", "text": AT_THE_HOST % kept_back if on_top else LOOKING})
+        kept.insert(0, {"dial": "security", "level": "needs", "text": AT_THE_HOST % kept_back if on_top else LOOKING})
+    kept.sort(key=lambda line: LEVELS.get(line.get("level"), 1))
     entry["notices"] = kept[:NOTICES_PER_SITE]
     return entry
 
@@ -480,7 +669,7 @@ def pages(whole, tree, accounts, names=None, results=(), moved=()):
     What was asked from the desk, and by whom, is cut the same way: a
     person is shown the requests about sites they are shown.
     """
-    common = {key: whole.get(key) for key in ("generated", "desk", "night", "rehearsed")}
+    common = {key: whole.get(key) for key in ("generated", "desk", "night", "rehearsed", "dials")}
     sites = [site for site in whole.get("sites", []) if isinstance(site, dict) and site.get("domain")]
     top = set(tree["staff"].get(site_tree.TOP, []))
     if not site_tree.cut_in_force(tree):
@@ -496,7 +685,8 @@ def pages(whole, tree, accounts, names=None, results=(), moved=()):
         document["results"] = [result for result in results if isinstance(result, dict)
                                and (address in top or result.get("site") in mine)][-RESULTS_SHOWN:]
         if address in top:
-            document["checks"] = checks(tree, accounts) + list(moved) + ([whole["host_backup"]] if whole.get("host_backup") else [])
+            document["checks"] = checks(tree, accounts) + list(moved) + ([whole["host_backup"]] if whole.get("host_backup") else []) \
+                + [check for check in whole.get("dial_checks") or [] if isinstance(check, str)]
         files[person_file(address)] = document
     return files
 
@@ -704,6 +894,13 @@ def main():
     data["desk"] = desk
     data = with_night(data, load_json(NIGHT_REPORT, {}))
     data = with_backups(data, load_json(BACKUP_RECORD, None), datetime.datetime.now().timestamp())
+    try:
+        # Somewhere for an institution's own job to leave its readings; nothing is put in it from here.
+        DIAL_READINGS.mkdir(mode=0o700, parents=True, exist_ok=True)
+    except OSError:
+        pass
+    data = with_dials(data, load_json(DIAL_SETTINGS, "unreadable") if DIAL_SETTINGS.exists() else None,
+                      load_reading, datetime.datetime.now().timestamp())
     save_whole(data)
     files = pages(data, tree, accounts, unit_names(), results, moved)
     write_pages(files, details["group"])

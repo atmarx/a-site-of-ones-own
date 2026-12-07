@@ -10,8 +10,12 @@ This is the first half of a restore and changes nothing about any site.  It
 fetches the newest backup of each thing asked for, has restic read back what
 it wrote, and leaves the files exactly as the control panel made them: for a
 site, DOMAIN.tar and its two small companions; for the host,
-host-settings.tar.gz, the control panel's own settings, and sites.txt, the
-list of sites that were backed up that night.
+host-settings.tar.gz and the control panel's own settings.
+
+The host's backup also holds sites.txt, the list of sites backed up that
+night.  It is read, said, and not left in DIRECTORY: the control panel takes
+every file in the folder it restores from for a backup, and stops at the
+first that is not one.  --list shows it again at any time.
 
 The second half is the control panel's, and is printed when this finishes:
 
@@ -132,11 +136,18 @@ def fetch(restic, name, folder, say=print):
 
 
 def listed_sites(folder):
-    """The sites the host's own backup says were sent that night."""
+    """The sites the host's own backup says were sent that night.
+
+    The list is taken out of the folder as it is read, whatever it holds.
+    Left there, it stops the control panel restoring from the folder at all:
+    "sites.txt : Not a valid tar or tar.gz file".
+    """
+    listing = Path(folder) / "sites.txt"
     try:
-        lines = (Path(folder) / "sites.txt").read_text(encoding="utf-8").splitlines()
+        lines = listing.read_text(encoding="utf-8").splitlines()
     except OSError:
         raise backups.BackupError("The host's backup has no list of sites (sites.txt).  Fetch each site by name.")
+    listing.unlink()
     names = [line.strip() for line in lines if line.strip()]
     for name in names:
         if not backups.DOMAIN.fullmatch(name):
@@ -201,8 +212,16 @@ def main(argv=None):
         try:
             if arguments.all:
                 failed = fetch_all(restic, folder)
+            elif arguments.host:
+                fetch(restic, backups.HOST_REPOSITORY, folder)
+                try:
+                    print("It lists: %s" % (", ".join(listed_sites(folder)) or "no sites"))
+                except backups.BackupError as problem:
+                    # The settings were fetched; a list that cannot be read is said, not fatal.
+                    print(problem)
+                failed = []
             else:
-                fetch(restic, backups.HOST_REPOSITORY if arguments.host else arguments.domain, folder)
+                fetch(restic, arguments.domain, folder)
                 failed = []
         except backups.BackupError:
             # Do not leave behind an empty folder this run made.

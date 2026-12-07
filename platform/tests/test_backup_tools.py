@@ -419,6 +419,17 @@ class Fetching(Elsewhere):
         self.assertEqual(shelf.fetched, ["_host", "a.example.test", "b.example.test"])
         self.assertTrue((self.root / "a.example.test.tar").exists())
 
+    def test_the_list_is_not_left_where_the_control_panel_would_trip_on_it(self):
+        # Found by rebuilding a host: restore-domain --source FOLDER/ stops at
+        # "sites.txt : Not a valid tar or tar.gz file".
+        fetch_tool.fetch_all(Shelf(["a.example.test"]), self.root, say=lambda line: None)
+        self.assertEqual(sorted(path.name for path in self.root.iterdir() if path.suffix == ".txt"), [])
+
+    def test_a_list_that_is_refused_is_still_taken_out_of_the_folder(self):
+        with self.assertRaises(backups.BackupError):
+            fetch_tool.fetch_all(Shelf(["../../root"]), self.root, say=lambda line: None)
+        self.assertFalse((self.root / "sites.txt").exists())
+
     def test_a_site_that_cannot_be_fetched_is_named_and_the_rest_still_come(self):
         shelf = Shelf(["a.example.test", "b.example.test"], missing=["a.example.test"])
         self.assertEqual(fetch_tool.fetch_all(shelf, self.root, say=lambda line: None), ["a.example.test"])

@@ -105,10 +105,10 @@ This is the whole of the availability story: one host, and a way to stand up ano
 8. Check the new host before any name points at it.  `list-sites` shows what came back.  `curl --resolve NAME:443:NEW-ADDRESS https://NAME/` asks a site for its front page there, and `dev/identity/prove-browser.py https://NAME --person ID --expect in --at NEW-ADDRESS` signs a person in there, in a real browser.
 9. Point the names at the new host, or the front door at its address.
 
-**If the backups are restic repositories** (`BACKUP_RESTIC`), steps 3 to 6 change, and you need the recovery sheet that `backup-key mint` printed.  This order has been followed for one site on a running host and not yet for a whole host on an empty VM.
+**If the backups are restic repositories** (`BACKUP_RESTIC`), steps 3 to 6 change, and you need the recovery sheet that `backup-key mint` printed.  This order has been followed for a whole host on an empty VM, once; what it took is below the first table.
 
 - Before step 3: put the platform directory in `/opt/research-web-hosting`, install restic (`dnf install restic`; the bootstrap does it if `BACKUP_RESTIC` was in its settings), and put the key back: `sudo /opt/research-web-hosting/bin/backup-key install`.  It asks for the key and for the check printed under it.
-- Step 3 is `sudo /opt/research-web-hosting/bin/backup-fetch --all --to /home/.virtualmin-data/restore`.  It fetches the host's settings first, then every site the host's own list names.
+- Step 3 is `sudo /opt/research-web-hosting/bin/backup-fetch --all --to /home/.virtualmin-data/restore`.  It fetches the host's settings first, then every site the host's own list names.  The list itself is read and not left in the folder, because the control panel stops at any file there that is not a backup.
 - Steps 4 to 6 are as written, with that folder as DIRECTORY.
 - Remove the folder afterwards.  It holds every site's passwords and keys in the clear.
 
@@ -128,7 +128,32 @@ What the rehearsal took, with one person doing something else at the same time:
 
 The steps themselves add up to about eight minutes.  The rest was waiting for the key, and not watching.  Not counted: making the VM, and moving the names.
 
-What it showed:
+**The same with restic repositories, rehearsed once, December 2026.**  Three small sites, 262 MB fetched, onto an empty VM, with nothing carried over from the old host but what was at the far end and the recovery sheet.
+
+| Step | Took | Grows with size |
+|---|---|---|
+| Bootstrap | 4 min 47 s | no |
+| Platform directory in place, backup timer off, a new backup key made | 31 s | no |
+| The new backup key accepted at the far end | about 2 min of work, through two people | no |
+| The key from the recovery sheet typed in (`backup-key install`) | a person, with the sheet | no |
+| Fetch the host's settings and every site | 11 s | yes |
+| Settings back, `host-prepare` | 13 s | no |
+| Restore every site | 40 s | yes |
+| `host-prepare` again, `site-enforce --all` | 29 s | with the number of sites |
+| **The steps themselves** | **6 min 51 s** | |
+| **Key typed in to every site answering** | **2 min 11 s** | |
+
+On the clock it was eight hours, because it was started at night and the two steps that need a person waited until morning.  That is the honest shape of it: the machine's part is minutes, and the rebuild is as fast as the people holding the sheet and the far end can be reached.
+
+Compared with the old host afterwards, by checksum and not by eye: every file in each site's web folder, six database tables per WordPress site, the accounts, the plugin list, the certificate each site serves, each front page's answer, and the platform's settings files.  All the same.  The one difference is the one step 7 describes: a `mu-plugins.set-aside.DATE` folder in each WordPress site.
+
+What that rehearsal found, fixed since: the fetched folder held the list of sites as a plain file, and the control panel refused the whole folder because of it.  Restoring each site by its own file worked, and `backup-fetch` no longer leaves the list there.
+
+**What a person had to know**, since the bootstrap's filled-in settings file is in no backup: the host's name, the administrator's account, the networks administrators come from, the data disk's path (read from the new VM), and where the backups are.  The last is printed on the recovery sheet.  Keep the rest beside it.
+
+Not rehearsed with restic: a person signing in to a restored site, more than three sites, and a host whose old self is really gone.
+
+What the first rehearsal showed:
 
 - **Every site's certificate and key come back.**  The rebuilt host served the same certificates as the old one.
 - **Sites on campus sign-in need nothing more.**  Each site's credential comes back inside its own configuration file, and the sign-in service still knows it.  An owner signed in on the rebuilt host with one click, and another site's owner was turned away from it.

@@ -4,11 +4,47 @@ Each release is a tag.  If you run [your own copy](playbook/your-own-copy.md), t
 
 Every entry answers the same four questions: what is in it, what to run on a host after taking it, what has to be done by hand on a host that already exists, and what is not proven.
 
-## 0.1.0 — not yet tagged
+## After 0.1.0 — on `main`, not yet tagged
+
+What has landed since the tag.  If you pin to a commit and not a tag, this is what you get beyond 0.1.0.
+
+**What is in it**
+
+- **The tracker every counted page runs is the host's own copy.**  In 0.1.0 the script was passed through from the counting service on every request, so a service that had been taken over could change what visitors saw on every site.  The host now keeps a copy on its own disk and serves that; nothing the service answers is run as code.  `counting-sites` says when the service's script differs from the host's and never takes the new one by itself, and `launch-check` reports it.
+- **The outbound rule looks only at the packet that opens a connection**, so it can no longer catch replies on a host visitors reach directly.
+- **The contact form's limits hold however many messages arrive together**, and an IPv6 address is counted by its network.  In 0.1.0 a burst could slip past both counts.
+- **A fetched backup lands only where root alone can write.**  `backup-fetch --to` refuses a folder with anything above it that is not root's alone, so a restore typed into a site's own home cannot hand that site another site's passwords.
+- **The backup key's copy is confirmed with a piece of the key.**  The recovery sheet asks for one group from the key itself, chosen by chance, where it used to ask for a check that other commands also print.
+- **A take-away copy leaves visitors' messages behind.**  What strangers sent through the contact form is not the group's to carry off; the copy's read-me says the messages stayed and where to read them.
+- **A shut-out is a line a security team can be sent.**  When an address is shut out for failing to sign in, the host's signal log says so, with the number of tries and without the address; the address stays in the root-only audit log under the same id.
+- **A guide for whoever watches the host's signals** (`playbook/signals.md`): each of the sixteen lines, what is ordinary, the platform's own lookalikes and the first move, with a starter query for each alert in `templates/azure/queries/`.  The queries have not been run against a workspace.
+- **A tended roster counts as a tended site.**  The list of sites longest left alone (`list-sites --stale`) looked only at pages and posts, so a group that kept its people page current and touched nothing else read as neglected.  The catalog now names the kinds of content a plugin keeps for itself, and those count too.  A visitor's kept message never does.  Not yet run on a host.
+
+**After taking it**
+
+The same three commands as any release, and the restore of one test site:
+
+```bash
+sudo /opt/research-web-hosting/bin/host-prepare
+sudo /opt/research-web-hosting/bin/site-enforce --all
+sudo /opt/research-web-hosting/bin/launch-check
+```
+
+`host-prepare` takes the tracker's first copy from the counting service if page views are on, and restarts the sign-in limit's service once so that it files shut-outs as signals.  Until it has been run, a host passes the tracker through as 0.1.0 did.
+
+**Not proven**
+
+- Host logs sent to a Log Analytics workspace from the Azure template.  It is one optional setting, off unless a workspace is named, and it sends sign-ins and sudo, daemon warnings and the platform's own event lines, never web access logs.  It follows Microsoft's documentation and has been neither compiled nor deployed.
+- The tracker served from the host's own disk, anywhere but a rehearsal host.  There, a stand-in service offering a different script was ignored by every site and reported by `counting-sites`.  A host prepared before this change passes the script through from the service until `host-prepare` is run on it again.
+- The outbound rule on a host that visitors reach directly.  It now looks only at the packet that opens a connection; that was loaded and tried on a rehearsal host behind a front door.
+- The contact form's limits under a real burst from many networks at once; they were tried on a rehearsal host from one machine.
+- The list of sites longest left alone, with a plugin's own kind of content counted, on any host.
+
+## 0.1.0 — 7 December 2026
 
 The first release.  It is the first point at which everything below has run together on a host for a night with nobody watching.
 
-Where that stands: the reference host has been through one night alone, on 6 December 2026, on tooling a day older than this list.  Security updates, the backup to another machine, putting each site's rules back, the update of every site and the weekly window each ran from their timers and worked, and the morning check asked for nobody.  It was brought up to this list that day, with page views switched on.  The tag waits for a night on all of it.
+Where that stands: the reference host has been through two nights alone, on 6 and 7 December 2026.  On both, security updates, the backup to another machine, putting each site's rules back and the update of every site ran from their timers and worked; the weekly window ran on the Sunday; and the morning check asked for nobody.  The second night was on this release's tooling, with page views switched on.  The tag is on the commit that host ran, plus a corrected comment and two documents.
 
 **What is in it**
 
@@ -18,16 +54,10 @@ Where that stands: the reference host has been through one night alone, on 6 Dec
 - **The rules every site carries** and no dashboard can switch off, including acceptance of your terms at sign-in.
 - **Smaller backups.**  The command-line tool that manages WordPress no longer keeps its downloads in each site's home.  Measured on a rehearsal host, that was 45 MB of a 183 MB site.  The two commands under "After taking it" clear what an existing host has gathered.
 - **Backups a site at a time, with restic,** if you choose them (`BACKUP_RESTIC`): each site in an encrypted repository of its own, only what changed sent each night, one key the host makes and a person copies off onto a recovery sheet.  The control panel still makes and restores each backup.  The older way, a full copy of everything every night, is still there and is still what the Azure template uses.
-- **A fetched backup lands only where root alone can write.**  `backup-fetch --to` refuses a folder with anything above it that is not root's alone, so a restore typed into a site's own home cannot hand that site another site's passwords.
-- **The backup key's copy is confirmed with a piece of the key.**  The recovery sheet asks for one group from the key itself, chosen by chance, where it used to ask for a check that other commands also print.
-- **A take-away copy leaves visitors' messages behind.**  What strangers sent through the contact form is not the group's to carry off; the copy's read-me says the messages stayed and where to read them.
-- **A shut-out is a line a security team can be sent.**  When an address is shut out for failing to sign in, the host's signal log says so, with the number of tries and without the address; the address stays in the root-only audit log under the same id.
-- **A guide for whoever watches the host's signals** (`playbook/signals.md`): each of the sixteen lines, what is ordinary, the platform's own lookalikes and the first move, with a starter query for each alert in `templates/azure/queries/`.  The queries have not been run against a workspace.
 - **Campus sign-in**, optional, with passwords switched off on a connected site.
 - **Mail from the platform itself**, through one relay you name, to the domains you list.  Sites are given no way to send, and the host refuses any account but root a mail connection out, so a site that has been broken into cannot use your relay either.
-- **Page views, counted by your own service** if you run one, reported through the site that was visited so the service never faces the public.  The tracker every counted page runs is a copy on the host's own disk, so nothing the service answers is run as code.  The figures are the visitors' word: nothing checks that a report came from the site it names.
+- **Page views, counted by your own service** if you run one, reported through the site that was visited so the service never faces the public.  The figures are the visitors' word: nothing checks that a report came from the site it names.
 - **A contact form that works without mail.**  Its messages are kept on the site, and the site's owners read them in their dashboard.  Nothing else about a sender is kept: the form's companion plugin would build an address book, and record the sender's network address and browser beside each message, and the rules stop both.  You say how long messages are kept (`host-prepare --messages-kept DAYS`), and the nightly update removes older ones; until you do, they stay until an owner deletes them.
-- **A tended roster counts as a tended site.**  The list of sites longest left alone (`list-sites --stale`) looked only at pages and posts, so a group that kept its people page current and touched nothing else read as neglected.  The catalog now names the kinds of content a plugin keeps for itself, and those count too.  A visitor's kept message never does.  Not yet run on a host.
 - **Two read-only checks:** `launch-check`, for whether a host is ready for somebody else's site, and `last-night`.
 - **The playbook and the faculty guide.**
 
@@ -61,16 +91,14 @@ With no real sites on it yet, rebuilding such a host from the current template i
 **Not proven**
 
 - The Azure template has not been deployed since its bootstrap changed.  The bring-your-own-VM template has, on four empty machines.
-- Host logs sent to a Log Analytics workspace from the Azure template.  It is one optional setting, off unless a workspace is named, and it sends sign-ins and sudo, daemon warnings and the platform's own event lines, never web access logs.  It follows Microsoft's documentation and has been neither compiled nor deployed.
 - Restic backups beyond one rehearsal host: a whole host rebuilt from them, Azure Blob as the place they are kept, pruning over months, and the recovery sheet in a person's hands.  One site was deleted and brought back from its repository, identical.
 - Campus sign-in against a real campus identity provider.  Everything so far is against a stand-in.
 - Certificates held on the host, with public names, on the new tooling.
 - Mail.  No site on a host built from these templates can send any.  Contact forms keep their messages on the site instead, and nothing tells an owner a message has arrived except their own dashboard.  The platform's own sender has been proven against a mail sink and not against a real relay.
-- The tracker served from the host's own disk, anywhere but a rehearsal host.  There, a stand-in service offering a different script was ignored by every site and reported by `counting-sites`.  A host prepared before this change passes the script through from the service until `host-prepare` is run on it again.
-- The outbound rule on a host that visitors reach directly.  It now looks only at the packet that opens a connection; that was loaded and tried on a rehearsal host behind a front door.
+- That a counting service which has been taken over can do no more than spoil the counting.  It cannot be opened as a page under a site's name, and it can still write the script every counted page runs.
 - Page-view counting at any size.  It works from end to end on two hosts against one running service: sites registered, a visitor's pages counted, a visitor from outside counted as themselves and not as the front door.  That is three page views.  Nothing yet reads a figure back for a site's owners.
 - The rule that keeps site accounts from opening mail connections, on any firewall but the one these templates write.  It was proven on a rehearsal host, including across a restart of the firewall and a restart of the host.
-- Spam through the contact form.  A site keeps at most five messages from one address in ten minutes and sixty in an hour altogether, by whichever of its three ways the form is reached and however many arrive together; nothing filters what the messages say.  An IPv6 address is counted by its network.  Someone with many addresses can spend a site's sixty, and its form then refuses everyone until the hour turns.  The site reports that to the host once, as a line in the signal log (`form_closed`); nothing reads that log aloud.
+- Spam through the contact form.  A site keeps at most five messages from one address in ten minutes and sixty in an hour altogether, by whichever of its three ways the form is reached; nothing filters what the messages say.  Someone with many addresses can spend a site's sixty, and its form then refuses everyone until the hour turns.  The site reports that to the host once, as a line in the signal log (`form_closed`); nothing reads that log aloud.
 - A restart the host gives itself.  The reference host's first weekly window found nothing that owed one, so it stayed up.  A restart of the host has only ever been asked for by hand.
 - Anyone who did not write the tools following the pages.
 - More than a handful of sites on one host.  The largest any of this has run with is eight.  One fault that only a long list of sites would show was found by reading, and fixed; there may be others.

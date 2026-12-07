@@ -22,6 +22,14 @@ What is left out, and said so in the read-me: scripts found among the files,
 links to files elsewhere, accounts and passwords, the settings file, and
 anything a plugin keeps in tables of its own instead of as pages.
 
+Also left out, and said so: what visitors sent through the site's contact
+form, and the address book the form's companion plugin keeps.  WordPress
+would export both like pages.  They are other people's words, names and
+addresses, and a copy that leaves the host takes them out of reach of
+whatever the site promised those people.  The finished file is looked
+through for them before it is kept, and the copy is refused if any are
+there.
+
 The site's account owns every file being copied and could have turned any
 folder into a link to somewhere else, so nothing is reached by path.  The
 copy starts from the account's home and goes down one name at a time,
@@ -56,6 +64,10 @@ import tenant_files  # noqa: E402  (beside this file)
 WP = "/usr/local/bin/wp"
 OUT_DIR = Path("/var/lib/research-web-hosting/exports")
 DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
+# Kinds of content WordPress would export like pages and that are not the
+# owners' to carry away: messages visitors sent through the contact form, the
+# address book kept beside them, and mail the form sent.
+NOT_IN_A_COPY = ("flamingo_contact", "flamingo_inbound", "flamingo_outbound")
 # Not content, and not something to hand anyone in a zip.
 SCRIPT = re.compile(r"\.(php\d?|phtml|pht|phar|phps|cgi|pl|py|sh)$", re.IGNORECASE)
 LEFT_OUT_OF_A_STATIC_SITE = re.compile(r"\.(php\d?|phtml|pht|phar|phps|cgi)$", re.IGNORECASE)
@@ -184,6 +196,12 @@ def read_me(domain, kind, when, counts, skipped, plugins=()):
             "  a plugin usually has an export of its own in the dashboard; use it",
             "  before the site closes.",
         ]
+        if counts.get("messages_held_back"):
+            lines += [
+                "- Messages visitors sent through the contact form.  They are other",
+                "  people's words, names and addresses, so they stay with the site.",
+                "  Read them in the dashboard while the site is running.",
+            ]
         if plugins:
             lines.append("  Plugins on this site: %s." % ", ".join(plugins))
     else:
@@ -206,6 +224,35 @@ def count_items(wxr_path):
 
 class Problem(Exception):
     pass
+
+
+def kinds_held_back(user, root):
+    """Which of NOT_IN_A_COPY this site has.
+
+    WordPress's export refuses to run if told to leave out a kind the site
+    does not have, so it can only be told about the ones that are there.
+    """
+    asked = as_site(user, root, "post-type", "list", "--field=name", capture_output=True, text=True)
+    if asked.returncode != 0:
+        raise Problem("WordPress could not say what kinds of content this site holds, so nothing was copied: %s"
+                      % (asked.stderr or "").strip()[-300:])
+    here = set(asked.stdout.split())
+    return [name for name in NOT_IN_A_COPY if name in here]
+
+
+def held_back_found(wxr_path):
+    """How many items of a kind in NOT_IN_A_COPY an export file holds.
+
+    Looked for in the finished file and not taken on the site's word.  A
+    page's own text cannot spell this marker: the export breaks "]]>" apart
+    wherever a writer typed it.
+    """
+    markers = [("<wp:post_type><![CDATA[%s]]></wp:post_type>" % name).encode("ascii") for name in NOT_IN_A_COPY]
+    found = 0
+    with open(wxr_path, "rb") as handle:
+        for line in handle:
+            found += sum(line.count(marker) for marker in markers)
+    return found
 
 
 def as_site(user, root, *arguments, **options):
@@ -246,14 +293,22 @@ def export(domain, user, home, root, out_dir, now=None):
             if kind == "wordpress":
                 # WordPress writes its export down a pipe into a file only root can touch.
                 with tempfile.NamedTemporaryFile(dir=out_dir, prefix=".content-", suffix=".xml") as wxr:
-                    done = as_site(user, root, "export", "--stdout", stdout=wxr, stderr=subprocess.PIPE, text=False)
+                    held_back = kinds_held_back(user, root)
+                    leave_out = ["--post_type__not_in=%s" % ",".join(held_back)] if held_back else []
+                    done = as_site(user, root, "export", "--stdout", *leave_out, stdout=wxr, stderr=subprocess.PIPE, text=False)
                     wxr.flush()
                     with open(wxr.name, "rb") as check:
                         head = check.read(64)
                     if done.returncode != 0 or not head.lstrip().startswith(b"<?xml"):
                         raise Problem("WordPress could not export this site: %s"
                                       % (done.stderr or b"").decode("utf-8", "replace").strip()[-300:])
+                    if held_back_found(wxr.name):
+                        raise Problem("The copy would have held what visitors sent through the contact form, which is "
+                                      "not the owners' to take away.  Nothing was written.  That should not be possible; "
+                                      "tell whoever looks after the platform.")
                     counts["items"] = count_items(wxr.name)
+                    if held_back:
+                        counts["messages_held_back"] = True
                     archive.write(wxr.name, "content.xml")
                 counts["files"], skipped = add_tree(archive, tree, "wp-content/uploads", "uploads", SCRIPT)
                 lines, plugins = site_text(user, root, domain)

@@ -5,9 +5,11 @@ import importlib.machinery
 import importlib.util
 import io
 import os
+import subprocess
 import tempfile
 import unittest
 import zipfile
+from unittest import mock
 from pathlib import Path
 
 PLATFORM = Path(__file__).resolve().parents[1]
@@ -157,6 +159,13 @@ class TheReadMe(unittest.TestCase):
                        "Accounts and passwords", "in its own tables", "contact-form-7, teachpress"):
             self.assertIn(needed, text)
 
+    def test_messages_are_said_to_be_held_back_only_where_the_site_keeps_them(self):
+        kept = tool.read_me("lab.example.test", "wordpress", "2026-12-05", {"items": 1, "files": 1, "messages_held_back": True}, [])
+        self.assertIn("Messages visitors sent through the contact form", kept)
+        self.assertIn("Read them in the dashboard", kept)
+        plain = tool.read_me("lab.example.test", "wordpress", "2026-12-05", {"items": 1, "files": 1}, [])
+        self.assertNotIn("Messages visitors sent", plain)
+
     def test_what_was_left_out_is_named(self):
         skipped = [("a%d.php" % number, "a script, not content") for number in range(30)]
         text = tool.read_me("lab.example.test", "wordpress", "2026-12-05", {}, skipped)
@@ -200,6 +209,36 @@ class TheWholeCopy(unittest.TestCase):
             handle.write(b"<?xml?>\n<rss>\n<item>\n</item>\n\t<item>\n</item>\n</rss>\n")
             handle.flush()
             self.assertEqual(tool.count_items(handle.name), 2)
+
+    def test_only_the_kinds_a_site_has_are_named_to_wordpress(self):
+        # WordPress's export refuses to run when told to leave out a kind the site does not have.
+        said = {"with": "post\npage\nflamingo_contact\nflamingo_inbound\nwpcf7_contact_form\n", "without": "post\npage\n"}
+        for which, expected in (("with", ["flamingo_contact", "flamingo_inbound"]), ("without", [])):
+            answer = subprocess.CompletedProcess([], 0, stdout=said[which], stderr="")
+            with mock.patch.object(tool, "as_site", return_value=answer) as asked:
+                self.assertEqual(tool.kinds_held_back("chem_alpha", "/home/chem_alpha/public_html"), expected)
+            self.assertEqual(asked.call_args[0][2:], ("post-type", "list", "--field=name"))
+
+    def test_a_site_that_will_not_say_what_it_holds_is_not_copied(self):
+        answer = subprocess.CompletedProcess([], 1, stdout="", stderr="Error: could not connect")
+        with mock.patch.object(tool, "as_site", return_value=answer), self.assertRaises(tool.Problem) as refused:
+            tool.kinds_held_back("chem_alpha", "/home/chem_alpha/public_html")
+        self.assertIn("nothing was copied", str(refused.exception))
+
+    def test_a_message_in_the_finished_file_is_seen_and_a_page_quoting_the_marker_is_not(self):
+        with tempfile.NamedTemporaryFile() as handle:
+            handle.write(b"<item>\n<wp:post_type><![CDATA[page]]></wp:post_type>\n"
+                         b"<content:encoded><![CDATA[how to spot <wp:post_type><![CDATA[flamingo_inbound]]]]><![CDATA[></wp:post_type>]]></content:encoded>\n</item>\n")
+            handle.flush()
+            self.assertEqual(tool.held_back_found(handle.name), 0)
+            handle.write(b"<item>\n\t\t<wp:post_type><![CDATA[flamingo_inbound]]></wp:post_type>\n</item>\n"
+                         b"<item><wp:post_type><![CDATA[flamingo_contact]]></wp:post_type></item>\n")
+            handle.flush()
+            self.assertEqual(tool.held_back_found(handle.name), 2)
+
+    def test_the_finished_file_is_checked_before_it_is_counted_or_kept(self):
+        self.assertLess(SOURCE.index("if held_back_found(wxr.name):"), SOURCE.index('counts["items"] = count_items(wxr.name)'))
+        self.assertLess(SOURCE.index("if held_back_found(wxr.name):"), SOURCE.index('archive.write(wxr.name, "content.xml")'))
 
     def test_it_never_copies_the_settings_file_or_the_database(self):
         for word in ("mysqldump", "db export", "user list"):

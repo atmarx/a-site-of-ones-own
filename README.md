@@ -137,6 +137,11 @@ guide/
     join-us.md                 Recruiting page; the "mention which paper" email filter
     contact.md                 Form over posted email; mailing vs shipping address
     news.md                    Posts, cadence honesty, permission to skip the page
+utilities/
+  README.md                    For someone deciding whether this fits: measure what you host today
+  wordpress-site-sizes.ps1     Size of each WordPress site on a Windows host, and how much is uploads
+  wordpress-site-sizes.sh      The same on Linux
+  database-sizes.sql           Size of each database on a MySQL or MariaDB server
 ```
 
 ## Deliberately generic — localize at deployment

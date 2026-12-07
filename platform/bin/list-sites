@@ -19,9 +19,14 @@ which is what launching a site means on this platform.  "sign-in" is
 not.  A site given by an old address is answered with the site that
 address now leads to.
 
-"changed" is the day a published page or post on the site was last edited.
-It is what tells you whose site has been left to go out of date, and whom
-to write to about it.
+"changed" is the day something published on the site was last edited: a
+page, a post, or an entry in a catalog plugin that keeps content of its own
+kind, such as the people plugin's roster.  It is what tells you whose site
+has been left to go out of date, and whom to write to about it.  The
+catalog names those kinds (an entry's "content_types"); nothing else
+counts, so a visitor's kept contact message never makes a site look tended.
+A plugin that keeps its content outside WordPress's own posts, as the
+publications plugin does, is not seen here.
 
 A site the hosting team has taken out of view (see site-hold) shows "held"
 or "closed" where "public" would be, with the reason when you ask for that
@@ -35,10 +40,17 @@ import argparse
 import datetime
 import json
 import os
+import re
 import subprocess
 import sys
 
 WP = "/usr/local/bin/wp"
+CATALOG = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "catalog.json")
+# What counts as a site being edited, before the catalog adds to it.
+OWN_KINDS = ("page", "post")
+# A kind of content is named in a query, so it is held to what WordPress
+# itself allows a kind to be called.
+KIND = re.compile(r"[a-z0-9_-]{1,20}")
 # The account new-site gives every site for the hosting team.  It is on every
 # site by design, so the list of people leaves it out and says so.
 SUPPORT_LOGIN = "platform-support"
@@ -48,7 +60,7 @@ PROBE = (
     'global $wpdb; '
     'echo json_encode(array("title"=>get_option("blogname"),"address"=>home_url("/"),'
     '"changed"=>$wpdb->get_var("SELECT MAX(post_modified_gmt) FROM {$wpdb->posts} '
-    'WHERE post_status = \'publish\' AND post_type IN (\'page\', \'post\')"),'
+    'WHERE post_status = \'publish\' AND post_type IN (%s)"),'
     '"public"=>(bool)get_option("blog_public"),'
     '"campus"=>defined("RESEARCH_WEB_HOSTING_SSO") && RESEARCH_WEB_HOSTING_SSO,'
     '"people"=>array_map(function($u){return array("login"=>$u->user_login,"name"=>$u->display_name,'
@@ -99,13 +111,39 @@ def parse_listing(listing):
     return sorted(sites.values(), key=lambda site: site["domain"])
 
 
-def probe(site):
+def kinds_that_count(path=CATALOG):
+    """Pages, posts, and whatever kinds of content the catalog's plugins keep.
+
+    A catalog that cannot be read, or a name that is not a plain one, adds
+    nothing: the answer is then pages and posts, as it always was.
+    """
+    kinds = list(OWN_KINDS)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            plugins = json.load(handle).get("plugins")
+    except (OSError, ValueError, AttributeError):
+        return kinds
+    for plugin in plugins if isinstance(plugins, list) else []:
+        named = plugin.get("content_types") if isinstance(plugin, dict) else None
+        for kind in named if isinstance(named, list) else []:
+            if isinstance(kind, str) and KIND.fullmatch(kind) and kind not in kinds:
+                kinds.append(kind)
+    return kinds
+
+
+def probe_code(kinds):
+    """The question put to a site, with the kinds of content that count written in."""
+    safe = [kind for kind in kinds if KIND.fullmatch(kind)] or list(OWN_KINDS)
+    return PROBE % ", ".join("'%s'" % kind for kind in safe)
+
+
+def probe(site, kinds=None):
     """Ask one site's WordPress about itself.  None if it is not WordPress or will not answer."""
     if not os.path.isfile(os.path.join(site["web_root"], "wp-config.php")):
         return None
     result = subprocess.run(
         ["runuser", "-u", site["user"], "--", WP, "--path=%s" % site["web_root"],
-         "--skip-plugins", "--skip-themes", "eval", PROBE],
+         "--skip-plugins", "--skip-themes", "eval", probe_code(kinds or kinds_that_count())],
         capture_output=True, text=True)
     if result.returncode != 0:
         reason = (result.stderr.strip().splitlines() or ["no answer"])[-1]
@@ -311,12 +349,13 @@ def main():
         if site is None:
             print("There is no site at %s on this host.  `list-sites` shows them all." % wanted, file=sys.stderr)
             return 1
-        entry = describe(site, probe(site), load_held())
+        entry = describe(site, probe(site, kinds_that_count()), load_held())
         print(json.dumps(entry, indent=2) if arguments.json else render_site(entry))
         return 0
 
     held = load_held()
-    entries = [describe(site, probe(site), held) for site in sites]
+    kinds = kinds_that_count()
+    entries = [describe(site, probe(site, kinds), held) for site in sites]
     if arguments.stale:
         entries = stalest_first(entries)
     if arguments.json:

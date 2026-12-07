@@ -83,6 +83,19 @@ class TheContactFormKeepsItsMessages(unittest.TestCase):
         self.assertIn("contact-form-7", self.every_site)
         self.assertIn("flamingo", self.every_site)
 
+    def test_a_kind_of_content_is_a_plain_name(self):
+        for plugin in self.catalog["plugins"]:
+            for kind in plugin.get("content_types", []):
+                self.assertRegex(kind, r"^[a-z0-9_-]{1,20}$", plugin["slug"])
+
+    def test_the_people_plugin_says_what_it_keeps_so_a_tended_roster_is_seen(self):
+        entry = next(plugin for plugin in self.catalog["plugins"] if plugin["need"] == "people page")
+        self.assertTrue(entry.get("content_types"), "the roster would not count as the site being edited")
+
+    def test_what_a_visitor_sends_is_never_a_sign_the_site_is_tended(self):
+        keeper = next(plugin for plugin in self.catalog["plugins"] if plugin["slug"] == "flamingo")
+        self.assertNotIn("content_types", keeper)
+
     def test_the_starter_contact_page_carries_the_form(self):
         page = (REPOSITORY / "platform" / "starter" / "contact.md").read_text(encoding="utf-8")
         self.assertIn('\n[contact-form-7 title="Contact form 1"]\n', page)

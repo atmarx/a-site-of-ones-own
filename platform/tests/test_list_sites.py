@@ -179,5 +179,60 @@ class Held(unittest.TestCase):
         self.assertEqual(roster.load_held("/nonexistent/held.json"), {})
 
 
+class WhatCountsAsASiteBeingEdited(unittest.TestCase):
+    """A roster kept current is a site kept current, and a visitor's message is not."""
+
+    def catalog(self, plugins):
+        import json
+        import tempfile
+        handle = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False)
+        json.dump({"plugins": plugins}, handle)
+        handle.close()
+        self.addCleanup(lambda: Path(handle.name).unlink())
+        return handle.name
+
+    def test_pages_and_posts_always_count(self):
+        self.assertEqual(roster.kinds_that_count(self.catalog([])), ["page", "post"])
+
+    def test_a_catalog_plugins_own_kind_of_content_counts(self):
+        path = self.catalog([{"slug": "people", "content_types": ["people_person"]}, {"slug": "forms"}])
+        self.assertEqual(roster.kinds_that_count(path), ["page", "post", "people_person"])
+
+    def test_the_real_catalog_counts_the_people_plugins_roster(self):
+        self.assertIn("tmm", roster.kinds_that_count(str(PLATFORM / "catalog.json")))
+
+    def test_the_real_catalog_never_counts_a_visitors_message(self):
+        kinds = roster.kinds_that_count(str(PLATFORM / "catalog.json"))
+        for kept_for_visitors in ("flamingo_inbound", "flamingo_contact", "revision", "attachment"):
+            self.assertNotIn(kept_for_visitors, kinds)
+
+    def test_a_catalog_that_cannot_be_read_means_pages_and_posts(self):
+        self.assertEqual(roster.kinds_that_count("/nonexistent/catalog.json"), ["page", "post"])
+        broken = self.catalog([])
+        Path(broken).write_text("{not json")
+        self.assertEqual(roster.kinds_that_count(broken), ["page", "post"])
+
+    def test_a_name_that_is_not_a_plain_one_is_left_out(self):
+        path = self.catalog([{"content_types": ["fine_one", "bad') OR 1=1 -- ", "", 7, "x" * 21, "Capital"]},
+                             {"content_types": "not-a-list"}, "not-a-plugin"])
+        self.assertEqual(roster.kinds_that_count(path), ["page", "post", "fine_one"])
+
+    def test_the_question_names_exactly_those_kinds(self):
+        code = roster.probe_code(["page", "post", "tmm"])
+        self.assertIn("post_type IN ('page', 'post', 'tmm')", code)
+        self.assertIn("post_status = 'publish'", code)
+
+    def test_the_question_never_carries_a_name_it_was_not_safe_to_write(self):
+        code = roster.probe_code(["page", "x') OR ('1'='1"])
+        self.assertIn("post_type IN ('page')", code)
+        self.assertEqual(roster.probe_code(["'"]), roster.probe_code(["page", "post"]))
+
+    def test_the_question_is_still_one_php_statement_with_its_quotes_paired(self):
+        code = roster.probe_code(roster.kinds_that_count(str(PLATFORM / "catalog.json")))
+        self.assertEqual(code.count('"') % 2, 0)
+        self.assertNotIn("\\'", code)
+        self.assertNotIn("%s", code)
+
+
 if __name__ == "__main__":
     unittest.main()

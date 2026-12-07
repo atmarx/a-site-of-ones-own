@@ -101,7 +101,8 @@
       "version_checked": "5.4.2",
       "last_release": "2026-11-10",
       "active_installs": 20000,
-      "concern": "One developer.  Repeated security fixes with no advisory attached."
+      "concern": "One developer.  Repeated security fixes with no advisory attached.",
+      "content_types": ["tmm"]
     },
     {
       "slug": "teachpress",

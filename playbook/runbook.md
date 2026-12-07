@@ -27,7 +27,7 @@ When a command stops with an error, `sites` says so and runs nothing after it.  
 Choice 1.  Nothing in it changes anything, so use it as often as you like.
 
 - **Every site, one line each.**  Address, account, how people sign in, whether it is public, when a page was last edited, space used, and a head count.
-- **The longest untouched first.**  The same list sorted by the "changed" date.  This is the list for "whose site has been left to go out of date".
+- **The longest untouched first.**  The same list sorted by the "changed" date.  This is the list for "whose site has been left to go out of date".  An edit to a page, a post or the people roster moves the date; a change to the publications list does not, so look at the site before writing to a group whose only recent work is there.
 - **One site in full.**  Everything above plus every person on it and what each may do.
 - **Every person.**  Each person once, with every site they can edit.  This is the list for "what does this person have access to", for example when someone leaves.
 - **Which sites are on hold**, and **which plugins and themes are switched off everywhere**, each with the reason someone gave.

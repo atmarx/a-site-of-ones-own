@@ -29,6 +29,7 @@ Two things this cannot see, and what covers them:
 Used by house-check and site-export.
 """
 
+import errno
 import os
 import stat
 
@@ -396,11 +397,28 @@ def install_rules(tree, name, content, group, owner=0, change=True, now=None):
             pass
         made = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=folder)
         try:
-            os.write(made, content)
-            os.fchown(made, owner, group)
-            os.fchmod(made, 0o644)
-        finally:
-            os.close(made)
+            try:
+                # All of it or none of it.  A disk that fills, or a site at its
+                # limit, lets a write take part of what it was given and say so
+                # only in the number it returns.  A rules file cut short is
+                # worse than an old one: every page of the site loads it.
+                left = memoryview(content)
+                while left:
+                    took = os.write(made, left)
+                    if took <= 0:
+                        raise OSError(errno.ENOSPC, "nothing more could be written")
+                    left = left[took:]
+                os.fchown(made, owner, group)
+                os.fchmod(made, 0o644)
+            finally:
+                os.close(made)
+        except OSError:
+            # The file that was there stays, and the caller hears why.
+            try:
+                os.unlink(partial, dir_fd=folder)
+            except OSError:
+                pass
+            raise
         os.rename(partial, name, src_dir_fd=folder, dst_dir_fd=folder)
         return wrong
     finally:

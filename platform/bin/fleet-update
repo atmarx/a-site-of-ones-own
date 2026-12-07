@@ -66,6 +66,12 @@ import tenant_files  # noqa: E402  (beside this file)
 WP = "/usr/local/bin/wp"
 PLATFORM_DIR = Path(__file__).resolve().parent.parent
 STALE_AFTER_DAYS = 365
+# The room a site needs before the night can update it.  WordPress itself is
+# about 100 MB and is unpacked whole beside the running copy; this is twice
+# that, which leaves room for the plugins and themes that follow.  A margin,
+# not a measurement: on the reference host an update failed with 4 MB free.
+ROOM_FOR_AN_UPDATE_KB = 200 * 1024
+DISK_KEYS = {"Server block quota": "limit_kb", "Server block quota used": "used_kb"}
 BLOCK_FILE = Path("/etc/research-web-hosting-blocked.json")
 HOST_SETTINGS = Path("/etc/research-web-hosting-platform.conf")
 THEME_API = "https://api.wordpress.org/themes/info/1.2/"
@@ -126,7 +132,26 @@ def parse_domains(listing):
                 current["user"] = value
             elif key == "HTML directory":
                 current["web_root"] = value
+            elif key in DISK_KEYS:
+                # In KiB.  A site with no limit says "Unlimited", and has no number here.
+                current[DISK_KEYS[key]] = int(value) if value.isdigit() else None
     return [site for site in sites if site["user"] and site["web_root"]]
+
+
+def room_concern(limit_kb, used_kb, needed_kb=ROOM_FOR_AN_UPDATE_KB):
+    """A sentence about a site too near its disk limit to be updated, or None.
+
+    WordPress unpacks a new release beside the old one before it changes
+    anything, so a site short of room keeps answering and stops being
+    patched.  The night says so before the update fails, not after.
+    """
+    if not limit_kb or used_kb is None:
+        return None
+    left_kb = limit_kb - used_kb
+    if left_kb >= needed_kb:
+        return None
+    return ("%d MB left of its %d MB disk limit: an update needs about %d MB free and will fail, and uploads stop at the limit"
+            % (max(left_kb, 0) // 1024, limit_kb // 1024, needed_kb // 1024))
 
 
 class Site:
@@ -134,6 +159,8 @@ class Site:
         self.domain = record["domain"]
         self.user = record["user"]
         self.web_root = record["web_root"]
+        self.limit_kb = record.get("limit_kb")
+        self.used_kb = record.get("used_kb")
 
     def php_log(self):
         # Where Virtualmin points each site's PHP: logs/ beside the web root.
@@ -339,6 +366,9 @@ def take_stock(site, catalog, today, themes_known=None, blocked=None, feed=None)
     planted = footholds(site.user, site.home())
     stock["footholds"] = len(planted)
     stock["concerns"] = planted + stock["concerns"]
+    short = room_concern(getattr(site, "limit_kb", None), getattr(site, "used_kb", None))
+    if short:
+        stock["concerns"].append(short)
     if feed:
         sentences, stock["known_holes"] = known_holes(stock, *feed)
         # First in the list: a published hole outranks an untidy plugin folder.

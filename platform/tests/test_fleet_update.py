@@ -72,6 +72,55 @@ class PlanTests(unittest.TestCase):
                          [{"domain": "a.example", "user": "u_a", "web_root": "/home/u_a/public_html"}])
 
 
+class ASiteNearItsDiskLimit(unittest.TestCase):
+    """A full site keeps answering and stops being patched.  The night says so first."""
+
+    LISTING = ("a.example\n    Username: u_a\n    HTML directory: /home/u_a/public_html\n"
+               "    Server quota: 2 GiB\n    Server block quota: 2097152\n"
+               "    Server quota used: 1.95 GiB\n    Server block quota used: 2044723\n"
+               "b.example\n    Username: u_b\n    HTML directory: /home/u_b/public_html\n"
+               "    Server quota: Unlimited\n    Server block quota: Unlimited\n"
+               "    Server block quota used: 153860\n")
+
+    def test_the_limit_and_what_is_used_are_read_in_kib(self):
+        first, second = tool.parse_domains(self.LISTING)
+        self.assertEqual((first["limit_kb"], first["used_kb"]), (2097152, 2044723))
+        self.assertEqual((second["limit_kb"], second["used_kb"]), (None, 153860))
+        site = tool.Site(first)
+        self.assertEqual((site.limit_kb, site.used_kb), (2097152, 2044723))
+
+    def test_a_site_from_a_listing_without_the_lines_has_neither(self):
+        site = tool.Site({"domain": "a.example", "user": "u", "web_root": "/x"})
+        self.assertIsNone(site.limit_kb)
+        self.assertIsNone(tool.room_concern(site.limit_kb, site.used_kb))
+
+    def test_plenty_of_room_is_not_a_concern(self):
+        self.assertIsNone(tool.room_concern(2097152, 153860))
+        self.assertIsNone(tool.room_concern(2097152, 2097152 - tool.ROOM_FOR_AN_UPDATE_KB))
+
+    def test_too_little_room_is_said_in_megabytes_a_person_can_act_on(self):
+        said = tool.room_concern(2097152, 2044723)
+        self.assertIn("51 MB left of its 2048 MB disk limit", said)
+        self.assertIn("update", said)
+        self.assertIn("uploads", said)
+
+    def test_over_the_limit_reads_as_nothing_left(self):
+        self.assertTrue(tool.room_concern(148968, 150000).startswith("0 MB left"))
+
+    def test_no_limit_is_never_a_concern(self):
+        self.assertIsNone(tool.room_concern(None, 5000000))
+        self.assertIsNone(tool.room_concern(0, 5000000))
+
+    def test_the_margin_is_twice_what_wordpress_unpacks(self):
+        self.assertEqual(tool.ROOM_FOR_AN_UPDATE_KB, 200 * 1024)
+
+    def test_taking_stock_puts_it_among_the_concerns(self):
+        source = (tool.PLATFORM_DIR / "bin" / "fleet-update").read_text(encoding="utf-8")
+        body = source[source.index("def take_stock("):source.index("def days_since(")]
+        self.assertIn("room_concern(", body)
+        self.assertIn('stock["concerns"].append(short)', body)
+
+
 class RenderTests(unittest.TestCase):
     def test_report_says_what_needs_a_person(self):
         site = dict(stock(plugins=[plugin("hello-dolly")]), domain="a.example", wordpress="7.1.5",

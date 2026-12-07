@@ -55,6 +55,19 @@ For any of those:
 3. **Tell whoever handles security incidents at your institution**, and the site's owners.  Give them the site's address and the line from the report.  The file names are in the report; the fuller record is in `/var/log/research-web-hosting/audit.log`, which only root can read and which is kept for thirty days.
 4. **Leave the rest to them.**  Whether the site is cleaned or restored from a backup taken before the first sign of trouble is their decision and the owners', not the keyboard's.
 
+One more line is neither housekeeping nor an intrusion, and has its own answer: **"N MB left of its disk limit"**.
+
+- **What it means.**  Every site has a limit on disk.  As shipped it is the control panel's own default, 2 GB, and the site's database counts toward it.  A site at its limit keeps answering and its neighbours notice nothing, but its owners can no longer upload, and the nightly update fails on it: WordPress unpacks a new release beside the old one before it changes anything, and there is no room to.  The site stays whole and stops being patched.  The line appears when less than about 200 MB is left, which is before any of that happens.
+- **Ask first.**  Tell the site's owners how much is left.  It is usually photographs kept at full size, or a recording that could be a link.  Removing them from the media library frees the room.
+- **Or raise the limit for that one site.**  The number is in KiB, so this is 4 GB:
+
+  ```bash
+  sudo virtualmin modify-domain --domain ADDRESS --quota 4194304 --uquota 4194304
+  ```
+
+  The platform has no job of its own for this yet; that command is the control panel's.  Choice 1, "one site in full", shows the new limit, and the next night's report drops the line.
+- **Nothing needs repairing afterwards.**  A failed update leaves the site on its old version with every file as it was, and the next night's run brings it up to date once there is room.
+
 If a job is marked FAILED instead, the line under it gives the command that shows why.  A failed update or check is worth a ticket the same morning: these jobs are the only thing patching the sites.
 
 ## Add a site

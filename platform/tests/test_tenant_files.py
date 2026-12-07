@@ -1,10 +1,12 @@
 """Root changing things inside a site's folder without being aimed elsewhere (platform/bin/tenant_files.py)."""
 
+import errno
 import os
 import stat
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 PLATFORM = Path(__file__).resolve().parents[1]
@@ -200,6 +202,61 @@ class NobodyGoesByPath(unittest.TestCase):
         self.assertIn("read_site_tail(site.home(), site.php_log())", updater)
         self.assertIn('read_site_tail(home, os.path.join(home, ".ssh", name))', updater)
         self.assertNotIn('open(front', self.source("build-directory"))
+
+
+class ARulesFileThatCannotBeWrittenWhole(Site):
+    """A full disk, or a site at its limit, takes part of a write.  Never a cut-short rules file."""
+
+    NEWER = b"<?php // the platform's rules, a later and longer version\n" * 40
+
+    def setUp(self):
+        super().setUp()
+        self.install()
+        self.rules = self.root / "wp-content" / "mu-plugins" / "rules.php"
+        self.assertEqual(self.rules.read_bytes(), RULES)
+        self.real_write = os.write
+
+    def leftovers(self):
+        return [name for name in os.listdir(self.rules.parent) if name != "rules.php"]
+
+    def test_a_write_that_stops_partway_leaves_the_old_file_and_nothing_else(self):
+        calls = []
+
+        def half_then_refused(descriptor, data):
+            calls.append(len(data))
+            if len(calls) == 1:
+                return self.real_write(descriptor, bytes(data[: len(data) // 2]))
+            raise OSError(errno.EDQUOT, "Disk quota exceeded")
+
+        with mock.patch.object(tenant_files.os, "write", half_then_refused):
+            with self.assertRaises(OSError):
+                self.install(content=self.NEWER)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(self.rules.read_bytes(), RULES)
+        self.assertEqual(self.leftovers(), [])
+
+    def test_a_write_that_takes_nothing_is_a_failure_not_a_wait(self):
+        with mock.patch.object(tenant_files.os, "write", lambda descriptor, data: 0):
+            with self.assertRaises(OSError):
+                self.install(content=self.NEWER)
+        self.assertEqual(self.rules.read_bytes(), RULES)
+        self.assertEqual(self.leftovers(), [])
+
+    def test_a_write_taken_a_little_at_a_time_still_arrives_whole(self):
+        def seven_bytes(descriptor, data):
+            return self.real_write(descriptor, bytes(data[:7]))
+
+        with mock.patch.object(tenant_files.os, "write", seven_bytes):
+            wrong = self.install(content=self.NEWER)
+        self.assertTrue(any("out of date" in sentence for sentence in wrong))
+        self.assertEqual(self.rules.read_bytes(), self.NEWER)
+        self.assertEqual(self.mode(self.rules), 0o644)
+        self.assertEqual(self.leftovers(), [])
+
+    def test_the_tool_that_calls_it_reports_a_failure_and_not_a_fix(self):
+        tool = (Path(tenant_files.__file__).parent / "site-files").read_text(encoding="utf-8")
+        self.assertIn("except OSError as problem:", tool)
+        self.assertIn("could not put the rules in place", tool)
 
 
 if __name__ == "__main__":

@@ -73,8 +73,11 @@ Some files under `/etc` look like settings and are not yours to write:
 
 - `research-web-hosting-held.json` — which sites are on hold, and why.
 - `research-web-hosting-blocked.json` — which plugins and themes are switched off everywhere.
+- `research-web-hosting-tree.json` — how your units nest, which site was placed where by hand, and who is named on each part.  It decides what each person on the desk is shown.
 
 Those are decisions people made on the host, recorded by the tools that carried them out.  They are not in the overlay; putting them there would undo the last hold the next time the pipeline ran.  They are in the nightly backup, with every other `research-web-hosting*` file from `/etc`, which is how a rebuilt host gets them back.
+
+One of them matters to the order you rebuild in.  A host with no tree file shows every site to everyone with a desk account, because that is what a host that never made a tree does.  So on a rebuilt host, put the settings back from the backup before you give anyone a way in to the desk, and run `sudo site-tree` to see that the tree came back with them.
 
 Note what that means: the backup contains the secrets in the table above.  Whoever can read the backups can read them.  With restic that is whoever holds the key on the recovery sheet, and nobody who merely reaches the storage.
 

@@ -2,9 +2,11 @@
 (platform/bin/backup-key, backup-sites, backup-fetch)."""
 
 import contextlib
+import datetime
 import importlib.machinery
 import importlib.util
 import io
+import json
 import os
 import sys
 import tarfile
@@ -51,8 +53,9 @@ class Elsewhere(unittest.TestCase):
         self.said.enter_context(contextlib.redirect_stdout(io.StringIO()))
         self.addCleanup(self.said.close)
         root = Path(self.folder.name)
-        self.saved = {name: getattr(backups, name) for name in ("KEY_FILE", "COPIED", "STAGING", "STATE")}
+        self.saved = {name: getattr(backups, name) for name in ("KEY_FILE", "COPIED", "STAGING", "STATE", "PROVEN")}
         backups.KEY_FILE, backups.COPIED = root / "key", root / "state" / "copied.json"
+        backups.PROVEN = root / "restore-proven"
         backups.STAGING, backups.STATE = root / "staging", root / "state"
         backups.STAGING.mkdir()
         backups.STATE.mkdir()
@@ -247,11 +250,17 @@ class Panel:
 class Carrier:
     """Stands in for restic: remembers what it was handed and what was there at the time."""
 
-    def __init__(self, broken=()):
+    def __init__(self, broken=(), unchecked=(), unread=(), unsized=()):
         self.sent, self.checked, self.forgotten, self.broken = {}, [], [], set(broken)
+        self.unchecked, self.unread, self.unsized = set(unchecked), set(unread), set(unsized)
 
     def ensure(self, name):
         return True
+
+    def kept(self, name):
+        if name in self.unsized:
+            raise backups.BackupError("restic stats failed for %s (exit 1): connection lost" % name)
+        return 4096, 7
 
     def backup(self, name, folder):
         if name in self.broken:
@@ -262,6 +271,8 @@ class Carrier:
 
     def check(self, name, read=None):
         self.checked.append((name, read))
+        if name in (self.unread if read else self.unchecked):
+            raise backups.BackupError("restic check failed for %s (exit 1): pack file cannot be read" % name)
 
     def forget(self, name, days):
         self.forgotten.append((name, days))
@@ -358,14 +369,17 @@ class TheNightlyRun(Elsewhere):
     def test_only_this_platforms_own_settings_ride_in_the_hosts_backup(self):
         etc = self.root / "etc"
         etc.mkdir()
-        for name in ("research-web-hosting.conf", "research-web-hosting-held.json", "rwh-backup.key", "shadow"):
+        for name in ("research-web-hosting.conf", "research-web-hosting-held.json", "research-web-hosting-restore-proven",
+                     "rwh-backup.key", "shadow"):
             (etc / name).write_text("x")
         (etc / "research-web-hosting-held.d").mkdir()
         os.symlink("/etc/shadow", etc / "research-web-hosting-link")
         folder = sites_tool.fresh(backups.STAGING / "_host")
         sites_tool.host_archive(folder, ["a.example.test"], run=Panel([]), etc=etc)
         with tarfile.open(folder / "host-settings.tar.gz") as archive:
-            self.assertEqual(sorted(archive.getnames()), ["research-web-hosting-held.json", "research-web-hosting.conf"])
+            # The day a restore was last proven rides along, so a rebuilt host still knows it.
+            self.assertEqual(sorted(archive.getnames()), ["research-web-hosting-held.json",
+                                                          "research-web-hosting-restore-proven", "research-web-hosting.conf"])
         self.assertEqual((folder / "host-settings.tar.gz").stat().st_mode & 0o777, 0o600)
 
     def test_a_staging_folder_swapped_for_a_link_is_refused(self):
@@ -374,6 +388,109 @@ class TheNightlyRun(Elsewhere):
             sites_tool.fresh(backups.STAGING / "a.example.test")
         with self.assertRaises(backups.BackupError):
             sites_tool.fresh(self.root / "somewhere-else")
+
+    # -- the record it leaves for whatever shows a site's standing to a person --
+
+    def record(self):
+        return json.loads((backups.STATE / backups.STATUS_NAME).read_text())
+
+    def test_it_leaves_a_record_of_each_site_and_the_host_for_root_alone(self):
+        self.night(Panel(["a.example.test", "b.example.test"]), Carrier(), now=1796612400)
+        record = self.record()
+        self.assertEqual(sorted(record), ["host", "restore_proven", "sites", "written"])
+        self.assertEqual(record["written"], "2026-12-07T03:00:00Z")
+        self.assertEqual(sorted(record["sites"]), ["a.example.test", "b.example.test"])
+        for line in list(record["sites"].values()) + [record["host"]]:
+            self.assertEqual(line, {"last_attempt": "2026-12-07T03:00:00Z", "last_good": "2026-12-07T03:00:00Z",
+                                    "checked": True, "kept_bytes": 4096, "kept_backups": 7})
+        self.assertEqual((backups.STATE / backups.STATUS_NAME).stat().st_mode & 0o777, 0o600)
+        self.assertEqual([path.name for path in backups.STATE.iterdir() if path.name.endswith(".new")], [])
+
+    def test_a_site_that_fails_keeps_the_good_night_it_had_and_says_it_was_tried(self):
+        self.night(Panel(["a.example.test", "b.example.test"]), Carrier(), now=1796612400)
+        self.night(Panel(["a.example.test", "b.example.test"], broken=["b.example.test"]), Carrier(), now=1796698800)
+        record = self.record()
+        self.assertEqual(record["sites"]["a.example.test"]["last_good"], "2026-12-08T03:00:00Z")
+        self.assertEqual(record["sites"]["b.example.test"], {
+            "last_attempt": "2026-12-08T03:00:00Z", "last_good": "2026-12-07T03:00:00Z",
+            "checked": False, "kept_bytes": 4096, "kept_backups": 7})
+
+    def test_a_site_never_sent_has_no_good_night_at_all(self):
+        self.night(Panel(["a.example.test"], broken=["a.example.test"]), Carrier(), now=1796612400)
+        self.assertEqual(self.record()["sites"]["a.example.test"], {
+            "last_attempt": "2026-12-07T03:00:00Z", "last_good": None,
+            "checked": False, "kept_bytes": None, "kept_backups": None})
+
+    def test_sent_and_then_failing_its_check_is_not_a_good_night(self):
+        sent, failed, _ = self.night(Panel(["a.example.test"]), Carrier(unchecked=["a.example.test"]), now=1796612400)
+        self.assertEqual((sent, failed), ([], ["a.example.test"]))
+        line = self.record()["sites"]["a.example.test"]
+        self.assertEqual((line["last_good"], line["checked"]), (None, False))
+
+    def test_a_weekly_reading_back_that_fails_says_not_checked_and_only_for_that_site(self):
+        carrier = Carrier(unread=["b.example.test"])
+        _, failed, _ = self.night(Panel(["a.example.test", "b.example.test"]), carrier, now=1796612400)
+        self.assertEqual(failed, ["upkeep of b.example.test"])
+        record = self.record()
+        self.assertTrue(record["sites"]["a.example.test"]["checked"])
+        self.assertFalse(record["sites"]["b.example.test"]["checked"])
+        self.assertEqual(record["sites"]["b.example.test"]["last_good"], "2026-12-07T03:00:00Z")
+        self.assertTrue(record["host"]["checked"])
+
+    def test_not_knowing_the_size_is_not_a_failed_backup(self):
+        sent, failed, said = self.night(Panel(["a.example.test"]), Carrier(unsized=["a.example.test"]), now=1796612400)
+        self.assertEqual((sent, failed), (["a.example.test"], []))
+        line = self.record()["sites"]["a.example.test"]
+        self.assertEqual((line["checked"], line["kept_bytes"], line["kept_backups"]), (True, None, None))
+        self.assertTrue(any("how much is kept could not be read" in each for each in said))
+
+    def test_a_site_that_has_left_the_host_leaves_the_record(self):
+        self.night(Panel(["a.example.test", "b.example.test"]), Carrier(), now=1796612400)
+        self.night(Panel(["a.example.test"]), Carrier(), now=1796698800)
+        self.assertEqual(sorted(self.record()["sites"]), ["a.example.test"])
+
+    def test_a_name_that_is_not_a_site_address_is_never_in_the_record(self):
+        self.night(Panel(["../../etc", "a.example.test"]), Carrier(), now=1796612400)
+        self.assertEqual(sorted(self.record()["sites"]), ["a.example.test"])
+
+    def test_nothing_is_believed_from_an_old_record_that_is_not_the_shape_this_writes(self):
+        (backups.STATE / backups.STATUS_NAME).write_text(json.dumps({"sites": {
+            "a.example.test": {"last_good": "<b>yesterday</b>", "kept_bytes": "lots", "kept_backups": True},
+            "b.example.test": "fine", "Not A Site": {"last_good": "2026-12-01T03:00:00Z"}}, "host": ["x"]}))
+        self.night(Panel(["a.example.test", "b.example.test"], broken=["a.example.test", "b.example.test"]),
+                   Carrier(), now=1796612400)
+        record = self.record()
+        for name in ("a.example.test", "b.example.test"):
+            line = record["sites"][name]
+            self.assertEqual((line["last_good"], line["kept_bytes"], line["kept_backups"]), (None, None, None))
+        (backups.STATE / backups.STATUS_NAME).write_text("not json at all")
+        self.night(Panel(["a.example.test"]), Carrier(), now=1796698800)
+        self.assertTrue(self.record()["sites"]["a.example.test"]["checked"])
+
+    def test_a_record_that_cannot_be_written_fails_the_run(self):
+        with mock.patch.object(backups, "write_status", side_effect=OSError("disk full")):
+            sent, failed, said = self.night(Panel(["a.example.test"]), Carrier(), now=1796612400)
+        self.assertEqual(sent, ["a.example.test"])
+        self.assertEqual(failed, ["the record of tonight's backups"])
+
+    def test_a_proven_restore_is_a_date_a_person_wrote_and_nothing_else(self):
+        today = datetime.date(2026, 12, 8)
+        for text, believed in (("2026-12-07\n", "2026-12-07"), ("2026-12-07 the home rehearsal\n", "2026-12-07"),
+                               ("2026-12-08", "2026-12-08"), ("2026-12-09", None), ("2026-13-40", None),
+                               ("yesterday", None), ("", None), ("<script>2026-12-07", None)):
+            backups.PROVEN.write_text(text)
+            self.assertEqual(backups.restore_proven(today=today), believed, text)
+        backups.PROVEN.unlink()
+        self.assertIsNone(backups.restore_proven(today=today))
+        os.symlink("/etc/hostname", backups.PROVEN)
+        self.assertIsNone(backups.restore_proven(today=today))
+
+    def test_the_record_carries_the_proven_date_and_null_until_someone_writes_one(self):
+        self.night(Panel(["a.example.test"]), Carrier(), now=1796612400)
+        self.assertIsNone(self.record()["restore_proven"])
+        backups.PROVEN.write_text("2026-12-07\n")
+        self.night(Panel(["a.example.test"]), Carrier(), now=1796698800)
+        self.assertEqual(self.record()["restore_proven"], "2026-12-07")
 
     def test_asked_what_it_does_it_says_and_sends_nothing(self):
         out = io.StringIO()

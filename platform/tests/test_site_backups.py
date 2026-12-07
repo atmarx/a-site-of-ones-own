@@ -240,6 +240,21 @@ class CallingRestic(unittest.TestCase):
         restic.forget("a.example.test", 30)
         self.assertEqual(run.calls[0][0][5:], ["forget", "--host", backups.SNAPSHOT_HOST, "--keep-within", "30d", "--prune"])
 
+    def test_how_much_is_kept_is_what_the_repository_takes_and_how_many_nights(self):
+        # The answer restic 0.19.1 gave for a real site's repository.
+        answer = ('{"total_size":107127637,"total_uncompressed_size":380771958,"compression_ratio":3.55,'
+                  '"compression_progress":100,"compression_space_saving":71.8,"total_blob_count":599,"snapshots_count":7}\n')
+        restic, run = self.restic(answers={"stats": Done(stdout=answer)})
+        self.assertEqual(restic.kept("a.example.test"), (107127637, 7))
+        self.assertEqual(run.calls[0][0][5:], ["stats", "--mode", "raw-data", "--json"])
+
+    def test_an_answer_about_size_that_cannot_be_read_is_said_and_not_guessed(self):
+        for answer in (Done(stdout="not json"), Done(stdout='{"total_size":"big"}'), Done(stdout="[]"),
+                       Done(1, stderr="Fatal: unable to open repository")):
+            restic, _ = self.restic(answers={"stats": answer})
+            with self.assertRaises(backups.BackupError):
+                restic.kept("a.example.test")
+
     def test_restic_missing_from_the_host_is_said_with_the_way_to_get_it(self):
         def absent(command, **keywords):
             raise FileNotFoundError("restic")

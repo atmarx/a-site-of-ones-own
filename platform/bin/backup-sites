@@ -28,6 +28,28 @@ a failure.  Once a week each repository is pruned to the days the host is
 told to keep (BACKUP_RETENTION_DAYS; 0 keeps everything) and a sample of what
 it holds is read back.
 
+Last, it leaves a record of how each site stands, for whatever shows that to
+a person: /var/lib/research-web-hosting/backup-status.json, root's alone.
+
+    {"written": "2026-12-07T03:31:02Z",
+     "restore_proven": "2026-12-07",
+     "host":  {"last_attempt": ..., "last_good": ..., "checked": true, "kept_bytes": ..., "kept_backups": ...},
+     "sites": {"lab.example.edu": {the same five}}}
+
+last_good is the last time the site was sent and restic's check of its
+repository passed straight afterwards.  checked is about the last run alone:
+false if the site was not sent, if that check failed, or if the weekly
+reading-back found something it could not read.  kept_bytes is what the
+site's repository takes where it is kept, all its nights together.  A site
+that failed tonight keeps the last_good it had.  A site no longer on the host
+is not in the record.  It holds times and sizes and site addresses, and
+nothing else.
+
+restore_proven is not something this run finds out.  It is the date in
+/etc/research-web-hosting-restore-proven, one line, which a person writes
+after rehearsing a rebuild from these backups, and null until someone has.
+"Backed up" is half a claim without it.
+
 This tool never reads a site's folder.  The control panel does that, as it
 always has; restic is only ever pointed at the staging folder.
 
@@ -133,6 +155,7 @@ def host_archive(folder, sent, run=subprocess.run, etc=Path("/etc")):
 
 
 def send(restic, name, folder, say):
+    """Send one folder and check its repository.  Returns how much is kept, or None if that could not be read."""
     made = restic.ensure(name)
     summary = restic.backup(name, folder)
     restic.check(name)
@@ -140,6 +163,12 @@ def send(restic, name, folder, say):
         name, megabytes(summary.get("total_bytes_processed", 0)),
         megabytes(summary.get("data_added_packed", summary.get("data_added", 0))),
         str(summary.get("snapshot_id", "?"))[:8], ", first backup" if made else ""))
+    try:
+        return restic.kept(name)
+    except backups.BackupError as problem:
+        # The backup is made and checked.  Not knowing its size is not a failed backup.
+        say("%s: sent and checked; how much is kept could not be read: %s" % (name, problem))
+        return None
 
 
 def maintenance_due(now, marker=None):
@@ -150,16 +179,24 @@ def maintenance_due(now, marker=None):
         return True
 
 
-def maintain(restic, names, days, say):
-    """Once a week: drop what is older than the host keeps, and read a sample back."""
+def maintain(restic, names, days, say, unread=None):
+    """Once a week: drop what is older than the host keeps, and read a sample back.
+
+    Returns the names that failed.  Those whose reading-back failed, which is
+    the kind that says the backup itself may be bad, are added to unread.
+    """
     failed = []
     for name in names:
+        reading = False
         try:
             if days > 0:
                 restic.forget(name, days)
+            reading = True
             restic.check(name, read="5%")
         except backups.BackupError as problem:
             failed.append(name)
+            if reading and unread is not None:
+                unread.add(name)
             say("%s: weekly upkeep FAILED: %s" % (name, problem))
     return failed
 
@@ -167,8 +204,12 @@ def maintain(restic, names, days, say):
 def night(conf, restic, run=subprocess.run, say=print, now=None, room=has_room):
     """The whole run.  Returns the sites sent and the names of what failed."""
     names = site_names(run)
+    clock = time.time if now is None else (lambda: now)
+    before = backups.read_status()
+    lines, host_line = {}, None
     sent, failed = [], []
     for name in names:
+        good, kept = False, None
         try:
             backups.check_name(name)
             if not room():
@@ -176,31 +217,49 @@ def night(conf, restic, run=subprocess.run, say=print, now=None, room=has_room):
             folder = fresh(backups.STAGING / name)
             try:
                 site_archive(name, folder, run)
-                send(restic, name, folder, say)
+                kept = send(restic, name, folder, say)
             finally:
                 shutil.rmtree(folder, ignore_errors=True)
+            good = True
             sent.append(name)
         except backups.BackupError as problem:
             failed.append(name)
             say("%s: FAILED: %s" % (name, problem))
+        if backups.DOMAIN.fullmatch(name):
+            lines[name] = backups.status_entry(before["sites"].get(name), clock(), good, kept)
+    good, kept = False, None
     try:
         folder = fresh(backups.STAGING / backups.HOST_REPOSITORY)
         try:
             host_archive(folder, sent, run)
-            send(restic, backups.HOST_REPOSITORY, folder, say)
+            kept = send(restic, backups.HOST_REPOSITORY, folder, say)
         finally:
             shutil.rmtree(folder, ignore_errors=True)
+        good = True
     except backups.BackupError as problem:
         failed.append(backups.HOST_REPOSITORY)
         say("the host's own settings: FAILED: %s" % problem)
-    moment = time.time() if now is None else now
+    host_line = backups.status_entry(before["host"], clock(), good, kept)
+    moment = clock()
     if maintenance_due(moment):
         days = conf.get("BACKUP_RETENTION_DAYS", "30")
         days = int(days) if days.isdigit() else 30
-        upkeep = maintain(restic, sent + ([] if backups.HOST_REPOSITORY in failed else [backups.HOST_REPOSITORY]), days, say)
+        unread = set()
+        upkeep = maintain(restic, sent + ([] if backups.HOST_REPOSITORY in failed else [backups.HOST_REPOSITORY]), days, say, unread)
         if not upkeep:
             MAINTAINED.write_text(datetime.datetime.now(datetime.timezone.utc).isoformat() + "\n", encoding="utf-8")
         failed += ["upkeep of %s" % name for name in upkeep]
+        for name in unread:
+            line = host_line if name == backups.HOST_REPOSITORY else lines.get(name)
+            if line:
+                line["checked"] = False
+    try:
+        backups.write_status({"written": backups.stamp(clock()), "restore_proven": backups.restore_proven(),
+                              "host": host_line, "sites": lines})
+    except OSError as problem:
+        # Whatever shows a site's standing would go on showing last night's.
+        failed.append("the record of tonight's backups")
+        say("the record of tonight's backups could not be written: %s" % problem)
     return sent, failed
 
 

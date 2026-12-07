@@ -27,6 +27,7 @@ Used by backup-key, backup-sites and backup-fetch.
 """
 
 import base64
+import datetime
 import hashlib
 import hmac
 import json
@@ -40,6 +41,13 @@ CONF = Path("/etc/research-web-hosting.conf")
 KEY_FILE = Path("/etc/rwh-backup.key")
 STATE = Path("/var/lib/research-web-hosting")
 COPIED = STATE / "backup-key-copied.json"
+# What the nightly run leaves for anything that shows a site's standing to a
+# person: when each site was last sent, and how much is kept.  In STATE.
+STATUS_NAME = "backup-status.json"
+# The day a rebuild from these backups was last rehearsed, written by a person.
+# Its name begins as the platform's other settings do on purpose: it rides in
+# the host's own backup, so a rebuilt host still knows it.
+PROVEN = Path("/etc/research-web-hosting-restore-proven")
 STAGING = Path("/home/.virtualmin-data/backup-staging/restic")
 CACHE = Path("/var/cache/research-web-hosting/restic")
 
@@ -205,6 +213,97 @@ def record_copied(raw, by, when, how, path=None):
     os.replace(temporary, path)
 
 
+# ---------------------------------------------------------- what was sent --
+
+MOMENT = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+
+
+def stamp(moment):
+    """A moment as the record writes it: UTC, to the second."""
+    return datetime.datetime.fromtimestamp(moment, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def status_entry(before, moment, good, kept=None):
+    """One repository's line in the record.
+
+    last_attempt  when the last run tried it
+    last_good     the last time it was sent and restic's check of the
+                  repository passed straight afterwards; None if never
+    checked       whether every check the last run made of it passed
+    kept_bytes    what the repository takes where it is kept, every night it
+                  holds together; kept_backups, how many nights that is
+
+    before is the line the run before left, or None.  Nothing in it is
+    believed that is not the shape this writes.  A run that fails leaves
+    last_good and the sizes as they were: the repository was not changed.
+    """
+    before = before if isinstance(before, dict) else {}
+    earlier = before.get("last_good")
+    entry = {"last_attempt": stamp(moment),
+             "last_good": earlier if isinstance(earlier, str) and MOMENT.fullmatch(earlier) else None,
+             "checked": bool(good)}
+    for name in ("kept_bytes", "kept_backups"):
+        value = before.get(name)
+        entry[name] = value if type(value) is int and value >= 0 else None
+    if good:
+        entry["last_good"] = entry["last_attempt"]
+        entry["kept_bytes"], entry["kept_backups"] = kept if kept else (None, None)
+    return entry
+
+
+def read_status(path=None):
+    """The record the last run left, as {"sites": {name: line}, "host": line or None}.
+
+    Empty when there is none or it cannot be read; that is a host whose
+    backups have not run, not an error.
+    """
+    path = STATE / STATUS_NAME if path is None else path
+    try:
+        record = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        record = {}
+    record = record if isinstance(record, dict) else {}
+    sites = record.get("sites") if isinstance(record.get("sites"), dict) else {}
+    return {"sites": {name: line for name, line in sites.items()
+                      if isinstance(name, str) and DOMAIN.fullmatch(name) and isinstance(line, dict)},
+            "host": record.get("host") if isinstance(record.get("host"), dict) else None}
+
+
+def write_status(record, path=None):
+    """Leave the record whole or not at all, for root alone."""
+    path = STATE / STATUS_NAME if path is None else path
+    temporary = Path(str(path) + ".new")
+    handle = os.open(str(temporary), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(handle, "w", encoding="utf-8") as out:
+        out.write(json.dumps(record, indent=1, sort_keys=True) + "\n")
+    os.chmod(temporary, 0o600)
+    os.replace(temporary, path)
+
+
+def restore_proven(path=None, today=None):
+    """The day a person wrote down that a rebuild from these backups was last rehearsed, or None.
+
+    One line, a date as 2026-12-07.  Nothing checks that it is true; it is a
+    person's word, kept where the next person can see who the host believes.
+    A date that has not happened yet is not believed.
+    """
+    path = PROVEN if path is None else Path(path)
+    try:
+        if path.is_symlink() or not path.is_file():
+            return None
+        words = path.read_text(encoding="utf-8").split()
+    except (OSError, ValueError):
+        return None
+    if not words or not re.fullmatch(r"\d{4}-\d\d-\d\d", words[0]):
+        return None
+    try:
+        day = datetime.date.fromisoformat(words[0])
+    except ValueError:
+        return None
+    today = datetime.datetime.now(datetime.timezone.utc).date() if today is None else today
+    return words[0] if day <= today else None
+
+
 # -------------------------------------------------------------------- restic --
 
 class Restic:
@@ -289,6 +388,15 @@ class Restic:
 
     def forget(self, name, days):
         self.must(name, "forget", "--host", SNAPSHOT_HOST, "--keep-within", "%dd" % days, "--prune")
+
+    def kept(self, name):
+        """(bytes the repository takes where it is kept, how many backups it holds)."""
+        done = self.must(name, "stats", "--mode", "raw-data", "--json")
+        try:
+            seen = json.loads(done.stdout)
+            return int(seen["total_size"]), int(seen["snapshots_count"])
+        except (ValueError, KeyError, TypeError):
+            raise BackupError("restic did not say how much it holds for %s" % name)
 
     def latest(self, name):
         """The newest snapshot, as restic describes it."""

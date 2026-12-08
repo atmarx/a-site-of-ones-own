@@ -166,7 +166,17 @@ What you say is shown to the person who asked and to the person the site will be
 
 A person may have three requests open at a time, and the host takes thirty a day.
 
-**Who can ask.**  Only someone who can sign in to the desk, which today is someone already on record for a site or named on the tree.  A person with no site yet cannot reach the page to ask for their first.  Until that is settled, a first site is asked for however your institution takes requests now, and made by you.
+**Who can ask, and who a site belongs to.**  Who asks does not matter: it is often a student asking for the person who leads the group.  Who the site will belong to does.  **A site is owned by a member of the faculty or staff.**  The host does not know who is one.  You check, before you make the site, and `site-requests R12` reminds you.
+
+**Letting people in to ask.**  As a host is first set up, only people you have given an account can sign in to the desk, so someone with no site yet cannot ask for their first there.  To open it:
+
+```bash
+sudo host-prepare --desk-open-to any                  # anyone the campus sign-in knows
+sudo host-prepare --desk-open-to example.edu          # only addresses ending so
+sudo host-prepare --desk-open-to nobody               # shut again
+```
+
+Someone who comes in this way is given a reader's account on the desk the first time they sign in, under the name the sign-in service gives.  They are shown a welcome, the form and their own requests, and nothing about anyone's site.  It is the one kind of account on this platform that you did not make: the sign-in service decides it.  Shutting the door again stops new ones; it removes nobody.
 
 ## Give a site a new address
 

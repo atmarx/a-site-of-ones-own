@@ -11,9 +11,13 @@
     sudo site-requests R12 --decline --say "This service is for research groups."
 
 People ask for a site from the desk.  Nothing is made when they ask: the
-request waits here until one of you has read it.  That is the gate.  Check
-what your institution wants checked (that the person named as responsible
-knows, that the unit's web office knows), then make the site the usual way,
+request waits here until one of you has read it.  That is the gate.
+
+Who asked does not matter: it is often a student asking for the person who
+leads the group.  Who the site will belong to does.  A site is owned by a
+member of the faculty or staff.  The host does not know who is one; you
+check.  Check too what else your institution wants checked (that the person
+named knows, that the unit's web office knows), then make the site the usual way,
 with `sites` or new-site --owner, and come back and say it was made.
 
 What you say is shown to the person who asked and to the person the site
@@ -73,6 +77,8 @@ def in_full(one):
              "  day to day    %s" % (one["helper"] or "not said")]
     if one["note"]:
         lines.append("  they wrote    %s" % one["note"])
+    if one["status"] in site_requests.OPEN:
+        lines.append("  before it is made: check that %s is faculty or staff, and knows they have been named." % one["owner"])
     if one["answer"]:
         lines.append("  you answered  %s  (%s)" % (one["answer"], one["answered"][:10]))
     if one.get("reply"):

@@ -983,7 +983,20 @@ def shown(site, on_top):
     return entry
 
 
-def pages(whole, tree, accounts, names=None, results=(), moved=(), access=None, access_problem=None):
+def open_to(text=None):
+    """Who may sign in to the desk without an account made for them: "", "any", or address endings with commas between."""
+    if text is None:
+        try:
+            text = SETTINGS.read_text(encoding="utf-8")
+        except OSError:
+            return ""
+    value = setting(text, "DESK_OPEN_TO").strip().lower()
+    # An ending is a host name with a dot in it: "edu" alone, or a word that is not a name at all, opens nothing.
+    ending = r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+"
+    return value if value == "any" or re.fullmatch("%s(,%s)*" % (ending, ending), value) else ""
+
+
+def pages(whole, tree, accounts, names=None, results=(), moved=(), access=None, access_problem=None, door=None):
     """Every file the desk page may read, as {name: contents}.
 
     whole is the host's full list.  accounts is who has an account on the
@@ -1005,7 +1018,9 @@ def pages(whole, tree, accounts, names=None, results=(), moved=(), access=None, 
     top = set(tree["staff"].get(site_tree.TOP, []))
     by_tree = site_tree.cut_in_force(tree)
     recorded = bool(access and access.get("sites"))
-    if not by_tree and not recorded and not access_problem:
+    # A desk that anyone may sign in to never has one list for everyone, whoever is or is not named yet.
+    door = open_to() if door is None else door
+    if not by_tree and not recorded and not access_problem and not door:
         view = site_tree.view(tree, sites, None, names)
         view["sites"] = [shown(site, False) for site in view["sites"]]
         return {"sites.json": dict(common, cut=False, **view)}
@@ -1311,6 +1326,8 @@ def main():
         os.chmod(requests, 0o770)
         install_page(details)
         install_assets(details["group"])
+        # What the desk's own site needs to know of the host's settings, where it can read and not write.
+        write_for_desk(DESK_DIR / "settings.json", {"open_to": open_to()}, details["group"])
         map_problem = install_map(details["group"], setting(SETTINGS.read_text(encoding="utf-8"), "MAP_SHA256") if SETTINGS.exists() else "")
         if map_problem:
             print(map_problem, file=sys.stderr)
@@ -1357,6 +1374,10 @@ def main():
             shown = request if isinstance(request, dict) else {}
             about_access = shown.get("action") in ACCESS_ACTIONS
             about_welcome = shown.get("action") == "welcome"
+            if shown.get("action") == "hello":
+                # Someone was just given a reader's account by signing in.  Nothing is asked for: their list is cut below.
+                access_changed = True
+                continue
             about_site = shown.get("action") == "site"
             if shown.get("action") == "reply":
                 answered, refusal = take_site_reply(request, accounts, now)

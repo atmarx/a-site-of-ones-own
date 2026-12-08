@@ -272,6 +272,20 @@ def judge(facts):
     if not settings.get("SUPPORT_EMAIL"):
         say(NOT_READY, "No support address is set", "host-prepare --support-email; every site's support account uses it")
 
+    # Who may sign in to the desk without the hosting team having made them an account.
+    door = (settings.get("DESK_OPEN_TO") or "").strip()
+    if settings.get("DESK_SITE"):
+        if door == "any":
+            say(NOTE, "Anyone the campus sign-in knows may sign in to the desk",
+                "to ask for a site.  They are readers with no site and are shown only their own requests.  Who a site will "
+                "belong to is checked by you, at the request: site-requests")
+        elif door:
+            say(NOTE, "Anyone whose address ends in %s may sign in to the desk" % door.replace(",", ", "),
+                "to ask for a site.  Who a site will belong to is checked by you, at the request: site-requests")
+        else:
+            say(READY, "Only people you have given an account may sign in to the desk",
+                "so someone with no site yet cannot ask for their first there.  host-prepare --desk-open-to any, or address endings")
+
     # Whom a site's owner may invite.  Said either way: it decides who can be given an account without the hosting team.
     endings = settings.get("OWNERS_MAY_INVITE") or ""
     if endings:

@@ -688,8 +688,9 @@ class ThePage(unittest.TestCase):
             self.assertNotIn(forbidden, PAGE)
 
     def test_the_only_thing_it_writes_is_a_request_in_the_requests_folder(self):
-        self.assertEqual(PAGE.count("file_put_contents"), 1)
-        self.assertIn("RESEARCH_WEB_HOSTING_DESK_DIR . '/requests/'", PAGE)
+        # A request someone made, and a word to the host that someone new has signed in.  Both into the requests folder.
+        self.assertEqual(PAGE.count("file_put_contents"), 2)
+        self.assertEqual(PAGE.count("$file = RESEARCH_WEB_HOSTING_DESK_DIR . '/requests/'") + PAGE.count("$file    = RESEARCH_WEB_HOSTING_DESK_DIR . '/requests/'"), 2)
 
     def test_asking_takes_an_editor_a_nonce_and_a_site_from_the_list(self):
         handler = PAGE[PAGE.index("'admin_post_research_web_hosting_desk_request'"):PAGE.index("function research_web_hosting_desk_owners")]
@@ -1558,6 +1559,83 @@ class AskingForANewSite(unittest.TestCase):
         for never in ("new-site", "virtualmin", "site-access"):
             self.assertNotIn('"%s"' % never, command)
         self.assertIn("It does not make it", command)
+
+
+class TheOpenDoor(unittest.TestCase):
+    """Anyone the campus sign-in knows may sign in to ask for a site, where the hosting team has said so."""
+
+    DOOR = PAGE[PAGE.index(" * The open door."):PAGE.index(" * The address on an account here decides what its holder is shown and may")]
+
+    def test_it_is_shut_unless_the_host_says_otherwise(self):
+        self.assertEqual(tool.open_to("DESK_SITE='desk.example.test'\n"), "")
+        self.assertEqual(tool.open_to("DESK_OPEN_TO=''\n"), "")
+        self.assertEqual(tool.open_to("DESK_OPEN_TO='any'\n"), "any")
+        self.assertEqual(tool.open_to("DESK_OPEN_TO='example.edu,partner.example.org'\n"), "example.edu,partner.example.org")
+        for bad in ("everyone", "*.edu", "example.edu;rm", "<script>", "a b"):
+            self.assertEqual(tool.open_to("DESK_OPEN_TO='%s'\n" % bad), "", bad)
+        self.assertIn("if ( '' === $open || ! is_email( $email ) || strlen( $email ) > 254 ) {\n\t\t\treturn false;", self.DOOR)
+
+    def test_the_setting_is_read_from_a_file_only_root_writes(self):
+        self.assertIn("research_web_hosting_desk_read( 'settings.json' )", self.DOOR)
+        self.assertNotIn("get_option", self.DOOR)
+        source = (PLATFORM / "bin" / "desk-refresh").read_text(encoding="utf-8")
+        self.assertIn('write_for_desk(DESK_DIR / "settings.json", {"open_to": open_to()}, details["group"])', source)
+
+    def test_whoever_comes_in_is_a_reader_whatever_the_site_or_the_plugin_would_have_made_them(self):
+        self.assertIn("$data['role'] = 'subscriber';", self.DOOR)
+        self.assertIn("$user->set_role( 'subscriber' );", self.DOOR)
+        self.assertEqual(self.DOOR.count("PHP_INT_MAX"), 3)
+
+    def test_an_address_the_sign_in_service_does_not_vouch_for_gets_no_account(self):
+        self.assertIn("if ( isset( $claim['email_verified'] ) && ! filter_var( $claim['email_verified'], FILTER_VALIDATE_BOOLEAN ) ) {\n\t\t\treturn false;", self.DOOR)
+
+    def test_the_rule_that_nothing_here_makes_an_account_lets_this_one_through_once(self):
+        """Found on a real host: the desk's own rule refused the account, and the person was told signing in did not finish."""
+        self.assertIn("$GLOBALS['research_web_hosting_desk_door'] = $email;", self.DOOR)
+        pin = PAGE[PAGE.index("'wp_pre_insert_user_data',"):PAGE.index(" * The dash: the desk as its own page")]
+        self.assertIn("if ( ! $update && is_array( $data ) && isset( $GLOBALS['research_web_hosting_desk_door'], $data['user_email'] )", pin)
+        self.assertIn("strtolower( (string) $data['user_email'] ) === $GLOBALS['research_web_hosting_desk_door'] ) {\n\t\t\tunset( $GLOBALS['research_web_hosting_desk_door'] );", pin)
+        self.assertLess(pin.index("unset( $GLOBALS['research_web_hosting_desk_door'] );"), pin.index("$held = $update ?"))
+
+    def test_an_ending_matches_a_whole_host_name_or_a_part_below_it_and_nothing_else(self):
+        self.assertIn("$host === $ending || ( strlen( $host ) > strlen( $ending ) && substr( $host, -strlen( $ending ) - 1 ) === '.' . $ending )", self.DOOR)
+        self.assertIn("$let  = 'any' === $open;", self.DOOR)
+
+    def test_a_name_is_words(self):
+        self.assertIn("sanitize_text_field( (string) $data['display_name'] )", self.DOOR)
+        self.assertIn("false !== strpbrk( $words, '@<>/' . chr( 92 ) ) || false !== stripos( $words, 'http' )", self.DOOR)
+        self.assertNotIn("preg_match( '#", self.DOOR, "found on a real host: a pattern with a backslash in it was written wrong and matched nothing")
+        self.assertIn("$name   = trim( $given . ' ' . $family );", self.DOOR)
+        self.assertIn("unset( $data['user_url'], $data['description'] );", self.DOOR)
+
+    def test_a_reader_with_no_list_yet_is_never_shown_everyones(self):
+        self.assertIn("$data = current_user_can( 'edit_pages' ) ? research_web_hosting_desk_read( 'sites.json' )\n\t\t\t\t: array( 'sites' => array(), 'cut' => true, 'viewer' =>", PAGE)
+
+    def test_with_the_door_open_there_is_never_one_list_for_everyone(self):
+        tree = tool.site_tree.empty()
+        accounts = {"new@example.test": {"login": "new", "roles": ["subscriber"], "name": "New Person"},
+                    "web@example.test": {"login": "web", "roles": ["editor"], "name": "Web Team"}}
+        shut = tool.pages(whole_list(), tree, accounts, None, (), (), tool.site_access.empty(), None, door="")
+        self.assertEqual(list(shut), ["sites.json"])
+        opened = tool.pages(whole_list(), tree, accounts, None, (), (), tool.site_access.empty(), None, door="any")
+        self.assertNotIn("sites.json", opened)
+        mine = opened[tool.person_file("new@example.test")]
+        self.assertEqual((mine["sites"], mine["viewer"]["kind"]), ([], "researcher"))
+        self.assertGreater(len(opened[tool.person_file("web@example.test")]["sites"]), 0, "the people who look after sites still see them")
+
+    def test_the_host_is_told_at_once_and_only_cuts_a_list(self):
+        self.assertIn("array( 'action' => 'hello', 'by' => $user->user_email,", self.DOOR)
+        source = (PLATFORM / "bin" / "desk-refresh").read_text(encoding="utf-8")
+        hello = source[source.index('if shown.get("action") == "hello":'):source.index('about_site = shown.get("action") == "site"')]
+        self.assertIn("access_changed = True\n                continue", hello)
+        for never in ("subprocess", "results.append", "tell("):
+            self.assertNotIn(never, hello)
+
+    def test_the_hosting_team_is_told_what_to_check_at_the_request(self):
+        command = (PLATFORM / "bin" / "site-requests").read_text(encoding="utf-8")
+        self.assertIn("is faculty or staff, and knows they have been named", command)
+        check = (PLATFORM / "bin" / "launch-check").read_text(encoding="utf-8")
+        self.assertIn('"Anyone the campus sign-in knows may sign in to the desk"', check)
 
 
 class ASiteThatIsFetched(unittest.TestCase):

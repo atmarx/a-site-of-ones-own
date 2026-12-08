@@ -45,11 +45,104 @@ function research_web_hosting_desk_data() {
 		$mine = 'people/' . hash( 'sha256', strtolower( trim( (string) wp_get_current_user()->user_email ) ) ) . '.json';
 		$data = research_web_hosting_desk_read( $mine );
 		if ( null === $data ) {
-			$data = research_web_hosting_desk_read( 'sites.json' );
+			// The list for everyone is for the people who look after sites.  A reader with no list of their
+			// own yet (someone who has only just signed in) is shown an empty one, never everyone's.
+			$data = current_user_can( 'edit_pages' ) ? research_web_hosting_desk_read( 'sites.json' )
+				: array( 'sites' => array(), 'cut' => true, 'viewer' => array( 'name' => (string) wp_get_current_user()->display_name, 'kind' => 'researcher' ) );
 		}
 	}
 	return $data;
 }
+
+/*
+ * The open door.  Where the hosting team has said so (host-prepare
+ * --desk-open-to), someone the campus sign-in knows is given an account here
+ * the first time they sign in, so that a person with no site yet can ask for
+ * their first.  The host's setting is read from a file only root writes.
+ *
+ * The account is a reader's, whatever this site's default role has been set
+ * to, and a reader with no site is shown a welcome, the form and their own
+ * requests.  Their name is the sign-in service's, kept as plain text.  An
+ * address the sign-in service says is not verified gets no account.
+ */
+function research_web_hosting_desk_open_to() {
+	$settings = research_web_hosting_desk_read( 'settings.json' );
+	$open     = is_array( $settings ) && isset( $settings['open_to'] ) && is_string( $settings['open_to'] ) ? strtolower( trim( $settings['open_to'] ) ) : '';
+	$ending   = '[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+';
+	return preg_match( '/\A(any|' . $ending . '(,' . $ending . ')*)\z/', $open ) ? $open : '';
+}
+add_filter(
+	'openid-connect-generic-user-creation-test',
+	function ( $result, $claim ) {
+		$open  = research_web_hosting_desk_open_to();
+		$email = is_array( $claim ) && isset( $claim['email'] ) && is_string( $claim['email'] ) ? strtolower( trim( $claim['email'] ) ) : '';
+		if ( '' === $open || ! is_email( $email ) || strlen( $email ) > 254 ) {
+			return false;
+		}
+		if ( isset( $claim['email_verified'] ) && ! filter_var( $claim['email_verified'], FILTER_VALIDATE_BOOLEAN ) ) {
+			return false;
+		}
+		$host = substr( (string) strrchr( $email, '@' ), 1 );
+		$let  = 'any' === $open;
+		foreach ( 'any' === $open ? array() : explode( ',', $open ) as $ending ) {
+			if ( $host === $ending || ( strlen( $host ) > strlen( $ending ) && substr( $host, -strlen( $ending ) - 1 ) === '.' . $ending ) ) {
+				$let = true;
+			}
+		}
+		if ( $let ) {
+			// The one account this request may make, and for this address only.  See the rule on addresses below.
+			$GLOBALS['research_web_hosting_desk_door'] = $email;
+		}
+		return $let;
+	},
+	PHP_INT_MAX,
+	2
+);
+add_filter(
+	'openid-connect-generic-alter-user-data',
+	function ( $data ) {
+		if ( ! is_array( $data ) ) {
+			return $data;
+		}
+		$data['role'] = 'subscriber';
+		$name         = isset( $data['display_name'] ) ? sanitize_text_field( (string) $data['display_name'] ) : '';
+		// A name is words.  Anything shaped like an address or a link is not shown as one; the sign-in service's
+		// given and family names are used if it sent them, and the part of the address before the @ if not.
+		$odd = static function ( $words ) {
+			return '' === $words || strlen( $words ) > 80 || false !== strpbrk( $words, '@<>/' . chr( 92 ) ) || false !== stripos( $words, 'http' );
+		};
+		if ( $odd( $name ) ) {
+			$given = isset( $data['first_name'] ) ? sanitize_text_field( (string) $data['first_name'] ) : '';
+			$family = isset( $data['last_name'] ) ? sanitize_text_field( (string) $data['last_name'] ) : '';
+			$name   = trim( $given . ' ' . $family );
+		}
+		if ( $odd( $name ) ) {
+			$name = isset( $data['user_email'] ) ? (string) strstr( (string) $data['user_email'], '@', true ) : '';
+		}
+		$data['nickname'] = $name;
+		$data['display_name'] = $name;
+		foreach ( array( 'first_name', 'last_name', 'nickname' ) as $field ) {
+			$data[ $field ] = isset( $data[ $field ] ) ? substr( sanitize_text_field( (string) $data[ $field ] ), 0, 80 ) : '';
+		}
+		unset( $data['user_url'], $data['description'] );
+		return $data;
+	},
+	PHP_INT_MAX
+);
+add_action(
+	'openid-connect-generic-user-create',
+	function ( $user ) {
+		if ( ! ( $user instanceof WP_User ) ) {
+			return;
+		}
+		// Whatever the plugin or this site's settings did, the account that came in by the door is a reader's.
+		$user->set_role( 'subscriber' );
+		// Tell the host there is someone new, so that it cuts them a list now and not at its next round.
+		$file = RESEARCH_WEB_HOSTING_DESK_DIR . '/requests/' . gmdate( 'Ymd\THis' ) . '-' . wp_generate_password( 12, false ) . '.json';
+		@file_put_contents( $file, wp_json_encode( array( 'action' => 'hello', 'by' => $user->user_email, 'at' => gmdate( 'Y-m-d\TH:i:s\Z' ) ) ) ); // phpcs:ignore
+	},
+	PHP_INT_MAX
+);
 
 /*
  * The address on an account here decides what its holder is shown and may
@@ -62,12 +155,21 @@ function research_web_hosting_desk_data() {
  * the REST API, the profile form, an Administrator editing someone else.
  * An existing account keeps the address it has.  A new account is refused.
  * The hosting team's tool makes and changes accounts from the command line,
- * as root's choice, and that is the one hand let through.
+ * as root's choice, and that is one hand let through.  The other is the open
+ * door above, where the host has opened it: one new account, a reader's, for
+ * the address the sign-in service has just vouched for, and nothing else.
  */
 add_filter(
 	'wp_pre_insert_user_data',
 	function ( $data, $update, $user_id ) {
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			return $data;
+		}
+		// The second hand let through: the open door, once, for the address the sign-in service just vouched for.
+		if ( ! $update && is_array( $data ) && isset( $GLOBALS['research_web_hosting_desk_door'], $data['user_email'] )
+			&& is_string( $GLOBALS['research_web_hosting_desk_door'] )
+			&& strtolower( (string) $data['user_email'] ) === $GLOBALS['research_web_hosting_desk_door'] ) {
+			unset( $GLOBALS['research_web_hosting_desk_door'] );
 			return $data;
 		}
 		$held = $update ? get_userdata( (int) $user_id ) : false;

@@ -101,7 +101,8 @@ def where_lines(conf):
                   "   role \"Storage Blob Data Contributor\" on that container.",
                   "   Who can grant it:  ____________________________________________________"]
     else:
-        lines += ["   A folder mounted from another machine.  Which machine, and who runs it:",
+        lines += ["   A folder mounted from another machine.  Which machine, who runs it, and",
+                  "   where the credential that mounts it is kept (it is not in the backups):",
                   "   ________________________________________________________________________"]
     return lines
 

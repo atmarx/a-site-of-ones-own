@@ -101,6 +101,12 @@ class TheRecoverySheet(unittest.TestCase):
         self.assertIn("Storage account: examplebackups", sheet)
         self.assertIn("Storage Blob Data Contributor", sheet)
 
+    def test_for_a_mounted_folder_it_asks_where_the_mounts_credential_is_kept(self):
+        sheet = self.sheet({"BACKUP_RESTIC": "/mnt/backups/restic"})
+        self.assertIn("/mnt/backups/restic", sheet)
+        self.assertIn("where the credential that mounts it is kept", sheet)
+        self.assertLessEqual(len(sheet.splitlines()), 60)
+
     def test_with_no_destination_set_it_leaves_a_blank_and_does_not_fail(self):
         self.assertIn("Not set on this host yet", self.sheet({}))
 

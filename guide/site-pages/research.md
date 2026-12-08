@@ -20,3 +20,15 @@ List your three to six current projects or research themes.  If you have more th
 When a project ends, retire it — delete it, or move it to a short "Past projects" section.  A research page listing projects that wrapped up years ago tells every careful reader that the site cannot be trusted, and prospective students are very careful readers.
 
 This page changes maybe twice a year.  That is fine.  It does not need to be busy; it needs to be true.
+
+## On your site
+
+Your Research page already exists as a draft, with a heading for each of two projects and a blank under each.  Open it from **Pages** in the dashboard.  The moves are all in [the editor, hands on](../how-it-works/the-editor.md).
+
+1. **The opening line.**  Replace the first blank with one or two sentences on the question your group exists to answer.
+2. **Each project.**  Replace the bracketed heading with the project's plain-language title, and the blanks under it with the paragraphs described above.  Keep the line about who funds it.
+3. **More projects.**  At the end of the last paragraph, press Enter, type **/heading**, choose **Heading 2**, and write the next title.  Delete the headings you do not need.
+4. **One picture per project.**  Click at the end of a project's heading, press Enter, and type **/image**.  Describe every picture under **Alternative text**.
+5. **Publish** when it reads well.  The page appears in your site's menu by itself.
+
+**Linking to your people and papers comes later.**  When you link, you can type a page's name in place of an address, but only a published page is found.  If the list offers **Create page** instead, stop: that makes a new, empty page.  The page you meant is still a draft.  Come back and add the links once your [people](people.md) and [publications](publications.md) pages are published.

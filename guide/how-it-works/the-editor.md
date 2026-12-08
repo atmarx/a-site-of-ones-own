@@ -29,6 +29,8 @@ Do not choose a heading because of its size.  Screen-reading software uses headi
 
 Select the words that should be the link.  In the small toolbar that appears above the paragraph, click the **Link** button (it looks like a chain), or press Ctrl+K.  Paste the address and press Enter.
 
+To link to another page on your own site, type its name in place of an address and pick it from the list.  Only published pages are listed.  If the list offers **Create page** instead, do not click it: that makes a new, empty page, and the one you meant is still a draft.
+
 Make the words say where the link goes: "our 2025 paper in *Nature Materials*", not "click here".
 
 ## Pictures

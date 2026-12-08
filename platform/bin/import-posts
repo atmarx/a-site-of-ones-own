@@ -130,6 +130,37 @@ def read_topics(directory):
     return topics, own
 
 
+def read_menu_pages(directory):
+    """Pages of the site the menu also links, after the topics and before About: [(slug, label)].
+
+    Read from "menu" in topics.json: a list, each item {"page": the page's
+    slug on the site, "label": the word or two the menu shows}.  The page
+    itself is made on the site by a person; a page that is not there, or not
+    published, is left out of the menu until it is.
+    """
+    path = Path(directory) / "topics.json"
+    if not path.exists():
+        return []
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as error:
+        raise EntryError("topics.json: it is not JSON (%s)" % error)
+    listed = raw.get("menu", []) if isinstance(raw, dict) else []
+    if not isinstance(listed, list) or len(listed) > 6:
+        raise EntryError('topics.json: "menu" is a list of up to six pages')
+    found = []
+    for one in listed:
+        slug, label = (one.get("page"), one.get("label")) if isinstance(one, dict) else (None, None)
+        if not isinstance(slug, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,80}", slug) or slug == "about":
+            raise EntryError('topics.json: under "menu", each item names a "page" by its slug: small letters, digits and -; About is already last')
+        if not isinstance(label, str) or not label.strip() or len(label) > 40 or re.search(r"[\x00-\x1f<>]", label):
+            raise EntryError('topics.json: under "menu", the page %s needs a "label" of plain words, up to 40 characters' % slug)
+        found.append((slug, label.strip()))
+    if len({slug for slug, _ in found}) != len(found):
+        raise EntryError('topics.json: under "menu", a page is named twice')
+    return found
+
+
 def named_topics(value, topics):
     """The topics an entry's header names, as topics.json spells them, in the order given."""
     wanted = [word.strip() for word in value.split(",") if word.strip()]
@@ -325,8 +356,11 @@ def link(label, kind, of, number, address):
     return "<!-- wp:navigation-link %s /-->" % said
 
 
-def write_menu(site, topics, dry_run=False):
+def write_menu(site, topics, dry_run=False, also=()):
     """The site's one menu: a link to each topic that has entries, in the file's order, then the About page.
+
+    `also` is pages of the site to link between the two, as read_menu_pages
+    gives them.  One that is not published on the site is left out.
 
     The menu is the site's own (the one the Navigation block shows), so no
     template names a topic.  A topic nothing is filed under is left out
@@ -339,6 +373,13 @@ def write_menu(site, topics, dry_run=False):
     have = {html.unescape(one.get("name", "")): one for one in listed}
     items = [link(name, "taxonomy", "category", have[name]["term_id"], have[name]["url"])
              for name in topics if name in have and int(have[name].get("count") or 0) > 0]
+    pages_linked = 0
+    for slug, label in also:
+        page = json.loads(site.run("post", "list", "--post_type=page", "--name=%s" % slug, "--post_status=publish",
+                                   "--fields=ID,post_title,url", "--format=json") or "[]")
+        if page:
+            items.append(link(label, "post-type", "page", page[0]["ID"], page[0]["url"]))
+            pages_linked += 1
     about = json.loads(site.run("post", "list", "--post_type=page", "--name=about", "--post_status=publish",
                                 "--fields=ID,post_title,url", "--format=json") or "[]")
     if about:
@@ -347,7 +388,8 @@ def write_menu(site, topics, dry_run=False):
     menus = site.run("post", "list", "--post_type=wp_navigation", "--post_status=publish", "--orderby=ID", "--order=ASC", "--format=ids").split()
     if menus and site.content(int(menus[0])).strip() == wanted:
         return False
-    print("%s the menu: %d topic(s)%s" % ("would be written " if dry_run else "wrote   ", len(items) - bool(about), ", then the About page" if about else ""))
+    print("%s the menu: %d topic(s)%s%s" % ("would be written " if dry_run else "wrote   ", len(items) - bool(about) - pages_linked,
+                                            ", %d page(s)" % pages_linked if pages_linked else "", ", then the About page" if about else ""))
     if dry_run:
         return True
     with tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as handle:
@@ -471,7 +513,7 @@ def main():
             title, markup, _ = md2blocks.convert(about.read_text(encoding="utf-8"), resolve)
             put(site, "page", "about", ["--post_title=%s" % title, "--post_name=about", *author],
                 markup, arguments, counts, "page  %s" % title, status)
-        write_menu(site, topics, arguments.dry_run)
+        write_menu(site, topics, arguments.dry_run, read_menu_pages(arguments.directory))
         write_bios(site, bios, arguments.dry_run)
     except (pages.ImportFailure, md2blocks.ConversionError) as error:
         print("FAILED: %s" % error, file=sys.stderr)

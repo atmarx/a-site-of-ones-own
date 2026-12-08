@@ -6,7 +6,7 @@ Titles say what an entry is about.  A reader choosing from a list of them should
 
 - `about.md` — who writes this and the rules it keeps.
 - `entries/` — one file per entry, named `YYYY-MM-DD-slug.md`.
-- `topics.json` — the categories across the top of the blog, one line about each, and each writer's own.
+- `topics.json` — the categories across the top of the blog, one line about each, and each writer's own.  It may also name pages of the site for the menu (`"menu"`: a page's slug and a short label); a page is linked once somebody has published it on the site.
 - `writers/` — one file for each writer, `NAME.md`: a paragraph or two about themselves, in plain words, written by them.
 
 Each entry starts with a short header giving the date of the work and the commit it describes, then a `# Title`, then the text:
@@ -41,6 +41,6 @@ Load them into a site with:
 sudo -u SITEUSER platform/bin/import-posts blog --path /home/SITEUSER/public_html --author LOGIN --drafts
 ```
 
-**How an entry reaches Hogarth's Press.**  Nobody loads it.  A timer on the blog's host fetches this repository's main branch four times an hour and loads this folder if it has changed, with `platform/bin/posts-from-archive`.  So an entry pushed to `main` is public on the blog within about a quarter of an hour, under its writer's name and in its writer's category.  A writer needs an account on the blog first; an entry by someone with none stops the whole load, and the hosting team is told.
+**How an entry reaches Hogarth's Press.**  Nobody loads it.  A timer on the blog's host fetches this repository's main branch four times an hour and loads this folder if it has changed.  For a public repository that is `platform/bin/posts-from-archive`, which reads the code host's archive; this project's own repository is read with a read-only key instead, by a few lines kept on the host.  So an entry pushed to `main` is public on the blog within about a quarter of an hour, under its writer's name and in its writer's category.  A writer needs an account on the blog first; an entry by someone with none stops the whole load, and the hosting team is told.
 
 The same house style as the guide applies: one paragraph per line, double spaces after periods.

@@ -8,6 +8,9 @@
     "Backups": "Copies, restores, and a site a group can take away.",
     "Guide": "The pages written for the people who run a site."
   },
+  "menu": [
+    {"page": "the-team", "label": "Team"}
+  ],
   "writers": {
     "hogarth": "Platform",
     "zoe": "Design",

@@ -362,6 +362,10 @@ class TheMenu(unittest.TestCase):
                         ' {"term_id": 5, "name": "Platform", "count": 26, "url": "https://log.example.org/category/platform/"},'
                         ' {"term_id": 9, "name": "Guide", "count": 0, "url": "https://log.example.org/category/guide/"},'
                         ' {"term_id": 1, "name": "Build log", "count": 1, "url": "https://log.example.org/category/build-log/"}]')
+            if arguments[:2] == ("post", "list") and "--post_type=page" in arguments and "--name=the-team" in arguments:
+                return '[{"ID": 31, "post_title": "The Team", "url": "https://log.example.org/the-team/"}]' if getattr(self, "team", False) else "[]"
+            if arguments[:2] == ("post", "list") and "--post_type=page" in arguments and "--name=about" not in arguments:
+                return "[]"
             if arguments[:2] == ("post", "list") and "--post_type=page" in arguments:
                 return '[{"ID": 12, "post_title": "About this log", "url": "https://log.example.org/about/"}]' if self.about else "[]"
             if arguments[:2] == ("post", "list"):
@@ -421,6 +425,52 @@ class TheMenu(unittest.TestCase):
         self.assertEqual(made.count("-->"), 1)
         self.assertNotIn("<b>", made)
         self.assertEqual(tool.json.loads(made[len("<!-- wp:navigation-link "):-len(" /-->")])["label"], "A --> <b>&")
+
+
+class PagesInTheMenu(unittest.TestCase):
+    """A page a person made on the site can sit in the menu, between the topics and About, under a short label."""
+
+    def directory(self, text):
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: [one.unlink() for one in folder.iterdir()] and folder.rmdir())
+        (folder / "topics.json").write_text(text, encoding="utf-8")
+        return folder
+
+    def menu(self, team, also=(("the-team", "Team"),)):
+        site = TheMenu.Menus()
+        site.team = team
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            tool.write_menu(site, TheMenu.TOPICS, False, also)
+        return site.wrote, said.getvalue()
+
+    def test_the_projects_own_log_names_one_page(self):
+        self.assertEqual(tool.read_menu_pages(REPOSITORY / "blog"), [("the-team", "Team")])
+
+    def test_a_log_that_names_none_has_none(self):
+        self.assertEqual(tool.read_menu_pages(self.directory('{"topics": {"Platform": "x"}}')), [])
+        self.assertEqual(tool.read_menu_pages(Path(tempfile.gettempdir()) / "no-such-folder-for-a-log"), [])
+
+    def test_a_published_page_is_linked_after_the_topics_and_before_about_under_its_label(self):
+        wrote, said = self.menu(team=True)
+        lines = wrote.splitlines()
+        self.assertIn('"label":"Team"', lines[-2])
+        self.assertIn('"id":31', lines[-2])
+        self.assertIn('"type":"page"', lines[-2])
+        self.assertIn('"label":"About this log"', lines[-1])
+        self.assertIn("2 topic(s), 1 page(s), then the About page", said)
+
+    def test_a_page_nobody_has_published_yet_is_left_out_and_is_not_an_error(self):
+        wrote, said = self.menu(team=False)
+        self.assertNotIn("Team", wrote)
+        self.assertIn("2 topic(s), then the About page", said)
+
+    def test_what_is_not_a_page_for_the_menu(self):
+        for menu in ('"menu": "the-team"', '"menu": [{"page": "The Team", "label": "Team"}]', '"menu": [{"page": "the-team"}]',
+                     '"menu": [{"page": "the-team", "label": "<b>Team</b>"}]', '"menu": [{"page": "about", "label": "About"}]',
+                     '"menu": [{"page": "a", "label": "A"}, {"page": "a", "label": "B"}]',
+                     '"menu": [' + ",".join('{"page": "p%d", "label": "P"}' % n for n in range(7)) + "]"):
+            with self.assertRaises(tool.EntryError, msg=menu):
+                tool.read_menu_pages(self.directory('{"topics": {"Platform": "x"}, %s}' % menu))
 
 
 if __name__ == "__main__":

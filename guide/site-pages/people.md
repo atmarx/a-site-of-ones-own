@@ -37,7 +37,7 @@ Your roster starts with the usual sections, in the usual order:
 - Undergraduates
 - Staff
 
-Former members are listed after all of these, under Alumni (see below).  Use the sections your group actually has.  A section with nobody in it does not appear on the public page.  You can rename, add and reorder sections in the side panel, under **Sections**.
+Former members are listed after all of these, under Alumni (see below).  Use the sections your group actually has.  A section with nobody in it does not appear on the public page.  You can rename, add, reorder and remove sections in the side panel, under **Sections**.  A change there takes effect at once, before you save the page, and it applies to the whole site: every People block on it shares the same sections.
 
 Each section has a layout: **Feature**, **Cards**, **Compact** or **List**.  It starts on **Automatic**, which gives the first section the Feature layout and chooses sensibly for the rest, so most groups never change it.  If you want to change it, the choice is beside each section's name under **Sections**, as long as the switch above them, **Layout of every section**, is left on **Each section its own**.
 
@@ -48,7 +48,7 @@ To move someone, drag them where they belong, or use **Move** on their toolbar.
 - **Name and role.**  The name is the only thing the form requires.
 - **A sentence or two** about what they work on.  The form tells you when it is getting long for the page.
 - **Links, as appropriate.**  Paste a link and the form works out what it is: a Google Scholar profile, an ORCID (a free identifier researchers use so their work is never confused with a similarly named colleague's), a GitHub profile for people who publish code, or a personal website.
-- **A photo**, if they agreed to one.  Describe it in one line for people who cannot see it.  The form fills in "Photo of" and their name, and you can make it better.
+- **A photo**, if they agreed to one.  Describe it in one line for people who cannot see it.  For a photo you upload, the form fills in "Photo of" and their name, and you can make it better.  For a picture you choose from your library, the form has no description box: the description is the one in the library.  Set it first, under **Media**: open the picture and fill in **Alternative Text**.  If **Choose from your library** opens on **Upload files**, click **Media Library** at the top.
 - **Email is optional, and hidden unless you choose to show it.**  It is under **More about them**.  Use the person's own address, not a shared one such as the lab's: whoever reads that inbox can ask for, or ask to erase, what the site holds about them.  Listing every member's address invites spam their way.  Many groups list only the principal investigator's contact and let the [contact page](contact.md) handle the rest.  Ask your members what they prefer.
 
 ## The photo trick

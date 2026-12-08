@@ -10,7 +10,14 @@ You edit the roster on the page itself.  Open your People page in the editor and
 
 ## The first time
 
-The roster is one block, called **People**.  If your People page does not have it yet, click the plus sign, find **People**, and add it.  An empty one says "Your people page starts here." with a button, **Add your first person**.  Save or publish the page once with the block on it.
+Your People page starts as a draft holding a few bracketed notes.  The roster itself is one block, called **People**, and you add it once.
+
+1. In the dashboard, open **Pages**, then the page called **People**.  (The separate **People** item in the dashboard's menu is a list of everyone on your roster.  It is useful later, for finding someone, but the page is where you build.)
+2. Delete the bracketed notes and the **Alumni** heading under them.  The roster draws its own sections, alumni included.
+3. Press Enter on the empty line, type **/people**, and press Enter.  The block says "Your people page starts here." with a button, **Add your first person**.
+4. Click **Save draft**, so the page is saved once with the block on it.
+
+From then on, saving a person puts them on the page straight away.  You do not need to save the page again for them.  The page itself still needs publishing once, like any other page, before visitors can see it.
 
 From then on, saving a person puts them on the page straight away.  You do not need to update the page afterwards.
 

@@ -4,6 +4,20 @@ Each release is a tag.  If you run [your own copy](playbook/your-own-copy.md), t
 
 Every entry answers the same four questions: what is in it, what to run on a host after taking it, what has to be done by hand on a host that already exists, and what is not proven.
 
+## After 0.2.2 — on main, not yet tagged
+
+**What is in it**
+
+- **Someone refused at a sign-in page from outside the named networks is told something true on the desk as well.**  The sentence said "Editing this site is only possible from the campus network", and a person signing in to the desk is not editing a site.  It now says "Signing in and editing here are only possible from the campus network.  Connect to the VPN and try again."  A page in place of the sentence, which a host can replace with its own, is coming.
+
+**After taking it**
+
+`sudo /opt/research-web-hosting/bin/host-prepare`, which installs the web server's rules.
+
+**Not proven**
+
+Nothing new.
+
 ## 0.2.2 — 8 December 2026
 
 A site restored from a backup keeps its whole certificate, and restic's backups have a place to go on a cloud host.  The first is a fault that every rebuild and every fall-back would have met on a host that holds certificates from an authority; take this release before the first restore on such a host.  The rest is small: a log that loads in seconds, the launch check naming a host's own plugins, and the backup key's check on the outside of its envelope.

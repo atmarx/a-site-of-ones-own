@@ -59,6 +59,11 @@ class WhereTheDashboardIs(unittest.TestCase):
         self.assertIn("Connect to the VPN and try again.", SITE)
         self.assertIn("default_type text/plain;", SITE)
 
+    def test_what_they_are_told_is_true_on_the_desk_too(self):
+        """Someone refused at the desk's sign-in was told "editing this site"; nobody edits a site there."""
+        self.assertIn("Signing in and editing here are only possible from the campus network.", SITE)
+        self.assertNotIn("Editing this site", SITE)
+
 
 class SitesOnHold(unittest.TestCase):
     def test_the_site_is_looked_up_by_its_own_name_not_the_one_asked_for(self):

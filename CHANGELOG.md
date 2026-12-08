@@ -4,7 +4,7 @@ Each release is a tag.  If you run [your own copy](playbook/your-own-copy.md), t
 
 Every entry answers the same four questions: what is in it, what to run on a host after taking it, what has to be done by hand on a host that already exists, and what is not proven.
 
-## After 0.2.0 — on main, not yet tagged
+## 0.2.1 — 8 December 2026
 
 The desk's door can be opened, the publications plugin takes one way in, and a site's PHP cannot start a program.  The first closes the fault 0.2.0 said to keep the door shut for.  The rest is what the week before other people's sites asked for: requests through an institution's own form, a host's own plugins, a second host, a page for once a year, and a build log that can show a picture.
 

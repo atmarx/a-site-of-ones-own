@@ -18,7 +18,7 @@ Your site is the front door of your group, not the lab itself.  It is not a plac
 
 ## Your site, start to finish
 
-Your site starts with drafts of the core pages already in place.  Anything in square brackets, [like this], is a blank for you to fill in or delete.  Nobody outside your group can see the site until you ask us to open it, so work at your own pace and leave things half-done overnight.
+Your site starts with drafts of the core pages already in place.  Anything in square brackets, [like this], is a blank for you to fill in or delete.  Drafts are private, so work at your own pace and leave things half-done overnight.  A page you publish before launch is not hidden: search engines are asked to stay away and the site is not in the directory, but anyone who has the address can open it.
 
 Take the steps in this order.  Each links to the page that explains it.
 

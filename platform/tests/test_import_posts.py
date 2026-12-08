@@ -609,5 +609,96 @@ class PicturesInAnEntry(unittest.TestCase):
         self.assertEqual(tool.place_pictures(self.Media(), plain), plain["markup"])
 
 
+class AnEntryDatedAheadOfTheSite(unittest.TestCase):
+    """WordPress holds a post dated in the future.  An entry dated by the wrong clock would quietly not appear, so it is said."""
+
+    class Clock:
+        def __init__(self, says):
+            self.says = says
+
+        def run(self, *arguments):
+            if self.says is None:
+                raise tool.pages.ImportFailure("no")
+            return self.says
+
+    ENTRIES = [{"title": "Earlier", "date": tool.datetime.datetime(2026, 12, 8, 16, 45)},
+               {"title": "Later", "date": tool.datetime.datetime(2026, 12, 8, 17, 5)}]
+
+    def test_the_one_dated_later_than_the_sites_clock_is_named_with_both_times(self):
+        lines = tool.ahead_of_the_site(self.Clock("2026-12-08 16:54:57\n"), self.ENTRIES)
+        self.assertEqual(len(lines), 1)
+        self.assertIn("Later: dated 17:05, and the site's clock says 16:54", lines[0])
+        self.assertTrue(lines[0].startswith("waits "))
+
+    def test_nothing_is_said_when_nothing_is_ahead(self):
+        self.assertEqual(tool.ahead_of_the_site(self.Clock("2026-12-08 18:00:00"), self.ENTRIES), [])
+
+    def test_a_site_that_will_not_tell_the_time_is_not_an_error(self):
+        for says in (None, "", "half past four"):
+            self.assertEqual(tool.ahead_of_the_site(self.Clock(says), self.ENTRIES), [])
+
+
+class ACorrectedDate(unittest.TestCase):
+    def test_the_sites_second_copy_of_the_date_is_worked_out_again_every_time(self):
+        """Found on a site: an entry dated ten minutes ahead was corrected, and stayed held, because only one of the two dates moved."""
+        source = (REPOSITORY / "platform" / "bin" / "import-posts").read_text(encoding="utf-8")
+        fields = source[source.index('fields = ["--post_title=%s" % entry["title"]'):]
+        fields = fields[:fields.index("identifier = put(")]
+        self.assertIn('"--post_date_gmt=0000-00-00 00:00:00",', fields)
+        self.assertLess(fields.index('"--post_date=%s"'), fields.index('"--post_date_gmt='))
+
+    class Held:
+        """A site holding one entry, the same words and title and writer, under whatever date it is given."""
+
+        def __init__(self):
+            self.calls = []
+
+        def run(self, *arguments, check=True):
+            self.calls.append(arguments)
+            if arguments[:2] == ("post", "list"):
+                return "7"
+            if arguments[:2] == ("post", "get") and "--field=post_title" in arguments:
+                return "An entry\n"
+            if arguments[:2] == ("post", "get") and "--field=post_author" in arguments:
+                return "3\n"
+            return ""
+
+        def content(self, identifier):
+            return "<p>words</p>"
+
+        def meta(self, identifier, key):
+            return tool.pages.digest("<p>words</p>")
+
+    def put(self, held):
+        site = self.Held()
+        arguments = argparse.Namespace(dry_run=False, overwrite=False, dates={7: held} if held else {})
+        counts = {"created": 0, "updated": 0, "unchanged": 0, "kept": 0}
+        fields = ["--post_title=An entry", "--post_name=an-entry", "--post_date=2026-12-08 16:45:00", "--post_date_gmt=0000-00-00 00:00:00", "--post_author=3"]
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            tool.put(site, "post", "2026-12-08-an-entry", fields, "<p>words</p>", arguments, counts, "2026-12-08  An entry", "publish")
+        return counts, said.getvalue(), [call for call in site.calls if call[:2] == ("post", "update")]
+
+    def test_the_same_entry_under_the_same_date_is_unchanged(self):
+        counts, said, updates = self.put(("2026-12-08 16:45:00", "publish"))
+        self.assertEqual((counts["unchanged"], updates, said), (1, [], ""))
+        counts, _, updates = self.put(("2026-12-08 16:45:00", "draft"))
+        self.assertEqual((counts["unchanged"], updates), (1, []), "a draft the hosting team is keeping back is left a draft")
+
+    def test_one_the_site_holds_under_another_date_is_redated(self):
+        counts, said, updates = self.put(("2026-12-08 17:05:00", "publish"))
+        self.assertEqual(counts["updated"], 1)
+        self.assertIn("redated", said)
+        self.assertIn("--post_date=2026-12-08 16:45:00", updates[0])
+        self.assertIn("--edit_date=1", updates[0])
+
+    def test_one_the_site_is_still_holding_for_later_is_put_right_even_when_the_date_now_matches(self):
+        counts, _, updates = self.put(("2026-12-08 16:45:00", "future"))
+        self.assertEqual((counts["updated"], len(updates)), (1, 1))
+
+    def test_a_site_that_gave_no_dates_changes_nothing(self):
+        counts, _, updates = self.put(None)
+        self.assertEqual((counts["unchanged"], updates), (1, []))
+
+
 if __name__ == "__main__":
     unittest.main()

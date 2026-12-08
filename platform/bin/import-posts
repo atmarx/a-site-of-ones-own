@@ -317,6 +317,24 @@ def place_pictures(site, entry, dry_run=False):
     return markup
 
 
+def ahead_of_the_site(site, entries):
+    """Entries dated later than the site's own clock, as lines to print.
+
+    WordPress does not publish a post dated in the future: it holds it until
+    that time, and until then the entry is nowhere on the site.  That is how
+    it should be for a post somebody scheduled.  For an entry whose writer
+    looked at the wrong clock it is an entry that has quietly not appeared.
+    So it is said.  A site that will not tell the time is not an error.
+    """
+    try:
+        now = datetime.datetime.strptime(site.run("eval", "echo current_time( 'mysql' );").strip()[-19:], "%Y-%m-%d %H:%M:%S")
+    except (pages.ImportFailure, ValueError):
+        return []
+    return ["waits    %s  %s: dated %s, and the site's clock says %s.  The site holds it until then."
+            % (entry["date"].strftime("%Y-%m-%d"), entry["title"], entry["date"].strftime("%H:%M"), now.strftime("%H:%M"))
+            for entry in entries if entry["date"] > now]
+
+
 def writers(site, entries, default=""):
     """{sign-in name: the site's number for that account} for everyone these entries are credited to.
 
@@ -520,13 +538,18 @@ def put(site, post_type, key, fields, markup, arguments, counts, label, status):
         same_title = not wanted or html.unescape(wanted[0]) == held
         credited = [field.split("=", 1)[1] for field in fields if field.startswith("--post_author=")]
         same_writer = not credited or credited[0] == site.run("post", "get", str(existing), "--field=post_author").strip()
-        if same_title and same_writer:
+        # The dates the site holds were asked for once, for every entry together.  One the site
+        # holds under another date, or is still holding for later, is not "unchanged".
+        dated = [field.split("=", 1)[1] for field in fields if field.startswith("--post_date=")]
+        held_date = getattr(arguments, "dates", {}).get(existing)
+        same_date = not dated or held_date is None or held_date == (dated[0], "publish") or (held_date[0] == dated[0] and held_date[1] != "future")
+        if same_title and same_writer and same_date:
             counts["unchanged"] += 1
             return existing
         # The same words under a new title, or a new name.  Comparing the
         # words alone would leave the old one on the site for good.
         counts["updated"] += 1
-        print("%s%s %s" % (prefix, "retitled" if not same_title else "credited", label))
+        print("%s%s %s" % (prefix, "retitled" if not same_title else "credited" if not same_writer else "redated ", label))
         if not arguments.dry_run:
             site.run("post", "update", str(existing), *fields, "--edit_date=1")
         return existing
@@ -579,16 +602,27 @@ def main():
         accounts = writers(site, entries, arguments.author or "")
         author = ["--post_author=%s" % accounts[arguments.author]] if arguments.author else []
         filed = {}
+        try:
+            arguments.dates = {int(one["ID"]): (one["post_date"], one["post_status"]) for one in json.loads(
+                site.run("post", "list", "--post_type=post", "--post_status=any", "--fields=ID,post_date,post_status", "--format=json") or "[]")}
+        except (pages.ImportFailure, ValueError, KeyError, TypeError):
+            arguments.dates = {}
         for entry in entries:
             by = entry["author"] or arguments.author
             fields = ["--post_title=%s" % entry["title"], "--post_name=%s" % entry["slug"],
                       "--post_date=%s" % entry["date"].strftime("%Y-%m-%d %H:%M:%S"),
+                      # WordPress keeps a second copy of the date, in universal time, and decides from that one
+                      # whether a post is still in the future.  Given only the first, an update leaves the second
+                      # as it was: a corrected date looks right and the post stays held.  A blank one is worked out again.
+                      "--post_date_gmt=0000-00-00 00:00:00",
                       *(["--post_author=%s" % accounts[by]] if by else [])]
             identifier = put(site, "post", entry["key"], fields, place_pictures(site, entry, arguments.dry_run), arguments, counts,
                              "%s  %s" % (entry["date"].strftime("%Y-%m-%d"), entry["title"]), status)
             # Its own topics, or its writer's; with neither it stays where the site has it.
             filed[identifier] = entry["topics"] or ([own[by]] if by in own else [])
         file_under(site, topics, filed, arguments.dry_run)
+        for line in ahead_of_the_site(site, entries):
+            print(line)
         about = Path(arguments.directory) / "about.md"
         if about.exists():
             title, markup, _ = md2blocks.convert(about.read_text(encoding="utf-8"), resolve)

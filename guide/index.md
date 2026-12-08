@@ -5,6 +5,7 @@ This guide takes you from your first sign-in to the day your research group's we
 - **Building your site?**  Follow the twelve steps under **Your site, start to finish**, below.
 - **Need to do one thing in the editor?**  [The editor, hands on](how-it-works/the-editor.md) has every move you will need.
 - **Nearly ready?**  Run the [launch checklist](launch-checklist.md).
+- **Is your site built from files, with a generator such as Zensical?**  [Publish a site built from files](publish-a-site-built-from-files.md) is the one page you need.  The rest of this guide is for sites written in the browser.
 
 Somewhere right now, a prospective graduate student is up late reading lab websites, deciding where to apply.  A program officer is skimming your site the night before a review panel.  A colleague at another university is checking whether your group would make a good collaborator.  Your website is what they find.  This guide is about making sure they find something good.
 
@@ -12,7 +13,7 @@ Somewhere right now, a prospective graduate student is up late reading lab websi
 
 We provide and maintain a public website for your research group.  Our team handles the servers, the software updates, the security, and the backups.  You handle the words and the pictures.  You will never need to install anything, renew anything, or fix anything at 2am — that part is our job.
 
-Your site runs on WordPress, the same software behind roughly forty percent of all websites.  You do not need to know anything about it beyond what is in this guide.
+A site written in the browser runs on WordPress, the same software behind roughly forty percent of all websites.  You do not need to know anything about it beyond what is in this guide.
 
 Your site is the front door of your group, not the lab itself.  It is not a place to store research data, run custom code or web applications, collect survey responses, or host course materials.  If you need any of those things, ask us — we can point you to the right service.
 

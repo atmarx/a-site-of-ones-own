@@ -26,10 +26,8 @@ You write your pages as plain text files, on your own computer, and a site gener
 
 - **What it asks of you:** someone in the group who is comfortable editing text files and running a command or two.  Most groups that already use GitHub or write in Markdown are there already.
 - **What you get:** a fast site with nothing to log into and nothing to keep patched, so there is very little that can break or be broken into.  Your pages live in a folder you own, with every version kept if you use git, and they will open in any text editor in twenty years.
-- **What it costs you later:** almost nothing.  You change a file and publish again.
+- **What it costs you later:** almost nothing.  You change a file and build again.  The host fetches each new version from an address you choose, within a quarter of an hour.
 - **What it does not do by itself:** a contact form, or a roster that people agree to join.  You write those pages by hand.
-
-For now, when you have a new version ready, the hosting team puts it in place for you.
 
 **A site written in your browser**
 

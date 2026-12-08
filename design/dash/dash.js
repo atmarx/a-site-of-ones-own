@@ -438,7 +438,7 @@
 		const two = kind( 'static', 'A site built from files', 'You write your pages as plain text files, on your own computer, and a site generator turns them into a website.  We suggest ' + esc( SAYS.suggest ) + '; ' + esc( SAYS.also ) + ' work too.  You publish the finished site here.', [
 			point( 'What it asks of you', 'Someone in the group who is comfortable editing text files and running a command or two.  Most groups that already use GitHub or write in Markdown are there already.' ),
 			point( 'What you get', 'A fast site with nothing to log into and nothing to keep patched, so there is very little that can break or be broken into.  Your pages live in a folder you own, and will open in any text editor in twenty years.' ),
-			point( 'What it costs you later', 'Almost nothing.  You change a file and publish again.  For now, the hosting team puts each new version in place for you.' ),
+			point( 'What it costs you later', 'Almost nothing.  You change a file and build again.  The host fetches each new version from an address you choose, within a quarter of an hour.' ),
 			point( 'What it does not do by itself', 'A contact form, or a roster that people agree to join.  You write those pages by hand.' ) ] )
 			+ kind( 'wordpress', 'A site written in the browser', 'You sign in and edit your pages in WordPress, the way you would write a document.  Your site starts with draft pages for a research group already in place, and the guide walks you through each one.', [
 				point( 'What it asks of you', 'Nothing beyond a browser and an afternoon.  You never touch a file.' ),

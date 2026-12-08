@@ -234,13 +234,16 @@ def status_entry(before, moment, good, kept=None):
                   holds together; kept_backups, how many nights that is
 
     before is the line the run before left, or None.  Nothing in it is
-    believed that is not the shape this writes.  A run that fails leaves
+    believed that is not the shape this writes, nor a good night dated after
+    this attempt.  A run that fails leaves
     last_good and the sizes as they were: the repository was not changed.
     """
     before = before if isinstance(before, dict) else {}
-    earlier = before.get("last_good")
-    entry = {"last_attempt": stamp(moment),
-             "last_good": earlier if isinstance(earlier, str) and MOMENT.fullmatch(earlier) else None,
+    earlier, tried = before.get("last_good"), stamp(moment)
+    # A good night later than this attempt has not happened yet.  Written that
+    # way, the two moments compare as they are spelled.
+    entry = {"last_attempt": tried,
+             "last_good": earlier if isinstance(earlier, str) and MOMENT.fullmatch(earlier) and earlier <= tried else None,
              "checked": bool(good)}
     for name in ("kept_bytes", "kept_backups"):
         value = before.get(name)

@@ -467,6 +467,16 @@ class TheNightlyRun(Elsewhere):
         self.night(Panel(["a.example.test"]), Carrier(), now=1796698800)
         self.assertTrue(self.record()["sites"]["a.example.test"]["checked"])
 
+    def test_a_good_night_dated_after_tonight_is_not_carried(self):
+        (backups.STATE / backups.STATUS_NAME).write_text(json.dumps({"sites": {
+            "a.example.test": {"last_good": "2099-01-01T03:00:00Z", "kept_bytes": 5, "kept_backups": 1},
+            "b.example.test": {"last_good": "2026-12-06T03:00:00Z", "kept_bytes": 5, "kept_backups": 1}}}))
+        self.night(Panel(["a.example.test", "b.example.test"], broken=["a.example.test", "b.example.test"]),
+                   Carrier(), now=1796612400)
+        record = self.record()
+        self.assertIsNone(record["sites"]["a.example.test"]["last_good"])
+        self.assertEqual(record["sites"]["b.example.test"]["last_good"], "2026-12-06T03:00:00Z")
+
     def test_a_record_that_cannot_be_written_fails_the_run(self):
         with mock.patch.object(backups, "write_status", side_effect=OSError("disk full")):
             sent, failed, said = self.night(Panel(["a.example.test"]), Carrier(), now=1796612400)

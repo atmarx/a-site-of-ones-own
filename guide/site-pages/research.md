@@ -31,4 +31,4 @@ Your Research page already exists as a draft, with a heading for each of two pro
 4. **One picture per project.**  Click at the end of a project's heading, press Enter, and type **/image**.  Describe every picture under **Alternative text**.
 5. **Publish** when it reads well.  The page appears in your site's menu by itself.
 
-**Linking to your people and papers comes later.**  When you link, you can type a page's name in place of an address, but only a published page is found.  If the list offers **Create page** instead, stop: that makes a new, empty page.  The page you meant is still a draft.  Come back and add the links once your [people](people.md) and [publications](publications.md) pages are published.
+**Linking to your people and papers comes later.**  When you link, you can type a page's name in place of an address, but only a published page is found.  If the page you want is not in the list and it offers **Create page**, stop: that makes a new, empty page.  The page you meant is still a draft.  Come back and add the links once your [people](people.md) and [publications](publications.md) pages are published.

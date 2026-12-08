@@ -156,11 +156,11 @@ sudo site-requests                       # what is waiting, oldest first
 sudo site-requests R12                   # one request, in full
 sudo site-requests R12 --question --say "Which college is the group in?"
 sudo site-requests R12 --approve
-sudo site-requests R12 --made lab.example.edu      # add --no-helper to let nobody in
+sudo site-requests R12 --made lab.example.edu      # add --with-helper to let in the person named to manage it
 sudo site-requests R12 --decline --say "This service is for research groups."
 ```
 
-**Someone to manage the site with its owner.**  The form lets whoever asks name one person who will act for the owner on the site, and has a box for the commonest answer: "that is me".  It is usually the student who filled in the form and will be the one setting the site up.  The owner did not type that name, so it is one more thing you check with the owner.  When you then say `--made`, that person is let in as an approver: they can write, publish and approve, and cannot invite.  The owner adds anyone else from the desk afterwards.
+**Someone to manage the site with its owner.**  The form lets whoever asks name one person who will act for the owner on the site, and has a box for the commonest answer: "that is me".  It is usually the student who filled in the form and will be the one setting the site up.  The owner did not type that name, so it is one more thing you check with the owner.  Nobody is let in unless you say so: `--made DOMAIN --with-helper` lets that person in as an approver, who can write, publish and approve, and cannot invite.  `--made` alone lets nobody in and prints the command that would.  The owner adds anyone else from the desk afterwards.
 
 `--made` is refused if the site you name belongs, on record, to someone other than the person the request names.  That is there to stop a slip between two open requests giving one group's site to another.
 

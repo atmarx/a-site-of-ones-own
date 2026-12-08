@@ -1417,10 +1417,11 @@ def main():
                 print("%s a request for a site, asked for by %s: %s" % (results[-1]["outcome"], results[-1]["by"] or "?", results[-1]["detail"]))
                 if asked_for:
                     tell("[%s] A site was asked for from the desk: %s" % (os.uname().nodename, asked_for["id"]),
-                         "Asked for by %s through the desk at %s.\n\nThe group: %s\nWhich kind: %s\nWill belong to: %s\n\n"
+                         "Asked for by %s through the desk at %s.\n\nThe group: %s\nWhich kind: %s\nWill belong to: %s\n"
+                         "To manage it with them, by the asker's word: %s\n\n"
                          "Read it and answer it at the host: site-requests %s\n" % (
                              asked_for["by"], desk, asked_for["name"], site_requests.KIND_WORDS[asked_for["kind"]], asked_for["owner"],
-                             asked_for["id"]))
+                             asked_for["helper"] or "nobody named", asked_for["id"]))
                 continue
             if about_welcome:
                 # The tree as it is now: an earlier request in this run may have changed who is named.

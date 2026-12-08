@@ -1577,7 +1577,11 @@ class AskingForANewSite(unittest.TestCase):
         command = (PLATFORM / "bin" / "site-requests").read_text(encoding="utf-8")
         answer = command[command.index("            made_at = (arguments.made"):command.index("        data, dropped = site_requests.load()")]
         self.assertLess(answer.index("if on_record and on_record != wanted:"), answer.index("said = site_requests.answer("))
-        self.assertIn("if helper and on_record and not arguments.no_helper:\n                print(let_in(made_at, helper))", answer)
+        # From a review: the asker typed that name, so nobody is let in unless the hosting team says so.
+        self.assertIn("if helper and on_record and arguments.with_helper:\n                print(let_in(made_at, helper))", answer)
+        self.assertIn("was named to manage the site and was NOT let in", answer)
+        self.assertNotIn("no_helper", command)
+        self.assertIn("To manage it with them, by the asker's word: %s", (PLATFORM / "bin" / "desk-refresh").read_text(encoding="utf-8"))
         let_in = command[command.index("def let_in("):command.index("def in_full(")]
         self.assertIn('[str(TOOLS / "site-access"), domain, "--invite", helper, "--as", "approver"]', let_in)
         self.assertNotIn("owner", let_in.replace("--owner", ""), "it lets someone in beside the owner and never names one")

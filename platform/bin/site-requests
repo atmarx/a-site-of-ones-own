@@ -7,7 +7,7 @@
 
     sudo site-requests R12 --question --say "Which college is the group in?"
     sudo site-requests R12 --approve [--say "..."]
-    sudo site-requests R12 --made lab.example.edu      [--no-helper]
+    sudo site-requests R12 --made lab.example.edu      [--with-helper]
     sudo site-requests R12 --decline --say "This service is for research groups."
 
 People ask for a site from the desk.  Nothing is made when they ask: the
@@ -31,10 +31,11 @@ cannot give one group's site to another.
 
 A request can name one person to manage the site with its owner, often the
 student who filled in the form.  The owner did not type that; whoever asked
-did.  So it is one more thing you check with the owner.  Then --made lets
-that person in as an approver: they can write, publish and approve, and
-cannot invite.  --no-helper marks the site made and lets nobody in; the
-owner can invite them from the desk.
+did.  So it is one more thing you check with the owner, and nobody is let
+in unless you say so: --made alone marks the site made, and --made with
+--with-helper also lets that person in as an approver.  They can write,
+publish and approve, and cannot invite.  Left out, the owner can invite
+them from the desk.
 
 Exit status: 0 done, 1 refused or the file could not be read, 2 it could not run.
 """
@@ -103,7 +104,7 @@ def in_full(one):
              "  where it sits %s" % (one["unit"] or "not said"),
              "  asked for by  %s" % one["by"],
              "  will belong to %s%s" % (one["owner"], "" if one["owner"] != one["by"] else "  (the person asking)"),
-             "  to manage it  %s" % ("%s  (let in as an approver when you say --made)" % one["helper"] if one["helper"] else "nobody named")]
+             "  to manage it  %s" % ("%s  (let in as an approver if you say --made DOMAIN --with-helper)" % one["helper"] if one["helper"] else "nobody named")]
     if one["note"]:
         lines.append("  they wrote    %s" % one["note"])
     if one["status"] in site_requests.OPEN:
@@ -119,7 +120,8 @@ def in_full(one):
 
 
 def in_brief(one):
-    return "%-5s %-19s %s  %-34.34s  %s" % (one["id"], site_requests.STATUS_WORDS[one["status"]], one["at"][:10], one["name"], one["by"])
+    return "%-5s %-19s %s  %-34.34s  %s%s" % (one["id"], site_requests.STATUS_WORDS[one["status"]], one["at"][:10], one["name"], one["by"],
+                                              "  (names someone to manage it)" if one["helper"] else "")
 
 
 def main(argv=None):
@@ -131,7 +133,7 @@ def main(argv=None):
     parser.add_argument("--approve", action="store_true")
     parser.add_argument("--decline", action="store_true")
     parser.add_argument("--made", metavar="DOMAIN")
-    parser.add_argument("--no-helper", action="store_true")
+    parser.add_argument("--with-helper", action="store_true")
     parser.add_argument("--say", default="")
     parser.add_argument("--json", action="store_true")
     arguments = parser.parse_args(argv)
@@ -169,10 +171,13 @@ def main(argv=None):
             if made_at and not on_record:
                 print("%s has no owner on record.  A site of files has nobody to sign in, and that is as it should be; "
                       "a WordPress site wants one: site-access %s --owner EMAIL" % (made_at, made_at))
-            if helper and on_record and not arguments.no_helper:
+            # Whoever asked typed that name, not the owner.  Nobody is let in unless the hosting team says so.
+            if helper and on_record and arguments.with_helper:
                 print(let_in(made_at, helper))
             elif helper and on_record:
-                print("%s was not let in.  The owner can invite them from the desk." % helper)
+                print("%s was named to manage the site and was NOT let in.  If the owner wants them: "
+                      "site-access %s --invite %s --as approver.  Or the owner can invite them from the desk."
+                      % (helper, made_at, helper))
             cut_desk()
             return 0
         data, dropped = site_requests.load()

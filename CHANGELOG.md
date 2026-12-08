@@ -4,9 +4,9 @@ Each release is a tag.  If you run [your own copy](playbook/your-own-copy.md), t
 
 Every entry answers the same four questions: what is in it, what to run on a host after taking it, what has to be done by hand on a host that already exists, and what is not proven.
 
-## After 0.1.0 — on `main`, not yet tagged
+## 0.2.0 — 8 December 2026
 
-What has landed since the tag.  If you pin to a commit and not a tag, this is what you get beyond 0.1.0.
+The dash, and the way a site is asked for.  The people who look after sites, the people who own them and the people they invite each sign in to one page and see their own; a new site is asked for there and made by the hosting team; a site built from files is published by the host fetching it.  And two things that were claimed and not proven are now proven on a host built from nothing: a night's backup with nobody signed in, and one site deleted and brought back from it.
 
 **What is in it**
 
@@ -31,7 +31,7 @@ What has landed since the tag.  If you pin to a commit and not a tag, this is wh
 - **A unit comes from the tree, not from a typing mistake.**  Once the tree has nodes, `new-site` refuses an account whose unit is not one of them, before making anything, unless `--under` says where the site goes; `--under top` is for the hosting team's own.  `sites` asks which unit.  Until now `chme_lab` quietly made a unit called `chme` that nobody looked after.
 - **A new site's disk limit is the platform's own setting.**  `host-prepare --site-limit 2G` is remembered with the other settings and given to every site `new-site` makes, then read back.  Before, the limit was whatever the control panel's plan said, set by hand on one host and not on the next one built.
 - **The desk's name, the institution's and the request form's three phrases are host settings** (`host-prepare --service-name`, `--institution`, `--answer-within`, `--suggested-generator`, `--other-generators`).  They were set by hand in the desk's own site, and a rebuilt host lost them.
-- **A request can name one person to manage the site with its owner**, and whoever asks can say "that is me".  Saying the site is made lets that person in as an approver, after the hosting team has checked with the owner; and `site-requests --made` is refused when the site named belongs, on record, to someone other than the person the request names.
+- **A request can name one person to manage the site with its owner**, and whoever asks can say "that is me".  Saying the site is made with `--with-helper` lets that person in as an approver, after the hosting team has checked with the owner; without it nobody is let in; and `site-requests --made` is refused when the site named belongs, on record, to someone other than the person the request names.
 - **Someone with no site yet can ask for their first** (`host-prepare --desk-open-to any`, or address endings; shut by default).  Anyone the campus sign-in knows is given a reader's account on the desk the first time they sign in, and is shown a welcome, the form and their own requests.  Who asks is not checked; who the site will belong to is, by the hosting team, at the request: a site is owned by a member of the faculty or staff.
 - **Whether a site is WordPress is asked of the control panel, not of the site's folder** (`site_kind.py`).  The tools found out by looking for a settings file in the folder, and several then asked WordPress's command line about the site, which answers by running that file.  A site of files holding a file by that name, by a fetched archive or a folder copied in by hand, would have had it run as its own account.  A site whose PHP is off in the panel is now files to every tool, whatever is in its folder.
 - **A site built from files is published by the host fetching it** (`site-publish`).  The group leaves its built site as one zip at an https address; the host asks four times an hour and publishes what has changed.  Nothing is let in to the host.  Only public addresses are fetched from, the archive is read before anything is written, and the fetch and the unpacking run as the site's own account.  Until now the hosting team put a static site's files in place by hand.  Reviewed before any release, and four things were put right: an archive may hold no PHP file, and the nightly tools take root's record, not the folder, as saying which sites are files; nothing a server sends can leave the host waiting, root keeps its own clock, and the record is not locked during a fetch; the address is never on a command line (`--from -` asks for it); and what is kept and shown about a failed fetch is one of the host's own fixed sentences, with the other side's words kept in the log at the host.
@@ -73,10 +73,19 @@ sudo /opt/research-web-hosting/bin/launch-check
 
 On a host with a desk, the new page and the new lists arrive together the next time `desk-refresh` runs, which is within the hour, or at once if you run it.  Nothing about who sees what changes until you name someone with `site-tree --staff`; name your own team on `top` first.
 
+**New settings, each off or as before until you set it.**  `host-prepare --service-name "…" --institution "…"` for the two names at the head of the desk; without them it shows its own site's title and tagline.  `--owners-may-invite example.edu` for whom a site's owner may invite; `launch-check` says when nobody has said.  `--map FILE` for the desk's map, if you have the widget's file.  `site-publish DOMAIN --from ADDRESS` for a site of files that should be fetched; its timer is installed and does nothing until a site is named.
+
+**The desk's door, `--desk-open-to`, is shut as it comes.  Keep it shut on a host real people use until the next release.**  Opened, anyone the campus sign-in knows can sign in to ask for a site, and a review has since found that one such reader could crowd everyone else's requests off the desk and wear down the hourly limits on holds and invitations.  It is being fixed; the reference host runs with it open on a private network to try it.
+
 `host-prepare` takes the tracker's first copy from the counting service if page views are on, and restarts the sign-in limit's service once so that it files shut-outs as signals.  Until it has been run, a host passes the tracker through as 0.1.0 did.
 
 **Not proven**
 
+- **The desk's door under misuse.**  One reader posting many requests in a minute was shown, with the released code, to push other people's requests out unread and to age the record the hourly limits are counted from.  Not fixed in this release; the door is shut unless a host opens it.
+- The door on a sign-in service that is a federation, where "anyone the sign-in knows" is wider than one campus; and a sign-in service that says nothing about whether an address is verified.  Tried only against a stand-in campus sign-in.
+- A site fetched from a real generator's pipeline; the fetch against a server that hangs (the fix was re-run in a container by its reviewer, not on a host); an archive near the size limits on a host.
+- A site made as WordPress and later switched to files in the panel by hand, as the tools now ask the panel which it is.
+- A restored site's account keeps its name and gets a new number.  Nothing was found that knows a site by number; every tool was searched for it and not every tool was read for it.
 - A photograph of 20 MB or more going through the editor and being resized.  The limit was read back through the web server on one site; whether PHP's memory is enough to make the smaller sizes of a very large picture has not been tried.
 - A list of units larger than one institution's 29, a list in JSON on a host, and a host whose Python cannot read YAML.  The last two are covered by tests only.  A host built from the bring-your-own-VM template could read YAML as it came.
 - `--site-limit unlimited`.  A numbered limit has been given and read back on the reference host and on a host built from nothing.

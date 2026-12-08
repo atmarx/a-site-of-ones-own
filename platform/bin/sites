@@ -17,6 +17,7 @@ runbook.  Looking is never asked about; changing always is.
 """
 
 import datetime
+import json
 import os
 import re
 import shlex
@@ -25,7 +26,9 @@ import sys
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
-ROLES = ("editor", "author", "contributor", "administrator")
+ROLES = ("editor", "author", "contributor", "subscriber", "administrator")
+# Who a person is on a site, in the hosting team's own record (site-access).
+LEVELS = ("owner", "approver", "proposer")
 STARTER_BUILDS = "/var/lib/research-web-hosting-starter"
 DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
 ACCOUNT = re.compile(r"^[a-z][a-z0-9_]{1,30}$")
@@ -99,6 +102,31 @@ def plan_person(domain, action, email, role="editor", name="", eppn=""):
             command += ["--eppn", eppn]
         return [command]
     return [[tool("site-sso"), domain, {"remove": "--revoke", "password": "--password-link"}[action], email]]
+
+
+def plan_standing(domain, level, email, name="", eppn=""):
+    """Make someone a site's owner, an approver or a proposer: on the site and in the record, together."""
+    command = [tool("site-access"), domain] + (["--owner", email] if level == "owner" else ["--invite", email, "--as", level])
+    if name:
+        command += ["--name", name]
+    if eppn:
+        command += ["--eppn", eppn]
+    return [command]
+
+
+def plan_take_off(domain, email):
+    return [[tool("site-access"), domain, "--take-off", email]]
+
+
+def standing(domain, email, run=subprocess.run):
+    """What the record says a person is on a site: owner, approver, proposer, or '' for not in it.  Reads; changes nothing."""
+    asked = run([tool("site-access"), domain, "--json"], capture_output=True, text=True)
+    try:
+        people = json.loads(asked.stdout).get(domain, {}) if asked.returncode == 0 else {}
+    except (ValueError, AttributeError):
+        people = {}
+    level = people.get(email.strip().lower(), "") if isinstance(people, dict) else ""
+    return level if level in LEVELS else ""
 
 
 def plan_rename(old, new, keep_old=True):
@@ -326,16 +354,40 @@ def do_person(runner):
     ])
     email = ask("Their email address", pattern=EMAIL, hint="An email address.")
     if action == "add":
-        role = choose("What may they do?", [
-            ("editor", "Editor: write and publish anything on the site.  What a site's owner gets"),
-            ("author", "Author: write and publish their own posts"),
-            ("contributor", "Contributor: write posts for an editor to publish"),
-            ("administrator", "Administrator: everything, including settings.  Normally only the hosting team"),
+        level = choose("Who are they on this site?", [
+            ("owner", "The owner: the person the site belongs to.  Publishes, and is the only one who may invite others"),
+            ("approver", "An approver: publishes, as the owner does"),
+            ("proposer", "A proposer: drafts and suggests.  Cannot publish, or change what is published"),
+            ("other", "Something else: an account on the web team's desk, a writer on a blog, the hosting team"),
         ])
+        role = ""
+        if level == "other":
+            role = choose("What may the account do?", [
+                ("subscriber", "Subscriber: sign in and look.  On the desk, a reader"),
+                ("editor", "Editor: on the desk, may ask for a site to be put on hold"),
+                ("author", "Author: write and publish their own posts"),
+                ("contributor", "Contributor: write posts for someone else to publish"),
+                ("administrator", "Administrator: everything, including settings.  Normally only the hosting team"),
+            ])
         name = ask("Their full name", optional=True)
         eppn = ask("Their campus sign-in name, if it is not their email address", pattern=EPPN, optional=True,
                    hint="It looks like name@campus.edu: what they type at the campus sign-in.")
-        runner.change(plan_person(domain, action, email, role, name, eppn))
+        if level == "other":
+            runner.change(plan_person(domain, action, email, role, name, eppn),
+                          "This gives an account and writes nothing in the record of who stands where on the site.")
+        else:
+            runner.change(plan_standing(domain, level, email, name, eppn),
+                          "Whoever owns the site now stays on it as an approver.  Remove them afterwards if that is wanted."
+                          if level == "owner" else "")
+    elif action == "remove":
+        level = standing(domain, email)
+        if level == "owner":
+            print()
+            print("%s is this site's owner, and a site always has one." % email)
+            print("Name the new owner first (Add a person, the owner).  That leaves this person an approver, and then they can be removed.")
+            return
+        # Someone in the record is taken off through it, so the record and the site change together.
+        runner.change(plan_take_off(domain, email) if level else plan_person(domain, action, email))
     else:
         runner.change(plan_person(domain, action, email))
 

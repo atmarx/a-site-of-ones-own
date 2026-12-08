@@ -5,8 +5,8 @@
     sudo site-access DOMAIN                   one site
     sudo site-access --of EMAIL               every site one person stands on
 
-    sudo site-access DOMAIN --owner EMAIL [--name "Full Name"]
-    sudo site-access DOMAIN --invite EMAIL --as approver|proposer [--name "Full Name"]
+    sudo site-access DOMAIN --owner EMAIL [--name "Full Name"] [--eppn NAME@CAMPUS]
+    sudo site-access DOMAIN --invite EMAIL --as approver|proposer [--name "Full Name"] [--eppn NAME@CAMPUS]
     sudo site-access DOMAIN --take-off EMAIL
 
     sudo site-access --check                  the record against the sites; changes nothing
@@ -178,7 +178,7 @@ def cut_desk(run=subprocess.run, path=SETTINGS):
 
 
 def change(domain, what, address, level="", name="", by=None, run=subprocess.run, path=site_access.ACCESS_FILE,
-           settings=SETTINGS, log=None, recut=True):
+           settings=SETTINGS, log=None, recut=True, eppn=""):
     """Make one change: ask the rules, change the site, save and log.  Returns the sentences to print.
 
     Raises site_access.Refused, site_access.Unreadable or Failed, and in each
@@ -201,6 +201,9 @@ def change(domain, what, address, level="", name="", by=None, run=subprocess.run
             return ["Nothing to change: the record already says so."]
         if name and what != "take-off":
             steps += ["--name", name]
+        # Their campus sign-in name, where it is not their email address.  site-sso keeps it beside the account.
+        if eppn and what != "take-off":
+            steps += ["--eppn", eppn]
         # The site first.  If it cannot be changed, leaving this block by an
         # exception means the record is not saved.
         printed = on_the_site(domain, *steps, run=run)
@@ -262,6 +265,7 @@ def main(argv=None):
     parser.add_argument("--as", dest="level", choices=site_access.INVITED)
     parser.add_argument("--take-off", metavar="EMAIL")
     parser.add_argument("--name")
+    parser.add_argument("--eppn", help="their campus sign-in name, when it is not their email address")
     parser.add_argument("--by", default="", help="who asked, when that is not whoever is running this")
     parser.add_argument("--of", metavar="EMAIL")
     parser.add_argument("--check", action="store_true")
@@ -322,8 +326,9 @@ def main(argv=None):
                 return 2
             # A name is the hosting team's to give, at the host.  Asked for on someone's behalf, nobody is named:
             # the person asking would be choosing what other people are told this account is called.
+            # The same goes for their campus sign-in name: it decides who the account answers to.
             for sentence in change(domain, what, address, arguments.level or "", "" if by else (arguments.name or ""), by,
-                                   recut=not arguments.from_desk):
+                                   recut=not arguments.from_desk, eppn="" if by else (arguments.eppn or "")):
                 print(sentence)
             return 0
         access, dropped = site_access.load()

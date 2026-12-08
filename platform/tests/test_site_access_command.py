@@ -252,5 +252,35 @@ class TheCommandItself(unittest.TestCase):
                          [LAB, "  owner     %s" % PAT, "  proposer  %s" % SAM, "empty.example.edu", "  nobody on record"])
 
 
+class TheirCampusSignInName(unittest.TestCase):
+    """Where a person's campus sign-in name is not their email address, the hosting team can give it, and it reaches the site."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.path = os.path.join(self.folder.name, "access.json")
+        self.settings = os.path.join(self.folder.name, "platform.conf")
+        Path(self.settings).write_text("", encoding="utf-8")
+
+    def change(self, what, level="", eppn=""):
+        host = Host()
+        command.change(LAB, what, PAT, level, "Pat Example", None, run=host, path=self.path, settings=self.settings,
+                       log=os.path.join(self.folder.name, "access.log"), recut=False, eppn=eppn)
+        return [call for call in host.asked_of("site-sso") if call[0] == LAB]
+
+    def test_it_is_handed_to_the_site_with_the_account(self):
+        (asked,) = self.change("owner", eppn="pexample@example.edu")
+        self.assertEqual(asked[asked.index("--eppn") + 1], "pexample@example.edu")
+        self.assertIn("--grant", asked)
+
+    def test_none_given_none_sent(self):
+        (asked,) = self.change("owner")
+        self.assertNotIn("--eppn", asked)
+
+    def test_it_is_the_hosting_teams_to_give_and_not_a_request_made_on_someones_behalf(self):
+        source = (PLATFORM / "bin" / "site-access").read_text(encoding="utf-8")
+        self.assertIn('eppn="" if by else (arguments.eppn or "")', source)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -94,8 +94,14 @@ It takes about a minute.  The summary at the end gives the address and says how 
 
 Choice 3.  Pick the site from the list, then the job.
 
-- **Add a person, or change what they may do.**  Give their campus email address and choose a role.  Editor is what a site's owner gets.  Adding someone who already has an account changes their role.  You are also asked for their campus sign-in name, the one they type at the campus sign-in.  If it is the same as their email address, leave it empty; if it is different, give it, so the two are on record together from the start.
-- **Remove a person.**  Their account stays, so that what they wrote keeps their name, but it can no longer do anything and is signed out everywhere.
+- **Add a person, or change what they may do.**  Give their campus email address and say who they are on the site:
+  - **the owner**, the person the site belongs to.  Whoever was the owner stays on as an approver, and the menu says so.
+  - **an approver**, who publishes as the owner does.
+  - **a proposer**, who drafts and suggests and cannot publish.
+  - **something else**: an account on the web team's desk, a writer on a blog, the hosting team.  You then pick what the account may do.
+
+  The first three are written in the hosting team's record of who stands where, at the same moment the site is changed (the next section).  The last gives an account and writes nothing there, and the menu says so before it runs.  You are also asked for their campus sign-in name, the one they type at the campus sign-in.  If it is the same as their email address, leave it empty.
+- **Remove a person.**  Their account stays, so that what they wrote keeps their name, but it can no longer do anything and is signed out everywhere.  Someone in the record is taken off it in the same step.  A site's owner cannot be removed: name the new owner first, which leaves the old one an approver, and then remove them.
 - **A new link to choose a password.**  Only for a site that signs in with passwords.  The link works once.  Send it to the person; nobody on the hosting team ever sees their password.
 
 On a host with campus sign-in, adding a person is all there is to it.  They sign in with their campus account the next time they visit.
@@ -128,7 +134,7 @@ Each change is made on the site and then written down, or not at all, and every 
 
 Everyone on record is given a reader's account on the desk, if the host has one, so they have somewhere to see their sites.  Someone already on the desk keeps the account they have.
 
-**Not yet:** choice 3 of `sites` (above) still adds and removes people on the site directly and does not write the record.  Until it does, use `site-access` for owners, approvers and proposers, and run `--check` if both have been used.
+Choice 3 of `sites` (above) goes through this record for owners, approvers and proposers.  `--check` is still worth running now and then: it is how you would notice an account that was made some other way.
 
 ## A site built from files: where its files come from
 
@@ -284,7 +290,7 @@ If your host has a desk, the people who look after sites have their own page: th
 
 Giving someone that page is two steps.
 
-1. **An account on the desk site.**  Choice 3 above, on the desk site: Editor to ask for holds, Subscriber to look only.  Never Administrator.
+1. **An account on the desk site.**  Choice 3 above, on the desk site, "something else": Editor to ask for holds, Subscriber to look only.  Never Administrator.
 2. **A place in the tree**, which decides what they are shown:
 
    ```

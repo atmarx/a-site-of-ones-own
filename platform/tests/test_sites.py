@@ -3,6 +3,8 @@
 import importlib.machinery
 import importlib.util
 import re
+import contextlib
+import io
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -27,6 +29,10 @@ class EveryPlanRunsARealTool(unittest.TestCase):
             tool.plan_export("a.example.test"),
             tool.plan_add_site("a.unit.example.test", "unit_a", "A Lab", "pat@example.test", "Pat", "/tmp/x"),
             tool.plan_person("a.example.test", "add", "pat@example.test", "editor", "Pat"),
+            tool.plan_standing("a.example.test", "owner", "pat@example.test", "Pat", "pat@campus.example.test"),
+            tool.plan_standing("a.example.test", "approver", "sam@example.test"),
+            tool.plan_standing("a.example.test", "proposer", "lee@example.test", "Lee"),
+            tool.plan_take_off("a.example.test", "lee@example.test"),
             tool.plan_person("a.example.test", "remove", "pat@example.test"),
             tool.plan_person("a.example.test", "password", "pat@example.test"),
             tool.plan_rename("a.example.test", "b.example.test"),
@@ -198,6 +204,92 @@ class Asking(unittest.TestCase):
         source = (BIN / "sites").read_text(encoding="utf-8")
         self.assertIn('if not yes("Run it?"):', source)
         self.assertTrue(re.search(r"def yes\(question, default=False\)", source))
+
+
+class PeopleGoThroughTheRecord(unittest.TestCase):
+    """Adding or removing an owner, an approver or a proposer changes the site and the record of who stands where together."""
+
+    def test_an_owner_is_named_and_the_others_are_invited_by_the_tool_that_keeps_the_record(self):
+        (owner,) = tool.plan_standing("a.example.test", "owner", "pat@example.test", "Pat", "pat@campus.example.test")
+        self.assertEqual(Path(owner[0]).name, "site-access")
+        self.assertEqual(owner[1:], ["a.example.test", "--owner", "pat@example.test", "--name", "Pat", "--eppn", "pat@campus.example.test"])
+        (invited,) = tool.plan_standing("a.example.test", "proposer", "lee@example.test")
+        self.assertEqual(invited[1:], ["a.example.test", "--invite", "lee@example.test", "--as", "proposer"])
+
+    def test_someone_in_the_record_is_taken_off_through_it(self):
+        (removed,) = tool.plan_take_off("a.example.test", "lee@example.test")
+        self.assertEqual((Path(removed[0]).name, removed[1:]), ("site-access", ["a.example.test", "--take-off", "lee@example.test"]))
+
+    class Asked:
+        def __init__(self, stdout, returncode=0):
+            self.stdout, self.returncode, self.calls = stdout, returncode, []
+
+        def __call__(self, argv, **_):
+            self.calls.append(argv)
+            return self
+
+    def test_what_someone_is_on_a_site_is_read_from_the_record_and_nothing_is_changed(self):
+        record = self.Asked('{"a.example.test": {"pat@example.test": "owner", "lee@example.test": "proposer"}}')
+        self.assertEqual(tool.standing("a.example.test", "Pat@Example.test ", run=record), "owner")
+        self.assertEqual(tool.standing("a.example.test", "lee@example.test", run=record), "proposer")
+        self.assertEqual(tool.standing("a.example.test", "nobody@example.test", run=record), "")
+        self.assertTrue(all(call[1:] == ["a.example.test", "--json"] for call in record.calls))
+
+    def test_a_record_that_cannot_be_read_is_nobody_and_not_an_error(self):
+        for answer in (self.Asked("not json"), self.Asked("[]"), self.Asked("{}", returncode=1),
+                       self.Asked('{"a.example.test": {"pat@example.test": "emperor"}}')):
+            self.assertEqual(tool.standing("a.example.test", "pat@example.test", run=answer), "")
+
+    def menu(self, answers, standing=""):
+        ran = []
+        real = (tool.pick_site, tool.choose, tool.ask, tool.standing)
+        chosen, typed = iter(answers["choose"]), iter(answers["ask"])
+        tool.pick_site = lambda *a, **k: "a.example.test"
+        tool.choose = lambda *a, **k: next(chosen)
+        tool.ask = lambda *a, **k: next(typed)
+        tool.standing = lambda domain, email: standing
+
+        class Runner:
+            def change(self, commands, warning=""):
+                ran.append((commands, warning))
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                tool.do_person(Runner())
+        finally:
+            tool.pick_site, tool.choose, tool.ask, tool.standing = real
+        return ran, said.getvalue()
+
+    def test_adding_an_approver_from_the_menu_runs_the_record_keeping_tool(self):
+        ran, _ = self.menu({"choose": ["add", "approver"], "ask": ["sam@example.test", "Sam", ""]})
+        ((commands, warning),) = ran
+        self.assertEqual(commands[0][1:], ["a.example.test", "--invite", "sam@example.test", "--as", "approver", "--name", "Sam"])
+        self.assertEqual(warning, "")
+
+    def test_naming_an_owner_says_what_happens_to_the_one_before(self):
+        ran, _ = self.menu({"choose": ["add", "owner"], "ask": ["pat@example.test", "", ""]})
+        self.assertIn("stays on it as an approver", ran[0][1])
+
+    def test_another_kind_of_account_is_still_possible_and_says_it_is_not_in_the_record(self):
+        ran, _ = self.menu({"choose": ["add", "other", "subscriber"], "ask": ["web@example.test", "", ""]})
+        ((commands, warning),) = ran
+        self.assertEqual(Path(commands[0][0]).name, "site-sso")
+        self.assertEqual(commands[0][1:], ["a.example.test", "--grant", "web@example.test", "--role", "subscriber"])
+        self.assertIn("writes nothing in the record", warning)
+
+    def test_removing_someone_the_record_knows_goes_through_the_record(self):
+        ran, _ = self.menu({"choose": ["remove"], "ask": ["lee@example.test"]}, standing="proposer")
+        self.assertEqual(Path(ran[0][0][0][0]).name, "site-access")
+        self.assertIn("--take-off", ran[0][0][0])
+
+    def test_removing_someone_the_record_does_not_know_still_removes_the_account(self):
+        ran, _ = self.menu({"choose": ["remove"], "ask": ["old@example.test"]}, standing="")
+        self.assertEqual((Path(ran[0][0][0][0]).name, ran[0][0][0][2]), ("site-sso", "--revoke"))
+
+    def test_an_owner_is_not_removed_and_the_menu_says_what_to_do_first(self):
+        ran, said = self.menu({"choose": ["remove"], "ask": ["pat@example.test"]}, standing="owner")
+        self.assertEqual(ran, [])
+        self.assertIn("a site always has one", said)
+        self.assertIn("Name the new owner first", said)
 
 
 if __name__ == "__main__":

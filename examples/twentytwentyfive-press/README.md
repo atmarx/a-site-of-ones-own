@@ -30,6 +30,17 @@ It was worked out on a throwaway WordPress 7.1.5 in a container with the 23 entr
 
 The rows in the two lists are the theme's "Text blog" row with three block settings changed: the title's appearance is Medium, its letter spacing is 0, and the date has a fixed width so it never wraps.
 
+## A second direction: the jacket
+
+The first direction is quiet: paper, ink and one heavy masthead.  The second treats the front page as a book's jacket and every other page as the pages inside.  It uses the same type and the same lists, and differs in four things.
+
+1. **Colors:** the palette **Morning** in place of Noon.  Text is still set to Contrast.
+2. **The front page** (`jacket-home.html` in place of `home.html`) opens with one full-width block in the theme's section style **Style 3**, which is the palette's cornflower blue with black type.  In it: the menu, the site's name at 100 pixels and centred so it stacks in two lines like a title page, the tagline in italic, and the newest entry.  The earlier entries follow on the palette's stone-grey paper.
+3. **The header** on every other page (`jacket-header.html`, replacing the Header template part) is the theme's ordinary header in the same Style 3, so each page carries a band of the jacket's colour.
+4. **The footer** (`jacket-footer.html`) is the same Style 3 and reads as a printer's colophon: who makes the log, and that Northwinds is fictional.
+
+Changing the jacket's colour is one choice: the palette, or which of the five section styles the three blocks use.  Noon with Style 2 gives an apricot jacket with black type; Morning with Style 4 gives navy with pale type.
+
 ## Content
 
 - **Menu:** one item, About.

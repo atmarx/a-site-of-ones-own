@@ -4,6 +4,22 @@ Each release is a tag.  If you run [your own copy](playbook/your-own-copy.md), t
 
 Every entry answers the same four questions: what is in it, what to run on a host after taking it, what has to be done by hand on a host that already exists, and what is not proven.
 
+## After 0.2.1 — on main, not yet tagged
+
+**What is in it**
+
+- **The backup key's check goes on the outside of the envelope, and the tool says so.**  `backup-key` tells whoever prints the recovery sheet to write the check on the envelope: on the sheet itself, before the copy is confirmed, and after.  `backup-key status` says where else that check belongs.  The check is not a secret; it says which key is inside, which is what lets the yearly comparison in the runbook be done with the envelope shut.  The flash drive is called what it is, a convenience: everything on it is on the paper.
+- **Fetching a backup writes nothing where the backups are kept.**  `backup-fetch` now asks restic not to lock the repository.  A lock is a file written there, so a second host that had only been allowed to read the backups, which is what the rebuild page and the second-host page tell you to give it, could not fetch at all: restic kept trying for minutes and then failed.  A fetch can no longer be made to send, prune or change anything, whatever it is handed.
+
+**After taking it**
+
+Nothing to run.  If a recovery sheet is already sealed in an envelope, write the check from `sudo backup-key status` on the outside the next time you are at the safe.
+
+**Not proven**
+
+- `backup-fetch` with an account that can really only read.  restic 0.19.1 was run against storage that refuses every write: without the option, `cat config` and `snapshots` were still trying after 25 seconds; with it, `snapshots`, `dump`, `stats`, `check` and `restore --verify` all worked, and `backup` still could not write.  `backup-fetch` itself was then run with the option over SFTP, on a rehearsal host, with an account that can write.  Nobody has made a read-only account and fetched with it.
+- A fetch on the night another host prunes the same repository.  Without a lock the fetch does not wait; by restic's design it should then fail its own verification and be run again.  Not tried.
+
 ## 0.2.1 — 8 December 2026
 
 The desk's door can be opened, the publications plugin takes one way in, and a site's PHP cannot start a program.  The first closes the fault 0.2.0 said to keep the door shut for.  The rest is what the week before other people's sites asked for: requests through an institution's own form, a host's own plugins, a second host, a page for once a year, and a build log that can show a picture.

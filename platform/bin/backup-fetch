@@ -193,7 +193,9 @@ def main(argv=None):
     try:
         if not conf.get("BACKUP_RESTIC"):
             raise backups.BackupError("This host is not told where its backups are: set BACKUP_RESTIC in %s." % backups.CONF)
-        restic = backups.Restic(conf, raw)
+        # Fetching writes nothing where the backups are kept, so it works for a
+        # host that has only been allowed to read them.
+        restic = backups.Restic(conf, raw, reading=True)
         backups.CACHE.mkdir(mode=0o700, parents=True, exist_ok=True)
         if arguments.list:
             snapshot = restic.latest(backups.HOST_REPOSITORY)

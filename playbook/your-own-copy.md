@@ -65,7 +65,7 @@ The best secrets are the ones that never exist anywhere else.  The key the host 
 If the host's backups are restic repositories (`BACKUP_RESTIC`), they are encrypted with one key, and that key is not in the secret store either.  Nobody chooses it and nothing delivers it:
 
 - **The host makes it.**  `backup-key mint`, once, on a new host.  It lives in `/etc/rwh-backup.key`, readable by root, and deliberately outside the `research-web-hosting*` files a backup sweeps up: a key kept inside the backups it opens is no use on the day it is needed.
-- **A person copies it off.**  Making the key prints a recovery sheet and waits: the key, where the backups are, how to reach them.  On paper and on a flash drive, in one envelope, in a safe.  Until someone confirms the copy, every night's backup ends as a failure that says why.
+- **A person copies it off.**  Making the key prints a recovery sheet and waits: the key, where the backups are, how to reach them.  On paper and on a flash drive, in one envelope, in a safe, with the key's check written on the outside so the envelope can be compared with the host once a year without opening it.  The flash drive is a convenience; everything on it is on the paper.  If your institution also keeps a copy somewhere else, such as a password manager, that is one more place to compare and one more place to guard.  Until someone confirms the copy, every night's backup ends as a failure that says why.
 - **A rebuilt host is given it back by hand.**  `backup-key install`, from the sheet.
 
 That is on purpose.  A pipeline that could deliver the key is one more place it could leak from, and a lost pipeline would lock you out of your own backups.  The envelope is the copy that does not depend on anything else still working.

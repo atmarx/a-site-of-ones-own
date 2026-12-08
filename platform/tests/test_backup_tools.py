@@ -110,8 +110,34 @@ class TheRecoverySheet(unittest.TestCase):
         self.assertLessEqual(max(len(line) for line in sheet.splitlines()), 80)
         sheet.encode("ascii")
 
+    def test_it_says_to_write_the_check_on_the_envelope_and_why(self):
+        sheet = self.sheet()
+        self.assertIn("Write the check on the outside of the envelope", sheet)
+        self.assertIn("envelope unopened", sheet)
+        self.assertIn("everything on it is on this paper", sheet)
+        # The check is the only part of the sheet meant for the outside.
+        self.assertEqual(sheet.count(CHECK), 1)
+
 
 class CopyingItOff(Elsewhere):
+    def test_the_ceremony_names_the_check_for_the_envelope_before_and_after(self):
+        out = io.StringIO()
+        key_tool.do_sheet(KEY, SFTP_CONF, ask=lambda prompt: KEY_TEXT[:4], out=out, pick=lambda count: 0)
+        said = out.getvalue()
+        before, after = said.split("Recorded: the key was copied off")
+        self.assertIn("write the check (%s) on the outside" % CHECK, before)
+        self.assertIn("Is the check, %s, written on the outside of the envelope?" % CHECK, after)
+        self.assertNotIn(KEY_TEXT[:8], after)
+
+    def test_status_says_where_else_the_check_belongs_once_copied(self):
+        backups.write_key(KEY)
+        backups.record_copied(KEY, "pat", "2026-12-06T12:00:00Z", "sheet")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(key_tool.do_status(), key_tool.COPIED_OK)
+        self.assertIn(CHECK, out.getvalue())
+        self.assertIn("outside of the envelope", out.getvalue())
+
     def test_typing_the_group_asked_for_records_who_and_when_and_not_the_key(self):
         out, asked = io.StringIO(), []
 

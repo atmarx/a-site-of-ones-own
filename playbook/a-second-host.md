@@ -33,7 +33,7 @@ The third row is the real reason to do it.  A backup nobody has restored is a ho
 Refreshing the second host **is** the restore rehearsal.  The steps are [Rebuilding a host from its backups](../templates/proxmox/README.md#rebuilding-a-host-from-its-backups), followed from an empty VM, on a schedule you choose.  Weekly is a reasonable start.
 
 - **From empty each time.**  That is the path that has been rehearsed.  Restoring over a host that already holds last week's copy has not been tried.
-- **Its backup timer stays off, and its key can only read.**  A second host is the first one's twin: the same passwords, the same sign-in secrets, the same backup destination.  A twin that also writes backups can damage the only copy of them.  The rebuild steps say how.
+- **Its backup timer stays off, and its key can only read.**  A second host is the first one's twin: the same passwords, the same sign-in secrets, the same backup destination.  A twin that also writes backups can damage the only copy of them.  The rebuild steps say how.  Two keys are meant here, and only one of them differs.  The key that *opens* the backups, from the recovery sheet, is the same on both hosts.  The key that *reaches* the place they are kept is the second host's own, and that is the one to make read-only.  Fetching needs no more than that: it writes nothing there.
 - **Write the day down on the live host** when a refresh passes (the last step of the rebuild page), so that what tells an owner their site is backed up can also say when a restore last worked.
 - **Check it before you leave it.**  `list-sites` on the second host, and one site's front page asked for at the second host's own address: `curl --resolve NAME:443:ADDRESS https://NAME/`.
 
@@ -44,7 +44,7 @@ Refreshing the second host **is** the restore rehearsal.  The steps are [Rebuild
 3. **Refresh the second host if the backups can be reached.**  Otherwise it serves what it had at its last refresh, and you tell the owners which day that was.
 4. **Check it at its own address**, as above, and sign one person in.
 5. **Open its public address, and change the one record** (or the front door's target).
-6. **It is the live host now.**  Turn its backup timer on and give it a key that can write.  The backups go on in the same place.
+6. **It is the live host now.**  Turn its backup timer on and give it a key that can write.  The backups go on in the same place: the same repositories, opened by the same key from the recovery sheet, with nothing to set up.  Expect the first night to send a good part of every site again.
 7. **Tell every site's owners** what day their site is as of.  Choice 1 of `sites` lists every person once, with their sites.
 
 Coming back is the same in the other direction: the host that is now live sends its backups away, and the repaired one is rebuilt from them.
@@ -53,7 +53,11 @@ Coming back is the same in the other direction: the host that is now live sends 
 
 **Seen, twice, on an empty VM:** every site rebuilt from the off-host backup alone.  The first time, the rebuilt host served the same certificates and an owner signed in on it with one click.  The second time, every file in every site was compared with the old host's by checksum, and matched.  The times are on the rebuild page.
 
+The step after falling back has been seen once as well: a rebuilt host, given its turn, backed up into the first host's repositories and each one simply gained a night.
+
 **Not seen:**
+
+- a second host fetching with a key that can really only read; the tool is written for it and was tried against storage that refuses writes, not against such an account
 
 - the change of name itself, and how long visitors took to follow it
 - a second host refreshed in place, or left idle for weeks between refreshes

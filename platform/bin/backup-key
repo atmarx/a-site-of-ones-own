@@ -20,7 +20,12 @@ with it.  So making the key is not finished until a person has copied it off.
 person needs in hand to bring the host back from nothing: the key, where the
 backups are, how to reach them, and blanks for the two things this tool does
 not know.  Print it, put a copy on a flash drive, seal both in one envelope,
-and keep the envelope in a safe.  Then it asks for one group of four from
+write the check on the outside of the envelope, and keep the envelope in a
+safe.  The check is not a secret: it says which key is inside, so once a year
+the envelope can be compared with "status" on the host without being opened.
+The flash drive is a convenience; everything on it is on the paper.  A copy
+kept anywhere else, such as a password manager, is compared the same way.
+Then it asks for one group of four from
 the key, read from your copy, and the copy is recorded: by whom and when,
 never the key.  It asks for part of the key and not the check because the
 check is also shown by "status" and "mint"; only the sheet shows the key.
@@ -128,7 +133,8 @@ def sheet_text(raw, conf, host, when, by, version=""):
         "",
         "Keep this sheet and a flash drive holding a copy of it in one sealed",
         "envelope, in a safe.  Whoever holds it can read every backup of this",
-        "host.  Without it nobody can, and that includes us.",
+        "host.  Without it nobody can, and that includes us.  The flash drive",
+        "is a convenience: everything on it is on this paper.",
         "",
         "1. THE BACKUP KEY",
         "",
@@ -137,6 +143,8 @@ def sheet_text(raw, conf, host, when, by, version=""):
         "",
         "   Check: %s" % backups.fingerprint(raw),
         "   Letters A to Z and digits 2 to 7.  There is no 0, 1, 8 or 9 in a key.",
+        "   Write the check on the outside of the envelope.  It is not a secret.",
+        "   Once a year: sudo backup-key status, and compare, envelope unopened.",
         "",
         "2. WHERE THE BACKUPS ARE",
         "",
@@ -205,8 +213,9 @@ def do_sheet(raw, conf, to=None, ask=input, out=sys.stdout, pick=secrets.randbel
     if to:
         out.write("The same sheet is in %s.\n" % to)
     out.write("Copy this off the host now: print it, put a copy on a flash drive, seal both\n"
-              "in one envelope, and put the envelope in a safe.  The key was not chosen by\n"
-              "anyone and is written nowhere else.\n\n")
+              "in one envelope, write the check (%s) on the outside, and put the\n"
+              "envelope in a safe.  The key was not chosen by anyone and is written nowhere\n"
+              "else.\n\n" % backups.fingerprint(raw))
     line, place, group = group_to_ask(raw, pick)
     question = ("From your copy, not this screen: the key is on two lines, in groups of four.\n"
                 "Type group %d on line %d, counting from the left (or q to stop): " % (place, line))
@@ -222,7 +231,10 @@ def do_sheet(raw, conf, to=None, ask=input, out=sys.stdout, pick=secrets.randbel
         if "".join(typed.split()).upper() == group:
             backups.record_copied(raw, who(), now(), "sheet")
             out.write("Recorded: the key was copied off by %s.  Clear this screen, and if your terminal\n"
-                      "keeps a history of what it showed, clear that too.\n" % who())
+                      "keeps a history of what it showed, clear that too.\n"
+                      "Is the check, %s, written on the outside of the envelope?  That is\n"
+                      "what lets it be compared with this host each year without being opened.\n"
+                      % (who(), backups.fingerprint(raw)))
             return 0
         out.write("That is not what the sheet has there.\n")
 
@@ -305,6 +317,8 @@ def do_status(quiet=False):
         print("This host has a backup key (check %s)." % backups.fingerprint(raw))
         if record:
             print("Copied off the host: %s, by %s (%s)." % (record.get("when", "?"), record.get("by", "?"), record.get("how", "?")))
+            print("The same check belongs on the outside of the envelope that holds the recovery sheet.  "
+                  "If it differs, the envelope holds some other key: find out which before anything else.")
         else:
             print("Nobody has confirmed copying it off this host.  Until someone does, losing this host "
                   "loses every backup.  Run: sudo backup-key sheet")

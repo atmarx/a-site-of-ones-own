@@ -112,7 +112,7 @@ This is the whole of the availability story: one host, and a way to stand up ano
 - Steps 4 to 6 are as written, with that folder as DIRECTORY.
 - Remove the folder afterwards.  It holds every site's passwords and keys in the clear.
 
-If the old host is still alive, the new one is its twin: the same sign-in secrets, the same database passwords, the same backup destination.  Do not let both run.  Leave the new host's backup timer off (`systemctl disable --now virtualmin-offhost-backup.timer`) until the old one is gone, and give the new host a key that can only read the backups, so that a mistake on it cannot damage them.
+If the old host is still alive, the new one is its twin: the same sign-in secrets, the same database passwords, the same backup destination.  Do not let both run.  Leave the new host's backup timer off (`systemctl disable --now virtualmin-offhost-backup.timer`) until the old one is gone, and give the new host a key that can only read the backups, so that a mistake on it cannot damage them.  `backup-fetch` writes nothing where the backups are kept, for that reason.  Not yet seen with an account that can really only read: the changelog says what was tried.  When the old host is gone and this one takes over, give it a key that can write and turn its timer on; `backup-sites` carries on in the same repositories, with nothing to set up.  That was seen once, on a rebuilt rehearsal host: each repository gained an eighth backup beside the first host's seven, checked, and each WordPress site sent most of what its repository already held again (about 32 MB), as any restored site does on its first night.
 
 What the rehearsal took, with one person doing something else at the same time:
 

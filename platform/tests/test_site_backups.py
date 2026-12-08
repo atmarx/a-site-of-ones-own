@@ -31,7 +31,7 @@ class Recorder:
     def __call__(self, command, **keywords):
         self.calls.append((command, keywords))
         # The verb is the word after the repository and any -o option.
-        verb = next((word for word in command[3:] if word not in ("-o",) and not word.startswith("sftp.")), "")
+        verb = next((word for word in command[3:] if word not in ("-o", "--no-lock") and not word.startswith("sftp.")), "")
         answer = self.answers.get(verb, Done())
         return answer.pop(0) if isinstance(answer, list) else answer
 
@@ -161,6 +161,30 @@ class CallingRestic(unittest.TestCase):
         self.assertEqual(options[0], "-o")
         for wanted in ("-i /root/.ssh/id_backup_ed25519", "IdentitiesOnly=yes", "BatchMode=yes", "StrictHostKeyChecking=yes"):
             self.assertIn(wanted, options[1])
+
+    def test_a_caller_that_only_reads_asks_restic_not_to_lock(self):
+        run = Recorder()
+        restic = backups.Restic(SFTP_CONF, KEY, run=run, environ={"PATH": "/usr/bin"}, cache="/var/cache/x", reading=True)
+        restic.must("a.example.test", "dump", "abc123", "/staging/sites.txt")
+        restic.check("a.example.test")
+        for command, _ in run.calls:
+            self.assertIn("--no-lock", command)
+            # A global option: before the command's own name.
+            self.assertLess(command.index("--no-lock"), min(command.index(word) for word in ("dump", "check") if word in command))
+
+    def test_a_caller_that_only_reads_cannot_be_made_to_write(self):
+        run = Recorder()
+        restic = backups.Restic(SFTP_CONF, KEY, run=run, environ={"PATH": "/usr/bin"}, cache="/var/cache/x", reading=True)
+        for words in (("backup", "/staging"), ("init",), ("forget", "--prune"), ("prune",), ("unlock",), ("key", "add")):
+            with self.assertRaises(backups.BackupError) as refused:
+                restic.call("a.example.test", *words)
+            self.assertIn("only reads", str(refused.exception))
+        self.assertEqual(run.calls, [])
+
+    def test_the_nightly_caller_still_locks(self):
+        restic, run = self.restic()
+        restic.check("a.example.test")
+        self.assertNotIn("--no-lock", run.calls[0][0])
 
     def test_on_azure_the_account_is_named_and_no_secret_is_passed(self):
         conf = {"BACKUP_RESTIC": "azure:site-backups:/", "BACKUP_STORAGE_ACCOUNT": "examplebackups"}

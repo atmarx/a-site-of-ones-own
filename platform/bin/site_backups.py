@@ -312,7 +312,19 @@ def restore_proven(path=None, today=None):
 class Restic:
     """restic, told which repository and given its password the quiet way."""
 
-    def __init__(self, conf, raw_key, run=subprocess.run, environ=None, cache=CACHE):
+    # What a caller that only reads may ask for.  Anything else would write
+    # where the backups are kept.
+    READS = ("cat", "snapshots", "dump", "restore", "stats", "check")
+
+    def __init__(self, conf, raw_key, run=subprocess.run, environ=None, cache=CACHE, reading=False):
+        # reading: this caller fetches and never sends.  restic is told not to
+        # lock the repository, because a lock is a file written there, and a
+        # host whose access to the backups is read-only cannot write one:
+        # without this restic keeps trying, for minutes, and then fails.  The
+        # cost is that a fetch does not wait for another host's weekly pruning
+        # to finish; a fetch that meets one fails its own verification, loudly,
+        # and is run again.
+        self.reading = reading
         self.base = conf.get("BACKUP_RESTIC", "")
         self.kind = kind_of(self.base)
         self.conf = conf
@@ -345,7 +357,10 @@ class Restic:
         return env
 
     def call(self, name, *arguments):
-        command = ["restic", "-r", repository(self.base, name)] + self.options() + list(arguments)
+        if self.reading and arguments[0] not in self.READS:
+            raise BackupError("restic %s would change the backups, and this tool only reads them." % arguments[0])
+        quiet = ["--no-lock"] if self.reading else []
+        command = ["restic", "-r", repository(self.base, name)] + self.options() + quiet + list(arguments)
         try:
             return self.run(command, env=self.env(name), capture_output=True, text=True)
         except FileNotFoundError:

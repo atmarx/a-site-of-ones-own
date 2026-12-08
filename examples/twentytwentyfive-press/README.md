@@ -1,17 +1,18 @@
 # Example: a writing site on Twenty Twenty-Five
 
-This is the design of Hogarth's Press, the project's build log, as the example site for the Twenty Twenty-Five theme.  The log is 23 short entries of plain prose with no pictures, so the design is a printed page: a heavy masthead, a book face for the text, and a front page that is the newest entry followed by a table of contents.
+This is the design of Hogarth's Press, the project's build log, as the example site for the Twenty Twenty-Five theme.  The log is 23 short entries of plain prose with no pictures.  The design treats the front page as a book's jacket and every other page as the pages inside: a full block of warm colour carrying the name, the tagline and the newest entry, then paper.
 
-**Nothing here is code.**  Every line below is a choice made in the Site Editor or in Settings, using fonts, colours and blocks the theme ships.  The four `.html` files are the templates as the editor saves them, kept here so the site can be rebuilt.  A site owner cannot apply them alone: changing a template needs an Administrator, so on this platform it is something a group asks the hosting team for.
+**Nothing here is code.**  Every line below is a choice made in the Site Editor or in Settings, using fonts, colours and blocks the theme ships.  The five `.html` files are the templates as the editor saves them, kept here so the site can be rebuilt.  A site owner cannot apply them alone: changing a template needs an Administrator, so on this platform it is something a group asks the hosting team for.
 
 It was worked out on a throwaway WordPress 7.1.5 in a container with the 23 entries loaded, and looked at in one browser at a desktop and a phone width.  It has not been applied to the real blog.
 
 ## Styles (Appearance, Editor, Styles)
 
-1. **Typography:** choose the pairing **Platypi & Literata**.
+1. **Typography:** choose the pairing **Platypi & Ysabeau Office**.  Titles are in a serif, the text is in a sans.
 2. **Colors:** choose the palette **Noon**.
 3. **Colors, Text:** set to **Contrast**.  Noon sets the text to a mid grey.
-4. **Typography, Text:** size **Large**, appearance **Regular**, line height **1.5**.
+4. **Typography, Text:** size **Large**, appearance **Regular**, line height **1.65**, letter spacing **0**.
+5. **Blocks, Site Title:** font **Platypi**, appearance **Extra Bold**, letter case **None**, size 30 pixels.  The pairing sets the site's name in small capitals in the sans; this puts it back in the serif.
 
 ## Settings
 
@@ -23,23 +24,15 @@ It was worked out on a throwaway WordPress 7.1.5 in a container with the 23 entr
 
 | Template in the editor | File | What it is |
 |---|---|---|
-| Blog Home | `home.html` | The theme's **Header with large title**, the tagline in italic, the newest entry with its opening lines, then every earlier entry as a row of title and date. |
-| Single Posts | `single.html` | Title, then one small line: the date, who wrote it, and its topic.  The text.  Links to the entries before and after. |
+| Blog Home | `home.html` | The jacket: one full-width block in the theme's section style **Style 2** (the palette's apricot, black type) holding the menu, the site's name at 100 pixels and centred so it stacks in two lines like a title page, the tagline in italic, and the newest entry with its opening lines.  Then every earlier entry on paper, as a row of title and date. |
+| Single Posts | `single.html` | Title, then one small line: the date, who wrote it, and its topic.  The text, with the space between paragraphs set to 1.4 em on the Content block.  Links to the entries before and after. |
 | All Archives | `archive.html` | A topic, an author or a month: its name, its one line of description, and the same rows as the front page. |
-| Footer (a template part) | `footer.html` | The theme's **Centered footer**, with its last line replaced by who writes the log and that Northwinds is fictional. |
+| Header (a template part) | `header.html` | The theme's ordinary header in the same Style 2, so every page carries a band of the jacket's colour. |
+| Footer (a template part) | `footer.html` | The same Style 2, read as a printer's colophon: who makes the log, and that Northwinds is fictional. |
 
 The rows in the two lists are the theme's "Text blog" row with three block settings changed: the title's appearance is Medium, its letter spacing is 0, and the date has a fixed width so it never wraps.
 
-## A second direction: the jacket
-
-The first direction is quiet: paper, ink and one heavy masthead.  The second treats the front page as a book's jacket and every other page as the pages inside.  It uses the same type and the same lists, and differs in four things.
-
-1. **Colors:** the palette **Morning** in place of Noon.  Text is still set to Contrast.
-2. **The front page** (`jacket-home.html` in place of `home.html`) opens with one full-width block in the theme's section style **Style 3**, which is the palette's cornflower blue with black type.  In it: the menu, the site's name at 100 pixels and centred so it stacks in two lines like a title page, the tagline in italic, and the newest entry.  The earlier entries follow on the palette's stone-grey paper.
-3. **The header** on every other page (`jacket-header.html`, replacing the Header template part) is the theme's ordinary header in the same Style 3, so each page carries a band of the jacket's colour.
-4. **The footer** (`jacket-footer.html`) is the same Style 3 and reads as a printer's colophon: who makes the log, and that Northwinds is fictional.
-
-Changing the jacket's colour is one choice: the palette, or which of the five section styles the three blocks use.  Noon with Style 2 gives an apricot jacket with black type; Morning with Style 4 gives navy with pale type.
+Changing the jacket's colour is one choice: the palette, or which of the five section styles the three blocks use.  The palette Morning with Style 3 gives a cornflower-blue jacket on stone-grey paper.
 
 ## Content
 
@@ -56,10 +49,11 @@ Changing the jacket's colour is one choice: the palette, or which of the five se
 
 These are findings about the theme, which is the point of an example that uses no code.
 
-- **Noon as shipped is hard to read at length.**  Its text is mid grey at a light weight, and the Literata the theme ships is the cut drawn for large sizes, so its thin strokes get thinner.  Steps 3 and 4 above fix it with settings.
+- **Its serif text is hard to read at length.**  The Literata the theme ships is the cut drawn for large sizes, its pairings tighten the letters, and Noon sets it in mid grey at a light weight.  Paragraphs close up into blocks.  This design uses the theme's sans for the text and opens the lines and the paragraphs.
+- **Every pairing tightens the letter spacing of the text** and sets the lines at 1.5 or closer.  Step 4 above undoes both.
 - **None of the theme's post templates shows a date.**  The default shows the writer and the topic; the "Text blog" one shows the topic alone.  A log dated to the work needs the date, so `single.html` adds the Date block to the byline.
 - **The theme's "Text blog archive" is a different width and weight from its "Text blog home".**  `archive.html` is assembled to match the front page.
-- **The default footer ships with sample links** to pages that do not exist.  The centered footer has none.
+- **The default footer ships with sample links** to pages that do not exist.
 - **The "page not found" page carries the theme's stock photograph.**  Left as it is.
 
 ## Not designed yet

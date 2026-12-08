@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 300" width="240" height="600">
+  <g fill="#191919" fill-rule="evenodd">
+    <!-- bow: a plain ring -->
+    <path d="M60 6a52 52 0 1 1 0 104a52 52 0 1 1 0-104z M60 32a26 26 0 1 0 0 52a26 26 0 1 0 0-52z"/>
+    <!-- collar -->
+    <path d="M40 108h40v10l-8 6h-24l-8-6z"/>
+    <path d="M44 130h32v8h-32z"/>
+    <!-- shaft -->
+    <path d="M51 124h18v164l-9 10l-9-10z"/>
+    <!-- bit: its wards leave the letter H -->
+    <path d="M69 206h44v64h-44z M85 206h12v23h-12z M85 247h12v23h-12z"/>
+  </g>
+</svg>

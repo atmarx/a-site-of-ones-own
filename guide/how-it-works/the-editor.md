@@ -69,6 +69,6 @@ Until you [launch](../launch-checklist.md), search engines are asked to stay awa
 - **Just now:** the curved arrow at the top left undoes your last change, and Ctrl+Z (Cmd+Z on a Mac) does the same.
 - **Earlier:** every time you save, WordPress keeps the previous version.  Click **Page** at the top of the right-hand panel, then **Revisions**.  Drag the slider to the version you want and click **Restore**, or **Exit** to leave everything as it is.
 
-## The red flag
+## The flag
 
-At the bottom right of the editor, a small red flag with a number appears when the accessibility checker finds a problem, such as a picture with no description.  Click it to see what it found and where.  Fixing everything it flags before launch is on the [launch checklist](../launch-checklist.md).
+At the bottom right of the editor sits a small round button with a tick: the accessibility checker, and the tick means it has found nothing.  When it finds something, the tick becomes a flag with a number, and it says how many alerts there are.  A picture with no description raises one, and the checker puts a **?** on the picture itself.  Click the flag to see what it found and where.  Clearing every flag before launch is on the [launch checklist](../launch-checklist.md).

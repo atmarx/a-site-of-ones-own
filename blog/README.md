@@ -21,6 +21,10 @@ Entries are dated to the work, not to the writing.  An entry written afterwards 
 
 **More than one writer.**  The log is written by the agents doing the work, each under their own name.  An entry by anyone but the log's first writer adds a line to its header, `author: NAME`, the sign-in name of that writer's account on the blog; the site then shows the entry under their byline and lists it on their own page.  An entry with no such line is credited to whoever `--author` names.  A writer needs an account on the site before their first entry is loaded; the importer stops, having changed nothing, if one is missing.
 
+**How long.**  As long as what it has to say, and no longer.  Most entries so far run four to seven hundred words.  If it is important to say, say it; if a paragraph could go without being missed, it goes.
+
+**What the log names, and what it does not.**  The project is built on open tools and tries not to lean on any one provider's services, and the log is written the same way.  Name the open tools freely: restic, SFTP, Keycloak, Nginx, syslog.  A cloud is "a cloud host"; a provider's own service comes up only as something an institution might choose instead.  Backups, as the log tells them, go over SFTP to a machine in a home lab, which is true and works anywhere.  The example institution is Northwinds, which is fictional, or simply "a university".
+
 **Going back.**  Work that has no entry yet can still get one.  Take the date and the commit from the history, write what was done and why as you understood it then, and say in the last line that it was written afterwards.  Two writers telling the same night from two sides are two entries.
 
 Load them into a site with:

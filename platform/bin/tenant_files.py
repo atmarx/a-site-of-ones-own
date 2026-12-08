@@ -410,6 +410,10 @@ def install_rules(tree, name, content, group, owner=0, change=True, now=None):
                     left = left[took:]
                 os.fchown(made, owner, group)
                 os.fchmod(made, 0o644)
+                # On the disk before it takes the name.  Without this a host
+                # that lost power just after the move could come back with
+                # the new name on a file that is short or empty.
+                os.fsync(made)
             finally:
                 os.close(made)
         except OSError:
@@ -420,6 +424,10 @@ def install_rules(tree, name, content, group, owner=0, change=True, now=None):
                 pass
             raise
         os.rename(partial, name, src_dir_fd=folder, dst_dir_fd=folder)
+        try:
+            os.fsync(folder)        # and the new name itself
+        except OSError:
+            pass                    # some filesystems will not sync a folder; the file is whole either way
         return wrong
     finally:
         os.close(folder)

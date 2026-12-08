@@ -242,6 +242,19 @@ class ARulesFileThatCannotBeWrittenWhole(Site):
         self.assertEqual(self.rules.read_bytes(), RULES)
         self.assertEqual(self.leftovers(), [])
 
+    def test_the_file_is_forced_to_disk_before_it_takes_its_name(self):
+        """From a review: a host that lost power at the move could come back with a short rules file."""
+        source = Path(tenant_files.__file__).read_text(encoding="utf-8")
+        write = source[source.index("def install_rules("):source.index("def tail(")]
+        self.assertLess(write.index("os.fsync(made)"), write.index("os.close(made)"))
+        self.assertLess(write.index("os.close(made)"), write.index("os.rename(partial, name"))
+        self.assertLess(write.index("os.rename(partial, name"), write.index("os.fsync(folder)"))
+        synced = []
+        with mock.patch.object(tenant_files.os, "fsync", side_effect=lambda descriptor: synced.append(descriptor)):
+            self.install(content=self.NEWER)
+        self.assertEqual(self.rules.read_bytes(), self.NEWER)
+        self.assertEqual(len(synced), 2, "the file, and then the folder that holds its name")
+
     def test_a_write_taken_a_little_at_a_time_still_arrives_whole(self):
         def seven_bytes(descriptor, data):
             return self.real_write(descriptor, bytes(data[:7]))

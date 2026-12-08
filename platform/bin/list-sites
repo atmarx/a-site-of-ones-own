@@ -69,7 +69,7 @@ PROBE = (
     '"terms"=>get_user_meta($u->ID,"research_web_hosting_terms",true));},get_users(array("orderby"=>"login")))));'
 )
 
-ROLE_ORDER = ["administrator", "editor", "author", "contributor", "subscriber"]
+ROLE_ORDER = ["administrator", "editor", "author", "contributor", "proposer", "subscriber"]
 
 
 def parse_listing(listing):

@@ -317,7 +317,9 @@ class MessagesKeptOnTheSite(unittest.TestCase):
         for permission in ("edit_inbound_message", "edit_inbound_messages", "delete_inbound_message",
                            "delete_inbound_messages", "spam_inbound_message", "unspam_inbound_message"):
             self.assertIn("'flamingo_%s'" % permission, mapped)
-        self.assertIn("= 'edit_pages';", mapped)
+        # Those who may publish: an owner and an approver, and not a proposer, who may edit pages.
+        self.assertIn("= 'publish_pages';", mapped)
+        self.assertNotIn("= 'edit_pages';", mapped)
         self.assertNotIn("contact", mapped)
         self.assertNotIn("flamingo_edit_options", mapped)
 

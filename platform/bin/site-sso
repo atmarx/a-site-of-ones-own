@@ -80,7 +80,7 @@ REGISTRAR = "site-registrar"
 # Where the sign-in plugin records which campus identity an account is tied to.
 IDENTITY_KEYS = ("openid-connect-generic-subject-identity", "openid-connect-generic-last-id-token-claim",
                  "openid-connect-generic-last-user-claim", "openid-connect-generic-last-token-response")
-ROLES = ("administrator", "editor", "author", "contributor", "subscriber")
+ROLES = ("administrator", "editor", "author", "contributor", "proposer", "subscriber")
 # The account new-site gives every site for the hosting team.  It is how the
 # team gets in when a site's owners cannot, so this tool will not weaken it.
 SUPPORT_LOGIN = "platform-support"

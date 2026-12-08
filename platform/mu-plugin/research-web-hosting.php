@@ -1133,7 +1133,10 @@ add_filter(
 	'flamingo_map_meta_cap',
 	function ( $caps ) {
 		foreach ( array( 'flamingo_edit_inbound_message', 'flamingo_edit_inbound_messages', 'flamingo_delete_inbound_message', 'flamingo_delete_inbound_messages', 'flamingo_spam_inbound_message', 'flamingo_unspam_inbound_message' ) as $cap ) {
-			$caps[ $cap ] = 'edit_pages';
+			// Those who may publish: the owner and approvers.  Not a proposer,
+			// who may edit pages: a visitor wrote to the group, not to everyone
+			// the group has let draft for it.
+			$caps[ $cap ] = 'publish_pages';
 		}
 		return $caps;
 	}
@@ -1232,4 +1235,73 @@ add_action(
 			wp_add_dashboard_widget( 'research_web_hosting_messages', 'Messages from your contact form', 'research_web_hosting_messages_box' );
 		}
 	}
+);
+
+/*
+ * The proposer.  Someone a site's owner has invited to draft and to suggest,
+ * and who cannot publish.  WordPress's own Contributor is nearly this, but may
+ * not touch pages or upload a picture, and a research group's site is pages.
+ *
+ * The line that matters is the one that is missing: no right to edit what is
+ * already published.  Tried on a real site, with that right and without the
+ * right to publish: a plain save of a live page is public at once, and asking
+ * for review takes the live page away from visitors.  WordPress has no
+ * "suggest a change" for a page that is live.  So everything a proposer saves
+ * is a draft, and only an approver or the owner makes anything public.
+ *
+ * It is the bottom rung on purpose.  Whatever proposes on a person's behalf,
+ * a program included, can stand here and no higher: it suggests, and a person
+ * who may publish accepts.
+ *
+ * WordPress keeps roles in the site's database, so the role is put there, and
+ * put back to exactly this whenever it is found different.  The database is
+ * the site's to write, so the list below is also applied to every request:
+ * whatever the stored role says, someone who is only a proposer may do these
+ * things and nothing else.
+ */
+function research_web_hosting_proposer_may() {
+	return array(
+		'read'              => true,
+		'edit_posts'        => true,
+		'edit_others_posts' => true,
+		'delete_posts'      => true,
+		'edit_pages'        => true,
+		'edit_others_pages' => true,
+		'delete_pages'      => true,
+		'upload_files'      => true,
+	);
+}
+
+add_action(
+	'init',
+	function () {
+		$may  = research_web_hosting_proposer_may();
+		$role = get_role( 'proposer' );
+		if ( null !== $role ) {
+			$has = array_keys( array_filter( $role->capabilities ) );
+			$all = array_keys( $may );
+			sort( $has );
+			sort( $all );
+			if ( $has === $all ) {
+				return;
+			}
+			remove_role( 'proposer' );
+		}
+		add_role( 'proposer', 'Proposer', $may );
+	},
+	1
+);
+
+add_filter(
+	'user_has_cap',
+	function ( $allcaps, $caps, $args, $user ) {
+		if ( ! ( $user instanceof WP_User ) || array( 'proposer' ) !== array_values( (array) $user->roles ) ) {
+			return $allcaps;
+		}
+		$kept = array_intersect_key( (array) $allcaps, research_web_hosting_proposer_may() );
+		$kept['proposer'] = true;
+		return $kept;
+	},
+	PHP_INT_MAX,
+	4
 );

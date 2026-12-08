@@ -935,6 +935,91 @@ add_action(
 	}
 );
 
+/*
+ * "WordPress x.y is available!  Please notify the site administrator."  The
+ * host updates every site each night, a site's people are not the ones who
+ * do it, and there is nobody for them to notify.  So the dashboard does not
+ * ask them to.
+ */
+add_action(
+	'admin_head',
+	function () {
+		remove_action( 'admin_notices', 'update_nag', 3 );
+		remove_action( 'admin_notices', 'maintenance_nag', 10 );
+	},
+	1
+);
+
+/*
+ * The way back.  On a host with a desk, a person comes to this dashboard from
+ * the page that lists their sites, and WordPress offers no way back to it.
+ * The host says where that page is, in one file; a site cannot read the
+ * host's settings.  The entry is the first thing in the dashboard's menu and
+ * is in the toolbar, and it is called what that page calls itself: "Your
+ * sites".
+ *
+ * It is a link and nothing else.  It carries no token and signs nobody in:
+ * the desk asks the campus sign-in who they are, as it does for anyone.  Only
+ * an https address that is a bare host name is believed, and the desk's own
+ * dashboard does not point at itself.
+ */
+function research_web_hosting_desk() {
+	static $desk = null;
+	if ( null !== $desk ) {
+		return $desk;
+	}
+	$desk = '';
+	$file = '/etc/research-web-hosting-desk.json';
+	if ( is_readable( $file ) ) {
+		$data = json_decode( (string) file_get_contents( $file ), true );
+		$url  = is_array( $data ) && isset( $data['url'] ) && is_string( $data['url'] ) ? $data['url'] : '';
+		if ( preg_match( '#^https://[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?/$#', $url ) ) {
+			$here = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+			if ( strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) ) !== $here ) {
+				$desk = $url;
+			}
+		}
+	}
+	return $desk;
+}
+add_action(
+	'admin_menu',
+	function () {
+		global $menu;
+		$desk = research_web_hosting_desk();
+		if ( ! $desk || ! is_array( $menu ) ) {
+			return;
+		}
+		// Above "Dashboard", which WordPress puts at 2.  A full address in the
+		// third place is printed as the link's address as it stands.
+		$place = 1;
+		while ( isset( $menu[ $place ] ) && $place > -20 ) {
+			--$place;
+		}
+		$menu[ $place ] = array( 'Your sites', 'read', $desk, '', 'menu-top research-web-hosting-desk', 'research-web-hosting-desk', 'dashicons-arrow-left-alt' ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride
+		ksort( $menu );
+	},
+	5
+);
+add_action(
+	'admin_bar_menu',
+	function ( $bar ) {
+		$desk = research_web_hosting_desk();
+		if ( ! $desk || ! is_user_logged_in() ) {
+			return;
+		}
+		$bar->add_node(
+			array(
+				'id'    => 'research-web-hosting-desk',
+				'title' => esc_html( 'Your sites' ),
+				'href'  => esc_url( $desk ),
+				'meta'  => array( 'title' => esc_attr( 'Back to the page that lists your sites' ) ),
+			)
+		);
+	},
+	15
+);
+
 function research_web_hosting_can_mail() {
 	$program = strtok( (string) ini_get( 'sendmail_path' ), ' ' );
 	return $program && @is_executable( $program ); // phpcs:ignore WordPress.PHP.NoSilencedErrors

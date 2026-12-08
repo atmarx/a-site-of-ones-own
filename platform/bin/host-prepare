@@ -172,6 +172,7 @@ SUPPORT_EMAIL=''
 STAGING=''
 DIRECTORY_SITE=''
 DESK_SITE=''
+DESK_ADDRESS_FILE=/etc/research-web-hosting-desk.json
 METRICS_FROM=''
 COUNTING=''
 MAIL_RELAY=''
@@ -1273,12 +1274,21 @@ if [[ -n "${desk_site}" ]]; then
   if "${PLATFORM_DIR}/bin/desk-refresh"; then
     systemctl enable --now research-web-hosting-desk.timer research-web-hosting-desk.path >/dev/null 2>&1
     echo "The desk: ${desk_site}."
+    # Every site's dashboard gets a way back to the page its people came
+    # from.  A site cannot read this host's settings, so it is told the one
+    # thing it needs, the desk's address, in a file of its own.
+    printf '{"url": "https://%s/"}\n' "${desk_site}" > "${DESK_ADDRESS_FILE}.new"
+    chown root:root "${DESK_ADDRESS_FILE}.new"
+    chmod 0644 "${DESK_ADDRESS_FILE}.new"
+    mv -f "${DESK_ADDRESS_FILE}.new" "${DESK_ADDRESS_FILE}"
   else
     echo "The desk at ${desk_site} could not be set up; see the line above.  It was left switched off." >&2
     systemctl disable --now research-web-hosting-desk.timer research-web-hosting-desk.path >/dev/null 2>&1 || true
+    rm -f "${DESK_ADDRESS_FILE}"
   fi
 else
   systemctl disable --now research-web-hosting-desk.timer research-web-hosting-desk.path >/dev/null 2>&1 || true
+  rm -f "${DESK_ADDRESS_FILE}"
 fi
 
 if [[ -n "${mail_relay}" ]]; then

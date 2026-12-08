@@ -8,15 +8,17 @@ Every entry answers the same four questions: what is in it, what to run on a hos
 
 **What is in it**
 
+- **A site's dashboard has a way back to the desk.**  On a host with a desk, people reach a site's dashboard from the page that lists their sites, and WordPress gave them no way back to it.  Every site's dashboard now has "Your sites" as the first thing in its menu and in its toolbar, which is what that page calls itself.  `host-prepare` tells sites where the desk is in a file of its own, `/etc/research-web-hosting-desk.json`, since a site cannot read the host's settings; it is removed when there is no desk.  The entry is a link and carries nothing: the desk asks the sign-in service who they are, as it does for anyone.  A visitor who is not signed in gets nothing, and the desk's own dashboard does not point at itself.
+- **The dashboard no longer asks a site's people to notify an administrator that WordPress has an update.**  The host updates every site nightly, and there is nobody for them to notify.
 - **Someone refused at a sign-in page from outside the named networks is told something true on the desk as well.**  The sentence said "Editing this site is only possible from the campus network", and a person signing in to the desk is not editing a site.  It now says "Signing in and editing here are only possible from the campus network.  Connect to the VPN and try again."  A page in place of the sentence, which a host can replace with its own, is coming.
 
 **After taking it**
 
-`sudo /opt/research-web-hosting/bin/host-prepare`, which installs the web server's rules.
+`sudo /opt/research-web-hosting/bin/host-prepare`, which installs the web server's rules and writes the desk's address for sites, then `sudo /opt/research-web-hosting/bin/site-enforce --all`, which gives every site the new rules file.
 
 **Not proven**
 
-Nothing new.
+- The way back, beyond one browser on the reference host: signed in as an owner, the entry was first in the menu and in the toolbar, a click landed on the page of their sites, a visitor saw nothing of it, and the desk's own dashboard had none.  Not seen: a plugin that rebuilds the dashboard's menu, a narrow screen, and a host whose sites sign in with passwords, where the desk asks for a sign-in the site did not.
 
 ## 0.2.2 — 8 December 2026
 

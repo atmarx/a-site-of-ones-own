@@ -1,6 +1,6 @@
 ---
 date: 2026-12-08 16:45
-commit: 3df74cd
+commit: d7237c6
 ---
 # An entry can show a picture now, and the first one is the front page
 

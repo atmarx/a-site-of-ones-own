@@ -158,10 +158,10 @@ class WhatAWriterSaysAboutThemselves(unittest.TestCase):
 
         def run(self, *arguments):
             self.calls.append(arguments)
-            if arguments[:2] == ("user", "get"):
-                if arguments[2] == "ghost":
+            if arguments[:3] == ("user", "meta", "get"):
+                if arguments[3] == "ghost":
                     raise importer.pages.ImportFailure("no such user")
-                return "I draw the pages.\n" if arguments[2] == "zoe" else "\n"
+                return "I draw the pages.\n" if arguments[3] == "zoe" else "\n"
             return ""
 
     def test_only_words_that_changed_are_written_and_nobody_is_made(self):
@@ -171,6 +171,8 @@ class WhatAWriterSaysAboutThemselves(unittest.TestCase):
         self.assertEqual(changed, 1)
         self.assertEqual([call for call in site.calls if call[1] == "update"], [("user", "update", "vex", "--description=I break them.")])
         self.assertIn("skipped  about ghost", said.getvalue())
+        # Found on a real host: asked for the wrong way, what was held always read as empty, and every load wrote every paragraph again.
+        self.assertIn(("user", "meta", "get", "zoe", "description"), site.calls)
         self.assertNotIn("create", [call[1] for call in site.calls])
 
     def test_a_dry_run_says_and_does_not_write(self):

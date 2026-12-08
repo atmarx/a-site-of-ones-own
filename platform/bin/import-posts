@@ -298,7 +298,8 @@ def write_bios(site, bios, dry_run=False):
     changed = 0
     for login, text in sorted(bios.items()):
         try:
-            held = html.unescape(site.run("user", "get", login, "--field=description")).strip()
+            # Kept with the account's other particulars, not among the few things `user get` prints.
+            held = html.unescape(site.run("user", "meta", "get", login, "description")).strip()
         except pages.ImportFailure:
             print("skipped  about %s: nobody on this site signs in under that name" % login)
             continue

@@ -5,6 +5,7 @@ import importlib.util
 import argparse
 import contextlib
 import io
+import json
 import sys
 import tempfile
 import unittest
@@ -742,6 +743,142 @@ class TheMenuAlone(unittest.TestCase):
             tool.pages.Site, sys.argv = real_site, real_argv
         self.assertEqual((code, site.wrote), (0, None))
         self.assertIn("the menu is as it should be", said.getvalue())
+
+
+class AskedOnce(unittest.TestCase):
+    """A load asks the site once what it holds.  Sixty unchanged entries had cost three hundred questions and four minutes."""
+
+    KEY = "2026-12-04-an-entry"
+
+    def held(self, site, **changes):
+        record = {"ID": 7, "type": "post", "key": self.KEY, "hash": tool.pages.digest(site.markup), "content": site.markup, "title": site.title, "author": "3"}
+        record.update(changes)
+        return record
+
+    def known(self, site, *records):
+        class Answering:
+            def run(_, *arguments):
+                assert arguments[0] == "eval"
+                return json.dumps(list(records))
+        return tool.remembered(Answering())
+
+    def put(self, site, known, title="A title", markup=None, key=None, overwrite=False):
+        counts = {"created": 0, "updated": 0, "unchanged": 0, "kept": 0}
+        arguments = argparse.Namespace(dry_run=False, overwrite=overwrite)
+        fields = ["--post_title=%s" % title, "--post_name=an-entry", "--post_date=2026-12-04 20:46:00", "--post_author=3"]
+        with contextlib.redirect_stdout(io.StringIO()):
+            tool.put(site, "post", key or self.KEY, fields, markup or site.markup, arguments, counts, "x", "publish", known)
+        return counts
+
+    def test_an_entry_the_site_holds_unchanged_costs_no_question(self):
+        site = Site("A title", "<p>words</p>")
+        counts = self.put(site, self.known(site, self.held(site)))
+        self.assertEqual(counts["unchanged"], 1)
+        self.assertEqual(site.calls, [])
+
+    def test_a_title_the_site_stores_with_marks_escaped_is_still_the_same_title(self):
+        site = Site("Q &amp; A", "<p>words</p>")
+        self.assertEqual(self.put(site, self.known(site, self.held(site)), title="Q & A")["unchanged"], 1)
+
+    def test_a_new_entry_is_created_without_asking_whether_it_is_there(self):
+        site = Site("A title", "<p>words</p>")
+        site.run = lambda *arguments: site.calls.append(arguments) or ("12\n" if arguments[:2] == ("post", "create") else "")
+        counts = self.put(site, self.known(site, self.held(site)), key="2026-12-09-another")
+        self.assertEqual(counts["created"], 1)
+        self.assertEqual([call[:2] for call in site.calls if call[:2] == ("post", "list")], [])
+
+    def test_changed_words_are_written_and_read_back_one_command_at_a_time(self):
+        site = Site("A title", "<p>words</p>")
+        counts = self.put(site, self.known(site, self.held(site)), markup="<p>other words</p>")
+        self.assertEqual(counts["updated"], 1)
+        self.assertEqual(len([call for call in site.calls if call[:2] == ("post", "update")]), 1)
+
+    def test_a_new_title_or_a_new_writer_is_seen_from_the_one_answer(self):
+        site = Site("A title", "<p>words</p>")
+        self.assertEqual(self.put(site, self.known(site, self.held(site)), title="Another title")["updated"], 1)
+        site = Site("A title", "<p>words</p>")
+        self.assertEqual(self.put(site, self.known(site, self.held(site, author="9")))["updated"], 1)
+
+    def test_an_entry_edited_on_the_site_is_still_kept(self):
+        site = Site("A title", "<p>words</p>")
+        known = self.known(site, self.held(site, content="<p>an owner's words</p>"))
+        self.assertEqual(self.put(site, known, markup="<p>the log's new words</p>")["kept"], 1)
+        self.assertEqual(self.put(site, known, markup="<p>the log's new words</p>", overwrite=True)["updated"], 1)
+
+    def test_a_key_two_posts_claim_is_asked_about_by_itself_so_it_is_refused(self):
+        site = Site("A title", "<p>words</p>")
+        known = self.known(site, self.held(site), self.held(site, ID=8))
+        self.assertIsNone(known[("post", self.KEY)])
+        site.run = lambda *arguments: "7 8" if arguments[:2] == ("post", "list") else ""
+        with self.assertRaises(tool.pages.ImportFailure) as refused:
+            self.put(site, known)
+        self.assertIn("more than one", str(refused.exception))
+
+    def test_a_page_and_a_post_of_the_same_key_are_two_things(self):
+        site = Site("A title", "<p>words</p>")
+        known = self.known(site, self.held(site), self.held(site, ID=9, type="page", key="about"), self.held(site, ID=10, type="page"))
+        self.assertEqual(sorted((kind, key, record["ID"]) for (kind, key), record in known.items()),
+                         [("page", self.KEY, 10), ("page", "about", 9), ("post", self.KEY, 7)])
+
+    def test_a_site_that_cannot_answer_that_way_is_asked_the_old_way(self):
+        for answer in ("", "\n", "not json", "0", '{"a": 1}', '[{"ID": "x"}]', '[{"ID": 7}]', "2026-12-08 10:00:00"):
+            class Answering:
+                def run(_, *arguments):
+                    return answer
+            self.assertIsNone(tool.remembered(Answering()), "%r must never read as a site that holds nothing" % answer)
+            self.assertIsNone(tool.pictures_held(Answering()), answer)
+
+        class Empty:
+            def run(_, *arguments):
+                return "[]\n"
+        self.assertEqual(tool.remembered(Empty()), {}, "a site that says it holds nothing does hold nothing")
+
+        class Failing:
+            def run(_, *arguments):
+                raise tool.pages.ImportFailure("no")
+        self.assertIsNone(tool.remembered(Failing()))
+        self.assertIsNone(tool.pictures_held(Failing()))
+        site = Site("A title", "<p>words</p>")
+        counts = self.put(site, None)
+        self.assertEqual(counts["created"], 0)
+        self.assertIn(("post", "list"), [call[:2] for call in site.calls], "asked, as before")
+
+    def test_what_is_asked_reads_and_changes_nothing(self):
+        for asked in (tool.ASK_ENTRIES, tool.ASK_PICTURES):
+            for never in ("update", "insert", "delete", "wp_set", "add_", "$wpdb", "file_put", "unlink"):
+                self.assertNotIn(never, asked)
+            self.assertIn("echo wp_json_encode(", asked)
+        self.assertIn("'post_status' => 'any'", tool.ASK_ENTRIES, "the same posts the one-at-a-time question finds")
+
+    def test_a_picture_the_site_holds_costs_no_question_and_a_doubtful_answer_is_asked_again(self):
+        entry = {"markup": tool.SLOT % 0, "pictures": [{"alt": "What it shows, in words", "file": "x.png", "name": "x.png", "digest": "d" * 64}]}
+        site = Site("A title", "")
+        shown = tool.place_pictures(site, entry, held={"d" * 64: ("41", "https://lab.example.edu/wp-content/uploads/x.png")})
+        self.assertEqual(site.calls, [])
+        self.assertIn('src="https://lab.example.edu/wp-content/uploads/x.png"', shown)
+        self.assertIn("wp-image-41", shown)
+        site.run = lambda *arguments: site.calls.append(arguments) or {"post": "41", "eval": "https://lab.example.edu/y.png"}[arguments[0]]
+        shown = tool.place_pictures(site, entry, held={"d" * 64: ("41", 'x" onerror="y')})
+        self.assertIn('src="https://lab.example.edu/y.png"', shown)
+        self.assertEqual(len(site.calls), 2)
+
+    def test_the_pictures_answer_is_read_and_an_empty_one_is_empty(self):
+        class Answering:
+            def __init__(self, answer):
+                self.answer = answer
+
+            def run(self, *arguments):
+                return self.answer
+        self.assertEqual(tool.pictures_held(Answering('{"%s": [41, "https://lab.example.edu/x.png"]}' % ("d" * 64))), {"d" * 64: ("41", "https://lab.example.edu/x.png")})
+        self.assertEqual(tool.pictures_held(Answering("{}")), {})
+        for answer in ("[]", "nonsense", '{"d": "x"}', '{"d": ["x", "y"]}'):
+            self.assertIsNone(tool.pictures_held(Answering(answer)), answer)
+
+    def test_a_load_asks_both_once_before_the_first_entry(self):
+        source = Path(_path).read_text(encoding="utf-8")
+        self.assertLess(source.index("known, held = remembered(site), pictures_held(site)"), source.index("for entry in entries:\n            by = entry"))
+        self.assertIn("place_pictures(site, entry, arguments.dry_run, held), arguments, counts,", source)
+        self.assertEqual(source.count("status, known)"), 2, "the entries and the About page")
 
 
 if __name__ == "__main__":

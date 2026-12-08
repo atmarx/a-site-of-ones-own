@@ -281,7 +281,57 @@ def read_picture(folder, slot):
     return {"alt": alt, "file": path, "name": named.group(1), "digest": hashlib.sha256(data).hexdigest()}
 
 
-def place_pictures(site, entry, dry_run=False):
+# Asked of the site once a load, in place of several questions about every
+# entry and every picture.  A log of sixty entries took four minutes to find
+# that one was new, nearly all of it starting the site's command line three
+# hundred times to be told "the same".  Each of these is the site's own
+# account reading its own posts.
+ASK_ENTRIES = (
+    "$out = array(); foreach ( get_posts( array( 'post_type' => array( 'post', 'page' ), 'post_status' => 'any', "
+    "'numberposts' => -1, 'meta_key' => '%(path)s' ) ) as $p ) { $out[] = array( 'ID' => $p->ID, 'type' => $p->post_type, "
+    "'key' => (string) get_post_meta( $p->ID, '%(path)s', true ), 'hash' => (string) get_post_meta( $p->ID, '%(hash)s', true ), "
+    "'content' => $p->post_content, 'title' => $p->post_title, 'author' => (string) $p->post_author ); } echo wp_json_encode( $out );"
+    % {"path": pages.PATH_KEY, "hash": pages.HASH_KEY})
+ASK_PICTURES = (
+    "$out = array(); foreach ( get_posts( array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'numberposts' => -1, "
+    "'meta_key' => '%(key)s' ) ) as $p ) { $d = (string) get_post_meta( $p->ID, '%(key)s', true ); if ( isset( $out[ $d ] ) ) { continue; } "
+    "$src = wp_get_attachment_image_src( $p->ID, 'large' ); $out[ $d ] = array( $p->ID, $src ? $src[0] : '' ); } echo wp_json_encode( (object) $out );")
+
+
+def remembered(site):
+    """Everything this importer has put on the site, asked for once: {(type, key): what the site holds}, or None.
+
+    None means the site could not be asked this way, and each entry is then
+    asked about by itself, as before.  A key two posts claim is left as None
+    in the answer, so that entry too is asked about by itself and the
+    question that refuses a double claim is the one that answers.
+    """
+    try:
+        known = {}
+        # No answer at all is not "the site holds nothing": that would make every entry new, and a second copy of each.
+        listed = json.loads(site.run("eval", ASK_ENTRIES).strip())
+        if not isinstance(listed, list):
+            return None
+        for one in listed:
+            where = (str(one["type"]), str(one["key"]))
+            known[where] = None if where in known else {
+                "ID": int(one["ID"]), "content": str(one["content"]), "hash": str(one["hash"]).strip(),
+                "title": str(one["title"]), "author": str(one["author"]).strip()}
+        return known
+    except (pages.ImportFailure, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def pictures_held(site):
+    """The pictures this importer has added, asked for once: {digest: (number, address)}, or None if the site could not be asked."""
+    try:
+        listed = json.loads(site.run("eval", ASK_PICTURES % {"key": PICTURE_KEY}).strip())
+        return {str(digest): (str(int(pair[0])), str(pair[1])) for digest, pair in listed.items()}
+    except (pages.ImportFailure, ValueError, KeyError, TypeError, AttributeError, IndexError):
+        return None
+
+
+def place_pictures(site, entry, dry_run=False, held=None):
     """The entry's markup with each picture in its place, as the editor saves an image that opens larger when clicked.
 
     A picture is added to the site's media once: it is found again by a
@@ -291,9 +341,17 @@ def place_pictures(site, entry, dry_run=False):
     """
     markup = entry["markup"]
     for number, picture in enumerate(entry.get("pictures") or []):
-        found = site.run("post", "list", "--post_type=attachment", "--post_status=inherit", "--meta_key=%s" % PICTURE_KEY,
-                         "--meta_value=%s" % picture["digest"], "--format=ids").split()
-        if found:
+        already = (held or {}).get(picture["digest"])
+        if already and re.match(r"^https?://[^\s\"'<>]+$", already[1]):
+            identifier, address = already
+            found = None
+        else:
+            already = None
+            found = site.run("post", "list", "--post_type=attachment", "--post_status=inherit", "--meta_key=%s" % PICTURE_KEY,
+                             "--meta_value=%s" % picture["digest"], "--format=ids").split()
+        if already:
+            pass
+        elif found:
             identifier = found[0]
         elif dry_run:
             print("would add picture %s" % picture["name"])
@@ -305,8 +363,9 @@ def place_pictures(site, entry, dry_run=False):
                 raise pages.ImportFailure("the site did not take the picture %s" % picture["name"])
             site.run("post", "meta", "add", identifier, PICTURE_KEY, picture["digest"])
             print("added    picture %s" % picture["name"])
-        address = "" if identifier == "0" else site.run(
-            "eval", "$p = wp_get_attachment_image_src( %d, 'large' ); echo $p ? $p[0] : '';" % int(identifier)).strip()
+        if not already:
+            address = "" if identifier == "0" else site.run(
+                "eval", "$p = wp_get_attachment_image_src( %d, 'large' ); echo $p ? $p[0] : '';" % int(identifier)).strip()
         if identifier != "0" and not re.match(r"^https?://[^\s\"'<>]+$", address):
             raise pages.ImportFailure("the site gave no address for the picture %s" % picture["name"])
         figure = '<figure class="wp-block-image size-large"><img src="%s" alt="%s" class="wp-image-%s"/></figure>' % (
@@ -510,10 +569,19 @@ def find(site, post_type, key):
     return int(found[0]) if found else None
 
 
-def put(site, post_type, key, fields, markup, arguments, counts, label, status):
-    """Create or update one post or page.  Returns its ID (or -1 in a dry run)."""
+def put(site, post_type, key, fields, markup, arguments, counts, label, status, known=None):
+    """Create or update one post or page.  Returns its ID (or -1 in a dry run).
+
+    `known` is what remembered() was told.  With it, an entry the site
+    already holds unchanged costs no question at all.  Anything that has to
+    be written is still written, and read back, one command at a time.
+    """
     prefix = "would be " if arguments.dry_run else ""
-    existing = find(site, post_type, key)
+    record = known.get((post_type, key)) if known is not None else None
+    if known is not None and ((post_type, key) not in known or record is not None):
+        existing = record["ID"] if record else None
+    else:
+        existing = find(site, post_type, key)
     if existing is None:
         counts["created"] += 1
         print("%screated  %s" % (prefix, label))
@@ -529,15 +597,15 @@ def put(site, post_type, key, fields, markup, arguments, counts, label, status):
         site.set_meta(identifier, pages.HASH_KEY, pages.digest(site.content(identifier)))
         return identifier
 
-    current = site.content(existing)
-    last_import = site.meta(existing, pages.HASH_KEY)
+    current = record["content"] if record else site.content(existing)
+    last_import = record["hash"] if record else site.meta(existing, pages.HASH_KEY)
     edited_on_site = bool(last_import) and pages.digest(current) != last_import
     if pages.digest(current) == pages.digest(markup):
         wanted = [field.split("=", 1)[1] for field in fields if field.startswith("--post_title=")]
-        held = html.unescape(site.run("post", "get", str(existing), "--field=post_title").strip())
+        held = html.unescape((record["title"] if record else site.run("post", "get", str(existing), "--field=post_title")).strip())
         same_title = not wanted or html.unescape(wanted[0]) == held
         credited = [field.split("=", 1)[1] for field in fields if field.startswith("--post_author=")]
-        same_writer = not credited or credited[0] == site.run("post", "get", str(existing), "--field=post_author").strip()
+        same_writer = not credited or credited[0] == (record["author"] if record else site.run("post", "get", str(existing), "--field=post_author").strip())
         # The dates the site holds were asked for once, for every entry together.  One the site
         # holds under another date, or is still holding for later, is not "unchanged".
         dated = [field.split("=", 1)[1] for field in fields if field.startswith("--post_date=")]
@@ -619,6 +687,7 @@ def main():
                 site.run("post", "list", "--post_type=post", "--post_status=any", "--fields=ID,post_date,post_status", "--format=json") or "[]")}
         except (pages.ImportFailure, ValueError, KeyError, TypeError):
             arguments.dates = {}
+        known, held = remembered(site), pictures_held(site)
         for entry in entries:
             by = entry["author"] or arguments.author
             fields = ["--post_title=%s" % entry["title"], "--post_name=%s" % entry["slug"],
@@ -628,8 +697,8 @@ def main():
                       # as it was: a corrected date looks right and the post stays held.  A blank one is worked out again.
                       "--post_date_gmt=0000-00-00 00:00:00",
                       *(["--post_author=%s" % accounts[by]] if by else [])]
-            identifier = put(site, "post", entry["key"], fields, place_pictures(site, entry, arguments.dry_run), arguments, counts,
-                             "%s  %s" % (entry["date"].strftime("%Y-%m-%d"), entry["title"]), status)
+            identifier = put(site, "post", entry["key"], fields, place_pictures(site, entry, arguments.dry_run, held), arguments, counts,
+                             "%s  %s" % (entry["date"].strftime("%Y-%m-%d"), entry["title"]), status, known)
             # Its own topics, or its writer's; with neither it stays where the site has it.
             filed[identifier] = entry["topics"] or ([own[by]] if by in own else [])
         file_under(site, topics, filed, arguments.dry_run)
@@ -639,7 +708,7 @@ def main():
         if about.exists():
             title, markup, _ = md2blocks.convert(about.read_text(encoding="utf-8"), resolve)
             put(site, "page", "about", ["--post_title=%s" % title, "--post_name=about", *author],
-                markup, arguments, counts, "page  %s" % title, status)
+                markup, arguments, counts, "page  %s" % title, status, known)
         write_menu(site, topics, arguments.dry_run, read_menu_pages(arguments.directory))
         write_bios(site, bios, arguments.dry_run)
     except (pages.ImportFailure, md2blocks.ConversionError) as error:

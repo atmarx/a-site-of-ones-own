@@ -252,6 +252,9 @@ def judge(request, sites, desk, may_ask, held, results, now, reach=None):
 INVITES_PER_HOUR = 20
 TAKINGS_OFF_PER_HOUR = 40
 ACCESS_ACTIONS = ("invite", "take-off")
+WELCOMES_PER_HOUR = 10
+# What became of these is shown to whoever asked and to the hosting team, not to everyone who can see a site.
+PERSONAL_ACTIONS = ACCESS_ACTIONS + ("welcome",)
 NOT_TAKEN = "The site did not take the change, so nothing was changed.  The hosting team has been told."
 
 
@@ -309,6 +312,35 @@ def judge_access(request, sites, desk, accounts, access, results, now):
     # No name is taken from the request.  Whoever asks would be choosing what other people are told this account
     # is called, and a college's admin is shown the name with no address beside it.
     return [str(TOOLS / "site-access"), site, "--invite", who, "--as", level, "--by", by, "--from-desk"], ""
+
+
+def judge_welcome(request, tree, accounts, results, now):
+    """Decide a request to write a unit's welcome.  Returns (command, "") or (None, why not).
+
+    Only someone the tree names on that very node may write its welcome:
+    not someone named above it, and not the web team.  The words are kept
+    as one plain paragraph, and are shown as the unit's own with the name
+    of whoever wrote them.
+    """
+    if not isinstance(request, dict) or request.get("action") != "welcome":
+        return None, "the request could not be read"
+    code, by, text = request.get("node"), request.get("by"), request.get("text")
+    by = by.strip().lower() if isinstance(by, str) else ""
+    if not EMAIL.match(by) or by not in accounts:
+        return None, "nobody with that address may ask for this"
+    if not isinstance(code, str) or not site_tree.CODE.match(code) or code not in tree["nodes"]:
+        return None, "there is no such unit on this host"
+    if code not in site_tree.nodes_naming(tree, by):
+        return None, "only someone named on that unit writes its welcome"
+    if not isinstance(text, str):
+        return None, "a welcome is words"
+    if len(" ".join(text.split())) > site_tree.WELCOME_LIMIT:
+        return None, "a welcome is up to %d characters" % site_tree.WELCOME_LIMIT
+    if carried_out_in_the_past_hour(results, now, ("welcome",)) >= WELCOMES_PER_HOUR:
+        return None, ("%d welcomes have been written from the desk in the past hour, which is the limit for the whole host"
+                      % WELCOMES_PER_HOUR)
+    # The words go as one argument joined to its option, so that words beginning with a dash are still words.
+    return [str(TOOLS / "site-tree"), "--welcome", code, "--text=%s" % site_tree.plain(text), "--by", by, "--from-desk"], ""
 
 
 def said_of_access(ran):
@@ -911,6 +943,10 @@ def pages(whole, tree, accounts, names=None, results=(), moved=(), access=None, 
             entries.append(entry)
         view["sites"] = entries
         mine = {site["domain"] for site in entries}
+        for node in view["nodes"]:
+            # Whoever wrote a unit's welcome is shown by name; the address stays at the host.
+            if isinstance(node.get("welcome"), dict):
+                node["welcome"] = dict(node["welcome"], by=named(node["welcome"].get("by", ""), accounts))
         document = dict(common, cut=True, **view)
         kind = "whole" if sees_all else ("college" if view["roots"] else "researcher")
         document["viewer"] = {"name": named(address, accounts), "kind": kind, "may_hold": address in askers,
@@ -921,7 +957,7 @@ def pages(whole, tree, accounts, names=None, results=(), moved=(), access=None, 
         # What became of an invitation names the person invited, by address.  It is shown to whoever asked and to
         # the hosting team, and not to everyone who can see the site.
         seen = [result for result in results if isinstance(result, dict)
-                and (address in top or (result.get("by") == address if result.get("action") in ACCESS_ACTIONS
+                and (address in top or (result.get("by") == address if result.get("action") in PERSONAL_ACTIONS
                                         else result.get("site") in mine))][-RESULTS_SHOWN:]
         # Who asked is an address.  The hosting team is shown it; anyone else is shown a name.
         document["results"] = seen if address in top else [
@@ -1163,6 +1199,7 @@ def main():
         sites = {line.strip() for line in names.stdout.splitlines() if line.strip()}
         allowed = may_ask(accounts)
         access_changed = False
+        tree_changed = False
         # A site made since the list was written is in nobody's reach until the list is written again.
         reach = site_tree.reach(tree, whole["sites"] if whole else [])
         for request in asked:
@@ -1171,7 +1208,12 @@ def main():
             # With a tree that cannot be read there is no knowing who may ask about what.
             shown = request if isinstance(request, dict) else {}
             about_access = shown.get("action") in ACCESS_ACTIONS
-            if about_access:
+            about_welcome = shown.get("action") == "welcome"
+            if about_welcome:
+                # The tree as it is now: an earlier request in this run may have changed who is named.
+                tree_now, tree_wrong = site_tree.load()
+                command, refusal = (None, UNREADABLE) if tree_wrong else judge_welcome(request, tree_now, accounts, results, now)
+            elif about_access:
                 # Read afresh for each: the request before this one may have changed it.
                 access_now, access_wrong = read_access()
                 command, refusal = (None, "the record of who stands where cannot be read, so nothing can be asked for until "
@@ -1183,12 +1225,21 @@ def main():
                       "site": clean(shown.get("site"))[:253], "by": clean(shown.get("by"))[:254]}
             if about_access:
                 result["who"] = site_access.person(shown.get("who")) or ""
+            if about_welcome:
+                result["site"] = ""
+                result["node"] = clean(shown.get("node"))[:40]
             for_the_host = ""
             if command is None:
                 result.update(outcome="refused", detail=refusal)
             else:
                 ran = subprocess.run(command, capture_output=True, text=True)
-                if about_access:
+                if about_welcome:
+                    # site-tree's own sentence, or a fixed one: never what it printed on failing.
+                    said = clean(ran.stdout.strip().splitlines()[-1])[:200] if ran.returncode == 0 and ran.stdout.strip() else \
+                        (clean((ran.stderr or "").strip().splitlines()[-1])[:200] if ran.returncode == 1 and (ran.stderr or "").strip()
+                         else "it could not be written; the hosting team has been told")
+                    tree_changed = tree_changed or ran.returncode == 0
+                elif about_access:
                     said = said_of_access(ran)
                     access_changed = access_changed or ran.returncode == 0
                     if ran.returncode not in (0, 1):
@@ -1206,6 +1257,10 @@ def main():
                      result["by"] or "nobody named", desk, result["detail"], clean(shown.get("reason")) or "none",
                      "\nAt the host, the command said: %s\n" % for_the_host if for_the_host else ""))
         write_for_desk(results_path, {"results": results[-RESULTS_KEPT:]}, details["group"])
+        if tree_changed:
+            fresh, wrong = site_tree.load()
+            if not wrong:
+                tree = fresh
         if access_changed:
             # Someone let in has a reader's account on the desk now, and needs a list of their own.
             try:

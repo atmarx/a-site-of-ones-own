@@ -189,11 +189,12 @@ add_action(
 	function () {
 		check_admin_referer( 'research_web_hosting_desk_request' );
 		$what = isset( $_POST['what'] ) ? sanitize_key( wp_unslash( $_POST['what'] ) ) : 'hold';
-		$what = in_array( $what, array( 'hold', 'release', 'invite', 'take-off' ), true ) ? $what : 'hold';
+		$what = in_array( $what, array( 'hold', 'release', 'invite', 'take-off', 'welcome' ), true ) ? $what : 'hold';
 		// Inviting someone to a site, or taking them off it, is the site's owner's to ask.  This page does not know
 		// who owns what and does not decide: it writes down who asked, and the host reads its own record.
-		$access = in_array( $what, array( 'invite', 'take-off' ), true );
-		if ( ! $access && ! research_web_hosting_desk_may_ask() ) {
+		$access  = in_array( $what, array( 'invite', 'take-off' ), true );
+		$welcome = 'welcome' === $what;
+		if ( ! $access && ! $welcome && ! research_web_hosting_desk_may_ask() ) {
 			wp_die( esc_html( 'Your account here can look at the list but cannot ask for a hold.' ), '', array( 'response' => 403 ) );
 		}
 		$dash = isset( $_POST['from'] ) && 'dash' === $_POST['from'] && research_web_hosting_desk_has_dash();
@@ -205,6 +206,9 @@ add_action(
 		$reason = isset( $_POST['reason'] ) ? sanitize_text_field( wp_unslash( $_POST['reason'] ) ) : '';
 		$who    = isset( $_POST['who'] ) ? strtolower( sanitize_email( wp_unslash( $_POST['who'] ) ) ) : '';
 		$level  = isset( $_POST['level'] ) ? sanitize_key( wp_unslash( $_POST['level'] ) ) : '';
+		// A unit's welcome, from someone the host's tree names on that unit.  The host checks that; this writes it down.
+		$node = isset( $_POST['node'] ) ? sanitize_key( wp_unslash( $_POST['node'] ) ) : '';
+		$text = isset( $_POST['text'] ) ? sanitize_textarea_field( wp_unslash( $_POST['text'] ) ) : '';
 		$data   = research_web_hosting_desk_data();
 		$known  = false;
 		foreach ( ( $data && isset( $data['sites'] ) && is_array( $data['sites'] ) ) ? $data['sites'] : array() as $entry ) {
@@ -212,8 +216,9 @@ add_action(
 				$known = true;
 			}
 		}
-		if ( ! $known || ( 'hold' === $what && '' === $reason ) || ( $access && '' === $who )
-			|| ( 'invite' === $what && ! in_array( $level, array( 'approver', 'proposer' ), true ) ) ) {
+		if ( $welcome ? ( '' === $node || strlen( $text ) > 2400 )
+			: ( ! $known || ( 'hold' === $what && '' === $reason ) || ( $access && '' === $who )
+				|| ( 'invite' === $what && ! in_array( $level, array( 'approver', 'proposer' ), true ) ) ) ) {
 			$back( 'incomplete' );
 		}
 		$request = array(
@@ -226,6 +231,15 @@ add_action(
 		if ( $access ) {
 			$request['who']   = $who;
 			$request['level'] = $level;
+		}
+		if ( $welcome ) {
+			$request = array(
+				'action' => 'welcome',
+				'node'   => $node,
+				'text'   => $text,
+				'by'     => wp_get_current_user()->user_email,
+				'at'     => gmdate( 'Y-m-d\TH:i:s\Z' ),
+			);
 		}
 		$file    = RESEARCH_WEB_HOSTING_DESK_DIR . '/requests/' . gmdate( 'Ymd\THis' ) . '-' . wp_generate_password( 12, false ) . '.json';
 		$written = false !== @file_put_contents( $file, wp_json_encode( $request ) ); // phpcs:ignore

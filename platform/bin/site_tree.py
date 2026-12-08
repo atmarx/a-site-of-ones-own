@@ -37,6 +37,8 @@ CODE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}\Z")
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+\Z")
 DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?\Z")
 NAME_LIMIT = 120
+WELCOME_LIMIT = 600
+DAY = re.compile(r"^\d{4}-\d{2}-\d{2}\Z")
 
 
 def empty():
@@ -64,6 +66,13 @@ def tidy(raw):
             "name": " ".join(str(name).split())[:NAME_LIMIT] if isinstance(name, str) and name.strip() else "",
             "parent": parent if isinstance(parent, str) else "",
         }
+        welcome = node.get("welcome")
+        if welcome is not None:
+            kept = _welcome(welcome)
+            if kept:
+                tree["nodes"][code]["welcome"] = kept
+            else:
+                dropped.append("the welcome of %s could not be read" % code)
     for code, node in tree["nodes"].items():
         parent = node["parent"]
         if parent and (parent == TOP or parent not in tree["nodes"] or _climbs_to(tree, parent, code)):
@@ -110,6 +119,48 @@ def save(tree, path=TREE_FILE):
         handle.write("\n")
     os.chmod(temporary, 0o600)
     os.replace(temporary, path)
+
+
+def plain(text, limit=WELCOME_LIMIT):
+    """Words as one plain paragraph: no control characters, runs of space made one, cut to length."""
+    if not isinstance(text, str):
+        return ""
+    return " ".join("".join(character if character.isprintable() or character.isspace() else " " for character in text).split())[:limit]
+
+
+def _welcome(raw):
+    """A welcome as it is kept: {"text", "by", "on"}, or None if what was read is not one."""
+    if not isinstance(raw, dict):
+        return None
+    text, by, on = plain(raw.get("text")), raw.get("by"), raw.get("on")
+    if not text or text != raw.get("text") or not isinstance(by, str) or not EMAIL.match(by) or not isinstance(on, str) or not DAY.match(on):
+        return None
+    return {"text": text, "by": by.strip().lower(), "on": on}
+
+
+def set_welcome(tree, code, text, by, on):
+    """Write a unit's welcome, or with no words take it away.
+
+    The welcome is the unit's own words, shown above its list of sites to
+    the people named on it, with who wrote it and the day.  It is kept as
+    one plain paragraph.  Who may write one is decided by whoever calls
+    this: at the host, the hosting team; from the desk, only someone named
+    on that very node.
+    """
+    code = _code(code, tree["nodes"])
+    words = plain(text)
+    if isinstance(text, str) and len(" ".join(text.split())) > WELCOME_LIMIT:
+        raise ValueError("A welcome is up to %d characters; that one is longer." % WELCOME_LIMIT)
+    if not words:
+        had = tree["nodes"][code].pop("welcome", None)
+        return "The welcome of %s was taken away." % code if had else "%s had no welcome." % code
+    by = (by or "").strip().lower()
+    if not EMAIL.match(by):
+        raise ValueError("A welcome carries the address of whoever wrote it.")
+    if not isinstance(on, str) or not DAY.match(on):
+        raise ValueError("A welcome carries the day it was written.")
+    tree["nodes"][code]["welcome"] = {"text": words, "by": by, "on": on}
+    return "The welcome of %s was written, %d characters." % (code, len(words))
 
 
 def _climbs_to(tree, start, target):
@@ -247,8 +298,11 @@ def view(tree, entries, address=None, other_names=None):
     nodes = []
     for code in sorted(wanted, key=lambda code: (len(path_to(tree, code)), name_of(tree, code, other_names).lower())):
         parent = "" if code in starts else (parent_of(tree, code) or "")
-        nodes.append({"code": code, "name": name_of(tree, code, other_names), "parent": parent,
-                      "staff": len(tree["staff"].get(code, []))})
+        shown = {"code": code, "name": name_of(tree, code, other_names), "parent": parent,
+                 "staff": len(tree["staff"].get(code, []))}
+        if tree["nodes"].get(code, {}).get("welcome"):
+            shown["welcome"] = dict(tree["nodes"][code]["welcome"])
+        nodes.append(shown)
     roots = [{"code": start, "name": name_of(tree, start, other_names),
               "above": [name_of(tree, step, other_names) for step in path_to(tree, start)[:-1] if step != TOP]}
              for start in starts]

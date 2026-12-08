@@ -7,9 +7,9 @@
  * own records and carries it out or refuses it.  The answer appears under
  * "What was asked here".  Nothing is fetched and nothing is sent anywhere else.
  *
- * Connected: inviting someone to a site, taking someone off it, asking for a
- * hold and for its release.  Not connected: a college's welcome.  A form that
- * is not connected says so when pressed, beside its button.
+ * Connected: inviting someone to a site, taking someone off it, a unit's
+ * welcome, asking for a hold and for its release.  A form that is not
+ * connected says so when pressed, beside its button.
  */
 ( function () {
 	const page = window.RWH_PAGE || {};
@@ -51,6 +51,11 @@
 		form.addEventListener( 'submit', ( event ) => {
 			event.preventDefault();
 			const button = form.querySelector( 'button[type="submit"]' ) || form;
+			if ( 'welcome' === form.dataset.ask ) {
+				const words = form.querySelector( 'textarea[name="text"]' );
+				send( { what: 'welcome', node: form.dataset.node, text: words ? words.value : '' } );
+				return;
+			}
 			if ( 'invite' !== form.dataset.ask ) {
 				note( button, 'Nothing was sent.  This form is not connected to the host yet; the hosting team can do this for you today.' );
 				return;

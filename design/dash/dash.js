@@ -235,14 +235,16 @@
 
 	function welcome() {
 		const unit = D.nodes.find( ( n ) => n.code === me.root );
-		if ( 'college' !== me.kind || ! unit.welcome ) {
+		// Someone who may write a unit's welcome is shown where it goes even before there is one.
+		if ( 'college' !== me.kind || ! unit || ( ! unit.welcome && ! me.may_welcome ) ) {
 			return '';
 		}
-		const w = unit.welcome;
-		return '<section class="welcome"><p class="welcome-text">' + esc( w.text ) + '</p>'
-			+ '<p class="small">The college’s own words.  Written by ' + esc( w.by ) + ', ' + esc( w.on ) + '.</p>'
-			+ ( me.may_welcome ? '<details class="welcome-edit"><summary>Change the welcome</summary><form onsubmit="return false">'
-				+ '<label class="field"><span>The welcome, in plain text</span><textarea rows="4" maxlength="600">' + esc( w.text ) + '</textarea></label>'
+		const w = unit.welcome || { text: '' };
+		return '<section class="welcome">'
+			+ ( w.text ? '<p class="welcome-text">' + esc( w.text ) + '</p><p class="small">The college’s own words.  Written by ' + esc( w.by ) + ', ' + esc( w.on ) + '.</p>'
+				: '<p class="small">Nobody has written a welcome for ' + esc( unit.name ) + ' yet.  It is shown here, above the list, as the unit’s own words.</p>' )
+			+ ( me.may_welcome ? '<details class="welcome-edit"><summary>' + ( w.text ? 'Change the welcome' : 'Write the welcome' ) + '</summary><form data-ask="welcome" data-node="' + esc( unit.code ) + '" onsubmit="return false">'
+				+ '<label class="field"><span>The welcome, in plain text</span><textarea name="text" rows="4" maxlength="600">' + esc( w.text ) + '</textarea></label>'
 				+ '<p class="small">Up to 600 characters.  No links or formatting.  It is shown above this list with your name and the day.</p>'
 				+ '<button type="submit" class="button">Save the welcome</button></form></details>' : '' ) + '</section>';
 	}

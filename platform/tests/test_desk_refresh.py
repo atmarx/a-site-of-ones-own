@@ -231,7 +231,9 @@ class AskingWithinTheTree(unittest.TestCase):
     def test_the_reach_comes_from_the_hosts_own_tree_and_not_from_the_request(self):
         source = (PLATFORM / "bin" / "desk-refresh").read_text(encoding="utf-8")
         self.assertIn("reach = site_tree.reach(tree, whole[\"sites\"] if whole else [])", source)
-        self.assertNotIn("request.get(\"node\")", source)
+        # Where a site sits is never taken from a request.  (A welcome names the unit it is for, which is another matter.)
+        holds = source[source.index("def judge(request, sites, desk"):source.index("INVITES_PER_HOUR = ")]
+        self.assertNotIn("request.get(\"node\")", holds)
 
 
 class WhatTheNightSaid(unittest.TestCase):
@@ -1458,11 +1460,11 @@ class ThePageAsksAndDoesNotDecide(unittest.TestCase):
     def test_every_request_is_checked_for_having_come_from_this_site(self):
         self.assertLess(self.HANDLER.index("check_admin_referer( 'research_web_hosting_desk_request' );"), self.HANDLER.index("$_POST['what']"))
 
-    def test_only_four_things_can_be_asked(self):
-        self.assertIn("in_array( $what, array( 'hold', 'release', 'invite', 'take-off' ), true ) ? $what : 'hold';", self.HANDLER)
+    def test_only_five_things_can_be_asked(self):
+        self.assertIn("in_array( $what, array( 'hold', 'release', 'invite', 'take-off', 'welcome' ), true ) ? $what : 'hold';", self.HANDLER)
 
     def test_a_hold_still_takes_an_editor_of_the_desk(self):
-        self.assertIn("if ( ! $access && ! research_web_hosting_desk_may_ask() ) {", self.HANDLER)
+        self.assertIn("if ( ! $access && ! $welcome && ! research_web_hosting_desk_may_ask() ) {", self.HANDLER)
 
     def test_who_asked_is_whoever_is_signed_in_and_never_a_field(self):
         self.assertIn("'by'     => wp_get_current_user()->user_email,", self.HANDLER)
@@ -1477,9 +1479,85 @@ class ThePageAsksAndDoesNotDecide(unittest.TestCase):
     def test_taking_someone_off_takes_two_presses(self):
         self.assertLess(self.FORMS.index("button.dataset.sure = 'yes';"), self.FORMS.index("send( { what: 'take-off'"))
 
-    def test_the_welcome_still_says_it_is_not_connected(self):
+    def test_a_form_that_is_not_connected_still_says_so(self):
         self.assertIn("if ( 'invite' !== form.dataset.ask ) {", self.FORMS)
         self.assertIn("Nothing was sent.", self.FORMS)
+
+
+class AUnitsWelcome(unittest.TestCase):
+    def tree(self):
+        tree = campus()
+        tool.site_tree.add_staff(tree, "web@example.test", "eng")
+        tool.site_tree.add_staff(tree, "pat@example.test", "top")
+        return tree
+
+    def judge(self, results=(), **request):
+        asked = dict({"action": "welcome", "node": "eng", "text": "These are the sites of the college.", "by": "web@example.test"}, **request)
+        return tool.judge_welcome(asked, self.tree(), READERS, list(results), NOW)
+
+    def test_someone_named_on_the_unit_writes_its_welcome(self):
+        command, refusal = self.judge()
+        self.assertEqual(refusal, "")
+        self.assertEqual(command[1:], ["--welcome", "eng", "--text=These are the sites of the college.", "--by", "web@example.test", "--from-desk"])
+
+    def test_not_someone_named_above_it_below_it_or_nowhere(self):
+        for by, node in (("pat@example.test", "eng"), ("web@example.test", "ece"), ("web@example.test", "chem"), (LEAD, "eng")):
+            command, refusal = self.judge(by=by, node=node)
+            self.assertIsNone(command, (by, node))
+            self.assertIn("only someone named on that unit", refusal)
+
+    def test_a_unit_that_is_not_one(self):
+        for node in ("nowhere", "top", "", None, "--node", "eng\n"):
+            self.assertIsNone(self.judge(node=node)[0], repr(node))
+
+    def test_words_that_begin_with_a_dash_are_still_words(self):
+        command, _ = self.judge(text="--by evil@example.test  welcome")
+        self.assertEqual(command[3], "--text=--by evil@example.test welcome")
+        self.assertEqual(command.count("--by"), 1)
+
+    def test_it_is_kept_as_one_plain_paragraph(self):
+        command, _ = self.judge(text="Hello\n\n<b>there</b>\x00\x1b[31m  all")
+        self.assertEqual(command[3], "--text=Hello <b>there</b> [31m all")
+
+    def test_too_long_is_refused_and_not_cut(self):
+        self.assertIn("up to 600", self.judge(text="x" * 601)[1])
+        self.assertIsNotNone(self.judge(text="x" * 600)[0])
+
+    def test_only_so_many_an_hour_for_the_whole_host(self):
+        stamp = (NOW - datetime.timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        done = [{"action": "welcome", "outcome": "done", "by": "x@example.test", "at": stamp}] * tool.WELCOMES_PER_HOUR
+        self.assertIn("the limit", self.judge(results=done)[1])
+
+    def test_the_tree_keeps_it_with_who_and_when_and_gives_it_to_the_page(self):
+        tree = self.tree()
+        said = tool.site_tree.set_welcome(tree, "eng", "  Welcome\nto  Engineering. ", "Web@Example.test", "2026-12-08")
+        self.assertEqual(said, "The welcome of eng was written, 23 characters.")
+        self.assertEqual(tree["nodes"]["eng"]["welcome"], {"text": "Welcome to Engineering.", "by": "web@example.test", "on": "2026-12-08"})
+        again, dropped = tool.site_tree.tidy(json.loads(json.dumps(tree)))
+        self.assertEqual((again["nodes"]["eng"]["welcome"]["text"], dropped), ("Welcome to Engineering.", []))
+        files = tool.pages(whole_list(), tree, dict(READERS, **{"web@example.test": {"login": "web", "roles": ["editor"], "name": "Wes Webb"}}),
+                           None, (), (), record_of_access())
+        node = [node for node in files[tool.person_file("web@example.test")]["nodes"] if node["code"] == "eng"][0]
+        self.assertEqual(node["welcome"], {"text": "Welcome to Engineering.", "by": "Wes Webb", "on": "2026-12-08"})
+        self.assertNotIn("web@example.test", json.dumps(files[tool.person_file("web@example.test")]["nodes"]))
+
+    def test_no_words_takes_it_away_and_a_bad_one_in_the_file_is_said(self):
+        tree = self.tree()
+        tool.site_tree.set_welcome(tree, "eng", "Hello.", "web@example.test", "2026-12-08")
+        self.assertEqual(tool.site_tree.set_welcome(tree, "eng", "   ", "web@example.test", "2026-12-08"), "The welcome of eng was taken away.")
+        self.assertNotIn("welcome", tree["nodes"]["eng"])
+        raw = json.loads(json.dumps(tree))
+        raw["nodes"]["eng"]["welcome"] = {"text": "Hello.\x00", "by": "web@example.test", "on": "2026-12-08"}
+        again, dropped = tool.site_tree.tidy(raw)
+        self.assertNotIn("welcome", again["nodes"]["eng"])
+        self.assertEqual(len(dropped), 1)
+
+    def test_what_became_of_it_is_for_whoever_wrote_it_and_the_hosting_team(self):
+        results = [{"action": "welcome", "site": "", "node": "eng", "by": "web@example.test", "outcome": "done", "detail": "", "at": "2026-12-07T11:00:00Z"}]
+        files = tool.pages(whole_list(), self.tree(), READERS, None, results, (), record_of_access())
+        self.assertEqual(len(files[tool.person_file("web@example.test")]["results"]), 1)
+        self.assertEqual(len(files[tool.person_file("pat@example.test")]["results"]), 1)
+        self.assertEqual(files[tool.person_file(LEAD)]["results"], [])
 
 
 if __name__ == "__main__":

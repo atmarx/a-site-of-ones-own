@@ -264,6 +264,10 @@ def main(argv=None):
     parser.add_argument("--account-fits", metavar="ACCOUNT", help=argparse.SUPPRESS)
     parser.add_argument("--load", metavar="FILE")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--welcome", metavar="CODE", help="write a unit's welcome: --welcome CODE --text \"...\"; no words takes it away")
+    parser.add_argument("--text", default=None)
+    # For desk-refresh, which is already writing the desk's lists and will write them again when this returns.
+    parser.add_argument("--from-desk", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--staff", metavar="EMAIL")
     parser.add_argument("--unstaff", metavar="EMAIL")
     parser.add_argument("--on", metavar="CODE")
@@ -275,7 +279,7 @@ def main(argv=None):
     if os.geteuid() != 0:
         print("Run this as root (sudo).", file=sys.stderr)
         return 2
-    asked = [name for name in ("node", "remove_node", "place", "unplace", "renamed", "removed", "staff", "unstaff", "load")
+    asked = [name for name in ("node", "remove_node", "place", "unplace", "renamed", "removed", "staff", "unstaff", "welcome", "load")
              if getattr(arguments, name)]
     if len(asked) > 1:
         print("One change at a time: %s were all asked for." % ", ".join("--" + name.replace("_", "-") for name in asked), file=sys.stderr)
@@ -356,6 +360,14 @@ def main(argv=None):
             elif arguments.removed:
                 said = site_tree.unplace(tree, arguments.removed).replace(
                     "is back where its account name puts it", "has been removed, and its place in the tree with it")
+            elif arguments.welcome:
+                if arguments.text is None:
+                    raise ValueError("Say the words: --welcome %s --text \"...\".  With --text \"\" the welcome is taken away." % arguments.welcome)
+                writer = arguments.by.strip().lower()
+                if not writer:
+                    raise ValueError("Say whose words they are: --by EMAIL.  A welcome is shown with the name of whoever wrote it.")
+                said = site_tree.set_welcome(tree, arguments.welcome.strip().lower(), arguments.text, writer,
+                                             datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"))
             elif arguments.staff:
                 if not arguments.on:
                     raise ValueError("Say where: --staff %s --on CODE.  \"top\" is the whole host." % arguments.staff)
@@ -368,7 +380,8 @@ def main(argv=None):
         site_tree.save(tree)
         record(said, arguments.by.strip() or os.environ.get("SUDO_USER") or "root")
         print(said)
-        cut_desk()
+        if not arguments.from_desk:
+            cut_desk()
         return 0
 
     try:

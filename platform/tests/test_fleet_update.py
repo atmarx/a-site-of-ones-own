@@ -75,8 +75,9 @@ class ConcernTests(unittest.TestCase):
         self.assertEqual(tool.updated_lines(before, "6.8.3", after, set())[0], "WordPress 6.8.3 -> a version not written as one")
 
     def test_closed_plugin_is_caught(self):
-        self.assertIn("plugin closed on WordPress.org: contact-form-7",
-                      self.concerns(plugins=[plugin("contact-form-7", status="closed")]))
+        withdrawn = tool.PluginFacts(lambda slug: {"error": "closed", "closed": True, "closed_date": "2021-01-30", "reason_text": "Security Issue"})
+        found = tool.concerns(stock(plugins=[plugin("contact-form-7", status="closed")]), CATALOG, TODAY, plugins_known=withdrawn)
+        self.assertEqual(found, ["plugin closed on WordPress.org on 2021-01-30, for: Security Issue: contact-form-7"])
 
     def test_plugin_with_no_release_in_a_year_is_caught(self):
         found = self.concerns(plugins=[plugin("teachpress", last="2025-10-01")])
@@ -207,6 +208,110 @@ class ThemeAndBlockTests(unittest.TestCase):
         facts = tool.theme_facts(["astra", "gone", "flaky"], fetch=answers.get)
         self.assertEqual(facts, {"astra": {"listed": True, "last_updated": "2026-11-12"},
                                  "gone": {"listed": False, "last_updated": ""}})
+
+
+class ClosedOrNeverThere(unittest.TestCase):
+    """WP-CLI says "closed" for a plugin WordPress.org withdrew and for one that was never there.  The report asks which."""
+
+    NEVER = {"error": "Plugin not found."}
+    CLOSED = {"error": "closed", "name": "Display Widgets", "closed": True, "closed_date": "2021-01-30", "reason_text": "Security Issue"}
+
+    def found(self, answer, name="our-own-plugin", **more):
+        facts = tool.PluginFacts(lambda slug: answer)
+        return tool.concerns(stock(plugins=[plugin(name, status="closed", last="")]), CATALOG, TODAY, plugins_known=facts, **more)
+
+    def test_a_plugin_that_was_never_there_is_not_called_closed(self):
+        found = self.found(self.NEVER)
+        self.assertEqual(found, ["plugin not in the catalog: our-own-plugin",
+                                 "plugin not from WordPress.org, so nobody there checks it or updates it: our-own-plugin"])
+        self.assertFalse(any("closed" in line for line in found), "a withdrawal is the loudest line here; it is not said of anything else")
+
+    def test_a_plugin_that_was_withdrawn_is_said_to_be_with_when_and_why(self):
+        self.assertIn("plugin closed on WordPress.org on 2021-01-30, for: Security Issue: our-own-plugin", self.found(self.CLOSED))
+
+    def test_one_that_could_not_be_asked_about_is_reported_as_either(self):
+        for answer in (None, "<html>", {"slug": "our-own-plugin", "version": "1.0"}, {"error": "something new"}):
+            self.assertIn("plugin closed on WordPress.org, or never listed there: our-own-plugin", self.found(answer), answer)
+        self.assertIn("plugin closed on WordPress.org, or never listed there: our-own-plugin",
+                      tool.concerns(stock(plugins=[plugin("our-own-plugin", status="closed")]), CATALOG, TODAY))
+
+    def test_the_date_and_the_reason_are_printed_only_in_the_shape_of_one(self):
+        odd = dict(self.CLOSED, closed_date="yesterday <b>", reason_text="Sign in again at evil.example.com to see why")
+        self.assertIn("plugin closed on WordPress.org: our-own-plugin", self.found(odd))
+
+    def test_each_plugin_is_asked_about_once_a_run_and_a_sentence_is_never_sent(self):
+        asked = []
+        facts = tool.PluginFacts(lambda slug: asked.append(slug) or self.NEVER)
+        for _ in range(3):
+            facts.get("our-own-plugin")
+        self.assertIsNone(facts.get("is safe.  Your session has expired"))
+        self.assertIsNone(facts.get(None))
+        self.assertEqual(asked, ["our-own-plugin"])
+
+    def test_a_plugin_wordpress_org_lists_is_not_asked_about(self):
+        asked = []
+        facts = tool.PluginFacts(lambda slug: asked.append(slug) or self.NEVER)
+        tool.concerns(stock(plugins=[plugin("contact-form-7")]), CATALOG, TODAY, plugins_known=facts)
+        self.assertEqual(asked, [])
+
+
+class KeptOnTheHostsOwnSay(unittest.TestCase):
+    """A plugin outside the catalog that the hosting team has named, with a reason, is listed and is not a failure."""
+
+    KEPT = {"our-own-plugin": "our people plugin, installed from a file"}
+    NEVER = tool.PluginFacts(lambda slug: {"error": "Plugin not found."})
+
+    def site(self, name="our-own-plugin", status="closed"):
+        return stock(plugins=[plugin(name, status=status, last="")])
+
+    def test_it_is_not_a_concern_and_is_listed_as_kept_with_the_reason(self):
+        self.assertEqual(tool.concerns(self.site(), CATALOG, TODAY, plugins_known=self.NEVER, kept=self.KEPT), [])
+        self.assertEqual(tool.kept_lines(self.site(), CATALOG, self.KEPT),
+                         ["plugin outside the catalog, kept on this host's own say: our-own-plugin (our people plugin, installed from a file)"])
+
+    def test_one_the_host_did_not_name_is_still_a_concern(self):
+        found = tool.concerns(self.site("somebody-elses"), CATALOG, TODAY, plugins_known=self.NEVER, kept=self.KEPT)
+        self.assertIn("plugin not in the catalog: somebody-elses", found)
+        self.assertEqual(tool.kept_lines(self.site("somebody-elses"), CATALOG, self.KEPT), [])
+
+    def test_keeping_it_does_not_hide_a_withdrawal_or_that_it_is_switched_off_or_unused(self):
+        withdrawn = tool.PluginFacts(lambda slug: {"error": "closed", "closed": True, "closed_date": "2026-11-30", "reason_text": "Security Issue"})
+        self.assertEqual(tool.concerns(self.site(), CATALOG, TODAY, plugins_known=withdrawn, kept=self.KEPT),
+                         ["plugin closed on WordPress.org on 2026-11-30, for: Security Issue: our-own-plugin"])
+        blocked = {"plugins": {"our-own-plugin": "has a hole"}, "themes": {}}
+        self.assertIn("plugin switched off for the whole host: our-own-plugin (has a hole)",
+                      tool.concerns(self.site(), CATALOG, TODAY, blocked=blocked, plugins_known=self.NEVER, kept=self.KEPT))
+        unused = self.site()
+        unused["plugins"][0]["status"] = "inactive"
+        self.assertIn("plugin installed but not in use: our-own-plugin", tool.concerns(unused, CATALOG, TODAY, plugins_known=self.NEVER, kept=self.KEPT))
+
+    def test_a_catalog_plugin_named_in_the_file_is_just_a_catalog_plugin(self):
+        self.assertEqual(tool.kept_lines(stock(plugins=[plugin("contact-form-7")]), CATALOG, {"contact-form-7": "x"}), [])
+
+    def test_the_file_is_read_strictly_so_a_slip_reports_a_plugin_and_never_hides_one(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "kept.json"
+            self.assertEqual(tool.load_kept(path), {}, "no file, nothing kept")
+            path.write_text("not json", encoding="utf-8")
+            self.assertEqual(tool.load_kept(path), {})
+            path.write_text(json.dumps({"plugins": {"our-own-plugin": " why ", "Not A Name": "x", "no-reason": "", "markup": "<b>x</b>",
+                                                    "long": "x" * 201, "number": 7}}), encoding="utf-8")
+            self.assertEqual(tool.load_kept(path), {"our-own-plugin": "why"})
+            path.write_text(json.dumps({"plugins": ["our-own-plugin"]}), encoding="utf-8")
+            self.assertEqual(tool.load_kept(path), {})
+
+    def test_the_report_prints_it_on_a_line_of_its_own_and_the_night_is_not_a_failure(self):
+        site = {"domain": "lab.example.org", "wordpress": "6.9", "plugins": [1], "administrators": ["platform-support"], "concerns": [],
+                "kept": ["plugin outside the catalog, kept on this host's own say: our-own-plugin (why)"]}
+        text = tool.render({"when": "now", "sites": [site], "stopped": None})
+        self.assertIn("  kept      plugin outside the catalog, kept on this host's own say: our-own-plugin (why)", text)
+        self.assertIn("0 need a person", text)
+        self.assertFalse(tool.needs_a_person(site))
+
+    def test_the_example_file_reads(self):
+        example = REPOSITORY / "platform" / "kept.example.json"
+        self.assertEqual(sorted(tool.load_kept(example)), ["your-own-plugin"])
 
 
 if __name__ == "__main__":

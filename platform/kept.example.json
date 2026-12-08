@@ -1,0 +1,5 @@
+{
+  "plugins": {
+    "your-own-plugin": "Written here, installed from a file.  Kept by the web team since March."
+  }
+}

@@ -55,6 +55,12 @@ For any of those:
 3. **Tell whoever handles security incidents at your institution**, and the site's owners.  Give them the site's address and the line from the report.  The file names are in the report; the fuller record is in `/var/log/research-web-hosting/audit.log`, which only root can read and which is kept for thirty days.
 4. **Leave the rest to them.**  Whether the site is cleaned or restored from a backup taken before the first sign of trouble is their decision and the owners', not the keyboard's.
 
+**"Plugin not in the catalog", for a plugin you mean to run.**  The catalog is this project's list, and your institution may run a plugin of its own, or one it is trying.  Left alone, that line makes every night end as a failure, and a failure every night is one nobody reads.  Say so instead, once, in `/etc/research-web-hosting-kept.json` (copy `kept.example.json`): the plugin's folder name and a sentence on why and who keeps it.
+
+- From then on the report lists it as **kept**, with your sentence, and the night is not a failure over it.
+- It is still updated where there is anything to update from, and still reported if WordPress.org withdraws it, a hole is published in it, or it sits unused.
+- A plugin that was never on WordPress.org is said to be that.  **"Closed on WordPress.org"** is kept for a plugin WordPress.org has withdrawn, with the date and its reason, and is one to act on the same day.
+
 One more line is neither housekeeping nor an intrusion, and has its own answer: **"N MB left of its disk limit"**.
 
 - **What it means.**  Every site has a limit on disk.  As shipped it is the control panel's own default, 2 GB, and the site's database counts toward it.  A site at its limit keeps answering and its neighbours notice nothing, but its owners can no longer upload, and the nightly update fails on it: WordPress unpacks a new release beside the old one before it changes anything, and there is no room to.  The site stays whole and stops being patched.  The line appears when less than about 200 MB is left, which is before any of that happens.

@@ -23,6 +23,10 @@ owns, such as the guide.
 It also takes stock, whether or not it updates anything: versions, who is an
 Administrator, plugins and themes that are not in the catalog, and plugins
 that WordPress.org has closed or that have gone a year without a release.
+A plugin that was never on WordPress.org is said to be that, and not called
+closed.  A plugin the hosting team has named in
+/etc/research-web-hosting-kept.json, with a reason, is listed as kept and is
+not a reason for the night to end as a failure (kept.example.json).
 It looks in each site's account for two things an intruder leaves behind so
 that cleaning up the site does not remove them: scheduled jobs and login
 keys.  And it reads each site's PHP error log for fatal errors in the last day,
@@ -74,6 +78,7 @@ STALE_AFTER_DAYS = 365
 ROOM_FOR_AN_UPDATE_KB = 200 * 1024
 DISK_KEYS = {"Server block quota": "limit_kb", "Server block quota used": "used_kb"}
 BLOCK_FILE = Path("/etc/research-web-hosting-blocked.json")
+KEPT_FILE = Path("/etc/research-web-hosting-kept.json")
 HOST_SETTINGS = Path("/etc/research-web-hosting-platform.conf")
 THEME_API = "https://api.wordpress.org/themes/info/1.2/"
 
@@ -106,6 +111,92 @@ def theme_facts(slugs, fetch=None):
         elif isinstance(answer, dict):
             facts[slug] = {"listed": True, "last_updated": str(answer.get("last_updated") or "")[:10]}
     return facts
+
+
+PLUGIN_API = "https://api.wordpress.org/plugins/info/1.2/"
+REASON = re.compile(r"^[A-Za-z][A-Za-z ,/-]{0,40}$")
+
+
+class PluginFacts:
+    """What WordPress.org itself says about a plugin WP-CLI calls closed.
+
+    WP-CLI gives one word, "closed", for two different things: a plugin
+    WordPress.org has withdrawn, and a plugin that was never there.  The
+    first is the loudest line in this report and the second is a plugin
+    somebody wrote in-house.  So the report asks, once a run for each such
+    plugin, and says which.  One it cannot ask about is reported as either,
+    not guessed at.
+
+    Only a name in the shape of a name is ever sent: a site names its own
+    folders, and a sentence is not something to hand to another server.
+    """
+
+    def __init__(self, fetch=None):
+        self.fetch = fetch or self.ask
+        self.known = {}
+
+    @staticmethod
+    def ask(slug):
+        query = urllib.parse.urlencode({"action": "plugin_information", "slug": slug})
+        request = urllib.request.Request("%s?%s" % (PLUGIN_API, query), headers={"User-Agent": "fleet-update"})
+        try:
+            with urllib.request.urlopen(request, timeout=20) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            # Both answers that matter come with an error status and a body that says which.
+            try:
+                return json.loads(error.read().decode("utf-8"))
+            except (OSError, ValueError):
+                return None
+        except (OSError, ValueError):
+            return None
+
+    def get(self, slug):
+        """{"there": "closed", "date": ..., "reason": ...}, {"there": "never"}, or None if it could not be learned."""
+        if not isinstance(slug, str) or not PLAIN_NAME.match(slug):
+            return None
+        if slug not in self.known:
+            answer = self.fetch(slug)
+            fact = None
+            if isinstance(answer, dict):
+                error = str(answer.get("error") or "")
+                if error == "closed" or answer.get("closed") is True:
+                    date = str(answer.get("closed_date") or "")
+                    reason = str(answer.get("reason_text") or "")
+                    fact = {"there": "closed",
+                            "date": date if re.fullmatch(r"\d{4}-\d{2}-\d{2}", date) else "",
+                            "reason": reason if REASON.match(reason) else ""}
+                elif "not found" in error.lower():
+                    fact = {"there": "never"}
+            self.known[slug] = fact
+        return self.known[slug]
+
+
+def load_kept(path=None):
+    """Plugins this host runs outside the catalog on the hosting team's own say: {slug: why}.
+
+    The catalog is the project's list.  An institution will have a plugin of
+    its own, or one it is trying before asking for it to be listed.  Naming
+    it here, with a reason, is the hosting team saying "we know, and this is
+    why".  The report then lists it as kept and does not call the night a
+    failure over it.  It is still updated, still compared with its release
+    where there is one, and still reported if WordPress.org withdraws it or
+    a hole is published in it.
+
+    A line that is not a plain name with a plain reason is left out, so a
+    slip in the file means a plugin is reported, never that one is hidden.
+    """
+    try:
+        data = json.loads(Path(path or KEPT_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    listed = data.get("plugins") if isinstance(data, dict) else None
+    kept = {}
+    for slug, why in (listed.items() if isinstance(listed, dict) else ()):
+        if isinstance(slug, str) and PLAIN_NAME.match(slug) and isinstance(why, str) and why.strip() \
+                and len(why) <= 200 and not re.search(r"[\x00-\x1f<>]", why):
+            kept[slug] = why.strip()
+    return kept
 
 
 def load_blocked(path=BLOCK_FILE):
@@ -378,7 +469,7 @@ def known_holes(stock, feed_tool, index):
     return sentences, data
 
 
-def take_stock(site, catalog, today, themes_known=None, blocked=None, feed=None):
+def take_stock(site, catalog, today, themes_known=None, blocked=None, feed=None, plugins_known=None, kept=None):
     """Everything worth knowing about one site.  Changes nothing."""
     stock = {"domain": site.domain, "account": site.user, "concerns": []}
     stock["wordpress"] = site.wp("core", "version").stdout.strip()
@@ -389,7 +480,8 @@ def take_stock(site, catalog, today, themes_known=None, blocked=None, feed=None)
     stock["themes"] = themes
     administrators = site.wp_json("user", "list", "--role=administrator", "--fields=user_login") or []
     stock["administrators"] = sorted(user["user_login"] for user in administrators)
-    stock["concerns"] = concerns(stock, catalog, today, themes_known, blocked)
+    stock["concerns"] = concerns(stock, catalog, today, themes_known, blocked, plugins_known, kept)
+    stock["kept"] = kept_lines(stock, catalog, kept)
     fatals = recent_fatals(read_site_tail(site.home(), site.php_log()), datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None), home=site.web_root)
     stock["php_fatals"] = sum(fatals.values())
     # The concerns that repeat words the site itself wrote.  A site that has
@@ -462,9 +554,17 @@ def plain_version(version):
     return version if isinstance(version, str) and PLAIN_VERSION.match(version) else NOT_A_VERSION
 
 
-def concerns(stock, catalog, today, themes_known=None, blocked=None):
+def kept_lines(stock, catalog, kept=None):
+    """What the report says, without alarm, about a plugin the hosting team has said it keeps outside the catalog."""
+    listed = {plugin["slug"] for plugin in catalog["plugins"]}
+    return ["plugin outside the catalog, kept on this host's own say: %s (%s)" % (plugin["name"], kept[plugin["name"]])
+            for plugin in stock["plugins"] if plugin["name"] in (kept or {}) and plugin["name"] not in listed]
+
+
+def concerns(stock, catalog, today, themes_known=None, blocked=None, plugins_known=None, kept=None):
     """Plain sentences about anything a person should look at."""
     found = []
+    kept = kept or {}
     themes_known = themes_known or {}
     blocked = blocked or {"plugins": {}, "themes": {}}
     allowed_plugins = {plugin["slug"] for plugin in catalog["plugins"]}
@@ -473,11 +573,20 @@ def concerns(stock, catalog, today, themes_known=None, blocked=None):
     for plugin in stock["plugins"]:
         name = plugin["name"]
         said = plain_name(name, allowed_plugins | set(blocked["plugins"]), "plugin")
-        if name not in allowed_plugins:
+        if name not in allowed_plugins and name not in kept:
             found.append("plugin not in the catalog: %s" % said)
         status = plugin.get("wporg_status") or ""
         if status == "closed":
-            found.append("plugin closed on WordPress.org: %s" % said)
+            # WP-CLI's one word covers a plugin withdrawn and a plugin never listed.  Ask which.
+            fact = plugins_known.get(name) if plugins_known is not None else None
+            if fact is None:
+                found.append("plugin closed on WordPress.org, or never listed there: %s" % said)
+            elif fact["there"] == "closed":
+                detail = " on %s" % fact["date"] if fact.get("date") else ""
+                detail += ", for: %s" % fact["reason"] if fact.get("reason") else ""
+                found.append("plugin closed on WordPress.org%s: %s" % (detail, said))
+            elif name not in kept:
+                found.append("plugin not from WordPress.org, so nobody there checks it or updates it: %s" % said)
         updated = plugin.get("wporg_last_updated") or ""
         if updated:
             age = days_since(updated, today)
@@ -564,6 +673,8 @@ def render(report):
             lines.append("  BROKEN    answered %s before the update and %s after" % site["broken"])
         for item in site["concerns"]:
             lines.append("  look at   %s" % item)
+        for item in site.get("kept", []):
+            lines.append("  kept      %s" % item)
         for item in site.get("house_notes", []):
             lines.append("  unchecked %s" % item)
     lines.append("")
@@ -648,13 +759,15 @@ def main():
         for theme in site.wp_json("theme", "list", "--fields=name") or []:
             installed_themes.add(theme["name"])
     themes_known = theme_facts(installed_themes)
+    plugins_known = PluginFacts()
+    kept = load_kept()
     report["themes_checked"] = sorted(themes_known)
     feed_tool = load_feed_tool()
     index, report["vulnerability_check"] = feed_tool.open_feed()
     feed = (feed_tool, index)
 
     for site in order_sites(sites, arguments.canary):
-        stock = take_stock(site, catalog, today, themes_known, blocked, feed)
+        stock = take_stock(site, catalog, today, themes_known, blocked, feed, plugins_known, kept)
         waiting = ["%s %s -> %s" % item for item in pending(stock)]
         if arguments.report_only or report["stopped"]:
             stock["waiting"] = waiting
@@ -669,7 +782,7 @@ def main():
         before = {plugin["name"]: plugin["version"] for plugin in stock["plugins"]}
         core_before = stock["wordpress"]
         failures = update(site)
-        after = take_stock(site, catalog, today, themes_known, blocked, feed)
+        after = take_stock(site, catalog, today, themes_known, blocked, feed, plugins_known, kept)
         after["failures"] = failures
         after["updated"] = updated_lines(before, core_before, after, {plugin["slug"] for plugin in catalog["plugins"]})
         well_after, code_after = site.answers(address)

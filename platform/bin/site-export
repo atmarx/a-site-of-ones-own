@@ -11,10 +11,24 @@ opened without this platform and imported into WordPress anywhere.
 For a WordPress site the zip holds:
 
     READ-ME-FIRST.txt   what is here, what is not, and how to use it elsewhere
+    pages/              every page and post as a file a person can read: an
+                        HTML file any browser opens and a Markdown file any
+                        text editor opens, with index.html listing them all
     content.xml         every page, post, menu and comment, in WordPress's own
                         export format (WXR): Tools > Import > WordPress reads it
     uploads/            every picture and document that was uploaded
     site.txt            the title, address, theme and plugins, to rebuild from
+
+pages/ is there so that nobody needs a WordPress to get their words out.  The
+site is asked to draw each page and post as a visitor would be given it, so a
+page that lists people or papers holds the list and not the instruction to
+make one.  Nothing the site draws is copied across as it came: each page is
+read into a short list of plain elements and written out again from those
+(see plain_pages.py), so no script, style sheet, frame or form is in the
+copy, and a picture or a link to another of the site's pages points at the
+file in the copy.  A draft or a private page says so in its file's name and
+in its first line.  A page that could not be drawn is named, and is still in
+content.xml.
 
 For a static site it holds READ-ME-FIRST.txt and site/, the files as served.
 
@@ -49,16 +63,21 @@ Exit status: 0 made, 1 the site could not be exported, 2 it could not run.
 import argparse
 import datetime
 import html
+import json
 import os
 import pwd
 import re
+import resource
+import secrets
 import subprocess
 import sys
 import tempfile
 import zipfile
 from pathlib import Path
+from urllib.parse import quote, unquote, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import plain_pages  # noqa: E402  (beside this file)
 import tenant_files  # noqa: E402  (beside this file)
 
 WP = "/usr/local/bin/wp"
@@ -73,6 +92,56 @@ SCRIPT = re.compile(r"\.(php\d?|phtml|pht|phar|phps|cgi|pl|py|sh)$", re.IGNORECA
 LEFT_OUT_OF_A_STATIC_SITE = re.compile(r"\.(php\d?|phtml|pht|phar|phps|cgi)$", re.IGNORECASE)
 NAMED_IN_READ_ME = 20
 
+# -- pages a person can read --
+# The kinds of content drawn, and what a file's name begins with for each
+# state a page can be in.  A page in the bin is not drawn.
+DRAWN_KINDS = ("page", "post")
+DRAWN_STATES = {"publish": "", "private": "PRIVATE-", "draft": "NOT-PUBLISHED-", "pending": "NOT-PUBLISHED-",
+                "future": "NOT-PUBLISHED-"}
+MOST_PAGES = 5000
+PAGE_LIMIT = 5 * 1024 * 1024         # one page as the site drew it
+DRAWN_LIMIT = 512 * 1024 * 1024      # everything the site may write while drawing
+DRAW_SECONDS = 900                   # one run of drawing
+GIVE_UP_AFTER = 25                   # pages that stopped the drawing, before no more are tried
+UPLOADS_ADDRESS = "/wp-content/uploads/"
+DAY = re.compile(r"\d{4}-\d\d-\d\d")
+# Asked of the site, as the site, with nobody signed in: every page and post,
+# drawn the way a visitor is given it.  Each line it writes for us begins with
+# a word made up for this run, so that anything else the site prints while
+# drawing is not taken for an answer.  What a page is comes before it is
+# drawn, so a page that stops the drawing can still be named.
+DRAW = r"""
+$mark = (string) getenv( 'RWH_MARK' );
+if ( ! preg_match( '/^[0-9a-f]{32}$/', $mark ) ) { exit( 3 ); }
+$after = (int) getenv( 'RWH_AFTER' );
+$most = max( 1, (int) getenv( 'RWH_MOST' ) );
+$flags = JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE;
+$ids = get_posts( array( 'post_type' => array( 'page', 'post' ),
+    'post_status' => array( 'publish', 'private', 'draft', 'pending', 'future' ),
+    'numberposts' => -1, 'fields' => 'ids', 'orderby' => 'ID', 'order' => 'ASC', 'suppress_filters' => true ) );
+$left = array();
+foreach ( $ids as $id ) { if ( (int) $id > $after ) { $left[] = (int) $id; } }
+echo "\n$mark site " . json_encode( array( 'language' => (string) get_bloginfo( 'language' ), 'left' => count( $left ) ), $flags ) . "\n";
+foreach ( array_slice( $left, 0, $most ) as $id ) {
+    $page = get_post( $id );
+    if ( ! $page ) { continue; }
+    echo "\n$mark about " . json_encode( array(
+        'id' => (int) $page->ID, 'kind' => (string) $page->post_type, 'status' => (string) $page->post_status,
+        'name' => (string) $page->post_name,
+        'title' => html_entity_decode( wp_strip_all_tags( (string) $page->post_title ), ENT_QUOTES, 'UTF-8' ),
+        'date' => substr( (string) $page->post_date, 0, 10 ), 'changed' => substr( (string) $page->post_modified, 0, 10 ),
+        'address' => (string) get_permalink( $page ), 'locked' => '' !== (string) $page->post_password ), $flags ) . "\n";
+    $GLOBALS['post'] = $page;
+    setup_postdata( $page );
+    $level = ob_get_level();
+    ob_start();
+    $drawn = apply_filters( 'the_content', $page->post_content );
+    while ( ob_get_level() > $level ) { ob_end_clean(); }
+    echo "\n$mark drawn " . json_encode( array( 'id' => (int) $page->ID, 'drawn' => (string) $drawn ), $flags ) . "\n";
+}
+echo "\n$mark end\n";
+"""
+
 
 def parse_details(listing):
     """(account, web root) from `virtualmin list-domains --domain X --multiline`."""
@@ -86,13 +155,15 @@ def parse_details(listing):
     return user, root
 
 
-def add_tree(archive, tree, relative, prefix, leave_out):
+def add_tree(archive, tree, relative, prefix, leave_out, names=None):
     """Put every ordinary file under one folder of a site into the zip as prefix/...
 
     Returns (added, [(path, why left out)]).  tree is the site's folder,
     entered so that nothing the site's account has turned into a link can
     lead anywhere else (see tenant_files): a linked folder is not entered, a
-    linked file is not opened, and each is listed as left out.
+    linked file is not opened, and each is listed as left out.  names, if
+    given, is a set that each file put in is added to, by its path inside
+    the folder.
     """
     added, skipped = 0, []
     for inside, folder, name in tree.walk(relative):
@@ -120,6 +191,8 @@ def add_tree(archive, tree, relative, prefix, leave_out):
                         break
                     target.write(piece)
             added += 1
+            if names is not None:
+                names.add(inside)
         finally:
             os.close(descriptor)
     if tree.entered == "link":
@@ -142,12 +215,46 @@ def read_me(domain, kind, when, counts, skipped, plugins=()):
         "",
     ]
     if kind == "wordpress":
+        if counts.get("pages"):
+            lines += [
+                "pages/        Every page and post as a file you can read.  Open",
+                "              pages/index.html in any browser: it lists them all.  Each is",
+                "              there twice: as .html, and as .md, which is Markdown, plain",
+                "              text that any editor opens.  Pages and posts: %d." % counts["pages"],
+                "              Pictures on them come from uploads/, so keep the folders",
+                "              together.  Drafts and private pages are there too, and their",
+                "              file names say which they are.",
+            ]
         lines += [
             "content.xml   Every page, post, menu and comment, drafts and private ones",
             "              included: %d items.  This is WordPress's own export format." % counts.get("items", 0),
             "uploads/      Every picture and document that was uploaded.  Files: %d." % counts.get("files", 0),
             "site.txt      The site's title, address, theme and plugins.",
             "",
+        ]
+        if counts.get("pages"):
+            lines += [
+                "TO READ IT, OR COPY YOUR WORDS OUT",
+                "",
+                "You need nothing but this folder.  pages/ holds each page as visitors",
+                "were given it: a page that listed people or papers holds the list.",
+                "Where a page had a form, a map or a video from another site, a line",
+                "says it was there; those do not work in a copy.  The look of the site,",
+                "its colours and columns, is not here: these are the words and pictures.",
+                "",
+            ]
+        if counts.get("pages_not_drawn"):
+            missing = counts["pages_not_drawn"]
+            lines += ["%d page(s) could not be drawn for pages/.  Their words are still in" % len(missing),
+                      "content.xml.  The first %d:" % min(len(missing), NAMED_IN_READ_ME)]
+            lines += ["- %s" % title for title in missing[:NAMED_IN_READ_ME]] + [""]
+        if counts.get("pages_said"):
+            lines += ["pages/ is not in this copy: %s" % counts["pages_said"],
+                      "Every page's words are still in content.xml.", ""]
+        if counts.get("pages_more"):
+            lines += ["This site has more pages than pages/ holds: %d were left for" % counts["pages_more"],
+                      "content.xml alone.", ""]
+        lines += [
             "TO USE IT IN ANOTHER WORDPRESS",
             "",
             "Do this while the old site is still running, if you can.  It is the",
@@ -259,6 +366,254 @@ def as_site(user, root, *arguments, **options):
     return subprocess.run(["runuser", "-u", user, "--", WP, "--path=%s" % root, *arguments], **options)
 
 
+# ------------------------------------------------- pages a person can read --
+
+def marked_lines(handle, mark, start=0):
+    """Each line of what the drawing wrote that begins with its mark, as (word, rest).
+
+    rest is None for a line too long to take, or one that was never finished.
+    """
+    prefix = mark.encode("ascii") + b" "
+    handle.seek(start)
+    while True:
+        line = handle.readline(PAGE_LIMIT + 1)
+        if not line:
+            return
+        whole = line.endswith(b"\n")
+        while not line.endswith(b"\n"):
+            more = handle.readline(1 << 20)
+            if not more:
+                break
+            line = line[:len(prefix) + 16] + more[-1:]      # only its first word is wanted now
+        if line.startswith(prefix):
+            word, _, rest = line[len(prefix):].partition(b" ")
+            yield word.strip().decode("ascii", "replace"), (rest if whole else None)
+
+
+def told(rest):
+    """What one marked line says, or None if it is not something this can read."""
+    if rest is None:
+        return None
+    try:
+        said = json.loads(rest.decode("utf-8", "replace"))
+    except (ValueError, RecursionError):
+        return None
+    return said if isinstance(said, dict) else None
+
+
+def limit_writing():
+    """Run in the drawing's own process before it starts: it may not write more than this to any one file."""
+    resource.setrlimit(resource.RLIMIT_FSIZE, (DRAWN_LIMIT, DRAWN_LIMIT))
+
+
+def draw(user, root, handle, mark, run=subprocess.run):
+    """Have the site draw its pages into a file of root's.  Returns (whether it finished, why not).
+
+    A page that stops the drawing (a plugin that falls over on it, or never
+    comes back) is stepped over and the drawing begun again after it.
+    """
+    after, stopped = 0, 0
+    while True:
+        handle.seek(0, os.SEEK_END)
+        start = handle.tell()
+        done = run(["runuser", "-u", user, "--", "timeout", "--kill-after=10", str(DRAW_SECONDS),
+                    WP, "--path=%s" % root, "eval", DRAW],
+                   stdout=handle, stderr=subprocess.PIPE, preexec_fn=limit_writing,
+                   env=dict(os.environ, RWH_MARK=mark, RWH_AFTER=str(after), RWH_MOST=str(MOST_PAGES)))
+        begun = None
+        for word, rest in marked_lines(handle, mark, start):
+            if word == "end":
+                return True, ""
+            said = told(rest) if word in ("about", "drawn") else None
+            number = said.get("id") if said else None
+            if word == "about" and type(number) is int:
+                begun = number
+            elif word == "drawn":
+                begun = None
+        if begun is None or begun <= after:
+            why = (done.stderr or b"").decode("utf-8", "replace").strip().splitlines()
+            return False, (why[-1][:200] if why else "the site stopped drawing and did not say why")
+        stopped += 1
+        if stopped > GIVE_UP_AFTER:
+            return False, "more than %d pages stopped the drawing" % GIVE_UP_AFTER
+        after = begun
+
+
+def page_facts(row, domain):
+    """What the site said a page is, with nothing believed that is not the shape expected; or None."""
+    number = row.get("id")
+    if type(number) is not int or not 0 < number < 2 ** 53:
+        return None
+    if not isinstance(row.get("kind"), str) or not isinstance(row.get("status"), str):
+        return None
+    if row["kind"] not in DRAWN_KINDS or row["status"] not in DRAWN_STATES:
+        return None
+
+    def words(name, most):
+        value = row.get(name)
+        return " ".join(re.sub(r"[\x00-\x1f\x7f]", " ", value).split())[:most] if isinstance(value, str) else ""
+
+    address = words("address", 2000)
+    try:
+        parts = urlsplit(address)
+        if parts.scheme not in ("http", "https") or (parts.hostname or "").lower() != domain:
+            address = ""
+    except ValueError:
+        address = ""
+    date, changed = words("date", 10), words("changed", 10)
+    # A page never published has no name of its own yet, so its file is named for its title.
+    return {"id": number, "kind": row["kind"], "status": row["status"],
+            "title": words("title", 300) or "(no title)",
+            "slug": re.sub(r"[^a-z0-9]+", "-", (words("name", 200) or words("title", 200)).lower()).strip("-")[:60].strip("-"),
+            "date": date if DAY.fullmatch(date) else "", "changed": changed if DAY.fullmatch(changed) else "",
+            "address": address, "locked": row.get("locked") is True}
+
+
+def pages_said(handle, mark, domain):
+    """(every page the site named, in the order to list them; the site's language; how many were over the most taken)."""
+    pages, language, more = {}, "en", 0
+    for word, rest in marked_lines(handle, mark):
+        said = told(rest)
+        if said is None:
+            continue
+        if word == "site" and isinstance(said.get("language"), str):
+            language = said["language"][:20]
+        elif word == "about":
+            facts = page_facts(said, domain)
+            if facts is None or facts["id"] in pages:
+                continue
+            if len(pages) >= MOST_PAGES:
+                more += 1
+                continue
+            pages[facts["id"]] = facts
+    used = {"index"}
+    for facts in pages.values():
+        name = "%s%s-%s%s" % (DRAWN_STATES[facts["status"]], facts["kind"],
+                              facts["date"] + "-" if facts["kind"] == "post" and facts["date"] else "",
+                              facts["slug"] or "untitled")
+        if name.lower() in used:
+            name = "%s-%d" % (name, facts["id"])
+        used.add(name.lower())
+        facts["file"] = name
+    return pages, language, more
+
+
+def in_the_copy(domain, uploads, pages):
+    """A function saying where the copy holds what an address points at, or None.
+
+    A picture or document is in the copy only if its exact name is among the
+    files that were put in; a page, only if it was published at that address.
+    """
+    by_path = {}
+    for facts in pages.values():
+        if facts["status"] == "publish" and facts["address"]:
+            parts = urlsplit(facts["address"])
+            if not parts.query:
+                by_path.setdefault(unquote(parts.path).rstrip("/") or "/", facts["file"] + ".html")
+
+    def local(whole):
+        try:
+            parts = urlsplit(whole)
+            if parts.scheme not in ("http", "https") or (parts.hostname or "").lower() != domain:
+                return None
+        except ValueError:
+            return None
+        path = unquote(parts.path)
+        if path.startswith(UPLOADS_ADDRESS):
+            inside = path[len(UPLOADS_ADDRESS):]
+            return "../uploads/" + quote(inside) if inside in uploads else None
+        if parts.query:
+            return None
+        page = by_path.get(path.rstrip("/") or "/")
+        return page + ("#" + parts.fragment if page and parts.fragment else "") if page else None
+
+    return local
+
+
+def put(archive, name, text, now):
+    entry = zipfile.ZipInfo(name, date_time=now.timetuple()[:6])
+    entry.compress_type = zipfile.ZIP_DEFLATED
+    entry.external_attr = 0o644 << 16
+    archive.writestr(entry, text.encode("utf-8"))
+
+
+def what_a_page_is(facts, domain, when):
+    """(the line under a page's title saying where it came from, the notices a reader must not miss)."""
+    kind = "page" if facts["kind"] == "page" else "post"
+    notices = []
+    if facts["status"] == "private":
+        notices.append("This %s was private: only people signed in to the site could read it." % kind)
+    elif facts["status"] != "publish":
+        notices.append("This %s was never published.  It was %s when this copy was made." % (
+            kind, {"draft": "a draft", "pending": "waiting for review", "future": "set to be published later"}[facts["status"]]))
+    if facts["locked"]:
+        notices.append("Visitors needed a password to read this %s." % kind)
+    about = "A %s from %s." % (kind, facts["address"] if facts["status"] == "publish" and facts["address"] else "https://%s" % domain)
+    if facts["kind"] == "post" and facts["date"]:
+        about += "  Dated %s." % facts["date"]
+    if facts["changed"]:
+        about += "  Last changed %s." % facts["changed"]
+    return about + "  This copy was made %s." % when, notices
+
+
+def add_pages(archive, user, root, domain, out_dir, uploads, now, run=subprocess.run):
+    """Put pages/ into the zip.  Returns what to count and say: pages, pages_not_drawn, pages_said, pages_more."""
+    when, mark, counts = now.strftime("%Y-%m-%d"), secrets.token_hex(16), {}
+    with tempfile.NamedTemporaryFile(dir=out_dir, prefix=".drawn-", suffix=".txt") as handle:
+        finished, why = draw(user, root, handle, mark, run)
+        handle.flush()
+        pages, language, more = pages_said(handle, mark, domain)
+        if not pages:
+            if not finished:
+                counts["pages_said"] = why
+            return counts
+        local = in_the_copy(domain, uploads, pages)
+        written = set()
+        for word, rest in marked_lines(handle, mark):
+            said = told(rest) if word == "drawn" else None
+            facts = pages.get(said.get("id")) if said and type(said.get("id")) is int else None
+            if facts is None or facts["id"] in written or not isinstance(said.get("drawn"), str):
+                continue
+            try:
+                clean, markdown, whole, cut = plain_pages.read(said["drawn"], "https://%s/" % domain, local)
+            except Exception:       # a page this cannot read is a page not drawn, never a copy not made
+                continue
+            about, notices = what_a_page_is(facts, domain, when)
+            if cut:
+                notices.append("The end of this page could not be read and is missing here.  All of it is in content.xml.")
+            put(archive, "pages/%s.html" % facts["file"], plain_pages.html_page(facts["title"], about, notices, clean, language), now)
+            if not whole:
+                notices = notices + ["A table on this page does not fit Markdown.  The .html file beside this one has it whole."]
+            head = [("title", facts["title"]), ("from", facts["address"] or "https://%s" % domain),
+                    ("state", {"publish": "published"}.get(facts["status"], facts["status"])),
+                    ("changed", facts["changed"]), ("copied", when)]
+            put(archive, "pages/%s.md" % facts["file"], plain_pages.markdown_page(head, notices, markdown), now)
+            written.add(facts["id"])
+    listed = sorted((facts for facts in pages.values() if facts["id"] in written),
+                    key=lambda facts: (facts["kind"] != "page", facts["title"].lower()) if facts["kind"] == "page"
+                    else (True, "".join(chr(255 - ord(letter)) if letter.isdigit() else letter for letter in facts["date"])))
+    sections = []
+    for heading, chosen in (("Pages", lambda f: f["kind"] == "page" and f["status"] == "publish"),
+                            ("Posts, newest first", lambda f: f["kind"] == "post" and f["status"] == "publish"),
+                            ("Private, and never published", lambda f: f["status"] != "publish")):
+        rows = [(facts["title"], facts["file"],
+                 {"publish": ""}.get(facts["status"], {"private": "private"}.get(facts["status"], "never published")))
+                for facts in listed if chosen(facts)]
+        if rows:
+            sections.append((heading, rows))
+    not_drawn = [facts["title"] for facts in pages.values() if facts["id"] not in written]
+    if written:
+        put(archive, "pages/index.html", plain_pages.index_page(domain, when, sections, not_drawn, language), now)
+        counts["pages"] = len(written)
+    if not_drawn:
+        counts["pages_not_drawn"] = not_drawn
+    if more:
+        counts["pages_more"] = more
+    if not finished and not written:
+        counts["pages_said"] = why
+    return counts
+
+
 def site_text(user, root, domain):
     """(the lines of site.txt, [plugin names]).  Asked of the site, so treated as text and nothing more."""
     def said(*arguments):
@@ -310,7 +665,9 @@ def export(domain, user, home, root, out_dir, now=None):
                     if held_back:
                         counts["messages_held_back"] = True
                     archive.write(wxr.name, "content.xml")
-                counts["files"], skipped = add_tree(archive, tree, "wp-content/uploads", "uploads", SCRIPT)
+                uploads = set()
+                counts["files"], skipped = add_tree(archive, tree, "wp-content/uploads", "uploads", SCRIPT, uploads)
+                counts.update(add_pages(archive, user, root, domain, out_dir, uploads, now))
                 lines, plugins = site_text(user, root, domain)
                 archive.writestr("site.txt", "\n".join(lines) + "\n")
             else:
@@ -357,6 +714,13 @@ def main():
     print("Made a take-away copy of %s." % domain)
     if kind == "wordpress":
         print("  Pages, posts and other items: %d.  Uploaded files: %d." % (counts["items"], counts["files"]))
+        if counts.get("pages"):
+            print("  Pages and posts written out to read: %d." % counts["pages"])
+        if counts.get("pages_not_drawn"):
+            print("  %d page(s) could NOT be drawn to read; READ-ME-FIRST.txt names them.  They are in content.xml."
+                  % len(counts["pages_not_drawn"]))
+        if counts.get("pages_said"):
+            print("  No pages were written out to read: %s" % counts["pages_said"])
     else:
         print("  Files: %d." % counts["files"])
     if skipped:

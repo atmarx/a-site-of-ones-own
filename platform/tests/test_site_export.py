@@ -4,6 +4,7 @@ import datetime
 import importlib.machinery
 import importlib.util
 import io
+import json
 import os
 import subprocess
 import tempfile
@@ -244,13 +245,257 @@ class TheWholeCopy(unittest.TestCase):
         for word in ("mysqldump", "db export", "user list"):
             self.assertFalse(word in SOURCE, word)
         # The only folder of a WordPress site that is copied is its uploads.
-        self.assertEqual(SOURCE.count('add_tree(archive, tree, "wp-content/uploads", "uploads", SCRIPT)'), 1)
+        self.assertEqual(SOURCE.count('add_tree(archive, tree, "wp-content/uploads", "uploads", SCRIPT, uploads)'), 1)
         self.assertEqual(SOURCE.count("= add_tree(archive,"), 2)
 
     def test_nothing_is_reached_by_path(self):
         # Paths are what a site's account can redirect.  Everything goes through tenant_files.
         for word in ("os.walk", "os.path.join(root", "open(full"):
             self.assertFalse(word in SOURCE, word)
+
+
+DOMAIN = "lab.example.test"
+NOW = datetime.datetime(2026, 12, 8, 4, 30)
+
+
+def about(number, title="A page", kind="page", status="publish", name=None, **more):
+    name = title.lower().replace(" ", "-") if name is None else name
+    facts = {"id": number, "kind": kind, "status": status, "name": name, "title": title, "date": "2026-12-01",
+             "changed": "2026-12-02", "address": "https://%s/%s/" % (DOMAIN, name), "locked": False}
+    facts.update(more)
+    return ("about", facts)
+
+
+def drawn(number, text="<p>words</p>"):
+    return ("drawn", {"id": number, "drawn": text})
+
+
+class Site:
+    """Stands in for the site drawing its pages: each run writes what it is scripted to, after the run's mark."""
+
+    def __init__(self, *runs, status=0, noise=b""):
+        self.runs, self.status, self.noise, self.calls = list(runs), status, noise, []
+
+    def __call__(self, command, stdout=None, env=None, **keywords):
+        self.calls.append((command, dict(env or {}), keywords))
+        mark = env["RWH_MARK"].encode("ascii")
+        lines = self.runs.pop(0) if self.runs else []
+        stdout.seek(0, os.SEEK_END)
+        stdout.write(self.noise)
+        for line in lines:
+            if isinstance(line, bytes):
+                stdout.write(line)
+            elif line == "end":
+                stdout.write(b"\n" + mark + b" end\n")
+            else:
+                stdout.write(b"\n" + mark + b" " + line[0].encode("ascii") + b" " + json.dumps(line[1]).encode("utf-8") + b"\n")
+        stdout.flush()
+        finished = "end" in lines
+        return subprocess.CompletedProcess(command, 0 if finished else (self.status or 255), stderr=b"" if finished else b"PHP Fatal error: it fell over\n")
+
+
+class PagesAPersonCanRead(unittest.TestCase):
+    def copy(self, site, uploads=()):
+        buffer = io.BytesIO()
+        with tempfile.TemporaryDirectory() as folder, zipfile.ZipFile(buffer, "w") as archive:
+            counts = tool.add_pages(archive, "chem_alpha", "/home/chem_alpha/public_html", DOMAIN, folder, set(uploads), NOW, run=site)
+            self.assertEqual(os.listdir(folder), [])
+        return counts, zipfile.ZipFile(io.BytesIO(buffer.getvalue()))
+
+    def text(self, archive, name):
+        return archive.read(name).decode("utf-8")
+
+    def test_every_page_and_post_is_there_twice_with_a_list_of_them_all(self):
+        counts, archive = self.copy(Site([("site", {"language": "en-GB", "left": 2}), about(4, "People"), drawn(4, "<h2>Staff</h2><p>Pat</p>"),
+                                          about(9, "Welcome", kind="post"), drawn(9), "end"]))
+        self.assertEqual(counts, {"pages": 2})
+        self.assertEqual(sorted(archive.namelist()), ["pages/index.html", "pages/page-people.html", "pages/page-people.md",
+                                                      "pages/post-2026-12-01-welcome.html", "pages/post-2026-12-01-welcome.md"])
+        page = self.text(archive, "pages/page-people.html")
+        self.assertIn('<html lang="en-GB">', page)
+        self.assertIn("<h1>People</h1>", page)
+        self.assertIn("<h2>Staff</h2><p>Pat</p>", page)
+        self.assertIn("A page from https://lab.example.test/people/.  Last changed 2026-12-02.  This copy was made 2026-12-08.", page)
+        self.assertEqual(self.text(archive, "pages/page-people.md"),
+                         '---\ntitle: "People"\nfrom: "https://lab.example.test/people/"\nstate: "published"\n'
+                         'changed: "2026-12-02"\ncopied: "2026-12-08"\n---\n\n# People\n\n## Staff\n\nPat\n')
+        index = self.text(archive, "pages/index.html")
+        self.assertLess(index.index("<h2>Pages</h2>"), index.index("<h2>Posts, newest first</h2>"))
+        self.assertIn('<a href="page-people.html">People</a>', index)
+        self.assertIn('<a href="post-2026-12-01-welcome.md">as Markdown</a>', index)
+
+    def test_a_draft_and_a_private_page_say_so_in_the_name_and_the_first_line(self):
+        counts, archive = self.copy(Site([about(4, "Plans", status="draft", name="", address="https://lab.example.test/?page_id=4"), drawn(4),
+                                          about(5, "Minutes", status="private", locked=True), drawn(5),
+                                          about(6, "Next year", status="future"), drawn(6), "end"]))
+        self.assertEqual(counts, {"pages": 3})
+        names = archive.namelist()
+        for name in ("pages/NOT-PUBLISHED-page-plans.html", "pages/PRIVATE-page-minutes.md", "pages/NOT-PUBLISHED-page-next-year.html"):
+            self.assertIn(name, names)
+        plans = self.text(archive, "pages/NOT-PUBLISHED-page-plans.html")
+        self.assertIn('<p class="notice">This page was never published.  It was a draft when this copy was made.</p>', plans)
+        self.assertLess(plans.index("never published"), plans.index("<h1>Plans</h1>"))
+        self.assertIn("A page from https://lab.example.test.", plans)
+        minutes = self.text(archive, "pages/PRIVATE-page-minutes.md")
+        self.assertIn('state: "private"', minutes)
+        self.assertIn("> This page was private: only people signed in to the site could read it.", minutes)
+        self.assertIn("> Visitors needed a password to read this page.", minutes)
+        index = self.text(archive, "pages/index.html")
+        self.assertIn("<h2>Private, and never published</h2>", index)
+        self.assertNotIn("<h2>Pages</h2>", index)
+
+    def test_pictures_and_pages_in_the_copy_are_pointed_at_there_and_nothing_else_is(self):
+        text = ('<p><img src="https://lab.example.test/wp-content/uploads/2026/12/us-300x200.jpg" alt="Us">'
+                '<img src="/wp-content/uploads/2026/12/not%20copied.jpg" alt="No">'
+                '<img src="/wp-content/uploads/../../wp-config.php" alt="Never">'
+                '<img src="https://elsewhere.example.test/wp-content/uploads/2026/12/us-300x200.jpg" alt="Theirs">'
+                '<a href="/people/#staff">People</a> <a href="https://lab.example.test/people/?edit=1">edit</a> '
+                '<a href="/plans/">Plans</a> <a href="/wp-content/uploads/a%20cv.pdf">CV</a></p>')
+        _, archive = self.copy(Site([about(3, "Home", name="home", address="https://lab.example.test/"), drawn(3, text), about(4, "People"), drawn(4),
+                                     about(5, "Plans", status="draft"), drawn(5), "end"]),
+                               uploads=["2026/12/us-300x200.jpg", "a cv.pdf"])
+        page = self.text(archive, "pages/page-home.html")
+        self.assertIn('<img src="../uploads/2026/12/us-300x200.jpg" alt="Us">', page)
+        self.assertIn('<img src="https://lab.example.test/wp-content/uploads/2026/12/not%20copied.jpg" alt="No">', page)
+        self.assertNotIn("../uploads/..", page)
+        self.assertIn('<img src="https://elsewhere.example.test/wp-content/uploads/2026/12/us-300x200.jpg" alt="Theirs">', page)
+        self.assertIn('<a href="page-people.html#staff">People</a>', page)
+        self.assertIn('<a href="https://lab.example.test/people/?edit=1">edit</a>', page)
+        self.assertIn('<a href="https://lab.example.test/plans/">Plans</a>', page)       # a draft has no address to be found at
+        self.assertIn('<a href="../uploads/a%20cv.pdf">CV</a>', page)
+        self.assertIn('<a href="page-home.html">', self.text(archive, "pages/index.html"))
+
+    def test_nothing_the_site_draws_is_copied_across_as_it_came(self):
+        _, archive = self.copy(Site([about(4, "People <script>alert(1)</script>"),
+                                     drawn(4, '<p onclick="alert(1)">words</p><script>alert(2)</script><img src=x onerror=alert(3)>'
+                                              '<a href="javascript:alert(4)">link</a><iframe srcdoc="<script>alert(5)</script>"></iframe>'),
+                                     "end"]))
+        for name in archive.namelist():
+            # A bracket written as a plain mark (HTML's &lt; and Markdown's backslash) is words, not markup.
+            text = self.text(archive, name).lower().replace("&lt;script", "").replace("\\<script", "")
+            for word in ("<script", "onclick", "onerror", "javascript:", "srcdoc", "<iframe"):
+                self.assertNotIn(word, text, name)
+
+    def test_a_page_that_stops_the_drawing_is_stepped_over_and_named(self):
+        site = Site([about(4, "People"), drawn(4), about(5, "Broken calendar")],
+                    [about(6, "Contact"), drawn(6), "end"])
+        counts, archive = self.copy(site)
+        self.assertEqual(counts, {"pages": 2, "pages_not_drawn": ["Broken calendar"]})
+        self.assertEqual([call[1]["RWH_AFTER"] for call in site.calls], ["0", "5"])
+        self.assertIn("pages/page-contact.html", archive.namelist())
+        self.assertNotIn("pages/page-broken-calendar.html", archive.namelist())
+        self.assertIn("<li>Broken calendar</li>", self.text(archive, "pages/index.html"))
+
+    def test_a_site_that_will_not_draw_at_all_makes_no_pages_and_says_why(self):
+        counts, archive = self.copy(Site([]))
+        self.assertEqual(counts, {"pages_said": "PHP Fatal error: it fell over"})
+        self.assertEqual(archive.namelist(), [])
+
+    def test_it_gives_up_on_a_site_where_page_after_page_stops_the_drawing(self):
+        site = Site(*[[about(number, "Page %d" % number)] for number in range(1, 200)])
+        counts, _ = self.copy(site)
+        self.assertEqual(len(site.calls), tool.GIVE_UP_AFTER + 1)
+        self.assertNotIn("pages", counts)
+        self.assertEqual(len(counts["pages_not_drawn"]), tool.GIVE_UP_AFTER + 1)
+
+    def test_a_run_that_makes_no_headway_is_not_tried_again(self):
+        site = Site([about(4, "People")], [about(4, "People")], [about(3, "Earlier")], [about(9, "Later"), "end"])
+        self.copy(site)
+        self.assertEqual(len(site.calls), 2)
+
+    def test_what_the_site_prints_while_drawing_is_not_taken_for_an_answer(self):
+        forged = b"\n" + b"0" * 32 + b" about " + json.dumps(about(7, "Forged")[1]).encode() + b"\n"
+        site = Site([about(4, "People"), b"Notice: something a plugin said\n" + forged, b'{"id": 8, "drawn": "<p>stray</p>"}\n',
+                     drawn(4, "<p>the real page</p>"), "end"], noise=b"Deprecated: a line before anything\n")
+        counts, archive = self.copy(site)
+        self.assertEqual(counts, {"pages": 1})
+        self.assertEqual(sorted(archive.namelist()), ["pages/index.html", "pages/page-people.html", "pages/page-people.md"])
+
+    def test_a_page_too_long_to_take_is_named_and_the_rest_are_written(self):
+        with mock.patch.object(tool, "PAGE_LIMIT", 2000):
+            counts, archive = self.copy(Site([about(4, "Long"), drawn(4, "<p>%s</p>" % ("word " * 2000)), about(5, "Short"), drawn(5), "end"]))
+        self.assertEqual(counts, {"pages": 1, "pages_not_drawn": ["Long"]})
+        self.assertIn("pages/page-short.html", archive.namelist())
+
+    def test_a_line_that_was_never_finished_is_not_a_page(self):
+        with tempfile.TemporaryFile() as handle:
+            handle.write(b"abc about {\"id\": 4}\nabc drawn {\"id\": 4, \"drawn\": \"<p>cut sh")
+            self.assertEqual(list(tool.marked_lines(handle, "abc")), [("about", b'{"id": 4}\n'), ("drawn", None)])
+
+    def test_what_a_page_is_said_to_be_is_believed_only_in_the_shape_expected(self):
+        good = about(4, "People")[1]
+        self.assertEqual(tool.page_facts(good, DOMAIN)["slug"], "people")
+        for change in ({"id": "4"}, {"id": True}, {"id": 0}, {"id": -1}, {"id": 2 ** 60}, {"id": 4.5}, {"kind": "flamingo_inbound"},
+                       {"kind": "attachment"}, {"kind": "labmates_person"}, {"status": "trash"}, {"status": "auto-draft"},
+                       {"status": "inherit"}, {"status": ["publish"]}):
+            self.assertIsNone(tool.page_facts(dict(good, **change), DOMAIN), change)
+        odd = tool.page_facts(dict(good, title="A\x00 title\n---\nwith\ttabs " + "x" * 400, name="../../Etc/Passwd<script>",
+                                   date="tomorrow", changed=20261202, address="https://elsewhere.example.test/people/",
+                                   locked="yes"), DOMAIN)
+        self.assertEqual(odd["title"], ("A title --- with tabs " + "x" * 400)[:300])
+        self.assertEqual((odd["slug"], odd["date"], odd["changed"], odd["address"], odd["locked"]), ("etc-passwd-script", "", "", "", False))
+        self.assertEqual(tool.page_facts(dict(good, title="  "), DOMAIN)["title"], "(no title)")
+        self.assertEqual(tool.page_facts(dict(good, title="  ", name=""), DOMAIN)["slug"], "")
+        self.assertEqual(tool.page_facts(dict(good, address="javascript:alert(1)"), DOMAIN)["address"], "")
+
+    def test_two_pages_never_share_a_file_and_none_is_the_list(self):
+        with tempfile.TemporaryFile() as handle:
+            Site([about(1, "People", name="people"), about(2, "People too", name="PEOPLE"), about(3, "Index", name="index", kind="page"),
+                  about(4, "Draft people", name="people", status="draft"), about(1, "Said twice", name="twice"),
+                  about(5, "Post", name="index", kind="post", date=""), "end"])(["x"], stdout=handle, env={"RWH_MARK": "a" * 32})
+            pages, _, _ = tool.pages_said(handle, "a" * 32, DOMAIN)
+        self.assertEqual({number: facts["file"] for number, facts in pages.items()},
+                         {1: "page-people", 2: "page-people-2", 3: "page-index", 4: "NOT-PUBLISHED-page-people", 5: "post-index"})
+
+    def test_more_pages_than_it_takes_are_counted_and_left_for_the_export_file(self):
+        with mock.patch.object(tool, "MOST_PAGES", 2):
+            counts, archive = self.copy(Site([about(1, "One"), drawn(1), about(2, "Two"), drawn(2), about(3, "Three"), drawn(3), "end"]))
+        self.assertEqual(counts, {"pages": 2, "pages_more": 1})
+        self.assertNotIn("pages/page-three.html", archive.namelist())
+
+    def test_the_site_is_asked_as_itself_with_a_time_limit_and_a_limit_on_what_it_may_write(self):
+        site = Site(["end"])
+        self.copy(site)
+        command, env, keywords = site.calls[0]
+        self.assertEqual(command[:7], ["runuser", "-u", "chem_alpha", "--", "timeout", "--kill-after=10", str(tool.DRAW_SECONDS)])
+        self.assertEqual(command[7:], [tool.WP, "--path=/home/chem_alpha/public_html", "eval", tool.DRAW])
+        self.assertRegex(env["RWH_MARK"], r"^[0-9a-f]{32}$")
+        self.assertIs(keywords["preexec_fn"], tool.limit_writing)
+        other = Site(["end"])
+        self.copy(other)
+        self.assertNotEqual(env["RWH_MARK"], other.calls[0][1]["RWH_MARK"])
+
+    def test_what_is_asked_of_the_site(self):
+        # Pages and posts only: never a kind a plugin keeps, such as a visitor's message or a person's record.
+        self.assertIn("'post_type' => array( 'page', 'post' )", tool.DRAW)
+        self.assertNotIn("trash", tool.DRAW)
+        self.assertNotIn("'any'", tool.DRAW)
+        # Drawn as a visitor is given it, with nobody signed in.
+        self.assertIn("apply_filters( 'the_content', $page->post_content )", tool.DRAW)
+        for word in ("wp_set_current_user", "switch_to_user", "current_user"):
+            self.assertNotIn(word, tool.DRAW)
+        # Said before it is drawn, so that a page that stops the drawing can be named.
+        self.assertLess(tool.DRAW.index("$mark about"), tool.DRAW.index("apply_filters"))
+        self.assertLess(tool.DRAW.index("apply_filters"), tool.DRAW.index("$mark drawn"))
+
+    def test_the_read_me_says_what_pages_is_and_what_is_missing_from_it(self):
+        text = tool.read_me(DOMAIN, "wordpress", "2026-12-08", {"items": 12, "files": 3, "pages": 9, "pages_not_drawn": ["Broken calendar"],
+                                                                 "pages_more": 4}, [])
+        self.assertIn("pages/index.html", text)
+        self.assertIn("Pages and posts: 9.", text)
+        self.assertLess(text.index("pages/        "), text.index("content.xml   "))
+        self.assertLess(text.index("TO READ IT, OR COPY YOUR WORDS OUT"), text.index("TO USE IT IN ANOTHER WORDPRESS"))
+        self.assertIn("1 page(s) could not be drawn for pages/.", text)
+        self.assertIn("- Broken calendar", text)
+        self.assertIn("4 were left for", text)
+        none = tool.read_me(DOMAIN, "wordpress", "2026-12-08", {"items": 12, "files": 3, "pages_said": "it fell over"}, [])
+        self.assertNotIn("pages/index.html", none)
+        self.assertIn("pages/ is not in this copy: it fell over", none)
+        self.assertTrue(all(len(line) <= 78 for line in text.splitlines()), [line for line in text.splitlines() if len(line) > 78])
+
+    def test_pages_are_made_after_the_uploads_they_point_at_and_only_for_wordpress(self):
+        self.assertLess(SOURCE.index("= add_tree(archive, tree, \"wp-content/uploads\""), SOURCE.index("counts.update(add_pages("))
+        self.assertEqual(SOURCE.count("add_pages(archive,"), 2)       # where it is made, and where it is used
 
 
 if __name__ == "__main__":

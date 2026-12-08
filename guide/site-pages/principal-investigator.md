@@ -20,3 +20,16 @@
 ## What to leave off
 
 Anything the homepage already says — this page complements the site, it does not repeat it.  And resist the urge to reproduce the entire CV as a webpage: a visitor who wants all thirty pages will happily download them, and everyone else gets a page they can actually read.
+
+## On your site
+
+Your PI page already exists as a draft, with two blanks: the biography, and a link to your CV.
+
+1. **The biography.**  Replace the first blank with one to three paragraphs, in the third person.
+2. **Your photo.**  At the end of the biography, press Enter, type **/image**, and upload the photo.  Put your name under **Alternative text**.  Then click the up arrow in the picture's toolbar until it sits at the top of the page.
+3. **Education, honors and selected papers.**  For each, add a heading: press Enter, type **/heading**, choose **Heading 2**, and type the heading.  Under it, start a new line with a hyphen and a space, and the line becomes a bulleted list.  Press Enter for each next item, and Enter twice to end the list.
+4. **The CV.**  Select the bracketed CV line and delete its text, then type **/file**, press Enter, click **Upload**, and choose your PDF.  The link shows the file's name.  Click that name and type a better one, such as "Full CV (PDF, updated December 2026)".
+5. **A way to reach you.**  End with a sentence that links to your Contact page.
+6. **Publish.**
+
+**A file you upload can be opened by anyone who has its address, even while the page is a draft.**  Take your home address and personal phone number off the CV before you upload it.  To update the CV later, add the new file the same way and delete the old block.  The old file stays in your Media Library until you delete it there.

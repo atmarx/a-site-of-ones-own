@@ -25,3 +25,13 @@ Three habits keep the form trustworthy:
 ## Social media
 
 Link only the accounts that are alive.  A feed that last posted three years ago does more harm than no link at all — it is the digital equivalent of a dusty storefront.  One living account beats four abandoned ones.
+
+## On your site
+
+Your Contact page already exists as a draft, and the form is already on it.  Do this page before the PI page and Join Us, because both of them send visitors here.
+
+1. **Keep the form's line.**  The line that starts `[contact-form-7` is the form.  Leave it exactly as it is, and delete the note under it.
+2. **Where to find you.**  Replace the blank under **Where to find us** with your building and room, and the delivery address if it is different.  Add a phone number only if someone answers it.
+3. **Publish.**
+4. **Test it.**  Click **View Page**, fill in the form as if you were a visitor, and click **Submit**.  The page should say "Thank you for your message. It has been sent."  Then, in the dashboard, open **Messages**, then **Inbound Messages**.  Your message is at the top.  Click its subject to read it.
+5. **Decide who looks in.**  Write down who checks **Inbound Messages**, and how often, and give that person an account on the site if they need one.

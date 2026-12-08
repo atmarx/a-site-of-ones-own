@@ -27,9 +27,9 @@ Take the steps in this order.  Each links to the page that explains it.
 3. **Write your research page.**  [Research](site-pages/research.md) comes first because it makes you decide what your group is about, in plain words, and every other page leans on that.
 4. **Put your people on the site.**  [People](site-pages/people.md): ask each person first, then add them.
 5. **Bring in your publications.**  [Publications](site-pages/publications.md): one import from the reference list you already keep.
-6. **Write the principal investigator's page.**  [The PI's page](site-pages/principal-investigator.md) is the one page about one person.
-7. **Say whether you are recruiting.**  [Join us](site-pages/join-us.md), even if the answer is "not this year".
-8. **Check your contact page.**  [Contact](site-pages/contact.md): the form is already there, and you decide who reads its messages.
+6. **Check your contact page.**  [Contact](site-pages/contact.md): the form is already there.  Test it, and decide who reads its messages.  It comes before the next two because both send visitors to it.
+7. **Write the principal investigator's page.**  [The PI's page](site-pages/principal-investigator.md) is the one page about one person.
+8. **Say whether you are recruiting.**  [Join us](site-pages/join-us.md), even if the answer is "not this year".
 9. **Describe your equipment, if you have any.**  [Equipment](site-pages/equipment.md).  Many groups do not need this page, and deleting it is fine.
 10. **Now write the homepage.**  [The homepage](site-pages/homepage.md) is the last page you write, because by now you know the one sentence it needs.
 11. **Post your first piece of news.**  [News](site-pages/news.md): a new paper, a new student, a defense.  A site with one recent post looks alive.

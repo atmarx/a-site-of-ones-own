@@ -25,6 +25,10 @@ Use headings to break a page into sections.  The page's title is already the big
 
 Do not choose a heading because of its size.  Screen-reading software uses headings to let visitors jump around the page, and it needs them in order (see [accessibility](accessibility.md)).
 
+## Lists
+
+Start a new line with a hyphen and a space, and the line becomes a bulleted list.  Start it with "1." and a space for a numbered one.  Press Enter for each next item, and Enter twice to end the list and go back to ordinary paragraphs.
+
 ## Links
 
 Select the words that should be the link.  In the small toolbar that appears above the paragraph, click the **Link** button (it looks like a chain), or press Ctrl+K.  Paste the address and press Enter.

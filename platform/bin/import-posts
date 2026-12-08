@@ -262,6 +262,49 @@ def file_under(site, topics, filed, dry_run=False):
     return moved
 
 
+def link(label, kind, of, number, address):
+    """One item of a menu, as the editor saves it."""
+    said = json.dumps({"label": label, "type": of, "id": int(number), "url": address, "kind": kind}, separators=(",", ":"), ensure_ascii=False)
+    for mark, kept in (("--", "\\u002d\\u002d"), ("<", "\\u003c"), (">", "\\u003e"), ("&", "\\u0026")):
+        said = said.replace(mark, kept)
+    return "<!-- wp:navigation-link %s /-->" % said
+
+
+def write_menu(site, topics, dry_run=False):
+    """The site's one menu: a link to each topic that has entries, in the file's order, then the About page.
+
+    The menu is the site's own (the one the Navigation block shows), so no
+    template names a topic.  A topic nothing is filed under is left out
+    until something is.  The site's menu is replaced, never added to; a site
+    with none is given one.  Returns True if it was changed.
+    """
+    if not topics:
+        return False
+    listed = json.loads(site.run("term", "list", "category", "--fields=term_id,name,count,url", "--format=json") or "[]")
+    have = {html.unescape(one.get("name", "")): one for one in listed}
+    items = [link(name, "taxonomy", "category", have[name]["term_id"], have[name]["url"])
+             for name in topics if name in have and int(have[name].get("count") or 0) > 0]
+    about = json.loads(site.run("post", "list", "--post_type=page", "--name=about", "--post_status=publish",
+                                "--fields=ID,post_title,url", "--format=json") or "[]")
+    if about:
+        items.append(link(html.unescape(about[0]["post_title"]), "post-type", "page", about[0]["ID"], about[0]["url"]))
+    wanted = "\n".join(items)
+    menus = site.run("post", "list", "--post_type=wp_navigation", "--post_status=publish", "--orderby=ID", "--order=ASC", "--format=ids").split()
+    if menus and site.content(int(menus[0])).strip() == wanted:
+        return False
+    print("%s the menu: %d topic(s)%s" % ("would be written " if dry_run else "wrote   ", len(items) - bool(about), ", then the About page" if about else ""))
+    if dry_run:
+        return True
+    with tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as handle:
+        handle.write(wanted)
+        handle.flush()
+        if menus:
+            site.run("post", "update", menus[0], handle.name)
+        else:
+            site.run("post", "create", handle.name, "--post_type=wp_navigation", "--post_title=Navigation", "--post_status=publish", "--porcelain")
+    return True
+
+
 def find(site, post_type, key):
     found = site.run(
         "post", "list", "--post_type=%s" % post_type, "--post_status=any",
@@ -372,6 +415,7 @@ def main():
             title, markup, _ = md2blocks.convert(about.read_text(encoding="utf-8"), resolve)
             put(site, "page", "about", ["--post_title=%s" % title, "--post_name=about", *author],
                 markup, arguments, counts, "page  %s" % title, status)
+        write_menu(site, topics, arguments.dry_run)
     except (pages.ImportFailure, md2blocks.ConversionError) as error:
         print("FAILED: %s" % error, file=sys.stderr)
         return 1

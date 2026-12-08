@@ -345,5 +345,83 @@ class Topics(unittest.TestCase):
         self.assertEqual(site.calls, [])
 
 
+
+class TheMenu(unittest.TestCase):
+    """The site's menu is written from the topics: the ones with entries, in the file's order, then the About page."""
+
+    TOPICS = {"Platform": "x", "Security": "y", "Guide": "z"}
+
+    class Menus:
+        def __init__(self, menus="4", held="", about=True):
+            self.menus, self.held, self.about, self.calls, self.wrote = menus, held, about, [], None
+
+        def run(self, *arguments):
+            self.calls.append(arguments)
+            if arguments[:2] == ("term", "list"):
+                return ('[{"term_id": 6, "name": "Security", "count": 3, "url": "https://log.example.org/category/security/"},'
+                        ' {"term_id": 5, "name": "Platform", "count": 26, "url": "https://log.example.org/category/platform/"},'
+                        ' {"term_id": 9, "name": "Guide", "count": 0, "url": "https://log.example.org/category/guide/"},'
+                        ' {"term_id": 1, "name": "Build log", "count": 1, "url": "https://log.example.org/category/build-log/"}]')
+            if arguments[:2] == ("post", "list") and "--post_type=page" in arguments:
+                return '[{"ID": 12, "post_title": "About this log", "url": "https://log.example.org/about/"}]' if self.about else "[]"
+            if arguments[:2] == ("post", "list"):
+                return self.menus
+            if arguments[:2] in (("post", "update"), ("post", "create")):
+                self.wrote = Path([one for one in arguments if one.endswith(".html")][0]).read_text(encoding="utf-8")
+            return ""
+
+        def content(self, identifier):
+            return self.held
+
+    def write(self, site, dry_run=False):
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            changed = tool.write_menu(site, self.TOPICS, dry_run)
+        return changed, said.getvalue()
+
+    def test_topics_with_entries_in_the_files_order_then_about(self):
+        site = self.Menus()
+        changed, said = self.write(site)
+        lines = site.wrote.splitlines()
+        self.assertEqual([tool.json.loads(line[len("<!-- wp:navigation-link "):-len(" /-->")])["label"] for line in lines],
+                         ["Platform", "Security", "About this log"])
+        self.assertEqual(tool.json.loads(lines[0][len("<!-- wp:navigation-link "):-len(" /-->")]),
+                         {"label": "Platform", "type": "category", "id": 5, "url": "https://log.example.org/category/platform/", "kind": "taxonomy"})
+        self.assertIn('"kind":"post-type"', lines[2])
+        self.assertNotIn("Guide", site.wrote, "a topic nothing is filed under is left out until something is")
+        self.assertNotIn("Build log", site.wrote, "a category the topics file does not have is not a menu item")
+        self.assertTrue(changed)
+        self.assertIn("2 topic(s), then the About page", said)
+
+    def test_the_sites_menu_is_replaced_and_never_added_to(self):
+        site = self.Menus(menus="4 31")
+        self.write(site)
+        self.assertEqual([call[:3] for call in site.calls if call[1] in ("update", "create")], [("post", "update", "4")])
+
+    def test_a_site_with_no_menu_is_given_one(self):
+        site = self.Menus(menus="")
+        self.write(site)
+        self.assertEqual([call[1] for call in site.calls if call[1] in ("update", "create")], ["create"])
+        self.assertIn("--post_type=wp_navigation", [call for call in site.calls if call[1] == "create"][0])
+
+    def test_a_menu_that_is_already_right_is_left_alone(self):
+        first = self.Menus()
+        self.write(first)
+        again = self.Menus(held=first.wrote + "\n")
+        changed, said = self.write(again)
+        self.assertEqual((changed, again.wrote, said), (False, None, ""))
+
+    def test_a_dry_run_writes_nothing(self):
+        site = self.Menus()
+        changed, said = self.write(site, dry_run=True)
+        self.assertEqual((changed, site.wrote), (True, None))
+        self.assertIn("would be written", said)
+
+    def test_a_label_cannot_end_its_comment(self):
+        made = tool.link("A --> <b>&", "taxonomy", "category", 5, "https://log.example.org/c/")
+        self.assertEqual(made.count("-->"), 1)
+        self.assertNotIn("<b>", made)
+        self.assertEqual(tool.json.loads(made[len("<!-- wp:navigation-link "):-len(" /-->")])["label"], "A --> <b>&")
+
+
 if __name__ == "__main__":
     unittest.main()

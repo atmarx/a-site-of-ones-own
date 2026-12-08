@@ -111,7 +111,7 @@ def resolve(host):
     try:
         found = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
     except (socket.gaierror, UnicodeError):
-        raise site_publish.Refused("The server's name did not resolve.", host) from None
+        raise site_publish.Refused(site_publish.NOT_FETCHED, "%s did not resolve" % host) from None
     return site_publish.public([entry[4][0] for entry in found])
 
 
@@ -167,7 +167,7 @@ def ask(url, user, known_etag, out, seconds):
         except OSError:
             running.kill()
             running.wait()
-            raise site_publish.Refused("The server could not be fetched from.", "the request could not be started") from None
+            raise site_publish.Refused(site_publish.NOT_FETCHED, "the request could not be started") from None
         finally:
             clock.cancel()
         said_file.seek(0)
@@ -182,7 +182,7 @@ def ask(url, user, known_etag, out, seconds):
     if running.returncode != 0 or len(answers) != 3 or not re.fullmatch(r"[1-5][0-9][0-9]", answers[0]):
         # curl's own line names the server and the reason.  It is for the hosting team and the log, not the desk.
         why = next((line.strip() for line in lines if line.startswith("curl:")), "no answer")
-        raise site_publish.Refused("The server could not be fetched from.", "%s: %s" % (host, why))
+        raise site_publish.Refused(site_publish.NOT_FETCHED, "%s: %s" % (host, why))
     return int(answers[0]), site_publish.etag(answers[1]), answers[2], digest.hexdigest()
 
 

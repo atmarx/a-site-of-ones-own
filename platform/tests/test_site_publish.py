@@ -228,6 +228,17 @@ class Unpacking(unittest.TestCase):
         self.assertEqual(sorted(name for name in os.listdir(self.root) if name.startswith(".p")), [".previous-20261208T120000Z"])
         self.assertEqual((self.root / ".previous-20261208T120000Z" / "index.html").read_text(), "new")
 
+    def test_two_builds_in_one_second_both_publish_and_nothing_is_said_to_be_half_done(self):
+        """From a review: the second found the first's folder under its own name and said the site might be part old and part new."""
+        (self.root / "index.html").write_text("placeholder")
+        self.assertEqual(self.unpack({"index.html": b"first"}).returncode, 0)
+        ran = self.unpack({"index.html": b"second", "b.html": b"b"})
+        self.assertEqual((ran.returncode, ran.stderr), (0, ""))
+        self.assertEqual((self.root / "index.html").read_text(), "second")
+        kept = sorted(name for name in os.listdir(self.root) if name.startswith(".p"))
+        self.assertEqual(kept, [".previous-20261208T110000Z-2"], "the site before this one is kept once, as ever")
+        self.assertEqual((self.root / kept[0] / "index.html").read_text(), "first")
+
     def test_an_entry_larger_than_it_said_stops_before_anything_is_replaced(self):
         (self.root / "index.html").write_text("placeholder")
         held = archive({"index.html": b"x" * 5000})
@@ -425,7 +436,20 @@ class TheCommand(unittest.TestCase):
         self.assertIn("said=said)", one)
         self.assertNotIn("detail", one[one.index("current.update("):one.index("finally:")])
         ask = self.SOURCE[self.SOURCE.index("def ask("):self.SOURCE.index("def fetch(")]
-        self.assertIn('raise site_publish.Refused("The server could not be fetched from.", "%s: %s" % (host, why))', ask)
+        self.assertIn('raise site_publish.Refused(site_publish.NOT_FETCHED, "%s: %s" % (host, why))', ask)
+
+    def test_every_way_an_address_fails_is_one_sentence_and_the_reason_goes_to_the_log(self):
+        """From a review: three sentences were three answers about names and machines inside the host's network."""
+        said = set()
+        for addresses in (["10.0.0.5"], ["not an address"], []):
+            with self.assertRaises(site_publish.Refused) as caught:
+                site_publish.public(addresses)
+            said.add(str(caught.exception))
+            self.assertTrue(caught.exception.detail, "which it was is kept for the hosting team")
+        self.assertEqual(said, {site_publish.NOT_FETCHED})
+        self.assertEqual(self.SOURCE.count("site_publish.NOT_FETCHED"), 3)
+        for old in ("did not resolve.\"", "could not be fetched from", "not on the public internet.  The host fetches only"):
+            self.assertNotIn(old, self.SOURCE + (PLATFORM / "bin" / "site_publish.py").read_text(encoding="utf-8").replace(site_publish.NOT_FETCHED, ""))
 
     def test_a_fetched_site_is_a_site_of_files_whatever_is_in_its_folder(self):
         enforce = (PLATFORM / "bin" / "site-enforce").read_text(encoding="utf-8")

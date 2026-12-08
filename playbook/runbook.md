@@ -208,6 +208,8 @@ sudo host-prepare --desk-open-to example.edu          # only addresses ending so
 sudo host-prepare --desk-open-to nobody               # shut again
 ```
 
+**How wide "any" is.**  As wide as your sign-in service, and no narrower.  Where that service is your own campus's, it is your own people.  Where it is a federation that many institutions sign in through, it is everyone at every one of them, and anyone a member lets register.  Give address endings unless you are sure which you have.  An ending is tested on the address the sign-in service sends.  A service that says an address was not checked is refused; one that does not say either way is taken at its word, because many campuses' services never say.  `launch-check` tells you which way the door stands.
+
 Someone who comes in this way is given a reader's account on the desk the first time they sign in, under the name the sign-in service gives.  They are shown a welcome, the form and their own requests, and nothing about anyone's site.  It is the one kind of account on this platform that you did not make: the sign-in service decides it.  Shutting the door again stops new ones; it removes nobody.
 
 ## Give a site a new address

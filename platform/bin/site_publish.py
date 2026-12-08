@@ -125,6 +125,13 @@ def address(url):
     return host, path + ("?" + parts.query if parts.query else "")
 
 
+# One sentence for every way an address can fail to be fetched from.  Whoever runs a build server reads this on
+# their own site's card, and can point an address anywhere: a sentence for "that name does not exist", another
+# for "that is inside" and a third for "nothing answered" would be three answers about names and machines on
+# the host's own network.  Which it was goes to the hosting team's terminal and the log.
+NOT_FETCHED = "The host could not fetch from that address.  It fetches only by name, over https, from servers on the public internet."
+
+
 def public(addresses):
     """The addresses a name resolved to, IPv4 first, if every one is a public address; raises Refused otherwise.
 
@@ -136,16 +143,15 @@ def public(addresses):
         try:
             one = ipaddress.ip_address(text)
         except ValueError:
-            raise Refused("The server's name resolved to something that is not an address.") from None
+            raise Refused(NOT_FETCHED, "the name resolved to something that is not an address") from None
         mapped = getattr(one, "ipv4_mapped", None)
         if mapped is not None:
             one = mapped
         if not one.is_global or one.is_multicast or any(one.version == net.version and one in net for net in _NOT_PUBLIC):
-            raise Refused("The address, or somewhere it redirects to, is not on the public internet.  The host fetches only "
-                          "from public addresses, never from its own private ones or the network behind it.", "resolves to %s" % one)
+            raise Refused(NOT_FETCHED, "resolves to %s, which is not a public address" % one)
         checked.append(one)
     if not checked:
-        raise Refused("The server's name did not resolve to any address.")
+        raise Refused(NOT_FETCHED, "the name did not resolve to any address")
     return [str(one) for one in sorted(set(checked), key=lambda one: (one.version, int(one)))]
 
 
@@ -311,8 +317,19 @@ except OSError:
 except Exception:
     # Whatever a broken archive raises: nothing is left behind, and the old site stands.
     fail("broken")
+# Somewhere to keep the site as it stands.  Two builds can land in one second, and then the name is taken:
+# nothing has been moved yet, so another name is tried and the old site still stands if none can be made.
+for again in range(1, 50):
+    try:
+        os.mkdir(previous, 0o700)
+        break
+    except FileExistsError:
+        previous = ".previous-%s-%d" % (stamp, again + 1)
+    except OSError:
+        fail("folder")
+else:
+    fail("folder")
 try:
-    os.mkdir(previous, 0o700)
     for name in sorted(os.listdir(".")):
         if not name.startswith("."):
             os.rename(name, os.path.join(previous, name))

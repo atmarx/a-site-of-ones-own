@@ -277,8 +277,10 @@ def judge(facts):
     if settings.get("DESK_SITE"):
         if door == "any":
             say(NOTE, "Anyone the campus sign-in knows may sign in to the desk",
-                "to ask for a site.  They are readers with no site and are shown only their own requests.  Who a site will "
-                "belong to is checked by you, at the request: site-requests")
+                "to ask for a site.  That is as wide as your sign-in service: if it is a federation, it is everyone the "
+                "federation knows, at every member, and not only your own people.  Address endings keep it to yours: "
+                "host-prepare --desk-open-to example.edu.  They are readers with no site and are shown only their own "
+                "requests.  Who a site will belong to is checked by you, at the request: site-requests")
         elif door:
             say(NOTE, "Anyone whose address ends in %s may sign in to the desk" % door.replace(",", ", "),
                 "to ask for a site.  Who a site will belong to is checked by you, at the request: site-requests")

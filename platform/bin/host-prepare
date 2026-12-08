@@ -1169,6 +1169,7 @@ if [[ -n "${asks_for_others}" ]]; then
 fi
 if [[ "${desk_open_to}" == any ]]; then
   echo "The desk: anyone the campus sign-in knows may sign in, to ask for a site.  They are shown nothing but their own requests."
+  echo "  That is as wide as your sign-in service.  If it is a federation, it is everyone the federation knows; address endings keep it to your own people."
 elif [[ -n "${desk_open_to}" ]]; then
   echo "The desk: anyone whose address ends in ${desk_open_to//,/, } may sign in, to ask for a site."
 fi

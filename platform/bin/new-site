@@ -102,6 +102,7 @@ fail() { echo "$1" >&2; exit 1; }
 TLS_MODE=''
 SUPPORT_EMAIL=''
 SITE_LIMIT_MB=''
+UPLOAD_LIMIT_MB=''
 if [[ -f /etc/research-web-hosting-platform.conf ]]; then
   # shellcheck source=/dev/null
   source /etc/research-web-hosting-platform.conf
@@ -280,6 +281,13 @@ virtualmin modify-web --domain "${domain}" \
   --no-webmail --disable-cgi --php-fpm-mode ondemand --php-children 6 >/dev/null || true
 pool_mode=$(virtualmin list-domains --domain "${domain}" --multiline | sed -n 's/^ *PHP FPM config file: //p' | xargs -r grep -E '^pm *=' || true)
 [[ "${pool_mode}" == *ondemand* ]] || fail "The PHP pool did not switch to on-demand: ${pool_mode:-unknown}"
+# PHP starts a site off with uploads of 2 MB at most, smaller than a
+# photograph from a phone.  The platform's own number is given here, pinned
+# so that nothing on the site can raise it; site-enforce checks it nightly.
+[[ "${UPLOAD_LIMIT_MB}" =~ ^[0-9]{1,2}$ ]] || UPLOAD_LIMIT_MB=25
+virtualmin modify-php-ini --domain "${domain}" --fpm-admin-value \
+  --ini-name upload_max_filesize --ini-value "${UPLOAD_LIMIT_MB}M" \
+  --ini-name post_max_size --ini-value "$((UPLOAD_LIMIT_MB + 8))M" >/dev/null || true
 "${PLATFORM_DIR}/bin/nginx-site-include" "${domain}" >/dev/null
 
 step='installing WordPress'

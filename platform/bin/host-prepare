@@ -59,6 +59,12 @@ set -Eeuo pipefail
 # it has: this says how many differ and changes none of them.  The word
 # "unlimited" is a choice too, and then one site can fill the disk for all.
 #
+# --upload-limit says how large a file a site's owners may upload, in
+# megabytes.  It starts at 25, which takes a photograph straight from a
+# phone; PHP's own 2 does not.  It is not higher because a site's media
+# library is for its pictures and documents, not a place to pass data sets
+# around.  Between 2 and 56.  site-enforce gives it to every site.
+#
 # --counting names your own page-view counting service, as http://ADDRESS:PORT
 # (an IPv4 address, not a name).
 # It is expected to be a self-hosted, cookieless one (the tag is Umami's).
@@ -135,6 +141,7 @@ OS_UPDATES=''
 REBOOT_WINDOW=''
 ADMIN_NETWORKS=''
 SITE_LIMIT_MB=''
+UPLOAD_LIMIT_MB=''
 if [[ -f "${SETTINGS_FILE}" ]]; then
   # shellcheck source=/dev/null
   source "${SETTINGS_FILE}"
@@ -156,6 +163,7 @@ messages_kept=${MESSAGES_KEPT_DAYS}
 os_updates=${OS_UPDATES}
 admin_networks=${ADMIN_NETWORKS}
 site_limit=${SITE_LIMIT_MB}
+upload_limit=${UPLOAD_LIMIT_MB:-25}
 reboot_window=${REBOOT_WINDOW:-Sun *-*-* 05:30:00}
 while (( $# > 0 )); do
   case "$1" in
@@ -185,6 +193,7 @@ while (( $# > 0 )); do
       admin_networks=${2:?--admin-networks needs a list of networks, or the word any}
       [[ "${admin_networks}" == any ]] && admin_networks=''
       shift 2 ;;
+    --upload-limit) upload_limit=${2:?--upload-limit needs a number of megabytes}; shift 2 ;;
     --site-limit) site_limit=${2:?--site-limit needs megabytes, a number and a G, or the word unlimited}; shift 2 ;;
     --reboot-window) reboot_window=${2:?--reboot-window needs a time, such as "Sun *-*-* 05:30:00"}; shift 2 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
@@ -199,6 +208,11 @@ if [[ ! -f /var/lib/research-web-hosting/bootstrap-complete ]]; then
   echo 'This host has not completed the template bootstrap.' >&2
   exit 1
 fi
+if [[ ! "${upload_limit}" =~ ^[0-9]{1,2}$ ]] || (( 10#${upload_limit} < 2 || 10#${upload_limit} > 56 )); then
+  echo "Not an upload limit: ${upload_limit}.  It is megabytes, from 2 to 56." >&2
+  exit 2
+fi
+upload_limit=$(( 10#${upload_limit} ))
 if [[ "${site_limit}" =~ ^[0-9]{1,4}[Gg]$ ]]; then
   site_limit=$(( 10#${site_limit%[Gg]} * 1024 ))
 fi
@@ -948,6 +962,7 @@ OS_UPDATES=${os_updates}
 REBOOT_WINDOW='${reboot_window}'
 ADMIN_NETWORKS=${admin_networks}
 SITE_LIMIT_MB=${site_limit}
+UPLOAD_LIMIT_MB=${upload_limit}
 SETTINGS
 chmod 0644 "${SETTINGS_FILE}"
 echo "Certificates: ${tls_mode}-terminated."
@@ -958,6 +973,7 @@ elif [[ -n "${site_limit}" ]]; then
 else
   echo 'NOTE: no disk limit is set for new sites, so each gets whatever the control panel starts with.  Set one: --site-limit 2G.'
 fi
+echo "Uploads: a file may be up to ${upload_limit} MB.  site-enforce --all gives that to every site."
 if [[ -n "${limits_differ}" ]]; then
   echo "  These sites have a different limit and keep it: ${limits_differ}."
   echo "  To change one:  virtualmin modify-domain --domain NAME --quota ${limit_blocks^^} --uquota ${limit_blocks^^}"

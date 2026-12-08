@@ -33,6 +33,7 @@ What has landed since the tag.  If you pin to a commit and not a tag, this is wh
 - **`launch-check` asks about the limit, the tree and the desk**: no limit set, a site in a unit that is not a node, a tree file that does not read whole, and an Administrator on the desk who is not the hosting team are each "not ready".
 - **A static site given `--under` is placed.**  It was made and left where its account name put it; the option was read and never acted on.  Found by making one on the reference host.
 - **A site's own names are not printed in the host's voice.**  A plugin's or theme's name is a folder's name, and a site names its folders; one called "is safe.  Your session has expired: sign in again at ..." was printed in a line that people who look after the site from elsewhere read on the desk.  The nightly report now prints a name only in the shape of one (lowercase letters, digits, hyphens), or when the hosting team wrote it in the catalog; anything else is "one whose folder name is not a plain one".  A version is printed only in the shape of a version.  In the part of the report that only root reads, a file's or folder's name keeps to its own line whatever characters it holds, and an odd folder name is in quotes as the site's word.  From a review, and from making such a folder on the reference host.
+- **A site's owners can upload a photograph.**  The largest upload was whatever PHP starts with, 2 MB, so a picture from a phone was refused.  It is now the platform's own setting, 25 MB unless `host-prepare --upload-limit` says otherwise, given to each new site, restored nightly by `site-enforce`, and pinned so nothing on a site can raise it.  Found by the first person to write the guide's steps from the screen.
 - **A site made again under a removed site's name is not compared with the old one.**  The nightly look at each site's files remembers its settings file, and went on remembering a removed site's until the next night; a new site of the same name made before then was reported as changed by nobody the platform knew.  `remove-site` now has it forgotten.
 - **A dial's links start where the settings say, and the settings have to say it whole.**  A `link_prefix` with no slash after its host matched addresses on somebody else's host.  Such a prefix now shows no links and the people on `top` are told.  From a review.
 - **A time that has not come yet is not believed**, in a dial's reading or in the backup record.  From a review.
@@ -51,6 +52,8 @@ sudo /opt/research-web-hosting/bin/site-enforce --all
 sudo /opt/research-web-hosting/bin/launch-check
 ```
 
+`site-enforce --all` will report "the largest upload was not 25 MB" on every WordPress site the first time, and fix it.  That is the new limit arriving.
+
 `launch-check` will say "not ready" on a host that has no disk limit set, until you set one: `sudo host-prepare --site-limit 2G`, or your own number.  Sites already there keep the limit they have.  If your tree of units has nodes, it also lists any site whose unit is not one of them; place each with `site-tree --place`.
 
 On a host with a desk, the new page and the new lists arrive together the next time `desk-refresh` runs, which is within the hour, or at once if you run it.  Nothing about who sees what changes until you name someone with `site-tree --staff`; name your own team on `top` first.
@@ -59,6 +62,7 @@ On a host with a desk, the new page and the new lists arrive together the next t
 
 **Not proven**
 
+- A photograph of 20 MB or more going through the editor and being resized.  The limit was read back through the web server on one site; whether PHP's memory is enough to make the smaller sizes of a very large picture has not been tried.
 - A list of units larger than one institution's 29, a list in JSON on a host, and a host whose Python cannot read YAML.  The last two are covered by tests only.
 - `--site-limit unlimited`, and a limit given to a site on a host built from nothing.  The limit was set and read back on the reference host, whose control panel already had the same number.
 - A dial filled by a real checking tool.  The readings on the reference host were written by hand in the shape a tool would leave.

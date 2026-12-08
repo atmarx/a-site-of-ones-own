@@ -451,6 +451,22 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   Proven on the reference host with a hook that wrote to a file: an update run that needed a person and a check that could not repair a site each delivered a subject and a readable body.  Not proven: any real way of sending.
 
+- **`bin/site-access`** and `bin/site_access.py` — who stands where on each site: the owner, approvers and proposers, in a record the hosting team keeps (`/etc/research-web-hosting-access.json`, root only, so it rides with the host's other settings in the nightly backup).
+
+  ```
+  sudo /opt/research-web-hosting/bin/site-access lab.example.edu --owner pat@example.edu
+  sudo /opt/research-web-hosting/bin/site-access lab.example.edu --invite sam@example.edu --as proposer
+  sudo /opt/research-web-hosting/bin/site-access --check
+  ```
+
+  The owner publishes and is the only one who may invite.  An approver is WordPress's Editor.  A proposer is a role of the platform's own (in the rules file): drafts pages and posts, edits drafts, uploads, sends for review; cannot publish, and has no right to edit what is already published, because in WordPress a person who may edit a published page and may not publish makes their change public by saving it.  Everything a proposer saves is a draft.  It is the bottom rung on purpose: whatever proposes on a person's behalf, a program included, stands there and no higher.
+
+  The record is not read from the sites.  A site's own list of users is the site's to write, so a page that showed each person "your sites" from those lists would let any site put itself in front of anyone.  Each change asks the record's rules, then changes the site through `site-sso`, then saves and logs; a site that cannot be changed leaves the record as it was.  Every change holds one lock from reading to writing, and a file that cannot be read whole stops every change: it is never taken for an empty record.
+
+  `--by EMAIL` carries a change out on someone's behalf, which is how a request from the desk will be done: only that site's owner may invite or take off, and only addresses at the institution (`host-prepare --owners-may-invite`).  `--check` compares the record with the accounts each site really has.
+
+  Proven on the reference host: four existing sites' owners named, their accounts untouched; on a throwaway site an owner, an approver and a proposer let in and listed by the site as Editor, Editor and Proposer; an approver inviting, an address elsewhere, and a stranger taking someone off each refused with nothing changed; an Editor a site gave itself found by `--check`; a site made with `--owner` on record and gone from it when removed.  Not proven: a rename; two changes at once on a host; a host with passwords, where the person let in needs a link from the hosting team.
+
 - **`bin/site-sso`** — connects a site to the campus sign-in, and says who may use it.  The host needs one root-only file, `/etc/research-web-hosting-identity.conf`, naming the sign-in service and the credential this tool registers sites with.
 
   ```bash

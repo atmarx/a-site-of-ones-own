@@ -94,6 +94,36 @@ Choice 3.  Pick the site from the list, then the job.
 
 On a host with campus sign-in, adding a person is all there is to it.  They sign in with their campus account the next time they visit.
 
+## Who stands where on a site: owner, approver, proposer
+
+A site has three kinds of people, and the hosting team keeps its own record of which is which.
+
+- **The owner** is the person the site belongs to: a faculty member, a group's lead.  The owner publishes, and is the only one who may invite anyone else.
+- **An approver** was invited by the owner and decides: publishes, as the owner does.
+- **A proposer** was invited by the owner and drafts and suggests.  A proposer cannot publish and cannot touch a page that is already published.  Everything a proposer saves is a draft until an approver or the owner publishes it.
+
+```bash
+sudo site-access                                   # every site, and who stands where
+sudo site-access lab.example.edu --owner pat@example.edu --name "Pat Example"
+sudo site-access lab.example.edu --invite sam@example.edu --as approver
+sudo site-access lab.example.edu --invite lee@example.edu --as proposer
+sudo site-access lab.example.edu --take-off lee@example.edu
+sudo site-access --of sam@example.edu              # every site one person stands on
+sudo site-access --check                           # the record against the sites; changes nothing
+```
+
+`new-site --owner` writes the owner here when the site is made.  For a site made before this existed, name its owner once with `--owner`; that person's account is left as it is.
+
+Each change is made on the site and then written down, or not at all, and every one is logged in `/var/log/research-web-hosting/access.log`.  Naming a new owner leaves the old one an approver, and says so; taking them off is your next step if that is what is wanted.
+
+**Why a record, when each site has its own list of users.**  That list is the site's, and a site that has been broken into can write anything in it.  `--check` compares the two and says what differs: a person the record has who has no account, and an account that can edit which the record has never heard of.  The second is worth a look every time.
+
+**Whom an owner may invite** matters once owners can invite from the desk: only addresses at your institution.  `host-prepare --owners-may-invite example.edu,partner.example.org` names the endings; with none named, an owner may invite only addresses ending as their own does.  At the host, you may let in anyone.
+
+Everyone on record is given a reader's account on the desk, if the host has one, so they have somewhere to see their sites.  Someone already on the desk keeps the account they have.
+
+**Not yet:** choice 3 of `sites` (above) still adds and removes people on the site directly and does not write the record.  Until it does, use `site-access` for owners, approvers and proposers, and run `--check` if both have been used.
+
 ## Give a site a new address
 
 Choice 4.  The new address has to reach this host first.  Say yes to keeping the old address unless it was never public: visitors arriving at the old one are sent on to the same page at the new one.

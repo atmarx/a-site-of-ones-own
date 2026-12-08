@@ -391,7 +391,9 @@ if [[ -f /etc/research-web-hosting-identity.conf ]]; then
 fi
 if [[ -n "${owner}" ]]; then
   step='giving the owner an account'
-  "${PLATFORM_DIR}/bin/site-sso" "${domain}" --grant "${owner}" --role editor ${owner_name:+--name "${owner_name}"} >/dev/null
+  # Through site-access and not site-sso directly: the owner is written in the
+  # hosting team's own record of who stands where, and given the account.
+  "${PLATFORM_DIR}/bin/site-access" "${domain}" --owner "${owner}" ${owner_name:+--name "${owner_name}"} >/dev/null
 
   # The contact form's plugin makes its first form with the site's admin
   # address as the recipient, and on this platform that address is the hosting

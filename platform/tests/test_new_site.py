@@ -36,7 +36,7 @@ class TheContactForm(unittest.TestCase):
     END = "place_in_tree\n\nsystemctl"
 
     def test_a_form_as_the_plugin_made_it_goes_to_the_owner(self):
-        grant = SCRIPT.index('--grant "${owner}" --role editor')
+        grant = SCRIPT.index('site-access" "${domain}" --owner "${owner}"')
         change = SCRIPT.index('wp post meta patch update "${form_id}" _mail recipient "${owner}"')
         self.assertLess(grant, change)
         self.assertLess(change, SCRIPT.index(self.END))

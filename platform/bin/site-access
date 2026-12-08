@@ -1,0 +1,369 @@
+#!/usr/bin/env python3
+"""Who stands where on each site: see it, and change it.
+
+    sudo site-access                          every site, and who stands where
+    sudo site-access DOMAIN                   one site
+    sudo site-access --of EMAIL               every site one person stands on
+
+    sudo site-access DOMAIN --owner EMAIL [--name "Full Name"]
+    sudo site-access DOMAIN --invite EMAIL --as approver|proposer [--name "Full Name"]
+    sudo site-access DOMAIN --take-off EMAIL
+
+    sudo site-access --check                  the record against the sites; changes nothing
+
+Three levels.  The owner is the person the site belongs to, and the only one
+who may invite anyone.  An approver decides: publishes, as the owner does.
+A proposer drafts and suggests and cannot publish, and cannot touch what is
+already published.
+
+The record is the hosting team's own, kept where only root can read it
+(site_access.py says why it is not taken from the sites' own lists of users).
+Every change here is made in three places, in this order, or not at all: the
+record's rules are asked; the site is changed to match, by site-sso; the
+record is saved and the change is logged.  If the site cannot be changed the
+record is left as it was.
+
+--owner is the hosting team's alone.  Naming a new owner leaves the old one
+an approver, and says so: taking them off is a separate step.
+
+--by EMAIL says who asked, when that is not whoever is running this.  It is
+how a request filed from the web team's desk is carried out: the rules are
+then asked on that person's behalf, so only a site's owner can invite to it
+or take someone off it, and only addresses at the institution.  Without --by
+it is the hosting team at the host, who may let in anyone.
+
+Which addresses an owner may invite: those ending in a name the institution
+has given (host-prepare --owners-may-invite example.edu,partner.example.org),
+or, if it has given none, the same ending as the owner's own address.
+
+Everyone in the record is also given a reader's account on the web team's
+desk, if this host has one, so that they have somewhere to see their sites.
+Someone already on the desk keeps the account they have.
+
+--check compares the record with the accounts each site really has, and says
+what differs.  It is how you find a site whose people were let in before the
+record existed, and it is how you would notice a site that had given itself
+an Editor.  It changes nothing.
+
+Exit status: 0 done (or nothing to do), 1 refused or failed, 2 it could not run.
+"""
+
+import argparse
+import datetime
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_access  # noqa: E402  (beside this file)
+import site_tree  # noqa: E402
+
+TOOLS = Path(__file__).resolve().parent
+LOG_DIR = Path("/var/log/research-web-hosting")
+LOG = LOG_DIR / "access.log"
+SETTINGS = Path("/etc/research-web-hosting-platform.conf")
+DESK_ROLE = "subscriber"
+# The hosting team's own account on every site (site-sso makes it and leaves
+# it alone).  It is not a person on the site and is never in the record.
+SUPPORT_LOGIN = "platform-support"
+SAID = {site_access.OWNER: "owner", site_access.APPROVER: "approver", site_access.PROPOSER: "proposer"}
+
+
+class Failed(Exception):
+    """The site could not be changed to match.  The record is left as it was."""
+
+
+def setting(name, path=SETTINGS):
+    try:
+        for line in Path(path).read_text(encoding="utf-8").splitlines():
+            if line.startswith(name + "="):
+                return line.partition("=")[2].strip().strip("'\"")
+    except OSError:
+        pass
+    return ""
+
+
+def endings(path=SETTINGS):
+    """The address endings an owner may invite, as the institution named them.  Empty means the owner's own."""
+    return [one.strip().lower().lstrip("@") for one in setting("OWNERS_MAY_INVITE", path).split(",") if one.strip()]
+
+
+def record(change, domain, by, log=None):
+    """One line per change, kept where only root can read it: the lines name people."""
+    log = Path(log) if log else LOG
+    log.parent.mkdir(mode=0o750, exist_ok=True)
+    line = json.dumps({"time": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                       "by": by, "site": domain, "change": change}, sort_keys=True)
+    descriptor = os.open(str(log), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    with os.fdopen(descriptor, "a", encoding="utf-8") as handle:
+        handle.write(line + "\n")
+
+
+def on_the_site(domain, *arguments, run=subprocess.run):
+    """Have site-sso change the site.  Returns what it printed; raises Failed with what it said if it could not."""
+    done = run([str(TOOLS / "site-sso"), domain, *arguments], capture_output=True, text=True)
+    if done.returncode != 0:
+        raise Failed((done.stderr or done.stdout or "site-sso failed").strip().splitlines()[-1])
+    return done.stdout.strip()
+
+
+def people_on(domain, run=subprocess.run):
+    """The accounts a site really has: {address: role}.  None if the site could not be asked."""
+    done = run([str(TOOLS / "list-sites"), domain, "--json"], capture_output=True, text=True)
+    if done.returncode != 0:
+        return None
+    try:
+        listing = json.loads(done.stdout)
+    except ValueError:
+        return None
+    # Asked for one site, list-sites answers with that site's entry.
+    if not isinstance(listing, dict) or listing.get("domain") != domain or not isinstance(listing.get("people"), list):
+        return None
+    found = {}
+    for one in listing["people"]:
+        if not isinstance(one, dict) or one.get("login") == SUPPORT_LOGIN:
+            continue
+        address = site_access.person(one.get("email"))
+        if address:
+            found[address] = one.get("role") or ""
+    return found
+
+
+def desk_reader(address, has_standing, run=subprocess.run, path=SETTINGS, tree_file=site_tree.TREE_FILE):
+    """Give someone in the record a reader's account on the desk, or take it back when they stand nowhere.
+
+    Never changes an account the desk already has for another reason: a
+    person the hosting team made an Editor there, or named on a node of the
+    tree, keeps what they have.  Returns a sentence, or None if nothing was done.
+    """
+    desk = setting("DESK_SITE", path)
+    if not desk:
+        return None
+    there = people_on(desk, run)
+    if there is None:
+        return "The desk could not be asked who is on it, so %s's account there was left as it is." % address
+    role = there.get(address)
+    if has_standing:
+        if role:
+            return None
+        on_the_site(desk, "--grant", address, "--role", DESK_ROLE, run=run)
+        return "%s can now sign in to the desk and see their sites." % address
+    if role != DESK_ROLE:
+        return None
+    try:
+        tree, _ = site_tree.load(tree_file)
+        named = any(address in people for people in tree["staff"].values())
+    except Exception:  # an unreadable tree is no reason to lock someone out of the desk
+        named = True
+    if named:
+        return None
+    on_the_site(desk, "--revoke", address, run=run)
+    return "%s stands on no site now, so their reader's account on the desk was closed." % address
+
+
+def cut_desk(run=subprocess.run, path=SETTINGS):
+    """What the desk shows each person is cut from this record, so it is cut again after any change."""
+    if not setting("DESK_SITE", path):
+        return
+    cut = run([str(TOOLS / "desk-refresh"), "--cut"], capture_output=True, text=True)
+    if cut.returncode != 0:
+        print("The desk could not be brought up to date.  It will be within the hour, or run desk-refresh.", file=sys.stderr)
+
+
+def change(domain, what, address, level="", name="", by=None, run=subprocess.run, path=site_access.ACCESS_FILE,
+           settings=SETTINGS, log=None):
+    """Make one change: ask the rules, change the site, save and log.  Returns the sentences to print.
+
+    Raises site_access.Refused, site_access.Unreadable or Failed, and in each
+    case the record is as it was.
+    """
+    said = []
+    with site_access.changing(path) as access:
+        if what == "owner":
+            changes = site_access.name_owner(access, domain, address)
+            steps = ["--grant", site_access.person(address) or address, "--role", site_access.WORDPRESS_ROLE[site_access.OWNER]]
+        elif what == "invite":
+            changes = site_access.invite(access, domain, address, level, by=by, endings=endings(settings))
+            steps = ["--grant", site_access.person(address) or address, "--role", site_access.WORDPRESS_ROLE.get(level, "")]
+        elif what == "take-off":
+            changes = site_access.take_off(access, domain, address, by=by)
+            steps = ["--revoke", site_access.person(address) or address]
+        else:
+            raise ValueError(what)
+        if not changes:
+            return ["Nothing to change: the record already says so."]
+        if name and what != "take-off":
+            steps += ["--name", name]
+        # The site first.  If it cannot be changed, leaving this block by an
+        # exception means the record is not saved.
+        printed = on_the_site(domain, *steps, run=run)
+        who = site_access.person(address)
+        still = bool(site_access.sites_of(access, who))
+    for sentence in changes:
+        record(sentence, domain, by or "the hosting team, at the host", log)
+        said.append(sentence + ".")
+    if printed and what != "take-off":
+        said.append(printed)
+    try:
+        about_desk = desk_reader(who, still, run=run, path=settings)
+    except Failed as problem:
+        about_desk = "Their account on the desk could not be changed (%s)." % problem
+    if about_desk:
+        said.append(about_desk)
+    cut_desk(run, settings)
+    return said
+
+
+def show(access, domains):
+    lines = []
+    for domain in domains:
+        people = site_access.people_of(access, domain)
+        lines.append(domain)
+        if not any(people.values()):
+            lines.append("  nobody on record")
+            continue
+        for level in site_access.LEVELS:
+            for who in people[level]:
+                lines.append("  %-9s %s" % (SAID[level], who))
+    return lines
+
+
+def compare(access, domain, actual):
+    """What differs between the record and a site's real accounts, as sentences.  actual is {address: role}."""
+    differs = []
+    on_record = access["sites"].get(domain, {})
+    for who, level in sorted(on_record.items()):
+        wanted = site_access.WORDPRESS_ROLE[level]
+        if who not in actual:
+            differs.append("%s is %s on record and has no account on the site" % (who, SAID[level]))
+        elif actual[who] != wanted:
+            differs.append("%s is %s on record, which is %s on the site, and the site has them as %s"
+                           % (who, SAID[level], wanted, actual[who] or "nothing"))
+    for who, role in sorted(actual.items()):
+        if who not in on_record and role in ("administrator", "editor", "author", "contributor", "proposer"):
+            differs.append("%s is %s on the site and is not in the record" % (who, role))
+    return differs
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter,
+                                     epilog="\n\n".join(__doc__.split("\n\n")[1:]))
+    parser.add_argument("domain", nargs="?")
+    parser.add_argument("--owner", metavar="EMAIL")
+    parser.add_argument("--invite", metavar="EMAIL")
+    parser.add_argument("--as", dest="level", choices=site_access.INVITED)
+    parser.add_argument("--take-off", metavar="EMAIL")
+    parser.add_argument("--name")
+    parser.add_argument("--by", default="", help="who asked, when that is not whoever is running this")
+    parser.add_argument("--of", metavar="EMAIL")
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--renamed", nargs=2, metavar=("OLD", "NEW"), help=argparse.SUPPRESS)
+    parser.add_argument("--removed", metavar="DOMAIN", help=argparse.SUPPRESS)
+    arguments = parser.parse_args(argv)
+
+    if os.geteuid() != 0:
+        print("Run this as root (sudo).", file=sys.stderr)
+        return 2
+    asked = [name for name in ("owner", "invite", "take_off") if getattr(arguments, name)]
+    if len(asked) > 1:
+        print("One change at a time.", file=sys.stderr)
+        return 2
+    if asked and not arguments.domain:
+        print("Which site?  site-access DOMAIN --%s EMAIL" % asked[0].replace("_", "-"), file=sys.stderr)
+        return 2
+    if arguments.invite and not arguments.level:
+        print("Invite them as what?  --as approver, or --as proposer.", file=sys.stderr)
+        return 2
+    if arguments.owner and arguments.by:
+        print("Only the hosting team names an owner, at the host.  --by does not go with --owner.", file=sys.stderr)
+        return 2
+    domain = (arguments.domain or "").strip().lower()
+    by = arguments.by.strip().lower() or None
+
+    try:
+        if arguments.removed or arguments.renamed:
+            # For remove-site and rename-site.  The site itself is already gone or moved.
+            nowhere = []
+            with site_access.changing() as access:
+                if arguments.removed:
+                    gone = arguments.removed.strip().lower()
+                    people = sorted(access["sites"].get(gone, {}))
+                    if site_access.forget(access, gone):
+                        record("the site was removed; %d people were on record" % len(people), gone, "the hosting team, at the host")
+                        nowhere = [who for who in people if not site_access.sites_of(access, who)]
+                else:
+                    old, new = (one.strip().lower() for one in arguments.renamed)
+                    if site_access.renamed(access, old, new):
+                        record("the site was renamed from %s" % old, new, "the hosting team, at the host")
+            # Someone whose only site this was has nothing left to see on the desk.
+            for who in nowhere:
+                try:
+                    desk_reader(who, False)
+                except Failed:
+                    pass
+            cut_desk()
+            return 0
+        if asked:
+            what = asked[0].replace("_", "-")
+            address = getattr(arguments, asked[0])
+            for sentence in change(domain, what, address, arguments.level or "", arguments.name or "", by):
+                print(sentence)
+            return 0
+        access, dropped = site_access.load()
+    except site_access.Refused as refusal:
+        print(refusal, file=sys.stderr)
+        return 1
+    except site_access.Unreadable as problem:
+        print(problem, file=sys.stderr)
+        return 1
+    except Failed as problem:
+        print("The site could not be changed, so the record was left as it was: %s" % problem, file=sys.stderr)
+        return 1
+
+    for sentence in dropped:
+        print("Left out of the record as read: %s" % sentence, file=sys.stderr)
+    if arguments.of:
+        who = site_access.person(arguments.of)
+        if not who:
+            print("Not an email address: %s" % arguments.of, file=sys.stderr)
+            return 2
+        stands = site_access.sites_of(access, who)
+        if arguments.json:
+            print(json.dumps(stands, indent=2, sort_keys=True))
+        elif not stands:
+            print("%s stands on no site." % who)
+        else:
+            for site, level in stands.items():
+                print("%-9s %s" % (SAID[level], site))
+        return 0
+    if arguments.check:
+        domains = [domain] if domain else sorted(access["sites"])
+        found = 0
+        for site in domains:
+            actual = people_on(site)
+            if actual is None:
+                print("%s: the site could not be asked who is on it" % site)
+                found += 1
+                continue
+            for sentence in compare(access, site, actual):
+                print("%s: %s" % (site, sentence))
+                found += 1
+        print("%d site(s) compared, %d thing(s) differ." % (len(domains), found))
+        return 1 if found else 0
+    if arguments.json:
+        print(json.dumps(access["sites"] if not domain else {domain: access["sites"].get(domain, {})}, indent=2, sort_keys=True))
+        return 0
+    domains = [domain] if domain else sorted(access["sites"])
+    if not domains:
+        print("Nobody is on record for any site.  A site's owner is named when it is made (new-site --owner), "
+              "or here: site-access DOMAIN --owner EMAIL.")
+        return 0
+    print("\n".join(show(access, domains)))
+    return 1 if dropped else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

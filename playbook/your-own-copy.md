@@ -80,7 +80,7 @@ Some files under `/etc` look like settings and are not yours to write:
 
 Those are decisions people made on the host, recorded by the tools that carried them out.  They are not in the overlay; putting them there would undo the last hold the next time the pipeline ran.  They are in the nightly backup, with every other `research-web-hosting*` file from `/etc`, which is how a rebuilt host gets them back.
 
-One of them matters to the order you rebuild in.  A host with no tree file shows every site to everyone with a desk account, because that is what a host that never made a tree does.  So on a rebuilt host, put the settings back from the backup before you give anyone a way in to the desk, and run `sudo site-tree` to see that the tree came back with them.
+One of them matters to the order you rebuild in.  A host with no tree file shows every site to everyone with a desk account, because that is what a host that never made a tree does.  So on a rebuilt host, put the settings back from the backup before you give anyone a way in to the desk, and run `sudo site-tree` to see that the tree came back with them.  A host that loses the file while its desk is in use is a different case and is caught: the desk was writing a list for each person, finds those lists and no tree, and stops with every list as it was until the file is back.
 
 Note what that means: the backup contains the secrets in the table above.  Whoever can read the backups can read them.  With restic that is whoever holds the key on the recovery sheet, and nobody who merely reaches the storage.
 

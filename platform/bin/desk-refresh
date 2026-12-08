@@ -157,6 +157,15 @@ DIAL_STALE_AFTER_HOURS = 48
 DIAL_READING_LIMIT = 4 * 1024 * 1024
 DIAL_COUNT_LIMIT = 10 ** 7
 DIAL_LINK = re.compile(r"^https://[A-Za-z0-9._~:/?#\[\]@!$&()*+,;=%-]{1,290}$")
+# Where a dial's links must start: a host, then a slash.  Without the slash
+# "https://checker.example.edu" also starts "https://checker.example.edu.evil.example/",
+# and with an @ everything before it is a name to sign in with, not the host.
+DIAL_LINK_PREFIX = re.compile(r"^https://[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+(:[0-9]{1,5})?/[A-Za-z0-9._~:/?#\[\]!$&()*+,;=%-]{0,250}$")
+# A clock a little ahead of this one is a clock.  A time further off than
+# this has not happened, and nothing is believed on its word.
+NOT_YET = 600
+GONE = ("the tree of units is gone from %s, and people on the desk were being shown only the sites under the nodes that "
+        "named them when it was last there" % site_tree.TREE_FILE)
 LEVELS = {"needs": 0, "look": 1, "info": 2}
 MOMENT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -302,7 +311,7 @@ def load_json(path, default):
     try:
         with open(path, encoding="utf-8") as handle:
             return json.load(handle)
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return default
 
 
@@ -435,6 +444,10 @@ def backup_line(entry, now, record_is_stale=False):
     good = moment(entry.get("last_good"))
     if good is None:
         return {"level": "needs", "text": "Not backed up: no backup of it has ever passed its check.  " + TOLD}
+    if good > now + NOT_YET:
+        # A wrong clock somewhere.  Read as it stands this would say "backed up" until that day came.
+        return {"level": "look", "unbelieved": True,
+                "text": "Nothing is known about its backup: the record gives a time that has not come yet."}
     day = datetime.datetime.fromtimestamp(good, datetime.timezone.utc).strftime("%Y-%m-%d")
     age = now - good
     if age > BACKUP_NIGHTS_BEFORE_MISSING * 86400 + BACKUP_LATE_AFTER - 86400:
@@ -456,19 +469,29 @@ def with_backups(data, record, now):
     none; then nothing is added, because a host that keeps no record has
     nothing to say and silence is not "backed up".
     """
-    data["rehearsed"], data["host_backup"] = None, None
+    data["rehearsed"], data["host_backup"], data["backup_checks"] = None, None, []
     if not isinstance(record, dict) or not isinstance(record.get("sites"), dict):
         return data
     written = moment(record.get("written"))
-    stale = written is None or now - written > BACKUP_RECORD_STALE_AFTER
+    stale = written is None or now - written > BACKUP_RECORD_STALE_AFTER or written > now + NOT_YET
+    unbelieved = 0
     for site in data.get("sites", []):
         if isinstance(site, dict) and site.get("domain"):
             line = backup_line(record["sites"].get(site["domain"]), now, stale)
+            unbelieved += 1 if line.pop("unbelieved", False) else 0
             if stale and line["level"] == "info":
                 # A site made since a record nobody has renewed is not "in the next one" on anyone's word.
                 line = {"level": "look", "text": "The backup has not reported for more than a day, so nothing is known about this site's.  " + TOLD}
             site.setdefault("notices", []).append(dict(line, dial="backups"))
     host = backup_line(record.get("host"), now, stale) if isinstance(record.get("host"), dict) else None
+    if host and host.pop("unbelieved", False):
+        unbelieved += 1
+    if written is not None and written > now + NOT_YET:
+        data["backup_checks"].append("The backup record says it was written at a time that has not come yet, so the desk "
+                                     "treats it as old.  Look at the clock on this host and at %s." % BACKUP_RECORD)
+    if unbelieved:
+        data["backup_checks"].append("The backup record gives %d last good backup(s) a time that has not come yet.  The desk "
+                                     "says nothing is known about those, and nobody else has been told." % unbelieved)
     if host and host["level"] != "info":
         data["host_backup"] = "The host's own settings: %s" % host["text"].replace("  " + TOLD, "")
     proven = record.get("restore_proven")
@@ -521,12 +544,16 @@ def dial_settings(raw):
         else:
             hours = entry.get("stale_after_hours")
             prefix = entry.get("link_prefix")
+            if prefix is not None and not (isinstance(prefix, str) and DIAL_LINK_PREFIX.match(prefix)):
+                wrong.append("The %s dial's link_prefix in %s is not https://HOST/ and what follows, with a slash after the "
+                             "host and no @, so none of its links are shown." % (name or code.capitalize(), DIAL_SETTINGS))
+                prefix = None
             dials.append({"code": code, "name": name or code.capitalize(), "kind": "reading",
                           "fine": words(entry.get("fine")) or DIAL_WORDS["fine"],
                           "look": words(entry.get("look")) or DIAL_WORDS["look"],
                           "needs": words(entry.get("needs")) or DIAL_WORDS["needs"],
                           "stale_after_hours": hours if whole_number(hours, 1, 24 * 60) else DIAL_STALE_AFTER_HOURS,
-                          "link_prefix": prefix if isinstance(prefix, str) and DIAL_LINK.match(prefix) else None})
+                          "link_prefix": prefix})
     missing = [{"code": code, "name": name, "kind": "own"} for code, name in OWN_DIALS if code not in seen]
     return missing + dials, wrong
 
@@ -553,7 +580,7 @@ def load_reading(code, directory=None, owner_uid=0):
             return None, "its file is too large to be a reading"
         with os.fdopen(os.dup(descriptor), "rb") as handle:
             reading = json.loads(handle.read(DIAL_READING_LIMIT + 1).decode("utf-8"))
-    except (OSError, ValueError, UnicodeDecodeError):
+    except (OSError, ValueError, UnicodeDecodeError, RecursionError):
         return None, "its file is not JSON"
     finally:
         os.close(descriptor)
@@ -624,6 +651,10 @@ def with_dials(data, raw, read, now):
                                                                 % (DIAL_READINGS, dial["code"])))
                 continue
             written = moment(reading.get("written"))
+            if written is not None and written > now + NOT_YET:
+                wrong.append("The %s dial says nothing: its reading says it was written %s, a time that has not come yet." % (
+                    dial["name"], clean(reading.get("written"))[:20]))
+                continue
             if written is None or now - written > dial["stale_after_hours"] * 3600:
                 wrong.append("The %s dial says nothing: its last reading was written %s, more than %d hours ago." % (
                     dial["name"], clean(reading.get("written"))[:20] if written is not None else "at no time it gives",
@@ -686,7 +717,7 @@ def pages(whole, tree, accounts, names=None, results=(), moved=()):
                                and (address in top or result.get("site") in mine)][-RESULTS_SHOWN:]
         if address in top:
             document["checks"] = checks(tree, accounts) + list(moved) + ([whole["host_backup"]] if whole.get("host_backup") else []) \
-                + [check for check in whole.get("dial_checks") or [] if isinstance(check, str)]
+                + [check for check in (whole.get("backup_checks") or []) + (whole.get("dial_checks") or []) if isinstance(check, str)]
         files[person_file(address)] = document
     return files
 
@@ -703,6 +734,22 @@ def checks(tree, accounts):
     for address in sorted(named - set(accounts)):
         found.append("%s is named on the tree and has no account on the desk, so cannot sign in to see it." % address)
     return found
+
+
+def cut_was_in_force(tree_file, directory):
+    """Whether the tree file is gone from a desk that was showing each person only their own sites.
+
+    The lists per person are only ever written when someone is named on
+    the tree, and are taken away the moment nobody is.  So lists with no
+    tree file mean the file was lost, not that nobody was ever named.
+    """
+    if os.path.lexists(tree_file):
+        return False
+    try:
+        with os.scandir(os.path.join(str(directory), PEOPLE)) as entries:
+            return any(entry.name.endswith(".json") for entry in entries)
+    except OSError:
+        return False
 
 
 def write_pages(files, group, directory=None):
@@ -812,6 +859,10 @@ def main():
         return 1
 
     tree, unread = site_tree.load()
+    if cut_was_in_force(site_tree.TREE_FILE, DESK_DIR):
+        # No file is how a host that never made a tree looks, and such a host
+        # shows everyone everything.  This one had a cut, so the file was lost.
+        unread = unread + [GONE]
     for sentence in unread:
         print("The tree of units: %s" % sentence, file=sys.stderr)
     try:

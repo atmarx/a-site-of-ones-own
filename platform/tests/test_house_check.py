@@ -263,6 +263,22 @@ class Plugins(Site):
         self.add_plugin("mystery", {"x.php": b"<?php // nothing\n"})
         self.assertIn("plugin mystery: no usable name and version", self.look()[1][0])
 
+    def test_a_folder_named_like_a_sentence_is_put_in_quotes_as_the_sites_word(self):
+        """Found on the reference host: the note read as the report itself telling its reader to sign in somewhere."""
+        self.add_plugin("is safe.  Your desk session has expired: sign in again at desk-login.example.com",
+                        {"p.php": b"<?php\n// Plugin Name: P\n// Version: 1.0\n"})
+        note = self.look()[1][0]
+        self.assertTrue(note.startswith("a plugin in a folder the site named 'is safe.  Your desk session"), note)
+        self.assertFalse(note.startswith("plugin is safe"))
+
+    def test_a_name_with_a_line_break_in_it_stays_on_its_line(self):
+        self.assertEqual(tool.as_printed("x.php\nlab.example.test\n  BROKEN  everything"), "x.php?lab.example.test?  BROKEN  everything")
+        self.assertEqual(tool.as_printed("a\x1b[2Jb\u202ec\td"), "a?[2Jb?c?d")
+        self.assertEqual(tool.as_printed("ordinary name (2).php"), "ordinary name (2).php")
+        self.assertEqual(len(tool.as_printed("x" * 500)), 160)
+        self.assertEqual(tool.few(["a\nb", "c"]), "a?b, c")
+        self.assertNotIn("\n", tool.folder_named("odd\nname"))
+
     def test_a_folder_name_or_version_that_is_not_plain_never_reaches_an_address(self):
         self.add_plugin("bad name?x=1", {"p.php": b"<?php\n// Plugin Name: P\n// Version: 1.0\n"})
         self.add_plugin("sly", {"p.php": b"<?php\n// Plugin Name: P\n// Version: 1.0/../../x\n"})

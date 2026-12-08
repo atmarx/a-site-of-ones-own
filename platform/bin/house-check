@@ -229,7 +229,7 @@ def plugins_changed(tree, checksums):
         folder = "%s/%s" % (top, slug)
         version = plugin_version(tree, folder)
         if not PLUGIN_SLUG.match(slug) or not version or not PLUGIN_VERSION.match(version):
-            notes.append("plugin %s: no usable name and version in its header, so its files were not compared" % slug[:80])
+            notes.append("%s: no usable name and version in its header, so its files were not compared" % folder_named(slug))
             continue
         sums, certain = checksums.of_plugin(slug, version)
         if sums is None:
@@ -246,8 +246,27 @@ def print_of(items):
     return hashlib.sha256("\n".join(sorted(items)).encode("utf-8", "replace")).hexdigest()
 
 
+def as_printed(name, limit=160):
+    """A file's or folder's name as this report prints it.
+
+    The site names its own files.  A name can hold a line break, and then
+    whatever came after it would stand in the report as a line of the
+    report's own.  Anything that is not an ordinary printable character
+    becomes "?", so a name stays on the line it is on.  It is still the
+    site's word, and it is shown so that a person can go and look.
+    """
+    return "".join(character if character.isprintable() else "?" for character in name)[:limit]
+
+
+def folder_named(slug):
+    """A plugin, by its folder: plainly when the name has the shape of one, and in quotes as the site's word when not."""
+    if PLUGIN_SLUG.match(slug):
+        return "plugin %s" % slug
+    return "a plugin in a folder the site named %r" % as_printed(slug, 80)
+
+
 def few(paths, limit=3):
-    shown = ", ".join(paths[:limit])
+    shown = ", ".join(as_printed(path) for path in paths[:limit])
     return shown if len(paths) <= limit else "%s and %d more" % (shown, len(paths) - limit)
 
 

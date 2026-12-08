@@ -387,11 +387,49 @@ def take_stock(site, catalog, today, themes_known=None, blocked=None, feed=None)
     return stock
 
 
+def updated_lines(before, core_before, after, catalog_plugins):
+    """What an update changed, as lines a report may print: names and versions in their plain shapes only."""
+    lines = [
+        "%s %s -> %s" % (plain_name(plugin["name"], catalog_plugins, "plugin"),
+                         plain_version(before[plugin["name"]]), plain_version(plugin["version"]))
+        for plugin in after["plugins"]
+        if plugin["name"] in before and before[plugin["name"]] != plugin["version"]
+    ]
+    if after["wordpress"] != core_before:
+        lines.insert(0, "WordPress %s -> %s" % (plain_version(core_before), plain_version(after["wordpress"])))
+    return lines
+
+
 def days_since(date_text, today):
     try:
         return (today - datetime.date.fromisoformat(date_text[:10])).days
     except ValueError:
         return None
+
+
+# A plugin's or theme's name is the name of a folder, and the site names its
+# own folders.  A folder may be called "is safe.  Your session has expired:
+# sign in again at ..." and these lines are read by people who look after the
+# site from elsewhere.  So a name is printed only when it has the shape of
+# one: no spaces, so no sentence; no dots, so no address.  A name the
+# hosting team wrote itself, in the catalog or the list of what is switched
+# off, is printed as it is.
+PLAIN_NAME = re.compile(r"^[a-z0-9-]{1,64}$")
+NOT_PLAIN = "one whose folder name is not a plain one (`wp %s list` on the host shows it)"
+# A version is the site's word too: it is read from a file the site can edit.
+PLAIN_VERSION = re.compile(r"^\d{1,5}(\.\d{1,5}){0,4}([.+-]?[A-Za-z]{1,5}[.-]?\d{0,3})?$")
+NOT_A_VERSION = "a version not written as one"
+
+
+def plain_name(name, known, kind):
+    """A folder's name as a report may print it."""
+    if name in known or (isinstance(name, str) and PLAIN_NAME.match(name)):
+        return name
+    return NOT_PLAIN % kind
+
+
+def plain_version(version):
+    return version if isinstance(version, str) and PLAIN_VERSION.match(version) else NOT_A_VERSION
 
 
 def concerns(stock, catalog, today, themes_known=None, blocked=None):
@@ -404,37 +442,39 @@ def concerns(stock, catalog, today, themes_known=None, blocked=None):
     default_theme = next((theme["slug"] for theme in catalog["themes"] if theme.get("default")), None)
     for plugin in stock["plugins"]:
         name = plugin["name"]
+        said = plain_name(name, allowed_plugins | set(blocked["plugins"]), "plugin")
         if name not in allowed_plugins:
-            found.append("plugin not in the catalog: %s" % name)
+            found.append("plugin not in the catalog: %s" % said)
         status = plugin.get("wporg_status") or ""
         if status == "closed":
-            found.append("plugin closed on WordPress.org: %s" % name)
+            found.append("plugin closed on WordPress.org: %s" % said)
         updated = plugin.get("wporg_last_updated") or ""
         if updated:
             age = days_since(updated, today)
             if age is not None and age > STALE_AFTER_DAYS:
-                found.append("plugin with no release in %d days: %s" % (age, name))
+                found.append("plugin with no release in %d days: %s" % (age, said))
         if name in blocked["plugins"]:
-            found.append("plugin switched off for the whole host: %s (%s)" % (name, blocked["plugins"][name]))
+            found.append("plugin switched off for the whole host: %s (%s)" % (said, blocked["plugins"][name]))
         elif plugin.get("status") == "inactive":
             # Code that is not in use still answers requests for its own files.
-            found.append("plugin installed but not in use: %s" % name)
+            found.append("plugin installed but not in use: %s" % said)
     for theme in stock["themes"]:
         name = theme["name"]
+        said = plain_name(name, allowed_themes | set(blocked["themes"]), "theme")
         if name not in allowed_themes:
-            found.append("theme not in the catalog: %s" % name)
+            found.append("theme not in the catalog: %s" % said)
         known = themes_known.get(name)
         if known is not None:
             if not known["listed"]:
-                found.append("theme no longer on WordPress.org: %s" % name)
+                found.append("theme no longer on WordPress.org: %s" % said)
             elif known["last_updated"]:
                 age = days_since(known["last_updated"], today)
                 if age is not None and age > STALE_AFTER_DAYS:
-                    found.append("theme with no release in %d days: %s" % (age, name))
+                    found.append("theme with no release in %d days: %s" % (age, said))
         if name in blocked["themes"]:
-            found.append("theme switched off for the whole host: %s (%s)" % (name, blocked["themes"][name]))
+            found.append("theme switched off for the whole host: %s (%s)" % (said, blocked["themes"][name]))
         elif theme.get("status") == "inactive" and name != default_theme:
-            found.append("theme installed but not in use: %s" % name)
+            found.append("theme installed but not in use: %s" % said)
     if not stock["administrators"]:
         found.append("no Administrator account at all")
     return found
@@ -601,13 +641,7 @@ def main():
         failures = update(site)
         after = take_stock(site, catalog, today, themes_known, blocked, feed)
         after["failures"] = failures
-        after["updated"] = [
-            "%s %s -> %s" % (plugin["name"], before[plugin["name"]], plugin["version"])
-            for plugin in after["plugins"]
-            if plugin["name"] in before and before[plugin["name"]] != plugin["version"]
-        ]
-        if after["wordpress"] != core_before:
-            after["updated"].insert(0, "WordPress %s -> %s" % (core_before, after["wordpress"]))
+        after["updated"] = updated_lines(before, core_before, after, {plugin["slug"] for plugin in catalog["plugins"]})
         well_after, code_after = site.answers(address)
         if well_before and not well_after:
             after["broken"] = (code_before, code_after)

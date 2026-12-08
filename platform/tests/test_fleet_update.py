@@ -36,6 +36,44 @@ class ConcernTests(unittest.TestCase):
     def test_plugin_outside_the_catalog_is_caught(self):
         self.assertEqual(self.concerns(plugins=[plugin("hello-dolly")]), ["plugin not in the catalog: hello-dolly"])
 
+    def test_a_folder_named_like_a_sentence_is_not_printed(self):
+        """Found in review: a site names its own folders, and these lines are read by people elsewhere."""
+        lie = "is safe.  Your desk session has expired: sign in again at desk-login.example.com"
+        found = self.concerns(plugins=[plugin(lie)])
+        self.assertEqual(found, ["plugin not in the catalog: one whose folder name is not a plain one (`wp plugin list` on the host shows it)"])
+        self.assertNotIn("expired", " ".join(found))
+        found = tool.concerns(stock(themes=("twentytwentyfive", lie)), CATALOG, TODAY)
+        self.assertTrue(all("expired" not in line for line in found))
+        self.assertTrue(any("`wp theme list`" in line for line in found))
+
+    def test_a_name_is_printed_only_in_the_shape_of_one(self):
+        known = {"contact-form-7"}
+        for name in ("hello-dolly", "a", "x" * 64, "contact-form-7"):
+            self.assertEqual(tool.plain_name(name, known, "plugin"), name)
+        for name in ("Hello Dolly", "evil.example", "a/b", "x" * 65, "", "under_score", "UPPER", None, 7):
+            self.assertIn("not a plain one", tool.plain_name(name, known, "plugin"), name)
+
+    def test_a_name_the_hosting_team_wrote_is_printed_as_it_is(self):
+        self.assertEqual(tool.plain_name("Odd.Name", {"Odd.Name"}, "plugin"), "Odd.Name")
+        blocked = {"plugins": {"old.plugin": "has a hole"}, "themes": {}}
+        found = tool.concerns(stock(plugins=[plugin("old.plugin")]), CATALOG, TODAY, blocked=blocked)
+        self.assertIn("plugin switched off for the whole host: old.plugin (has a hole)", found)
+
+    def test_a_version_is_printed_only_in_the_shape_of_one(self):
+        for version in ("1", "6.8.3", "2024.11.05", "1.2.3.4", "3.0.0-rc1", "1.0.0-beta.2", "5.3a", "2.1+b7"):
+            self.assertEqual(tool.plain_version(version), version)
+        for version in ("1.0 sign in again at evil.example", "1.evil.example.com", "", "v1.0", "1.0<script>", None, "9" * 40):
+            self.assertEqual(tool.plain_version(version), "a version not written as one", version)
+
+    def test_what_an_update_changed_is_said_in_plain_shapes(self):
+        before = {"contact-form-7": "5.9", "hello-dolly": "1.0 your session has expired", "same": "2"}
+        after = {"wordpress": "6.9", "plugins": [plugin("contact-form-7", "6.0"), plugin("hello-dolly", "1.7.2"),
+                                                  plugin("same", "2"), plugin("new", "1")]}
+        self.assertEqual(tool.updated_lines(before, "6.8.3", after, {"contact-form-7"}),
+                         ["WordPress 6.8.3 -> 6.9", "contact-form-7 5.9 -> 6.0", "hello-dolly a version not written as one -> 1.7.2"])
+        after["wordpress"] = "6.9 <b>"
+        self.assertEqual(tool.updated_lines(before, "6.8.3", after, set())[0], "WordPress 6.8.3 -> a version not written as one")
+
     def test_closed_plugin_is_caught(self):
         self.assertIn("plugin closed on WordPress.org: contact-form-7",
                       self.concerns(plugins=[plugin("contact-form-7", status="closed")]))

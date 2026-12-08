@@ -434,6 +434,31 @@ class HowABackupStands(unittest.TestCase):
         return {"sites": [{"domain": "a.example.test", "notices": [{"level": "look", "text": "50 MB left"}]},
                           {"domain": "new.example.test", "notices": []}]}
 
+    def test_a_last_good_backup_in_a_time_that_has_not_come_is_not_believed(self):
+        """Found in review: a last good backup dated 2099 read "Backed up 2099-01-01" until that day."""
+        record = self.record(**{"a.example.test": {"last_good": "2099-01-01T00:00:00Z", "checked": True, "kept_backups": 2}})
+        data = tool.with_backups(self.sites(), record, self.NOW)
+        line = data["sites"][0]["notices"][-1]
+        self.assertEqual((line["level"], line["dial"]), ("look", "backups"))
+        self.assertIn("Nothing is known about its backup", line["text"])
+        self.assertNotIn("2099", line["text"])
+        self.assertNotIn("unbelieved", line, "the mark is the tool's own and is not written for the page")
+        self.assertNotIn("has been told", line["text"], "nobody has, until the people on top read the check")
+        self.assertEqual(len(data["backup_checks"]), 1)
+        self.assertIn("1 last good backup(s)", data["backup_checks"][0])
+
+    def test_a_record_written_in_a_time_that_has_not_come_is_an_old_record(self):
+        record = self.record()
+        record["written"] = "2099-01-01T00:00:00Z"
+        data = tool.with_backups(self.sites(), record, self.NOW)
+        self.assertEqual(data["sites"][0]["notices"][-1]["level"], "look")
+        self.assertIn("late", data["sites"][0]["notices"][-1]["text"])
+        self.assertTrue(any("has not come yet" in check and "clock" in check for check in data["backup_checks"]))
+
+    def test_a_record_with_nothing_odd_in_it_gives_top_nothing_to_read(self):
+        self.assertEqual(tool.with_backups(self.sites(), self.record(), self.NOW)["backup_checks"], [])
+        self.assertEqual(tool.with_backups(self.sites(), None, self.NOW)["backup_checks"], [])
+
     def test_each_site_gains_its_line_after_what_the_night_said(self):
         data = tool.with_backups(self.sites(), self.record(), self.NOW)
         self.assertEqual([line["text"][:9] for line in data["sites"][0]["notices"]], ["50 MB lef", "Backed up"])
@@ -700,6 +725,54 @@ def reading(sites, written="2026-12-05T04:00:00Z"):
     return lambda code: ({"written": written, "sites": sites}, None)
 
 
+class ATreeFileThatIsGone(unittest.TestCase):
+    """Found in review: no tree file reads as "nobody was ever named", which shows everyone everything."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.tree = os.path.join(self.folder.name, "tree.json")
+        self.desk = os.path.join(self.folder.name, "desk")
+        os.makedirs(os.path.join(self.desk, "people"))
+
+    def cut(self):
+        with open(os.path.join(self.desk, "people", "0f3a.json"), "w", encoding="utf-8") as handle:
+            handle.write("{}")
+
+    def test_lists_per_person_and_no_tree_file_means_the_file_was_lost(self):
+        self.cut()
+        self.assertTrue(tool.cut_was_in_force(self.tree, self.desk))
+
+    def test_a_tree_file_that_is_there_is_judged_by_what_is_in_it(self):
+        self.cut()
+        with open(self.tree, "w", encoding="utf-8") as handle:
+            handle.write("{}")
+        self.assertFalse(tool.cut_was_in_force(self.tree, self.desk))
+
+    def test_a_host_that_never_made_a_tree_is_not_stopped(self):
+        self.assertFalse(tool.cut_was_in_force(self.tree, self.desk))
+        self.assertFalse(tool.cut_was_in_force(self.tree, os.path.join(self.folder.name, "no-desk-yet")))
+
+    def test_it_stops_the_desk_the_way_an_unreadable_tree_does(self):
+        source = (PLATFORM / "bin" / "desk-refresh").read_text(encoding="utf-8")
+        run = source[source.index("def main():"):]
+        self.assertLess(run.index("unread = unread + [GONE]"), run.index("accounts = desk_accounts(details)"))
+        self.assertLess(run.index("unread = unread + [GONE]"), run.index("if unread:\n        # Not a tree with nobody named"))
+        self.assertIn("(None, UNREADABLE) if unread else", run)
+
+    def test_what_is_odd_about_the_backup_record_reaches_only_the_people_on_top(self):
+        whole = whole_list()
+        whole["backup_checks"] = ["The backup record gives 1 last good backup(s) a time that has not come yet."]
+        tree = campus()
+        tool.site_tree.add_staff(tree, "web@example.test", "top")
+        tool.site_tree.add_staff(tree, "pat@example.test", "eng")
+        files = tool.pages(whole, tree, ACCOUNTS)
+        told = [name for name, document in files.items() if any("has not come yet" in check for check in document.get("checks", []))]
+        on_top = [tool.person_file(address) for address in tree["staff"].get("top", [])]
+        self.assertEqual(sorted(told), sorted(on_top))
+        self.assertTrue(told)
+
+
 class WhatADialIs(unittest.TestCase):
     """The institution's settings: what each dial is called and what its states mean."""
 
@@ -752,6 +825,35 @@ class WhatADialIs(unittest.TestCase):
         self.assertEqual(len(wrong), 1)
         dials, wrong = tool.dial_settings({"dials": [{"code": "freshness", "look_after_days": 180, "needs_after_days": 365}]})
         self.assertEqual((dials[-1]["look_after_days"], dials[-1]["needs_after_days"], wrong), (180, 365, []))
+
+    def test_a_link_prefix_ends_its_host_with_a_slash_and_has_no_at_sign(self):
+        """Found in review: "https://checker.example.edu" also starts two addresses that are somebody else's."""
+        for short in ("https://checker.example.test", "https://checker.example.test:8443", "https://user@checker.example.test/",
+                      "https://checker.example.test@evil.example/", "https://checker/", "https:///sites/"):
+            dials, wrong = tool.dial_settings({"dials": [dict(ACCESS, link_prefix=short)]})
+            self.assertIsNone(dials[-1]["link_prefix"], short)
+            self.assertEqual(len(wrong), 1, short)
+            self.assertIn("slash after the host", wrong[0])
+            self.assertIn("Accessibility", wrong[0])
+        for good in ("https://checker.example.test/", "https://checker.example.test/sites/", "https://checker.example.test:8443/r?site="):
+            dials, wrong = tool.dial_settings({"dials": [dict(ACCESS, link_prefix=good)]})
+            self.assertEqual((dials[-1]["link_prefix"], wrong), (good, []))
+
+    def test_with_the_short_prefix_neither_borrowed_address_is_shown_and_top_is_told(self):
+        settings = {"dials": [dict(ACCESS, link_prefix="https://checker.example.test")]}
+        for link in ("https://checker.example.test.evil.example/x", "https://checker.example.test@evil.example/x",
+                     "https://checker.example.test/sites/41"):
+            data = tool.with_dials({"sites": [{"domain": "a.example.test"}]}, settings,
+                                   reading({"a.example.test": {"level": "look", "count": 1, "link": link}}), T)
+            line = data["sites"][0]["notices"][0]
+            self.assertNotIn("link", line, link)
+            self.assertEqual(line["text"], "1 accessibility issue(s) to look at.", "the line itself is still said")
+            self.assertTrue(any("link_prefix" in check for check in data["dial_checks"]))
+
+    def test_a_dial_with_no_link_prefix_is_not_a_fault(self):
+        settings = dict(ACCESS)
+        del settings["link_prefix"]
+        self.assertEqual(tool.dial_settings({"dials": [settings]})[1], [])
 
     def test_a_link_prefix_has_to_be_https(self):
         self.assertIsNone(dial(link_prefix="http://checker.example.test/")["link_prefix"])
@@ -854,6 +956,18 @@ class FillingTheDials(unittest.TestCase):
         self.assertEqual(len(data["dial_checks"]), 1)
         self.assertIn("Accessibility dial says nothing", data["dial_checks"][0])
 
+    def test_a_reading_dated_in_a_time_that_has_not_come_is_not_believed(self):
+        """Found in review: a reading dated 2099 was never old, so its alarm, or its all-clear, stayed for good."""
+        data = tool.with_dials(self.sites(), {"dials": [ACCESS]}, reading({"a.example.test": {"level": "needs", "count": 4}}, "2099-01-01T00:00:00Z"), T)
+        self.assertEqual(len(data["sites"][0]["notices"]), 1)
+        self.assertIn("a time that has not come yet", data["dial_checks"][0])
+
+    def test_a_clock_a_few_minutes_ahead_is_still_a_clock(self):
+        soon = datetime.datetime.fromtimestamp(T + 300, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        data = tool.with_dials(self.sites(), {"dials": [ACCESS]}, reading({"a.example.test": {"level": "needs", "count": 4}}, soon), T)
+        self.assertEqual(len(data["sites"][0]["notices"]), 2)
+        self.assertEqual(data["dial_checks"], [])
+
     def test_a_reading_with_no_time_on_it_is_an_old_reading(self):
         data = tool.with_dials(self.sites(), {"dials": [ACCESS]}, reading({"a.example.test": {"level": "needs"}}, "<script>"), T)
         self.assertEqual(len(data["sites"][0]["notices"]), 1)
@@ -898,6 +1012,13 @@ class ReadingADialsFile(unittest.TestCase):
 
     def test_no_file_is_nothing_and_not_a_fault(self):
         self.assertEqual(self.read(), (None, None))
+
+    def test_a_file_nested_deeper_than_the_reader_can_follow_is_not_json_and_stops_nothing(self):
+        """Found in review: two hundred thousand brackets ended the whole run with an error nobody caught."""
+        self.write("[" * 200000)
+        self.assertEqual(self.read(), (None, "its file is not JSON"))
+        self.write('{"written": "2026-12-05T04:00:00Z", "sites": ' + "[" * 200000)
+        self.assertEqual(self.read(), (None, "its file is not JSON"))
 
     def test_a_good_file_is_read(self):
         self.write(json.dumps({"written": "2026-12-05T04:00:00Z", "sites": {"a.example.test": {"level": "fine"}}}))

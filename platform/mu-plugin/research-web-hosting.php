@@ -1391,3 +1391,176 @@ add_filter(
 	PHP_INT_MAX,
 	2
 );
+
+/*
+ * Publications come in as a file a person here chose.
+ *
+ * The catalog's publications plugin (teachPress) can bring records in three
+ * ways: a BibTeX file or pasted BibTeX, a lookup at an outside service by a
+ * record's number, and a list of addresses it fetches again and again on a
+ * schedule.  A site on this host uses the first.  The other two are switched
+ * off for everyone, the hosting team included.  A research group's site does
+ * not call other servers on a schedule nobody is watching, and what its list
+ * of papers says is what a person here brought in.
+ *
+ * Each is shut in more than one place, so that one way round is not a way in.
+ *   The schedule: its job has no handler, cannot be put on the calendar, and
+ *     one already there is taken off with the addresses saved for it.  PHP
+ *     makes no request at all while that job's name is running.
+ *   Its screen: off the menu, refused by address, and its route in the REST
+ *     interface removed.
+ *   The lookups: a request that carries one is refused before the plugin
+ *     sees it, and this site's PHP does not call those services for anybody.
+ *
+ * Bringing a BibTeX file in, the lists of papers, authors and tags, and the
+ * form for one paper are untouched.
+ */
+function research_web_hosting_publications_job() {
+	return 'tp_source_update_cron_hook';
+}
+
+function research_web_hosting_publications_screen() {
+	return 'teachpress/sources.php';
+}
+
+/**
+ * The outside services a lookup by number would ask.  Compared whole, never as part of a name.
+ */
+function research_web_hosting_publications_lookups() {
+	return array( 'api.crossref.org', 'eutils.ncbi.nlm.nih.gov', 'api.zotero.org' );
+}
+
+/**
+ * The fields of a request that ask for a lookup by number.
+ */
+function research_web_hosting_publications_lookup_fields() {
+	return array( 'tp_pmid', 'tp_crossref' );
+}
+
+// The job has no handler.  The plugin gives it one as it loads, which is after this file and before this runs.
+add_action(
+	'plugins_loaded',
+	function () {
+		remove_all_actions( research_web_hosting_publications_job() );
+	},
+	PHP_INT_MAX
+);
+
+// It cannot be put on the calendar, or put back on it after a run, by the plugin or by anything else.
+function research_web_hosting_publications_not_scheduled( $answer, $event ) {
+	if ( is_object( $event ) && isset( $event->hook ) && research_web_hosting_publications_job() === $event->hook ) {
+		return false;
+	}
+	return $answer;
+}
+add_filter( 'pre_schedule_event', 'research_web_hosting_publications_not_scheduled', PHP_INT_MAX, 2 );
+add_filter( 'pre_reschedule_event', 'research_web_hosting_publications_not_scheduled', PHP_INT_MAX, 2 );
+
+// One already on the calendar is taken off, and the addresses saved for it go with it.
+// Reading the calendar costs nothing: WordPress has it in memory on every request.
+add_action(
+	'init',
+	function () {
+		$job = research_web_hosting_publications_job();
+		remove_all_actions( $job );
+		if ( ! wp_next_scheduled( $job ) ) {
+			return;
+		}
+		wp_clear_scheduled_hook( $job );
+		research_web_hosting_publications_forget_addresses();
+	},
+	PHP_INT_MAX
+);
+
+/**
+ * Empties the list of addresses saved for the schedule, and says how many there were.
+ *
+ * site-enforce calls this every night as well, for a site that came from
+ * another host with addresses saved and nothing on the calendar.
+ */
+function research_web_hosting_publications_forget_addresses( $look_only = false ) {
+	global $wpdb;
+	$table = $wpdb->prefix . 'teachpress_monitored_sources';
+	if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) !== $table ) {
+		return 0;
+	}
+	// The table's name is this site's own prefix and a fixed word; nothing typed by anyone is in the statement.
+	$saved = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$table}`" ); // phpcs:ignore WordPress.DB.PreparedSQL
+	if ( $saved && ! $look_only ) {
+		$wpdb->query( "DELETE FROM `{$table}`" ); // phpcs:ignore WordPress.DB.PreparedSQL
+	}
+	return $saved;
+}
+
+// The screen is off the menu.
+add_action(
+	'admin_menu',
+	function () {
+		remove_submenu_page( 'publications.php', research_web_hosting_publications_screen() );
+	},
+	PHP_INT_MAX
+);
+
+// Taking it off the menu hides it and does not close it, so its address is refused, for a look and for a save alike.
+// WordPress has already tidied the page's name by now, so a name with doubled or backward slashes is the same name here.
+// A lookup is refused wherever it is sent: the fields are looked for in the request, not on one screen.
+add_action(
+	'admin_init',
+	function () {
+		global $plugin_page;
+		if ( is_string( $plugin_page ) && 0 === strcasecmp( $plugin_page, research_web_hosting_publications_screen() ) ) {
+			wp_die( 'This screen is switched off on this host.  Bring publications in under Import/Export.', '', array( 'response' => 403 ) );
+		}
+		foreach ( research_web_hosting_publications_lookup_fields() as $field ) {
+			// The plugin acts on any value that is not the empty text, so that is what is refused: a space, a nought and a list all count.
+			if ( isset( $_POST[ $field ] ) && '' !== $_POST[ $field ] ) { // phpcs:ignore WordPress.Security.NonceVerification
+				wp_die( 'Looking a paper up by its number is switched off on this host.  Bring it in as BibTeX: choose a file or paste the entries.', '', array( 'response' => 403 ) );
+			}
+		}
+	},
+	0
+);
+
+// Its route in the REST interface is removed, whoever is asking.
+add_filter(
+	'rest_endpoints',
+	function ( $routes ) {
+		foreach ( array_keys( (array) $routes ) as $route ) {
+			if ( 0 === stripos( (string) $route, '/teachpress/v1/autopublish' ) ) {
+				unset( $routes[ $route ] );
+			}
+		}
+		return $routes;
+	},
+	PHP_INT_MAX
+);
+
+// The wall behind the doors.  PHP makes no request while the job's name is running, whatever gave it a handler,
+// and none to the lookup services at any time.  An error here is the answer: WordPress sends nothing.
+add_filter(
+	'pre_http_request',
+	function ( $answer, $request, $address ) {
+		$host = strtolower( rtrim( (string) wp_parse_url( (string) $address, PHP_URL_HOST ), '.' ) );
+		if ( doing_action( research_web_hosting_publications_job() ) || in_array( $host, research_web_hosting_publications_lookups(), true ) ) {
+			return new WP_Error( 'http_request_not_executed', 'This host does not make that request.' );
+		}
+		return $answer;
+	},
+	PHP_INT_MAX,
+	3
+);
+
+// The import screen offers what works here.  The two choices that would be refused are taken off it,
+// so nobody types a list of numbers to be told no.
+add_action(
+	'admin_head',
+	function () {
+		global $plugin_page;
+		if ( 'teachpress/import.php' !== $plugin_page ) {
+			return;
+		}
+		echo '<script>document.addEventListener("DOMContentLoaded",function(){'
+			. 'document.querySelectorAll("#tp_import_file option[value=doi],#tp_import_file option[value=pmid]")'
+			. '.forEach(function(e){e.remove();});});</script>' . "\n";
+	}
+);

@@ -269,6 +269,25 @@ enforce_site() {
     fi
   fi
 
+  # --- no addresses are saved for a schedule this host does not run
+  # The rules switch off the publications plugin's fetching on a schedule, and
+  # empty its list of addresses when they find it on the calendar.  A site
+  # that came from another host can carry a list with nothing on the calendar.
+  # This empties that too, so the list does not leave with the site later and
+  # start somewhere else.  The site's own rules do the counting and the
+  # emptying; a site with older rules, or without the plugin, answers nought.
+  local saved_addresses forget="research_web_hosting_publications_forget_addresses"
+  if (( check_only )); then
+    saved_addresses=$(runuser -u "${site_user}" -- "${WP}" --path="${web_root}" --skip-plugins --skip-themes \
+                        eval "echo function_exists( '${forget}' ) ? (int) ${forget}( true ) : 0;" 2>/dev/null || true)
+  else
+    saved_addresses=$(runuser -u "${site_user}" -- "${WP}" --path="${web_root}" --skip-plugins --skip-themes \
+                        eval "echo function_exists( '${forget}' ) ? (int) ${forget}() : 0;" 2>/dev/null || true)
+  fi
+  if [[ "${saved_addresses}" =~ ^[0-9]+$ ]] && (( saved_addresses > 0 )); then
+    report "the publications plugin had ${saved_addresses} address(es) saved to fetch on a schedule, which this host does not run"
+  fi
+
   # --- no downloaded archives are kept in the site's home
   # WP-CLI used to keep a copy of everything it downloaded there: tens of
   # megabytes a site, in every backup, read by nothing.  host-prepare stops

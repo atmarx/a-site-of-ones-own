@@ -29,7 +29,7 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 40
 class TheRule(unittest.TestCase):
     """The platform's rules: a picture from the site's own media, or none, and never an outside service."""
 
-    BLOCK = RULES[RULES.index("A person's picture is one this site holds."):]
+    BLOCK = RULES[RULES.index("A person's picture is one this site holds."):RULES.index("Publications come in as a file a person here chose.")]
 
     def test_every_way_a_picture_is_asked_for_is_answered_here(self):
         for kind in ("WP_User", "WP_Post", "WP_Comment", "is_numeric( $who )", "is_email( $who )"):

@@ -61,6 +61,8 @@ A site made before Flamingo joined the list needs it once by hand, run as the si
 
 They stay for now because the guide teaches them by name and nothing better has been proven.  The replacement being tried is no plugin at all: a people page and a publications list built from ordinary blocks, with a small import tool that turns a BibTeX file into a formatted list.  Content made that way has no plugin to outlive.  Until that is proven on a real site, these two are installed, patched, and watched more closely than anything else on the host.
 
+On this platform teachPress takes papers one way: a BibTeX file, or entries pasted in.  Its two other ways in, fetching a list of addresses on a schedule and looking records up at outside services by number, are switched off by the platform's rules for everyone on every site.  That is this platform's choice and not the plugin's default, so a site that leaves for another host gets them back.
+
 One more thing about teachPress, found by asking a site instead of reading the plugin's page: it keeps its screens for Administrators, and a site's owners are Editors.  Installed as it comes, the people the guide tells to import their publications cannot open it.  The catalog's data file now names the one permission its owners need (`owners_need`), and `new-site` gives that permission to the Editor role on a site that carries the plugin.  Nothing else about what an owner may do changes.  A site made before that needs it once by hand: `wp cap add editor use_teachpress`, run as the site's own account.
 
 ## Plugins on request

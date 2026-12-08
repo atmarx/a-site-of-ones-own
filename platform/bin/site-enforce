@@ -17,12 +17,14 @@ set -Euo pipefail
 # nothing and exits non-zero if any site has drifted, which is the form a
 # nightly job wants.
 #
-# It only ever tightens.  It does not touch content, accounts, themes or
-# plugins.
+# It only ever tightens, with one exception it names below: it gives a site's
+# owners the permission a catalog plugin needs.  It does not touch content,
+# accounts, themes or plugins.
 
 readonly PLATFORM_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 readonly WP='/usr/local/bin/wp'
 readonly RULES="${PLATFORM_DIR}/mu-plugin/research-web-hosting.php"
+readonly OWNERS_CATALOG="${PLATFORM_DIR}/catalog.json"
 readonly PHP_CHILDREN=6
 # How large a file a site's owners may upload, in megabytes.  PHP starts at
 # 2, which is smaller than a photograph from a phone.  host-prepare
@@ -237,6 +239,33 @@ enforce_site() {
           plugin activate daggerhart-openid-connect-generic --quiet >/dev/null 2>&1 \
           || problem 'could not switch the sign-in plugin back on; nobody can sign in to this site'
       fi
+    fi
+  fi
+
+  # --- a site's owners can use the plugins they are meant to use
+  # Some plugins keep their screens for Administrators, and a site's owners
+  # are Editors.  The catalog says which permission such a plugin takes.
+  # new-site gives it when the site is made; this gives it on a site that got
+  # the plugin afterwards, or lost the permission.  It is the one thing here
+  # that gives and does not take away, and it gives only what the catalog names.
+  if [[ -r "${OWNERS_CATALOG}" ]] && command -v jq >/dev/null 2>&1; then
+    local needed active held slug capability
+    needed=$(jq -r '.plugins[] | select(.owners_need) | .slug as $slug | .owners_need[] | "\($slug) \(.)"' "${OWNERS_CATALOG}" 2>/dev/null || true)
+    if [[ -n "${needed}" ]]; then
+      active=$(runuser -u "${site_user}" -- "${WP}" --path="${web_root}" --skip-plugins --skip-themes \
+                 plugin list --status=active --field=name 2>/dev/null || true)
+      held=$(runuser -u "${site_user}" -- "${WP}" --path="${web_root}" --skip-plugins --skip-themes \
+               cap list editor 2>/dev/null || true)
+      while read -r slug capability; do
+        [[ "${slug}" =~ ^[a-z0-9][a-z0-9-]{0,80}$ && "${capability}" =~ ^[a-z][a-z0-9_]{2,60}$ ]] || continue
+        grep -qxF -- "${slug}" <<< "${active}" || continue
+        grep -qxF -- "${capability}" <<< "${held}" && continue
+        report "the site's owners could not use ${slug}: Editors did not have its permission"
+        if (( ! check_only )); then
+          runuser -u "${site_user}" -- "${WP}" --path="${web_root}" --skip-plugins --skip-themes \
+            cap add editor "${capability}" --quiet >/dev/null 2>&1 || problem "could not give Editors the permission ${slug} needs"
+        fi
+      done <<< "${needed}"
     fi
   fi
 

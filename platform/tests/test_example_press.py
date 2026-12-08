@@ -30,6 +30,17 @@ class ApplyingTheExample(unittest.TestCase):
         closing = SCRIPT[SCRIPT.index("'comment_status' => 'closed'") - 200:]
         self.assertIn("$GLOBALS['wpdb']->update(", closing[:400])
 
+    def test_the_footer_points_at_the_source_and_the_person_and_closes_what_it_opens(self):
+        footer = (HERE / "footer.html").read_text()
+        self.assertIn('href="https://github.com/atmarx/a-site-of-ones-own"', footer)
+        self.assertIn('href="https://xram.net"', footer)
+        # The public copy of the source moves only at a release, so the link must not promise the newest work.
+        self.assertNotRegex(footer, r"(?i)latest|newest|current")
+        opened = re.findall(r"<!-- wp:([a-z-]+) (?:\{.*?\} )?-->", footer)
+        closed = re.findall(r"<!-- /wp:([a-z-]+) -->", footer)
+        self.assertEqual(sorted(opened), sorted(closed))
+        self.assertIn("All three paragraphs are this log's own.", (HERE / "README.md").read_text())
+
     def test_the_page_about_it_says_what_it_leaves_alone(self):
         page = (HERE / "README.md").read_text()
         self.assertIn("wp eval-file apply.php", page)

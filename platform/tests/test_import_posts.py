@@ -235,5 +235,115 @@ class ManyWriters(unittest.TestCase):
         self.assertEqual(put("7"), "")
 
 
+
+TOPICS = '{"topics": {"Security": "What was wrong.", "Backups": "Copies and restores."}, "writers": {"pat": "Security"}}'
+
+
+class Topics(unittest.TestCase):
+    """Entries are filed under categories: the ones an entry names, or its writer's own."""
+
+    def directory(self, files):
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        for name, text in files.items():
+            path = Path(holder.name) / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        return holder.name
+
+    def entry(self, *lines):
+        return "---\ndate: 2026-08-09\n%s---\n# First\n\nHello.\n" % "".join("%s\n" % line for line in lines)
+
+    def test_an_entry_may_name_one_topic_or_two_however_it_spells_them(self):
+        entries, _ = tool.read_entries(self.directory({"topics.json": TOPICS,
+                                                       "entries/2026-08-09-first.md": self.entry("topics: backups,  Security, BACKUPS")}))
+        self.assertEqual(entries[0]["topics"], ["Backups", "Security"])
+
+    def test_an_entry_that_names_none_has_none_of_its_own(self):
+        entries, _ = tool.read_entries(self.directory({"topics.json": TOPICS, "entries/2026-08-09-first.md": self.entry("author: pat")}))
+        self.assertEqual(entries[0]["topics"], [])
+
+    def test_a_topic_the_file_does_not_have_stops_the_import_and_is_named(self):
+        with self.assertRaises(tool.EntryError) as caught:
+            tool.read_entries(self.directory({"topics.json": TOPICS, "entries/2026-08-09-first.md": self.entry("topics: Security, Gossip")}))
+        self.assertIn("'Gossip' is not one of the topics (Security, Backups)", str(caught.exception))
+
+    def test_a_topic_named_in_a_log_with_no_topics_file_is_refused(self):
+        with self.assertRaises(tool.EntryError):
+            tool.read_entries(self.directory({"entries/2026-08-09-first.md": self.entry("topics: Security")}))
+
+    def test_a_log_with_no_topics_file_reads_as_it_always_did(self):
+        folder = self.directory({"entries/2026-08-09-first.md": self.entry()})
+        self.assertEqual(tool.read_topics(folder), ({}, {}))
+        self.assertEqual(tool.read_entries(folder)[0][0]["topics"], [])
+
+    def test_a_topics_file_that_is_wrong_says_how(self):
+        for text, why in (("not json", "not JSON"), ('{"topics": {}}', 'needs "topics"'), ('{"topics": {"<b>": "x"}}', "not a name for a topic"),
+                          ('{"topics": {"A": "x", "a": "y"}}', "only in their capitals"), ('{"topics": {"A": "<script>"}}', "plain words"),
+                          ('{"topics": {"A": "x"}, "writers": {"pat": "B"}}', "not one of the topics")):
+            with self.assertRaises(tool.EntryError, msg=text) as caught:
+                tool.read_topics(self.directory({"topics.json": text}))
+            self.assertIn(why, str(caught.exception))
+
+    def test_the_projects_own_topics_read_and_every_writer_named_has_one(self):
+        topics, own = tool.read_topics(REPOSITORY / "blog")
+        entries, _ = tool.read_entries(REPOSITORY / "blog")
+        self.assertGreaterEqual(len(topics), 5)
+        for entry in entries:
+            if entry["author"]:
+                self.assertIn(entry["author"], own, "%s writes for the log and has no topic of their own" % entry["author"])
+
+    class Categories:
+        """A site with one category made, holding post 7."""
+
+        def __init__(self):
+            self.calls = []
+
+        def run(self, *arguments):
+            self.calls.append(arguments)
+            if arguments[:2] == ("term", "list"):
+                return '[{"term_id": 4, "name": "Security", "description": "An old line."}, {"term_id": 1, "name": "Build log", "description": ""}]'
+            if arguments[:2] == ("term", "create"):
+                return "9\n"
+            if arguments[:2] == ("post", "list"):
+                return "7" if "--cat=4" in arguments else ""
+            return ""
+
+    def filed(self, filed, dry_run=False):
+        site = self.Categories()
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            moved = tool.file_under(site, {"Security": "What was wrong.", "Backups": "Copies and restores."}, filed, dry_run)
+        return site, moved, said.getvalue()
+
+    def test_a_missing_category_is_made_and_a_changed_line_is_carried(self):
+        site, _, said = self.filed({7: ["Security"]})
+        self.assertIn(("term", "create", "category", "Backups", "--description=Copies and restores.", "--porcelain"), site.calls)
+        self.assertIn(("term", "update", "category", "4", "--description=What was wrong."), site.calls)
+        self.assertIn("made     the category Backups", said)
+
+    def test_only_an_entry_that_sits_somewhere_else_is_touched(self):
+        site, moved, said = self.filed({7: ["Security"], 8: ["Security", "Backups"], 9: []})
+        sets = [call for call in site.calls if call[:3] == ("post", "term", "set")]
+        self.assertEqual(sets, [("post", "term", "set", "8", "category", "4", "9", "--by=id")])
+        self.assertEqual(moved, 1)
+        self.assertIn("filed    1 entry under its topics", said)
+
+    def test_an_entry_in_one_of_two_is_put_under_both(self):
+        site, moved, _ = self.filed({7: ["Security", "Backups"]})
+        self.assertEqual(moved, 1)
+        self.assertIn(("post", "term", "set", "7", "category", "4", "9", "--by=id"), site.calls)
+
+    def test_a_dry_run_makes_and_moves_nothing_and_says_what_it_would(self):
+        site, moved, said = self.filed({8: ["Security"]}, dry_run=True)
+        self.assertEqual([call for call in site.calls if call[1] in ("create", "update") or call[:3] == ("post", "term", "set")], [])
+        self.assertIn("would be made     the category Backups", said)
+        self.assertIn("would be filed    1 entry", said)
+
+    def test_with_no_topics_the_site_is_not_asked_anything(self):
+        site = self.Categories()
+        self.assertEqual(tool.file_under(site, {}, {7: ["Security"]}), 0)
+        self.assertEqual(site.calls, [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Load a log kept in a public repository onto a site, from the repository's archive.
+
+    posts-from-archive ADDRESS --path WORDPRESS_DIR [--within blog] [--author LOGIN] [--drafts] [--state FILE]
+
+Run it as the site's own Unix user, never as root, and usually from a timer.
+
+ADDRESS is the https address of a zip of the repository, as a code host
+gives for a branch.  The archive is fetched, the one folder named by
+--within is taken out of it (the folder import-posts reads: `entries`, and
+perhaps `about.md` and `topics.json`), and import-posts loads it.  Nothing
+else in the archive is read, written or run.
+
+A digest of that folder is kept in --state.  A fetch that finds the same
+folder as last time ends there, having asked the site nothing, so a timer
+can run this often.  The digest is written only after a load that worked: a
+load that failed is tried again on the next run.
+
+What is taken from the archive: files ending .md or .json, under the one
+folder, with plain names.  Anything else there is left out; a folder that
+is too large, or an archive that is, is refused whole.
+
+Whoever can push to that branch can publish on the site.  That is the
+point of it, and it is the hosting team's to decide whose branch is named.
+"""
+
+import argparse
+import hashlib
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ARCHIVE_LIMIT = 50 * 1024 * 1024
+FOLDER_LIMIT = 20 * 1024 * 1024
+FILE_LIMIT = 1024 * 1024
+FILES_LIMIT = 2000
+FETCH_SECONDS = 180
+ADDRESS = re.compile(r"https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(/[A-Za-z0-9._~/%+-]*)?")
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+WITHIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,59}")
+
+
+class Refused(Exception):
+    """Something about the address or the archive that means nothing is loaded.  The message is a sentence."""
+
+
+def taken(archive, within):
+    """The files of the one folder, as {path under it: bytes}.  Raises Refused; reads nothing outside the folder."""
+    try:
+        listing = zipfile.ZipFile(archive)
+    except (zipfile.BadZipFile, OSError):
+        raise Refused("what came back is not a zip archive")
+    found, total = {}, 0
+    with listing:
+        members = listing.infolist()
+        if len(members) > 200000:
+            raise Refused("the archive lists more files than this reads")
+        for member in members:
+            parts = member.filename.split("/")
+            # A code host's archive has one folder at the top, named for the repository and the branch.
+            if len(parts) < 3 or parts[1] != within or member.is_dir():
+                continue
+            under = parts[2:]
+            if not all(NAME.fullmatch(part) for part in under) or not under[-1].endswith((".md", ".json")):
+                continue
+            if (member.external_attr >> 16) & 0o170000 == 0o120000:
+                continue
+            if member.file_size > FILE_LIMIT:
+                raise Refused("%s is larger than a megabyte" % "/".join(under))
+            total += member.file_size
+            if len(found) >= FILES_LIMIT or total > FOLDER_LIMIT:
+                raise Refused("the folder %s holds more than this loads" % within)
+            with listing.open(member) as handle:
+                data = handle.read(FILE_LIMIT + 1)
+            if len(data) != member.file_size:
+                raise Refused("the archive does not hold what it says it does")
+            found["/".join(under)] = data
+    if not any(name.startswith("entries/") for name in found):
+        raise Refused("the archive has no %s/entries folder with entries in it" % within)
+    return found
+
+
+def digest(files):
+    made = hashlib.sha256()
+    for name in sorted(files):
+        made.update(("%s\0%d\0" % (name, len(files[name]))).encode("utf-8"))
+        made.update(files[name])
+    return made.hexdigest()
+
+
+def fetch(address, target, run=subprocess.run):
+    """The archive, written to target.  https only, through every redirect; bounded in size and time."""
+    ran = run(["curl", "--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--proto-redir", "=https",
+               "--max-redirs", "4", "--max-time", str(FETCH_SECONDS), "--max-filesize", str(ARCHIVE_LIMIT),
+               "--user-agent", "research-web-hosting posts-from-archive", "--output", target, "--", address],
+              capture_output=True, text=True, timeout=FETCH_SECONDS + 30)
+    if ran.returncode != 0:
+        said = (ran.stderr or "").strip().splitlines()
+        raise Refused("the archive could not be fetched (%s)" % (said[-1][:160] if said else "curl exit %d" % ran.returncode))
+    if os.path.getsize(target) > ARCHIVE_LIMIT:
+        raise Refused("the archive is larger than this fetches")
+
+
+def main(arguments=None, run=subprocess.run):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("address")
+    parser.add_argument("--path", required=True, help="the site's WordPress directory")
+    parser.add_argument("--within", default="blog", help="the folder of the repository that holds the log")
+    parser.add_argument("--author", help="the sign-in name entries with no author are credited to")
+    parser.add_argument("--drafts", action="store_true", help="new entries arrive as drafts")
+    parser.add_argument("--state", help="where the digest of the last load is kept")
+    parser.add_argument("--from-file", help=argparse.SUPPRESS)
+    given = parser.parse_args(arguments)
+
+    if os.geteuid() == 0:
+        print("Run this as the site's own user, not as root.", file=sys.stderr)
+        return 2
+    if not ADDRESS.fullmatch(given.address) or len(given.address) > 300:
+        print("Not the https address of an archive: %s" % given.address[:120], file=sys.stderr)
+        return 2
+    if not WITHIN.fullmatch(given.within):
+        print("--within is one folder at the top of the repository, by its plain name.", file=sys.stderr)
+        return 2
+    state = Path(given.state) if given.state else Path.home() / ".posts-from-archive"
+    try:
+        with tempfile.TemporaryDirectory(prefix="posts-from-archive-") as holder:
+            archive = given.from_file or os.path.join(holder, "archive.zip")
+            if not given.from_file:
+                fetch(given.address, archive, run)
+            files = taken(archive, given.within)
+            now = "%s %s" % (given.address, digest(files))
+            try:
+                before = state.read_text(encoding="utf-8").strip()
+            except OSError:
+                before = ""
+            if now == before:
+                print("Nothing new: %s is as it was at the last load (%d files)." % (given.within, len(files)))
+                return 0
+            folder = Path(holder) / "log"
+            for name, data in files.items():
+                (folder / name).parent.mkdir(parents=True, exist_ok=True)
+                (folder / name).write_bytes(data)
+            command = [str(HERE / "import-posts"), str(folder), "--path", given.path]
+            command += ["--author", given.author] if given.author else []
+            command += ["--drafts"] if given.drafts else []
+            loaded = run(command, stdin=subprocess.DEVNULL)
+            if loaded.returncode != 0:
+                print("The load did not finish (import-posts exit %d).  It is tried again on the next run." % loaded.returncode, file=sys.stderr)
+                return 1
+            state.write_text(now + "\n", encoding="utf-8")
+            return 0
+    except Refused as refusal:
+        print("Nothing was loaded: %s." % refusal, file=sys.stderr)
+        return 1
+    except subprocess.TimeoutExpired:
+        print("Nothing was loaded: the archive took too long to fetch.", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

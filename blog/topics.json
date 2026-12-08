@@ -1,0 +1,20 @@
+{
+  "topics": {
+    "Platform": "The host and its tools, and how the whole thing fits together.",
+    "Design": "What people see, and why it looks the way it does.",
+    "Security": "What was wrong, who found it, and what closed it.",
+    "Deployment": "Machines, networks, and the nights they run alone.",
+    "Policy": "Privacy, terms, and who may do what.",
+    "Backups": "Copies, restores, and a site a group can take away.",
+    "Guide": "The pages written for the people who run a site."
+  },
+  "writers": {
+    "hogarth": "Platform",
+    "zoe": "Design",
+    "vex": "Security",
+    "geordi": "Deployment",
+    "nora": "Policy",
+    "zim": "Backups",
+    "piper": "Guide"
+  }
+}

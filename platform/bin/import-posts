@@ -12,10 +12,21 @@ beginning with a short header:
     date: 2026-12-04 20:46
     commit: aaf342e
     author: pat
+    topics: Security, Backups
     ---
     # The title
 
-and optionally an `about.md`, which becomes a page.  `author` is optional:
+and optionally an `about.md`, which becomes a page, and a `topics.json`:
+
+    {"topics":  {"Security": "What was wrong, and what closed it.", "Backups": "Copies and restores."},
+     "writers": {"pat": "Security"}}
+
+The topics are the site's categories, each with one line about it.  An
+entry is filed under the ones its `topics` line names, one or more; an entry
+with no such line is filed under its writer's own, from "writers"; an entry
+with neither stays where the site has it.  A name topics.json does not have
+stops the import before anything is changed.  A log with no topics.json
+files nothing.  `author` is optional:
 the sign-in name, on the site, of whoever wrote the entry.  An entry with
 none is credited to --author.  A log with more than one writer gives each
 entry its own; a writer with no account on the site stops the import before
@@ -34,6 +45,7 @@ published.  --dry-run reports and changes nothing.
 import argparse
 import datetime
 import html
+import json
 import importlib.machinery
 import importlib.util
 import os
@@ -59,6 +71,7 @@ pages = load("import_pages", "import-pages")
 
 FILE_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2})-([a-z0-9][a-z0-9-]*)\.md$")
 WRITER = re.compile(r"^[a-z0-9][a-z0-9._-]{0,59}$")
+TOPIC = re.compile(r"^[A-Za-z][A-Za-z0-9 &-]{0,39}$")
 
 
 class EntryError(Exception):
@@ -81,6 +94,54 @@ def split_header(text):
     raise EntryError("the header is never closed with ---")
 
 
+def read_topics(directory):
+    """The categories entries are filed under: ({name: one line about it}, {a writer's sign-in name: their own topic}).
+
+    Read from topics.json beside the entries folder.  A log with none has no
+    topics, and nothing is filed.
+    """
+    path = Path(directory) / "topics.json"
+    if not path.exists():
+        return {}, {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as error:
+        raise EntryError("topics.json: it is not JSON (%s)" % error)
+    topics = raw.get("topics") if isinstance(raw, dict) else None
+    own = raw.get("writers", {}) if isinstance(raw, dict) else None
+    if not isinstance(topics, dict) or not topics or not isinstance(own, dict):
+        raise EntryError('topics.json: it needs "topics", each name with one line about it, and may have "writers"')
+    for name, about in topics.items():
+        if not TOPIC.match(name) or name != name.strip():
+            raise EntryError("topics.json: '%s' is not a name for a topic: letters, digits, spaces, & and -, up to 40" % name)
+        if not isinstance(about, str) or len(about) > 200 or re.search(r"[\x00-\x1f<>]", about):
+            raise EntryError("topics.json: the line about %s is plain words, up to 200 characters" % name)
+    if len({name.lower() for name in topics}) != len(topics):
+        raise EntryError("topics.json: two topics differ only in their capitals")
+    for login, name in own.items():
+        if not WRITER.match(login) or name not in topics:
+            raise EntryError("topics.json: under \"writers\", %s is given '%s', which is not one of the topics" % (login, name))
+    return topics, own
+
+
+def named_topics(value, topics):
+    """The topics an entry's header names, as topics.json spells them, in the order given."""
+    wanted = [word.strip() for word in value.split(",") if word.strip()]
+    if not wanted:
+        return []
+    if not topics:
+        raise EntryError("the entry names topics, and the log has no topics.json to say what they are")
+    spelt = {name.lower(): name for name in topics}
+    missing = [word for word in wanted if word.lower() not in spelt]
+    if missing:
+        raise EntryError("topics: %s is not one of the topics (%s)" % (", ".join("'%s'" % word for word in missing), ", ".join(topics)))
+    kept = []
+    for word in wanted:
+        if spelt[word.lower()] not in kept:
+            kept.append(spelt[word.lower()])
+    return kept
+
+
 def parse_date(value):
     for pattern in ("%Y-%m-%d %H:%M", "%Y-%m-%d"):
         try:
@@ -93,6 +154,7 @@ def parse_date(value):
 def read_entries(directory):
     """Every entry, oldest first: {key, slug, title, date, markup}."""
     folder = Path(directory) / "entries"
+    topics, _ = read_topics(directory)
     names = sorted(path.name for path in folder.glob("*.md"))
     slugs = {FILE_NAME.match(name).group(2): name for name in names if FILE_NAME.match(name)}
 
@@ -122,6 +184,7 @@ def read_entries(directory):
             writer = header.get("author", "")
             if writer and not WRITER.match(writer):
                 raise EntryError("author is a sign-in name on the site, in lower case, not '%s'" % writer)
+            filed = named_topics(header.get("topics", header.get("topic", "")), topics)
             title, markup, slots = md2blocks.convert(body, resolve)
             if slots:
                 raise EntryError("images are not imported yet")
@@ -129,7 +192,7 @@ def read_entries(directory):
             problems.append("%s: %s" % (name, error))
             continue
         entries.append({"key": name[:-3], "slug": match.group(2), "title": title, "date": date, "markup": markup,
-                        "author": writer})
+                        "author": writer, "topics": filed})
     if problems:
         raise EntryError("\n".join(problems))
     entries.sort(key=lambda entry: (entry["date"], entry["key"]))
@@ -156,6 +219,47 @@ def writers(site, entries, default=""):
         raise pages.ImportFailure("no account on this site for %s, so nothing was changed.  Each writer needs an account "
                                   "there before an entry can carry their name." % ", ".join(missing))
     return found
+
+
+def file_under(site, topics, filed, dry_run=False):
+    """Put each entry under its topics, as the site's categories.  filed is {post ID: [names]}.  Returns how many were moved.
+
+    A category the site lacks is made, with its line; one whose line has
+    changed is given the new one.  Where an entry sits is asked once for each
+    topic, and only an entry that sits somewhere else is touched.  Setting an
+    entry's categories replaces them, so one filed under two is under exactly
+    those two.
+    """
+    if not topics or not filed:
+        return 0
+    prefix = "would be " if dry_run else ""
+    have = {html.unescape(one.get("name", "")): one for one in
+            json.loads(site.run("term", "list", "category", "--fields=term_id,name,description", "--format=json") or "[]")}
+    numbers = {}
+    for name, about in topics.items():
+        if name in have:
+            numbers[name] = str(have[name]["term_id"])
+            if html.unescape(have[name].get("description") or "") != about and not dry_run:
+                site.run("term", "update", "category", numbers[name], "--description=%s" % about)
+        else:
+            print("%smade     the category %s" % (prefix, name))
+            if not dry_run:
+                numbers[name] = site.run("term", "create", "category", name, "--description=%s" % about, "--porcelain").strip()
+    now = {}
+    for name, number in numbers.items():
+        listed = site.run("post", "list", "--post_type=post", "--post_status=any", "--cat=%s" % number, "--format=ids")
+        for identifier in listed.split():
+            now.setdefault(int(identifier), set()).add(name)
+    moved = 0
+    for identifier, names in sorted(filed.items()):
+        if identifier < 0 or not names or now.get(identifier, set()) == set(names):
+            continue
+        moved += 1
+        if not dry_run:
+            site.run("post", "term", "set", str(identifier), "category", *[numbers[name] for name in names], "--by=id")
+    if moved:
+        print("%sfiled    %d entr%s under %s" % (prefix, moved, "y" if moved == 1 else "ies", "its topics" if moved == 1 else "their topics"))
+    return moved
 
 
 def find(site, post_type, key):
@@ -241,6 +345,7 @@ def main():
         return 2
     try:
         entries, resolve = read_entries(arguments.directory)
+        topics, own = read_topics(arguments.directory)
     except EntryError as error:
         print(error, file=sys.stderr)
         return 1
@@ -251,13 +356,17 @@ def main():
     try:
         accounts = writers(site, entries, arguments.author or "")
         author = ["--post_author=%s" % accounts[arguments.author]] if arguments.author else []
+        filed = {}
         for entry in entries:
             by = entry["author"] or arguments.author
             fields = ["--post_title=%s" % entry["title"], "--post_name=%s" % entry["slug"],
                       "--post_date=%s" % entry["date"].strftime("%Y-%m-%d %H:%M:%S"),
                       *(["--post_author=%s" % accounts[by]] if by else [])]
-            put(site, "post", entry["key"], fields, entry["markup"], arguments, counts,
-                "%s  %s" % (entry["date"].strftime("%Y-%m-%d"), entry["title"]), status)
+            identifier = put(site, "post", entry["key"], fields, entry["markup"], arguments, counts,
+                             "%s  %s" % (entry["date"].strftime("%Y-%m-%d"), entry["title"]), status)
+            # Its own topics, or its writer's; with neither it stays where the site has it.
+            filed[identifier] = entry["topics"] or ([own[by]] if by in own else [])
+        file_under(site, topics, filed, arguments.dry_run)
         about = Path(arguments.directory) / "about.md"
         if about.exists():
             title, markup, _ = md2blocks.convert(about.read_text(encoding="utf-8"), resolve)

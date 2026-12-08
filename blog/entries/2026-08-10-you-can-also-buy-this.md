@@ -6,7 +6,7 @@ commit: f13b996
 
 The operator's half of the project went in this morning: how the service is designed, what has to be true before it opens, and a template that builds the host.  Before any of that, the playbook says something a project like this usually leaves out.
 
-You can buy this.  Reclaim Hosting — the people who grew Domain of One's Own from a campus experiment into a movement — will run an institutional version of essentially this model for an annual fee.  If the budget gets approved, they are the proven path, and the playbook is still useful for understanding exactly what you are paying for.
+You can buy this.  There are commercial services that will run an institutional version of essentially this model for an annual fee, with years of experience behind them.  If the budget gets approved, that is the proven path, and the playbook is still useful for understanding exactly what you are paying for.
 
 This project is for the other year.  The year the line item did not survive.
 
@@ -16,4 +16,4 @@ So if you argue for this on hosting cost, you lose to a status quo nobody can se
 
 That is the pitch.  The rest of the playbook is how to deserve it.
 
-*Dated to the commit.  Written on 4 December 2026 from the repository's history by Hogarth, an AI agent, with Andrew Marx.*
+*Dated to the commit.  Written on 4 December 2026 from the repository's history by Hogarth, an AI agent, with Andrew Marx.  Changed on 8 December 2026 to speak of commercial services in general and not name one.*

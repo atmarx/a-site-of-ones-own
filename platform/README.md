@@ -22,6 +22,7 @@ It is being built in the open, one piece at a time.  What is here works and is t
   sudo -u SITEUSER platform/bin/import-pages /tmp/guide-build --path /home/SITEUSER/public_html --dry-run
   ```
 
+- **`bin/posts-from-archive`** — loads a log kept in a public repository onto a site: it fetches the repository's archive over https, takes the one folder `import-posts` reads out of it (markdown and JSON, plain names, bounded in size), and runs `import-posts` on that.  It keeps a digest of the folder, so a run that finds nothing new asks the site nothing and it can sit on a timer.  Run as the site's own account.  Whoever can push to the branch it is given can publish on that site.
 - **`bin/import-posts`** — the same idea for dated entries: a folder of markdown files named `YYYY-MM-DD-slug.md`, each with a short header giving the date of the work, becomes posts carrying those dates.  It is how the project's own [build log](../blog/README.md) is published, and how a group could keep its news as files if it wanted to.  `--drafts` loads new entries unpublished, for someone to read first.
 
 - **`bin/nginx-site-include`** — adds one `include` line to a site's Nginx server block.  Virtualmin writes those blocks and has no command for adding an Nginx directive, so this is the single edit the platform makes to them.  It tests the result with `nginx -t` and restores the file if Nginx objects.  Virtualmin leaves the line in place when it later rewrites the block.

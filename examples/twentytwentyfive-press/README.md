@@ -18,7 +18,7 @@ It was worked out on a throwaway WordPress 7.1.5 in a container with the log's e
 
 - **General, Date format:** custom, `j M Y`, which gives "6 Dec 2026".  The longer default wraps in the list.
 - **Discussion:** comments off for new posts, and closed on the existing ones.
-- **Reading:** the front page shows the latest posts.  That is the default.
+- **Reading:** the front page shows the latest posts, which is the default, and blog pages show at most **100** posts.  The default is 10, and a category's or a writer's page would stop there.
 
 ## Templates
 
@@ -26,8 +26,8 @@ It was worked out on a throwaway WordPress 7.1.5 in a container with the log's e
 |---|---|---|
 | Blog Home | `home.html` | The jacket: one full-width block in the theme's section style **Style 2** (the palette's apricot, black type) holding the menu, the site's name at 100 pixels and centred so it stacks in two lines like a title page, the tagline in italic, and the newest entry with its byline and opening lines.  Then every earlier entry on paper, as a row of title, writer and date. |
 | Single Posts | `single.html` | Title, then one small line: the date, who wrote it, and the categories it is filed under.  The text, with the space between paragraphs set to 1.4 em on the Content block.  Links to the entries before and after. |
-| All Archives | `archive.html` | A category or a month, as a chapter's opening: the header's band carries on down in the same Style 2 and holds the category's name in the serif and its one line in italic, the way the jacket holds the tagline.  Then the same rows as the front page, or "Nothing is filed here yet." |
-| Author Archives | `author.html` | A writer's page: the same opening with their name, and rows that show each entry's categories where the other lists show the writer. |
+| All Archives | `archive.html` | A category or a month, as a chapter's opening: the header's band carries on down in the same Style 2 and holds the category's name in the serif and its one line in italic, the way the jacket holds the tagline.  Then the same rows as the front page, or "Nothing is filed here yet."  Past a hundred rows, links to newer and older. |
+| Author Archives | `author.html` | A writer's page: the same opening, holding their name and their own paragraph on the left and their picture on the right, then rows that show each entry's categories where the other lists show the writer.  The paragraph is the Biography block and the picture is the Avatar block at 160 pixels, square corners; on a writer's page both find the writer by themselves.  A writer with no picture, no paragraph or neither still gets a page that lines up: the name sits on the list's left edge either way.  On a phone the picture falls under the paragraph. |
 | Header (a template part) | `header.html` | The theme's ordinary header in the same Style 2, so every page carries a band of the jacket's colour.  The row is set to wrap, so the menu drops under the name when the two do not fit on one line. |
 | Footer (a template part) | `footer.html` | The same Style 2, read as a printer's colophon: who makes the log, and that Northwinds is fictional. |
 
@@ -72,6 +72,8 @@ It has been run on two sites on one host, WordPress 7.1.5, and looked at in one 
 
 **A category with nothing in it** still has a page, which says so.  It is better left out of the menu until its first entry.
 
+**A writer's paragraph and picture** are the account's Biographical Info and its avatar.  The paragraph prints as one run of text, so it is one paragraph.  WordPress fetches avatars from an outside service by default; this platform's rules serve a writer's picture from the site's own files instead, and that rule is the platform's and not part of this example.  The picture is shown square, so it is stored square: 480 pixels a side is enough.
+
 ## What the theme did not do by itself
 
 These are findings about the theme, which is the point of an example that uses no code.
@@ -86,5 +88,4 @@ These are findings about the theme, which is the point of an example that uses n
 ## Not designed yet
 
 - **Pictures.**  The entries have none and the importer does not carry them.  The design does not depend on any.
-- **A portrait and a line about each writer** on their page.  WordPress has no block that shows a writer's own description at the head of their list, so the page carries their name alone.
 - **Marking where you are in the menu.**  The theme does not style the current item; the page's own heading says it.

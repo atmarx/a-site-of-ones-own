@@ -1,7 +1,7 @@
 <?php
 /*
  * Applies this example to the site it is run on: the styles, the settings and
- * the six templates the README lists.  Run as the site's own account:
+ * the five templates the README lists.  Run as the site's own account:
  *
  *     wp eval-file apply.php /path/to/this/folder
  *
@@ -173,6 +173,8 @@ update_option( 'date_format', 'j M Y' );
 update_option( 'default_comment_status', 'closed' );
 update_option( 'default_ping_status', 'closed' );
 update_option( 'show_on_front', 'posts' );
+// A category or a writer's page lists everything filed there, not the first ten.
+update_option( 'posts_per_page', 100 );
 $closed = 0;
 foreach ( get_posts( array( 'post_type' => 'post', 'post_status' => 'any', 'posts_per_page' => -1, 'fields' => 'ids', 'no_found_rows' => true ) ) as $entry ) {
 	$now = get_post( $entry );
@@ -183,7 +185,7 @@ foreach ( get_posts( array( 'post_type' => 'post', 'post_status' => 'any', 'post
 		++$closed;
 	}
 }
-WP_CLI::log( 'Settings: date as "6 Dec 2026", comments off' . ( $closed ? ' and closed on ' . $closed . ' entries' : '' ) . ', latest entries at the front.' );
+WP_CLI::log( 'Settings: date as "6 Dec 2026", comments off' . ( $closed ? ' and closed on ' . $closed . ' entries' : '' ) . ', latest entries at the front, a hundred to a page.' );
 
 wp_clean_theme_json_cache();
 WP_Theme_JSON_Resolver::clean_cached_data();

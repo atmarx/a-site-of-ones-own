@@ -1407,21 +1407,49 @@ add_filter(
  * given, and the browser draws it smaller.  A file that small costs a
  * reader nothing to speak of.  Larger pictures get their copies as before.
  *
+ * One kind of small picture still gets its copies: one that carries a
+ * camera's record, or a position.  Redrawing drops those too, and for a
+ * photograph that is the wanted effect: the copy a page shows does not say
+ * where it was taken.  Leaving such a picture as one file would hand that
+ * to every visitor.  So the file is read first, and anything that looks
+ * like a camera's record keeps the old behaviour.  A picture that cannot be
+ * read is treated the same way.  The mistake this can make is a copy made
+ * that was not needed, never a position served that was not before.
+ *
  * This is decided when a picture is added.  One added earlier keeps its
  * copies until they are made again (`wp media regenerate`).
  */
+function research_web_hosting_picture_may_say_where( $file ) {
+	// Small pictures are small files.  One too large to read whole is not one to make a promise about.
+	if ( ! is_string( $file ) || ! is_file( $file ) || filesize( $file ) > 2 * 1024 * 1024 ) {
+		return true;
+	}
+	$bytes = file_get_contents( $file );
+	if ( false === $bytes ) {
+		return true;
+	}
+	// A camera's record in a JPEG, a PNG and a WebP, and a position written out in words beside it.
+	foreach ( array( "Exif\0\0", 'eXIf', 'EXIF', 'GPSLatitude', 'GPSLongitude', 'GPSPosition', 'GPSInfo' ) as $mark ) {
+		if ( false !== strpos( $bytes, $mark ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 add_filter(
 	'intermediate_image_sizes_advanced',
-	function ( $sizes, $shape ) {
+	function ( $sizes, $shape, $picture = 0 ) {
 		$wide = is_array( $shape ) && isset( $shape['width'] ) ? (int) $shape['width'] : 0;
 		$high = is_array( $shape ) && isset( $shape['height'] ) ? (int) $shape['height'] : 0;
-		if ( $wide > 0 && $high > 0 && $wide <= 512 && $high <= 512 ) {
+		if ( $wide > 0 && $high > 0 && $wide <= 512 && $high <= 512
+			&& $picture && ! research_web_hosting_picture_may_say_where( get_attached_file( (int) $picture ) ) ) {
 			return array();
 		}
 		return $sizes;
 	},
 	PHP_INT_MAX,
-	2
+	3
 );
 
 /*

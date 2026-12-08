@@ -5,8 +5,10 @@ import importlib.util
 import argparse
 import contextlib
 import io
+import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 REPOSITORY = Path(__file__).resolve().parents[2]
@@ -698,6 +700,48 @@ class ACorrectedDate(unittest.TestCase):
     def test_a_site_that_gave_no_dates_changes_nothing(self):
         counts, _, updates = self.put(None)
         self.assertEqual((counts["unchanged"], updates), (1, []))
+
+
+class TheMenuAlone(unittest.TestCase):
+    """The menu follows the site as well as the log, so it can be written on its own, cheaply, every time a timer comes round."""
+
+    def run_it(self, team):
+        site = TheMenu.Menus()
+        site.team = team
+        wrote = []
+        real_site, real_put, real_argv = tool.pages.Site, tool.put, sys.argv
+        tool.pages.Site = lambda path, wp: site
+        tool.put = lambda *a, **k: wrote.append(a) or 1
+        sys.argv = ["import-posts", str(REPOSITORY / "blog"), "--path", "/nowhere", "--menu-only"]
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as said, unittest.mock.patch("os.geteuid", return_value=1000):
+                code = tool.main()
+        finally:
+            tool.pages.Site, tool.put, sys.argv = real_site, real_put, real_argv
+        return code, said.getvalue(), site, wrote
+
+    def test_it_writes_the_menu_and_touches_no_entry(self):
+        code, said, site, wrote = self.run_it(team=True)
+        self.assertEqual((code, wrote), (0, []))
+        self.assertIn('"label":"Team"', site.wrote)
+        self.assertIn("wrote    the menu", said)
+        self.assertFalse(any(call[:2] == ("user", "get") or call[0] in ("media", "term") and call[1] != "list" for call in site.calls),
+                         "no writer is looked up and no category is made")
+
+    def test_a_menu_already_right_is_left_and_said_to_be(self):
+        first = self.run_it(team=True)[2].wrote
+        site = TheMenu.Menus(held=first)
+        site.team = True
+        real_site, real_argv = tool.pages.Site, sys.argv
+        tool.pages.Site = lambda path, wp: site
+        sys.argv = ["import-posts", str(REPOSITORY / "blog"), "--path", "/nowhere", "--menu-only"]
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as said, unittest.mock.patch("os.geteuid", return_value=1000):
+                code = tool.main()
+        finally:
+            tool.pages.Site, sys.argv = real_site, real_argv
+        self.assertEqual((code, site.wrote), (0, None))
+        self.assertIn("the menu is as it should be", said.getvalue())
 
 
 if __name__ == "__main__":

@@ -579,6 +579,9 @@ def main():
     parser.add_argument("--drafts", action="store_true", help="create new entries as drafts")
     parser.add_argument("--overwrite", action="store_true", help="replace entries edited on the site")
     parser.add_argument("--dry-run", action="store_true", help="report only; change nothing")
+    parser.add_argument("--menu-only", action="store_true",
+                        help="write the site's menu and nothing else.  The menu follows the site as well as the log: a page "
+                             "somebody publishes there joins it.  This is cheap enough to run every time a timer comes round")
     parser.add_argument("--wp", default=shutil.which("wp") or "/usr/local/bin/wp",
                         help="the WP-CLI command (default: found on the path, else /usr/local/bin/wp, "
                              "because sudo's own path often leaves /usr/local/bin out)")
@@ -596,6 +599,15 @@ def main():
         return 1
 
     site = pages.Site(arguments.path, arguments.wp)
+    if arguments.menu_only:
+        try:
+            changed = write_menu(site, topics, arguments.dry_run, read_menu_pages(arguments.directory))
+        except (EntryError, pages.ImportFailure) as error:
+            print("FAILED: %s" % error, file=sys.stderr)
+            return 1
+        if not changed:
+            print("the menu is as it should be")
+        return 0
     counts = {"created": 0, "updated": 0, "unchanged": 0, "kept": 0}
     status = "draft" if arguments.drafts else "publish"
     try:

@@ -40,6 +40,17 @@ class TheRule(unittest.TestCase):
         self.assertIn("return $sizes;", copies, "a larger picture gets its copies as before")
         self.assertIn("PHP_INT_MAX", copies)
 
+    def test_a_small_picture_that_may_say_where_it_was_taken_still_gets_its_copies(self):
+        """From review: a redrawn copy also drops a position, and a small photograph served whole would hand it to every visitor."""
+        copies = self.BLOCK[self.BLOCK.index("A small picture has no smaller copies made of it."):]
+        self.assertIn("$picture && ! research_web_hosting_picture_may_say_where( get_attached_file( (int) $picture ) )", copies)
+        reads = copies[copies.index("function research_web_hosting_picture_may_say_where"):copies.index("add_filter(")]
+        for mark in ('"Exif\\0\\0"', "'eXIf'", "'EXIF'", "'GPSLatitude'", "'GPSLongitude'"):
+            self.assertIn(mark, reads)
+        self.assertEqual(reads.count("return true;"), 3, "not a file, too large to read, or unreadable: each is treated as one that may")
+        self.assertEqual(reads.count("return false;"), 1, "only a file read whole with none of the marks is left as one file")
+        self.assertLess(reads.index("return true;"), reads.index("file_get_contents"))
+
     def test_every_way_a_picture_is_asked_for_is_answered_here(self):
         for kind in ("WP_User", "WP_Post", "WP_Comment", "is_numeric( $who )", "is_email( $who )"):
             self.assertIn(kind, self.BLOCK)

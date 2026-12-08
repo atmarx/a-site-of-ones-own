@@ -329,6 +329,11 @@ add_action(
 		$unit   = isset( $_POST['unit'] ) ? sanitize_text_field( wp_unslash( $_POST['unit'] ) ) : '';
 		$owner  = isset( $_POST['owner'] ) ? strtolower( sanitize_email( wp_unslash( $_POST['owner'] ) ) ) : '';
 		$helper = isset( $_POST['helper'] ) ? strtolower( sanitize_email( wp_unslash( $_POST['helper'] ) ) ) : '';
+		// "That is me": the person asking is the one who will manage the site with its owner.  Their address is the
+		// one they are signed in with, read here and never taken from the form.
+		if ( ! empty( $_POST['helper_me'] ) ) {
+			$helper = strtolower( (string) wp_get_current_user()->user_email );
+		}
 		$note   = isset( $_POST['note'] ) ? sanitize_textarea_field( wp_unslash( $_POST['note'] ) ) : '';
 		if ( $wanted && ( '' === $group || ! in_array( $kind, array( 'static', 'wordpress', 'unsure' ), true ) || strlen( $note ) > 2400 ) ) {
 			$back( 'incomplete' );

@@ -369,3 +369,8 @@
 	.rwh-dash .bar { flex-wrap: wrap; gap: 2px var(--d-md); padding: 0.7rem var(--d-md); }
 	.rwh-dash .bar-inst { display: none; }
 }
+
+/* A box to tick beside a field, in the request form. */
+label.check { display: flex; gap: 0.5rem; align-items: baseline; font-weight: 400; margin: 0.25rem 0 0.5rem; }
+label.check input { flex: none; }
+.field input:disabled { opacity: 0.5; }

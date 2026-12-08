@@ -405,7 +405,9 @@ def asks_of(address, on_top, accounts, path=None):
         entry = {"id": one["id"], "on": one["at"][:10], "kind": one["kind"], "name": one["name"], "unit": one["unit"],
                  "status": one["status"], "answer": one["answer"], "answered": one["answered"][:10], "site": one["site"],
                  "reply": one.get("reply", ""), "replied": one.get("replied", "")[:10],
-                 "for": named(one["owner"], accounts), "asked_by": named(one["by"], accounts)}
+                 "for": named(one["owner"], accounts), "asked_by": named(one["by"], accounts),
+                 # Whoever is to manage the site with its owner, by name.
+                 "with": named(one["helper"], accounts) if one["helper"] else ""}
         if with_addresses:
             entry.update(by=one["by"], owner=one["owner"], helper=one["helper"], note=one["note"])
         return entry

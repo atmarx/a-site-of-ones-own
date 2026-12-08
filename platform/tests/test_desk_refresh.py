@@ -1556,9 +1556,53 @@ class AskingForANewSite(unittest.TestCase):
 
     def test_the_hosting_teams_command_makes_nothing_either(self):
         command = (PLATFORM / "bin" / "site-requests").read_text(encoding="utf-8")
-        for never in ("new-site", "virtualmin", "site-access"):
+        for never in ("new-site", "virtualmin"):
             self.assertNotIn('"%s"' % never, command)
         self.assertIn("It does not make it", command)
+
+    def test_the_form_can_name_one_person_to_manage_the_site_and_the_asker_can_say_it_is_them(self):
+        made, _ = self.take(by=HELPER, owner=LEAD, helper=HELPER)
+        self.assertEqual((made["owner"], made["helper"]), (LEAD, HELPER))
+        self.assertEqual(self.take(by=DRAFTER, owner=LEAD, helper=LEAD)[0]["helper"], "", "the owner is already everything a second person could be")
+        mine, _ = tool.asks_of(HELPER, False, READERS, self.path)
+        self.assertEqual(mine[-1]["with"], "helper")
+        handler = PAGE[PAGE.index("'admin_post_research_web_hosting_desk_request'"):PAGE.index("function research_web_hosting_desk_owners")]
+        self.assertIn("if ( ! empty( $_POST['helper_me'] ) ) {\n\t\t\t$helper = strtolower( (string) wp_get_current_user()->user_email );", handler)
+        forms = (PLATFORM / "desk" / "forms.js").read_text(encoding="utf-8")
+        self.assertIn("helper_me: me && me.checked ? '1' : ''", forms)
+        script = (PLATFORM / "desk" / "dash.js").read_text(encoding="utf-8")
+        self.assertIn('name="helper_me"', script)
+
+    def test_saying_a_site_is_made_checks_its_owner_and_lets_the_named_person_in_as_an_approver(self):
+        command = (PLATFORM / "bin" / "site-requests").read_text(encoding="utf-8")
+        answer = command[command.index("            made_at = (arguments.made"):command.index("        data, dropped = site_requests.load()")]
+        self.assertLess(answer.index("if on_record and on_record != wanted:"), answer.index("said = site_requests.answer("))
+        self.assertIn("if helper and on_record and not arguments.no_helper:\n                print(let_in(made_at, helper))", answer)
+        let_in = command[command.index("def let_in("):command.index("def in_full(")]
+        self.assertIn('[str(TOOLS / "site-access"), domain, "--invite", helper, "--as", "approver"]', let_in)
+        self.assertNotIn("owner", let_in.replace("--owner", ""), "it lets someone in beside the owner and never names one")
+        self.assertIn("and wants %s to manage the site with them", command)
+
+    def test_what_letting_in_says(self):
+        import importlib.machinery, importlib.util, types
+        loader = importlib.machinery.SourceFileLoader("site_requests_command", str(PLATFORM / "bin" / "site-requests"))
+        module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+        loader.exec_module(module)
+        ran = []
+
+        def run(command, **unused):
+            ran.append(command[1:])
+            return types.SimpleNamespace(returncode=0 if len(ran) == 1 else 3, stderr="x\nthe site could not be changed")
+        self.assertIn("was let in to lab.example.test as an approver", module.let_in("lab.example.test", HELPER, run))
+        self.assertEqual(ran[0], ["lab.example.test", "--invite", HELPER, "--as", "approver"])
+        self.assertIn("could NOT be let in", module.let_in("lab.example.test", HELPER, run))
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "access.json")
+            self.assertIsNone(module.owner_on_record("lab.example.test", path))
+            Path(path).write_text(json.dumps({"sites": {"lab.example.test": {LEAD: "owner", HELPER: "approver"}}}), encoding="utf-8")
+            self.assertEqual(module.owner_on_record("lab.example.test", path), LEAD)
+            Path(path).write_text("{ nope", encoding="utf-8")
+            self.assertIsNone(module.owner_on_record("lab.example.test", path))
 
 
 class TheOpenDoor(unittest.TestCase):

@@ -358,7 +358,8 @@
 	const unitName = ( unit ) => ( D.nodes.find( ( n ) => n.code === unit ) || { name: unit } ).name;
 	function request( a, team ) {
 		const said = a.answer ? '<p class="ask-answer"><span class="small">The hosting team' + ( a.answered ? ', ' + esc( a.answered ) : '' ) + '</span>' + esc( a.answer ) + '</p>' : '';
-		const whose = a.for && a.asked_by && a.for !== a.asked_by ? '  For ' + esc( a.for ) + ', asked by ' + esc( a.asked_by ) + '.' : '';
+		const whose = ( a.for && a.asked_by && a.for !== a.asked_by ? '  For ' + esc( a.for ) + ', asked by ' + esc( a.asked_by ) + '.' : '' )
+			+ ( a.with ? '  ' + esc( a.with ) + ' is to manage it with them.' : '' );
 		let then = '';
 		if ( team ) {
 			// The hosting team answers at the host; the page only shows what is waiting and what to type.
@@ -440,10 +441,12 @@
 			+ '<div class="ask-fields">'
 			+ '<label class="field" for="ask-group"><span>The group’s name</span><input type="text" name="group" id="ask-group" minlength="3" maxlength="120" required><i class="small">As it should appear on the site.  For example, “The Allard Lab” or “Coastal Sediments Group”.</i></label>'
 			+ '<label class="field" for="ask-unit"><span>Where the group sits</span>' + where + '<i class="small">' + ( units.length ? 'If it is somewhere else, leave this and say where in the note.' : 'The college and department.' ) + '</i></label>'
-			+ '<label class="field" for="ask-owner"><span>The faculty member responsible</span><input type="email" name="owner" id="ask-owner" placeholder="' + esc( D.invite_hint || 'name@northwinds.example' ) + '">'
-			+ '<i class="small">The person who leads the group.  The site will be theirs: they decide what goes on it and who may help.  Leave this empty if that is you.  If you are asking for someone else, give their campus address, and the hosting team will check with them before the site is made.</i></label>'
-			+ '<label class="field" for="ask-helper"><span>Who will do the day-to-day work <em>optional</em></span><input type="email" name="helper" id="ask-helper" placeholder="' + esc( D.invite_hint || 'name@northwinds.example' ) + '">'
-			+ '<i class="small">A student, a staff member, or the faculty member themselves.  Their campus address.  They can be invited once the site exists.</i></label>'
+			+ '<label class="field" for="ask-owner"><span>The faculty or staff member responsible</span><input type="email" name="owner" id="ask-owner" placeholder="' + esc( D.invite_hint || 'name@northwinds.example' ) + '">'
+			+ '<i class="small">The person who leads the group.  The site will be theirs: they decide what goes on it and who may help.  A site here belongs to a member of the faculty or staff.  Leave this empty only if that is you.  If you are asking for someone else, as students often do, give their campus address, and the hosting team will check with them before the site is made.</i></label>'
+			+ '<div class="field"><label for="ask-helper"><span>Someone to manage the site with them <em>optional</em></span></label>'
+			+ '<label class="check"><input type="checkbox" name="helper_me" value="1" onchange="this.form.querySelector(\'[name=helper]\').disabled = this.checked"> That is me: I will be setting the site up.</label>'
+			+ '<input type="email" name="helper" id="ask-helper" placeholder="' + esc( D.invite_hint || 'name@northwinds.example' ) + '">'
+			+ '<i class="small">One person who can act for them on this site: write, publish and approve.  Often the person filling in this form.  The hosting team checks with the site’s owner first, and that person is let in when the site is made.  The owner can add more people from this page afterwards.</i></div>'
 			+ '<label class="field field-wide" for="ask-note"><span>Anything we should know <em>optional</em></span><textarea name="note" id="ask-note" rows="4" maxlength="600"></textarea>'
 			+ '<i class="small">An old site you are replacing, a date you are working towards, or why you are not sure which kind to choose.  Up to 600 characters.</i></label>'
 			+ '</div><div class="ask-send"><button type="submit" class="button">Ask for the site</button>'

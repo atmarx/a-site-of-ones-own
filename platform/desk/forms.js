@@ -62,7 +62,8 @@
 					note( button, 'Choose which kind of site, and give the group’s name.' );
 					return;
 				}
-				send( { what: 'site', kind: value( 'kind' ), group: value( 'group' ), unit: value( 'unit' ), owner: value( 'owner' ), helper: value( 'helper' ), note: value( 'note' ) } );
+				const me = form.querySelector( '[name="helper_me"]' );
+				send( { what: 'site', kind: value( 'kind' ), group: value( 'group' ), unit: value( 'unit' ), owner: value( 'owner' ), helper: me && me.checked ? '' : value( 'helper' ), helper_me: me && me.checked ? '1' : '', note: value( 'note' ) } );
 				return;
 			}
 			if ( 'reply' === form.dataset.ask ) {

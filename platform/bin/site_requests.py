@@ -170,6 +170,9 @@ def ask(data, by, kind, name, unit, owner, helper, note, now):
         helping = site_access.person(helper)
         if helping is None:
             raise Refused("Whoever will do the day-to-day work is given by their address, or left out.")
+    if helping == whose:
+        # The owner is already everything a second person could be.
+        helping = ""
     if len([one for one in data["requests"] if one["by"] == who and one["status"] in OPEN]) >= OPEN_PER_PERSON:
         raise Refused("You have %d requests waiting already.  The hosting team will answer those first." % OPEN_PER_PERSON)
     if len([one for one in data["requests"] if one["at"][:10] == now[:10]]) >= PER_DAY:

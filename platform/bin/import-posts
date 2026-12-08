@@ -11,10 +11,16 @@ beginning with a short header:
     ---
     date: 2026-12-04 20:46
     commit: aaf342e
+    author: pat
     ---
     # The title
 
-and optionally an `about.md`, which becomes a page.  The date in the header
+and optionally an `about.md`, which becomes a page.  `author` is optional:
+the sign-in name, on the site, of whoever wrote the entry.  An entry with
+none is credited to --author.  A log with more than one writer gives each
+entry its own; a writer with no account on the site stops the import before
+anything is changed, because an entry under the wrong name is worse than a
+late one.  The date in the header
 is the date the post carries, so an entry written afterwards about earlier
 work sits where the work happened.  Say so in the entry.
 
@@ -52,6 +58,7 @@ md2blocks = load("md2blocks", "md2blocks.py")
 pages = load("import_pages", "import-pages")
 
 FILE_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2})-([a-z0-9][a-z0-9-]*)\.md$")
+WRITER = re.compile(r"^[a-z0-9][a-z0-9._-]{0,59}$")
 
 
 class EntryError(Exception):
@@ -112,17 +119,43 @@ def read_entries(directory):
             date = parse_date(header.get("date", ""))
             if date.strftime("%Y-%m-%d") != match.group(1):
                 raise EntryError("the date in the header (%s) does not match the file name" % header["date"])
+            writer = header.get("author", "")
+            if writer and not WRITER.match(writer):
+                raise EntryError("author is a sign-in name on the site, in lower case, not '%s'" % writer)
             title, markup, slots = md2blocks.convert(body, resolve)
             if slots:
                 raise EntryError("images are not imported yet")
         except (EntryError, md2blocks.ConversionError) as error:
             problems.append("%s: %s" % (name, error))
             continue
-        entries.append({"key": name[:-3], "slug": match.group(2), "title": title, "date": date, "markup": markup})
+        entries.append({"key": name[:-3], "slug": match.group(2), "title": title, "date": date, "markup": markup,
+                        "author": writer})
     if problems:
         raise EntryError("\n".join(problems))
     entries.sort(key=lambda entry: (entry["date"], entry["key"]))
     return entries, resolve
+
+
+def writers(site, entries, default=""):
+    """{sign-in name: the site's number for that account} for everyone these entries are credited to.
+
+    Asked before anything is written.  Someone with no account on the site
+    stops the import: the importer does not make accounts, and it does not
+    quietly put one writer's entry under another's name.
+    """
+    wanted = sorted({entry.get("author") or default for entry in entries} - {""})
+    found, missing = {}, []
+    for login in wanted:
+        try:
+            found[login] = site.run("user", "get", login, "--field=ID").strip()
+        except pages.ImportFailure:
+            found[login] = ""
+        if not found[login].isdigit():
+            missing.append(login)
+    if missing:
+        raise pages.ImportFailure("no account on this site for %s, so nothing was changed.  Each writer needs an account "
+                                  "there before an entry can carry their name." % ", ".join(missing))
+    return found
 
 
 def find(site, post_type, key):
@@ -159,13 +192,16 @@ def put(site, post_type, key, fields, markup, arguments, counts, label, status):
     if pages.digest(current) == pages.digest(markup):
         wanted = [field.split("=", 1)[1] for field in fields if field.startswith("--post_title=")]
         held = html.unescape(site.run("post", "get", str(existing), "--field=post_title").strip())
-        if not wanted or html.unescape(wanted[0]) == held:
+        same_title = not wanted or html.unescape(wanted[0]) == held
+        credited = [field.split("=", 1)[1] for field in fields if field.startswith("--post_author=")]
+        same_writer = not credited or credited[0] == site.run("post", "get", str(existing), "--field=post_author").strip()
+        if same_title and same_writer:
             counts["unchanged"] += 1
             return existing
-        # The same words under a new title.  Comparing the words alone would
-        # leave the old title on the site for good.
+        # The same words under a new title, or a new name.  Comparing the
+        # words alone would leave the old one on the site for good.
         counts["updated"] += 1
-        print("%sretitled %s" % (prefix, label))
+        print("%s%s %s" % (prefix, "retitled" if not same_title else "credited", label))
         if not arguments.dry_run:
             site.run("post", "update", str(existing), *fields, "--edit_date=1")
         return existing
@@ -213,13 +249,13 @@ def main():
     counts = {"created": 0, "updated": 0, "unchanged": 0, "kept": 0}
     status = "draft" if arguments.drafts else "publish"
     try:
-        author = []
-        if arguments.author:
-            identifier = site.run("user", "get", arguments.author, "--field=ID").strip()
-            author = ["--post_author=%s" % identifier]
+        accounts = writers(site, entries, arguments.author or "")
+        author = ["--post_author=%s" % accounts[arguments.author]] if arguments.author else []
         for entry in entries:
+            by = entry["author"] or arguments.author
             fields = ["--post_title=%s" % entry["title"], "--post_name=%s" % entry["slug"],
-                      "--post_date=%s" % entry["date"].strftime("%Y-%m-%d %H:%M:%S"), *author]
+                      "--post_date=%s" % entry["date"].strftime("%Y-%m-%d %H:%M:%S"),
+                      *(["--post_author=%s" % accounts[by]] if by else [])]
             put(site, "post", entry["key"], fields, entry["markup"], arguments, counts,
                 "%s  %s" % (entry["date"].strftime("%Y-%m-%d"), entry["title"]), status)
         about = Path(arguments.directory) / "about.md"

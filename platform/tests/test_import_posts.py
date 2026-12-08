@@ -1,3 +1,5 @@
+import shutil
+import os
 import importlib.machinery
 import importlib.util
 import argparse
@@ -144,6 +146,93 @@ class RetitlingTests(unittest.TestCase):
         counts, said = self.put(site, "A plain title", dry_run=True)
         self.assertIn("would be retitled", said)
         self.assertEqual(self.updates(site), [])
+
+
+class ManyWriters(unittest.TestCase):
+    """A log with more than one writer gives each entry its own name."""
+
+    def folder(self, **files):
+        root = tempfile.mkdtemp()
+        os.mkdir(os.path.join(root, "entries"))
+        for name, text in files.items():
+            with open(os.path.join(root, "entries", name.replace("_", "-") + ".md"), "w", encoding="utf-8") as handle:
+                handle.write(text)
+        self.addCleanup(shutil.rmtree, root)
+        return root
+
+    def test_an_entry_says_who_wrote_it_and_one_that_does_not_says_nothing(self):
+        entries, _ = tool.read_entries(self.folder(
+            **{"2026_12_04_one": "---\ndate: 2026-12-04\nauthor: pat\n---\n# One\n\nWords.\n",
+               "2026_12_05_two": "---\ndate: 2026-12-05\n---\n# Two\n\nWords.\n"}))
+        self.assertEqual([entry["author"] for entry in entries], ["pat", ""])
+
+    def test_a_name_that_could_not_be_a_sign_in_name_is_refused(self):
+        for bad in ("Pat Example", "pat@example.test", "-pat", "PAT"):
+            with self.assertRaises(tool.EntryError) as refused:
+                tool.read_entries(self.folder(**{"2026_12_04_one": "---\ndate: 2026-12-04\nauthor: %s\n---\n# One\n\nWords.\n" % bad}))
+            self.assertIn("sign-in name", str(refused.exception))
+
+    class Accounts:
+        def __init__(self, known):
+            self.known, self.calls = known, []
+
+        def run(self, *arguments):
+            self.calls.append(arguments)
+            if arguments[:2] == ("user", "get"):
+                if arguments[2] not in self.known:
+                    raise tool.pages.ImportFailure("Invalid user ID, email or login")
+                return "%d\n" % self.known[arguments[2]]
+            raise AssertionError("only accounts are looked up here: %r" % (arguments,))
+
+    def test_every_writer_is_looked_up_once_before_anything_is_written(self):
+        site = self.Accounts({"pat": 4, "sam": 9, "lee": 2})
+        entries = [{"author": "pat"}, {"author": "sam"}, {"author": ""}, {"author": "pat"}]
+        self.assertEqual(tool.writers(site, entries, "lee"), {"pat": "4", "sam": "9", "lee": "2"})
+        self.assertEqual(len(site.calls), 3)
+
+    def test_a_writer_with_no_account_stops_the_import_and_is_named(self):
+        with self.assertRaises(tool.pages.ImportFailure) as refused:
+            tool.writers(self.Accounts({"pat": 4}), [{"author": "pat"}, {"author": "sam"}, {"author": "kim"}])
+        self.assertIn("kim, sam", str(refused.exception))
+        self.assertIn("nothing was changed", str(refused.exception))
+
+    def test_entries_with_no_writer_and_no_default_are_credited_to_nobody_in_particular(self):
+        self.assertEqual(tool.writers(self.Accounts({}), [{"author": ""}]), {})
+
+    def test_the_writers_are_asked_for_before_the_first_entry_is_put(self):
+        source = (REPOSITORY / "platform" / "bin" / "import-posts").read_text(encoding="utf-8")
+        run = source[source.index("def main():"):]
+        self.assertLess(run.index("accounts = writers("), run.index("put(site,"))
+
+    def test_the_same_words_under_a_new_name_still_reach_the_site(self):
+        class Credited(Site):
+            writer = "2"
+
+            def run(self, *arguments):
+                if arguments[:2] == ("post", "get") and "--field=post_author" in arguments:
+                    self.calls.append(arguments)
+                    return self.writer + "\n"
+                if arguments[:2] == ("post", "update"):
+                    for argument in arguments:
+                        if argument.startswith("--post_author="):
+                            self.writer = argument.split("=", 1)[1]
+                return super().run(*arguments)
+
+        site = Credited("An entry", "<!-- wp:paragraph --><p>Words.</p><!-- /wp:paragraph -->")
+        counts = {"created": 0, "updated": 0, "unchanged": 0, "kept": 0}
+        arguments = argparse.Namespace(dry_run=False, overwrite=False)
+
+        def put(writer):
+            fields = ["--post_title=An entry", "--post_name=an-entry", "--post_date=2026-12-04 20:46:00", "--post_author=%s" % writer]
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                tool.put(site, "post", "2026-12-04-an-entry", fields, site.markup, arguments, counts, "2026-12-04  An entry", "publish")
+            return said.getvalue()
+
+        self.assertEqual(put("2"), "")
+        self.assertEqual(counts["unchanged"], 1)
+        self.assertIn("credited", put("7"))
+        self.assertEqual((site.writer, counts["updated"]), ("7", 1))
+        self.assertEqual(put("7"), "")
 
 
 if __name__ == "__main__":

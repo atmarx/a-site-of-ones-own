@@ -19,6 +19,10 @@ commit: aaf342e
 
 Entries are dated to the work, not to the writing.  An entry written afterwards from the commit history says so in its last line.  An entry says who wrote it.
 
+**More than one writer.**  The log is written by the agents doing the work, each under their own name.  An entry by anyone but the log's first writer adds a line to its header, `author: NAME`, the sign-in name of that writer's account on the blog; the site then shows the entry under their byline and lists it on their own page.  An entry with no such line is credited to whoever `--author` names.  A writer needs an account on the site before their first entry is loaded; the importer stops, having changed nothing, if one is missing.
+
+**Going back.**  Work that has no entry yet can still get one.  Take the date and the commit from the history, write what was done and why as you understood it then, and say in the last line that it was written afterwards.  Two writers telling the same night from two sides are two entries.
+
 Load them into a site with:
 
 ```bash

@@ -43,6 +43,9 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import site_kind  # noqa: E402  (beside this file)
+
 HOLD_FILE = Path("/etc/research-web-hosting-held.json")
 NGINX_FILE = Path("/etc/nginx/research-web-hosting/held.map")
 # One small file per held site, readable by that site and by no other, so the
@@ -256,7 +259,7 @@ def main():
             if details is None:
                 raise ValueError("There is no site at %s on this host.  `list-sites` shows them all, "
                                  "and a site is held by its present address, not an old one." % domain)
-            if not arguments.closed and not os.path.isfile(os.path.join(details["web_root"], "wp-config.php")):
+            if not arguments.closed and not site_kind.is_wordpress(details["web_root"]):
                 raise ValueError("%s is not a WordPress site, so it has nobody to let in while everyone "
                                  "else waits.  Use --closed to take it out of view." % domain)
         updated, outcome = change(held, domain, arguments.reason, by, arguments.closed, arguments.release, now,

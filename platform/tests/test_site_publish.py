@@ -429,7 +429,8 @@ class TheCommand(unittest.TestCase):
 
     def test_a_fetched_site_is_a_site_of_files_whatever_is_in_its_folder(self):
         enforce = (PLATFORM / "bin" / "site-enforce").read_text(encoding="utf-8")
-        self.assertIn('if "${PLATFORM_DIR}/bin/site-publish" "${domain}" --fetched >/dev/null 2>&1 || [[ ! -f "${web_root}/wp-config.php" ]]; then', enforce)
+        self.assertIn('elif "${PLATFORM_DIR}/bin/site-publish" "${domain}" --fetched >/dev/null 2>&1; then\n    is_files=1', enforce)
+        self.assertIn('if (( is_files )) || [[ ! -f "${web_root}/wp-config.php" ]]; then', enforce)
         update = (PLATFORM / "bin" / "fleet-update").read_text(encoding="utf-8")
         self.assertIn("if self.domain in fetched_sites():\n            return False", update)
 

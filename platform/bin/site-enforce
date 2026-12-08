@@ -113,7 +113,14 @@ enforce_site() {
   # A site the host publishes by fetching is a site of files by root's own
   # record, whatever is in its folder: nothing in the folder can make the
   # host treat it as WordPress and run its settings file to find out.
-  if "${PLATFORM_DIR}/bin/site-publish" "${domain}" --fetched >/dev/null 2>&1 || [[ ! -f "${web_root}/wp-config.php" ]]; then
+  # So is any site the control panel says has no PHP, by the panel's record.
+  is_files=0
+  if grep -Eq '^ *PHP execution mode: none *$' <<< "${details}"; then
+    is_files=1
+  elif "${PLATFORM_DIR}/bin/site-publish" "${domain}" --fetched >/dev/null 2>&1; then
+    is_files=1
+  fi
+  if (( is_files )) || [[ ! -f "${web_root}/wp-config.php" ]]; then
     if ! grep -q 'include /etc/nginx/research-web-hosting/static.conf;' <<< "${server_block}"; then
       report 'the platform Nginx rules for a site of plain files were not attached'
       if (( ! check_only )); then

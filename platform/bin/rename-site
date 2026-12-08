@@ -93,7 +93,7 @@ wp() { runuser -u "${site_user}" -- "${WP}" --path="${web_root}" "$@"; }
 
 sign_in='not on campus sign-in'
 rewritten='not a WordPress site'
-if [[ -f "${web_root}/wp-config.php" ]]; then
+if ! grep -Eq '^ *PHP execution mode: none *$' <<< "${details}" && [[ -f "${web_root}/wp-config.php" ]]; then
   step='telling WordPress its new address'
   # Everything WordPress stored with the old address in it: its own two
   # settings, links between pages, image addresses inside page content.  The

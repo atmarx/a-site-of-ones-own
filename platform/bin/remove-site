@@ -95,7 +95,7 @@ if (( backup )); then
 fi
 
 sign_in='was not on campus sign-in'
-if [[ -f "${web_root}/wp-config.php" ]] \
+if ! grep -Eq '^ *PHP execution mode: none *$' <<< "${details}" && [[ -f "${web_root}/wp-config.php" ]] \
    && runuser -u "${site_user}" -- "${WP}" --path="${web_root}" --skip-plugins --skip-themes \
         config has RESEARCH_WEB_HOSTING_SSO >/dev/null 2>&1; then
   step='withdrawing the site from campus sign-in'

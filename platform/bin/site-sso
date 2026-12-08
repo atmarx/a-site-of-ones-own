@@ -70,6 +70,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_kind  # noqa: E402  (beside this file)
 import tenant_files  # noqa: E402  (beside this file)
 
 IDENTITY_FILE = Path("/etc/research-web-hosting-identity.conf")
@@ -294,7 +295,7 @@ class Site:
         self.domain = domain
         self.user = re.search(r"^\s*Username: (.+)$", details, re.M).group(1).strip()
         self.root = re.search(r"^\s*HTML directory: (.+)$", details, re.M).group(1).strip()
-        if not Path(self.root, "wp-config.php").is_file():
+        if not site_kind.is_wordpress(str(self.root)):
             raise Problem("%s is not a WordPress site." % domain)
 
     def wp(self, *arguments, environment=None, check=True):

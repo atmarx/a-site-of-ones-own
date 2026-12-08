@@ -44,6 +44,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import site_kind  # noqa: E402  (beside this file)
+
 WP = "/usr/local/bin/wp"
 CATALOG = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "catalog.json")
 # What counts as a site being edited, before the catalog adds to it.
@@ -139,7 +142,7 @@ def probe_code(kinds):
 
 def probe(site, kinds=None):
     """Ask one site's WordPress about itself.  None if it is not WordPress or will not answer."""
-    if not os.path.isfile(os.path.join(site["web_root"], "wp-config.php")):
+    if not site_kind.is_wordpress(site["web_root"]):
         return None
     result = subprocess.run(
         ["runuser", "-u", site["user"], "--", WP, "--path=%s" % site["web_root"],

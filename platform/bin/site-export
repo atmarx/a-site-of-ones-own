@@ -77,6 +77,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_kind  # noqa: E402  (beside this file)
 import plain_pages  # noqa: E402  (beside this file)
 import tenant_files  # noqa: E402  (beside this file)
 
@@ -647,7 +648,7 @@ def export(domain, user, home, root, out_dir, now=None):
             if tree.fd is None:
                 raise Problem("This site's folder is not an ordinary folder inside its account's home (%s).  "
                               "Nothing was copied.  That is worth a look before anything else." % tree.why)
-            kind = "wordpress" if tree.kind("wp-config.php") == "file" else "static"
+            kind = "wordpress" if tree.kind("wp-config.php") == "file" and site_kind.is_files(root) is False else "static"
             if kind == "wordpress":
                 # WordPress writes its export down a pipe into a file only root can touch.
                 with tempfile.NamedTemporaryFile(dir=out_dir, prefix=".content-", suffix=".xml") as wxr:

@@ -110,6 +110,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_kind  # noqa: E402  (beside this file)
 import site_access  # noqa: E402
 import site_publish  # noqa: E402
 import site_requests  # noqa: E402
@@ -1296,7 +1297,7 @@ def main():
         print("This host has no desk.  Name the site with: host-prepare --desk-site DOMAIN")
         return 0
     details = site_details(desk)
-    if details is None or not os.path.isfile(os.path.join(details["web_root"], "wp-config.php")):
+    if details is None or not site_kind.is_wordpress(details["web_root"]):
         print("The desk is meant to be %s, and that is not a WordPress site on this host." % desk, file=sys.stderr)
         return 1
 

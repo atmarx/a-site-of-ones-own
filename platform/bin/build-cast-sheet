@@ -33,6 +33,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import site_kind  # noqa: E402  (beside this file)
+
 PLATFORM_SETTINGS = "/etc/research-web-hosting-platform.conf"
 WP = "/usr/local/bin/wp"
 
@@ -68,7 +71,7 @@ def is_staging(path=PLATFORM_SETTINGS):
 
 
 def probe(site):
-    if not os.path.isfile(os.path.join(site["web_root"], "wp-config.php")):
+    if not site_kind.is_wordpress(site["web_root"]):
         return None
     result = subprocess.run(
         ["runuser", "-u", site["user"], "--", WP, "--path=%s" % site["web_root"],

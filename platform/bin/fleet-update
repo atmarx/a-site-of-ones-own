@@ -61,6 +61,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_kind  # noqa: E402  (beside this file)
 import tenant_files  # noqa: E402  (beside this file)
 
 WP = "/usr/local/bin/wp"
@@ -203,7 +204,7 @@ class Site:
         # A site the host publishes by fetching is a site of files by root's own record, whatever is in its folder.
         if self.domain in fetched_sites():
             return False
-        return os.path.isfile(os.path.join(self.web_root, "wp-config.php"))
+        return site_kind.is_wordpress(self.web_root)
 
     def wp(self, *arguments):
         return run(["runuser", "-u", self.user, "--", WP, "--path=%s" % self.web_root, *arguments])

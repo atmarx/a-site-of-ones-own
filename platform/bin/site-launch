@@ -31,6 +31,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import site_kind  # noqa: E402  (beside this file)
+
 TOOLS = Path(__file__).resolve().parent
 WP = "/usr/local/bin/wp"
 DOMAIN = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
@@ -56,7 +59,8 @@ def as_site(user, root, *arguments):
 
 def launch(domain, user, root, withdraw=False, wp=as_site, say=print):
     """Set the site's answer to search engines.  Returns (exit status, whether anything changed)."""
-    if wp(user, root, "core", "is-installed").returncode != 0:
+    # Asked of the panel first: WordPress's command line answers by running the site's settings file.
+    if site_kind.is_files(root) is not False or wp(user, root, "core", "is-installed").returncode != 0:
         say("%s has no WordPress in it, so it has no such setting.  A site of files is listed in the directory as soon as it has a front page." % domain)
         return 1, False
     now = wp(user, root, "option", "get", "blog_public")

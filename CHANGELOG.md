@@ -4,6 +4,10 @@ Each release is a tag.  If you run [your own copy](playbook/your-own-copy.md), t
 
 Every entry answers the same four questions: what is in it, what to run on a host after taking it, what has to be done by hand on a host that already exists, and what is not proven.
 
+## After 0.2.0 — on main, not yet tagged
+
+- **The Twenty Twenty-Five example can be applied by command.**  `examples/twentytwentyfive-press/apply.php`, run with `wp eval-file` as the site's own account, writes the example's styles, settings and five templates where the Site Editor saves them.  It adds no code to the site.  Run on two sites on one host.
+
 ## 0.2.0 — 8 December 2026
 
 The dash, and the way a site is asked for.  The people who look after sites, the people who own them and the people they invite each sign in to one page and see their own; a new site is asked for there and made by the hosting team; a site built from files is published by the host fetching it.  And two things that were claimed and not proven are now proven on a host built from nothing: a night's backup with nobody signed in, and one site deleted and brought back from it.

@@ -34,6 +34,19 @@ The rows in the two lists are the theme's "Text blog" row with three block setti
 
 Changing the jacket's colour is one choice: the palette, or which of the five section styles the three blocks use.  The palette Morning with Style 3 gives a cornflower-blue jacket on stone-grey paper.
 
+## Applying it by command
+
+Everything above can be done by hand in the editor.  A hosting team rebuilding the site can also run `apply.php`, as the site's own account:
+
+    wp eval-file apply.php /path/to/this/folder
+
+- It writes the styles, the three settings and the five templates in the places the editor saves them.  It adds no code to the site, and a person can change any of it in the editor afterwards.
+- It reads every file before it writes anything, and stops with nothing changed on a site that runs another theme.
+- Running it again puts the design back as it is here; the editor keeps the earlier versions of each template.
+- It does not file entries under topics, set a logo or touch the menu.
+
+It has been run on two sites on one host, WordPress 7.1.5, and looked at in one browser at a desktop and a phone width.
+
 ## A printer's device (proposed, not yet chosen)
 
 `device-key.svg` is a small mark for the jacket, in the place a title page carries its printer's device: a key, with the letter H left by the cuts in its bit.  It would be set as the site's logo, as any group sets theirs, and placed with the Site Logo block under the tagline (about 44 pixels wide) and above the name in the footer (about 28).  WordPress does not accept an SVG upload by default, so it goes up as a PNG made from this file.  It is in none of the five templates yet.

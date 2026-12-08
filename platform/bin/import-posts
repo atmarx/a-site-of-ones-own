@@ -298,11 +298,16 @@ def write_bios(site, bios, dry_run=False):
     changed = 0
     for login, text in sorted(bios.items()):
         try:
-            # Kept with the account's other particulars, not among the few things `user get` prints.
-            held = html.unescape(site.run("user", "meta", "get", login, "description")).strip()
+            site.run("user", "get", login, "--field=ID")
         except pages.ImportFailure:
             print("skipped  about %s: nobody on this site signs in under that name" % login)
             continue
+        try:
+            # Kept with the account's other particulars, not among the few things `user get` prints.  Asking for
+            # one that is empty fails just as asking about nobody does, which is why the account is asked for first.
+            held = html.unescape(site.run("user", "meta", "get", login, "description")).strip()
+        except pages.ImportFailure:
+            held = ""
         if " ".join(held.split()) == " ".join(text.split()):
             continue
         changed += 1

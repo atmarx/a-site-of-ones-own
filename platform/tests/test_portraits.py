@@ -158,10 +158,13 @@ class WhatAWriterSaysAboutThemselves(unittest.TestCase):
 
         def run(self, *arguments):
             self.calls.append(arguments)
+            if arguments[:2] == ("user", "get") and arguments[2] == "ghost":
+                raise importer.pages.ImportFailure("no such user")
             if arguments[:3] == ("user", "meta", "get"):
-                if arguments[3] == "ghost":
-                    raise importer.pages.ImportFailure("no such user")
-                return "I draw the pages.\n" if arguments[3] == "zoe" else "\n"
+                if arguments[3] != "zoe":
+                    # As on a real host: asking for a paragraph that is empty fails, the same as asking about nobody.
+                    raise importer.pages.ImportFailure("empty")
+                return "I draw the pages.\n"
             return ""
 
     def test_only_words_that_changed_are_written_and_nobody_is_made(self):

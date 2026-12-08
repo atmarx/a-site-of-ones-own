@@ -11,7 +11,15 @@ Somewhere right now, a prospective graduate student is up late reading lab websi
 
 ## What this service is
 
-We provide and maintain a public website for your research group.  Our team handles the servers, the software updates, the security, and the backups.  You handle the words and the pictures.  You will never need to install anything, renew anything, or fix anything at 2am — that part is our job.
+We provide and maintain a public website for your research group, with the dull parts handled.
+
+- **Security?**  Boring.  We update the software every night, and your site is kept apart from everyone else's.
+- **Certificates and addresses?**  Boring.  Your site has an address and a padlock from the first day.  If your group has its own domain, point it at us and we do the rest.
+- **Accessibility?**  Boring.  A checker flags problems as you write, before a visitor ever meets them.
+- **Backups?**  Boring.  Every night, kept off-site, and we practise bringing sites back from them.
+- **Your research?**  That is the interesting part, and it is yours.
+
+You will never need to install anything, renew anything, or fix anything at 2am.  You handle the words and the pictures.
 
 A site written in the browser runs on WordPress, the same software behind roughly forty percent of all websites.  You do not need to know anything about it beyond what is in this guide.
 

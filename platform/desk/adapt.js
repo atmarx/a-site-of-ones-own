@@ -1,0 +1,79 @@
+/*
+ * Between what the host writes and what the page draws.
+ *
+ * The host cuts one list for each person (desk-refresh) and the page's
+ * script, dash.js, draws from window.DASH.  This turns the one into the
+ * other and adds nothing of its own: every value here is either the host's,
+ * already cut for this reader, or a word about time worked out from one.
+ * Nothing is fetched, and nothing a site wrote is given a new meaning.
+ */
+( function () {
+	const list = window.RWH_DESK || {};
+	const page = window.RWH_PAGE || {};
+	const text = ( value ) => ( 'string' === typeof value ? value : '' );
+	const rows = ( value ) => ( Array.isArray( value ) ? value.filter( ( row ) => row && 'object' === typeof row ) : [] );
+
+	// "3 days ago", from a day the host gave.  Words only; the day itself is shown beside them.
+	function ago( day ) {
+		const then = Date.parse( text( day ) + 'T00:00:00Z' );
+		if ( ! day || isNaN( then ) ) {
+			return '';
+		}
+		const days = Math.max( 0, Math.floor( ( Date.now() - then ) / 86400000 ) );
+		if ( 0 === days ) {
+			return 'today';
+		}
+		if ( days < 60 ) {
+			return days + ( 1 === days ? ' day ago' : ' days ago' );
+		}
+		const months = Math.floor( days / 30 );
+		return months < 24 ? months + ' months ago' : Math.floor( days / 365 ) + ' years ago';
+	}
+
+	const roots = rows( list.roots );
+	const viewer = Object.assign( { name: '', kind: 'researcher', may_hold: false, may_welcome: false }, list.viewer && 'object' === typeof list.viewer ? list.viewer : {} );
+	if ( ! viewer.root && roots.length ) {
+		viewer.root = text( roots[ 0 ].code );
+		viewer.above = Array.isArray( roots[ 0 ].above ) ? roots[ 0 ].above : [];
+	}
+
+	window.DASH = {
+		host: { name: text( page.host ), institution: text( page.institution ) },
+		generated: text( page.generated_ago ) || 'some time',
+		night: text( list.night ),
+		rehearsed: text( list.rehearsed ),
+		dials: rows( list.dials ).map( ( dial ) => ( { code: text( dial.code ), name: text( dial.name ) } ) ),
+		nodes: rows( list.nodes ).map( ( node ) => {
+			const made = { code: text( node.code ), parent: text( node.parent ), name: text( node.name ) };
+			if ( node.welcome && 'object' === typeof node.welcome && text( node.welcome.text ) ) {
+				made.welcome = { text: text( node.welcome.text ), by: text( node.welcome.by ), on: text( node.welcome.on ) };
+			}
+			return made;
+		} ),
+		sites: rows( list.sites ).map( ( site ) => ( {
+			domain: text( site.domain ),
+			title: text( site.title ) || text( site.domain ),
+			node: text( site.node ),
+			public: true === site.public,
+			wordpress: false !== site.wordpress,
+			changed: text( site.changed ),
+			ago: ago( site.changed ),
+			used_mb: 'number' === typeof site.used_mb ? site.used_mb : null,
+			quota_mb: 'number' === typeof site.quota_mb ? site.quota_mb : null,
+			yours: text( site.yours ),
+			people: rows( site.people ).filter( ( person ) => text( person.standing ) ).map( ( person ) => ( {
+				name: text( person.name ), standing: text( person.standing ), address: text( person.address ), since: text( person.since ),
+			} ) ),
+			readings: site.readings && 'object' === typeof site.readings ? site.readings : {},
+			notices: rows( site.notices ).map( ( line ) => ( { dial: text( line.dial ), level: text( line.level ), text: text( line.text ), link: text( line.link ) } ) ),
+			held: site.held && 'object' === typeof site.held ? { reason: text( site.held.reason ), by: text( site.held.by ) } : null,
+			old: Array.isArray( site.old_names ) ? site.old_names.filter( ( name ) => 'string' === typeof name ) : [],
+		} ) ),
+		results: rows( list.results ).slice().reverse().map( ( result ) => ( {
+			at: text( result.at ), by: text( result.by ), action: text( result.action ), site: text( result.site ),
+			outcome: text( result.outcome ), detail: text( result.detail ),
+		} ) ),
+		checks: Array.isArray( list.checks ) ? list.checks.filter( ( check ) => 'string' === typeof check ) : [],
+		viewer: viewer,
+	};
+}() );

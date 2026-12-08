@@ -7,8 +7,10 @@
 ( function () {
 	const D = window.DASH;
 	const ask = new URLSearchParams( location.search );
-	const who = D.viewers[ ask.get( 'who' ) ] ? ask.get( 'who' ) : 'whole';
-	const me = D.viewers[ who ];
+	// On a host the list is cut for one person and says who: D.viewer.  The
+	// mock carries three and a control picks one.
+	const who = D.viewer ? D.viewer.kind : ( D.viewers[ ask.get( 'who' ) ] ? ask.get( 'who' ) : 'whole' );
+	const me = D.viewer || D.viewers[ who ];
 
 	const esc = ( s ) => String( s ).replace( /[&<>"]/g, ( c ) => ( { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ c ] ) );
 	const WORD = { fine: 'Fine', look: 'Look at', needs: 'Needs someone', none: 'No reading' };
@@ -42,7 +44,8 @@
 	const kids = {};
 	D.nodes.forEach( ( n ) => ( kids[ n.parent ] = kids[ n.parent ] || [] ).push( n ) );
 	const under = ( code ) => [ code ].concat( ...( kids[ code ] || [] ).map( ( k ) => under( k.code ) ) );
-	const standing = ( site ) => ( site.people.find( ( p ) => p.name === me.name ) || {} ).standing;
+	// The host says which sites are the reader's own, and at what level; two people can share a name.
+	const standing = ( site ) => site.yours || ( D.viewer ? undefined : ( site.people.find( ( p ) => p.name === me.name ) || {} ).standing );
 	const sites = 'researcher' === me.kind
 		? D.sites.filter( standing )
 		: D.sites.filter( ( s ) => under( me.root ).includes( s.node ) );

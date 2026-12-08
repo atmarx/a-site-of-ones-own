@@ -82,6 +82,85 @@ add_filter(
 	3
 );
 
+/*
+ * The dash: the desk as its own page, and this site's front door.
+ *
+ * The host leaves four files beside the lists it writes: a theme, a
+ * stylesheet, the script that draws the page, and a small one that hands it
+ * the reader's own list.  When they are there, anyone who comes to this site
+ * is asked to sign in and is then shown that page and nothing of WordPress.
+ * When they are not, this site is as it was, and the list under Sites in the
+ * dashboard is still there either way.
+ *
+ * The files are root's and are written into the page as they are; nothing a
+ * site or a person wrote is among them.  The list is the reader's own, cut by
+ * the host, and goes in as data: every character that could end the script
+ * it sits in is written as an escape.
+ */
+function research_web_hosting_desk_asset( $name ) {
+	$file = RESEARCH_WEB_HOSTING_DESK_DIR . '/assets/' . $name;
+	return is_readable( $file ) ? (string) file_get_contents( $file ) : null;
+}
+
+function research_web_hosting_desk_has_dash() {
+	return is_readable( RESEARCH_WEB_HOSTING_DESK_DIR . '/assets/dash.js' ) && is_readable( RESEARCH_WEB_HOSTING_DESK_DIR . '/assets/dash.css' )
+		&& is_readable( RESEARCH_WEB_HOSTING_DESK_DIR . '/assets/adapt.js' ) && is_readable( RESEARCH_WEB_HOSTING_DESK_DIR . '/assets/forms.js' );
+}
+
+add_action(
+	'template_redirect',
+	function () {
+		if ( ! research_web_hosting_desk_has_dash() ) {
+			return;
+		}
+		if ( ! is_user_logged_in() ) {
+			auth_redirect();
+		}
+		$data  = research_web_hosting_desk_data();
+		$flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE;
+		$made  = ( $data && ! empty( $data['generated'] ) ) ? strtotime( (string) $data['generated'] ) : 0;
+		$page  = array(
+			'host'          => get_bloginfo( 'name' ),
+			'institution'   => get_bloginfo( 'description' ),
+			'generated_ago' => $made ? human_time_diff( $made, time() ) : '',
+			'sign_out'      => wp_logout_url( home_url( '/' ) ),
+			'list'          => research_web_hosting_desk_url(),
+		);
+		nocache_headers();
+		header( 'Content-Type: text/html; charset=utf-8' );
+		header( 'X-Frame-Options: DENY' );
+		header( 'X-Content-Type-Options: nosniff' );
+		header( 'Referrer-Policy: same-origin' );
+		echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+			. '<meta name="robots" content="noindex, nofollow"><title>' . esc_html( get_bloginfo( 'name' ) ) . '</title>'
+			. '<style>html,body{margin:0}' . research_web_hosting_desk_asset( 'theme.css' ) . research_web_hosting_desk_asset( 'dash.css' ) . '</style></head><body>'; // phpcs:ignore -- the host's own files.
+		if ( ! $data ) {
+			echo '<main style="font:1rem/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem"><h1>' . esc_html( get_bloginfo( 'name' ) ) . '</h1><p>'
+				. esc_html( 'The host has not written your list of sites yet.  It does so within the hour.' ) . '</p><p><a href="' . esc_url( $page['sign_out'] ) . '">' . esc_html( 'Sign out' ) . '</a></p></main></body></html>';
+			exit;
+		}
+		echo '<div class="rwh-dash" id="dash" data-scheme="light"></div>'
+			. '<script>window.RWH_DESK=' . wp_json_encode( $data, $flags ) . ';window.RWH_PAGE=' . wp_json_encode( $page, $flags ) . ';</script>' // phpcs:ignore -- data, with every tag character escaped.
+			. '<script>' . research_web_hosting_desk_asset( 'adapt.js' ) . '</script><script>' . research_web_hosting_desk_asset( 'dash.js' ) . '</script>'
+			. '<script>' . research_web_hosting_desk_asset( 'forms.js' ) . '</script></body></html>'; // phpcs:ignore -- the host's own files.
+		exit;
+	},
+	0
+);
+
+// After signing in, a person lands on the dash and not in WordPress's own dashboard.
+add_filter(
+	'login_redirect',
+	function ( $to, $requested, $user ) {
+		if ( research_web_hosting_desk_has_dash() && $user instanceof WP_User && ! user_can( $user, 'manage_options' ) ) {
+			return home_url( '/' );
+		}
+		return $to;
+	},
+	PHP_INT_MAX,
+	3
+);
+
 // Anyone with an account here may look.  Asking takes an Editor.
 function research_web_hosting_desk_may_ask() {
 	return current_user_can( 'edit_others_posts' );

@@ -876,6 +876,34 @@ def access_checks(access, sites, problem, tree=None):
             % (len(nobody), ", ".join(nobody[:5]), " and more" if len(nobody) > 5 else "")]
 
 
+ASSETS = ("theme.css", "dash.css", "dash.js", "adapt.js", "forms.js")
+ASSET_SOURCE = TOOLS.parent / "desk"
+
+
+def install_assets(group, directory=None, source=None, owner="root"):
+    """Put the dash's own files where the desk page can read them.  Root's to write and nobody else's.
+
+    All four or none: a page with a script and no stylesheet is worse than
+    the plain list.  Returns the names written.
+    """
+    directory = Path(directory or DESK_DIR) / "assets"
+    source = Path(source or ASSET_SOURCE)
+    try:
+        wanted = {name: (source / name).read_bytes() for name in ASSETS}
+    except OSError:
+        return []
+    directory.mkdir(mode=0o750, exist_ok=True)
+    shutil.chown(directory, owner, group)
+    os.chmod(directory, 0o750)
+    for name, content in wanted.items():
+        temporary = directory / (name + ".new")
+        temporary.write_bytes(content)
+        shutil.chown(temporary, owner, group)
+        os.chmod(temporary, 0o640)
+        os.replace(temporary, directory / name)
+    return sorted(wanted)
+
+
 def checks(tree, accounts):
     """Things about the desk itself that the people named on "top" should know."""
     found = []
@@ -1008,6 +1036,7 @@ def main():
         shutil.chown(requests, "root", details["group"])
         os.chmod(requests, 0o770)
         install_page(details)
+        install_assets(details["group"])
     except (OSError, RuntimeError) as error:
         print("Could not set the desk up: %s" % error, file=sys.stderr)
         return 1

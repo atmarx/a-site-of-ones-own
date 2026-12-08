@@ -673,8 +673,10 @@ class ThePage(unittest.TestCase):
             self.assertIn(word, notices)
 
     def test_the_outline_needs_no_script(self):
-        self.assertNotIn("<script", PAGE)
-        self.assertIn("<details", PAGE)
+        """The list under Sites in the dashboard.  The dash, served from the same file, is a page of script and says so."""
+        outline = PAGE[PAGE.index("// Anyone with an account here may look."):]
+        self.assertNotIn("<script", outline)
+        self.assertIn("<details", outline)
 
     def test_under_the_cut_the_record_of_requests_comes_from_the_readers_own_list(self):
         self.assertIn("$results = ! empty( $data['cut'] ) ? $data : research_web_hosting_desk_read( 'results.json' );", PAGE)

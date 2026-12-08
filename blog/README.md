@@ -6,6 +6,7 @@ Titles say what an entry is about.  A reader choosing from a list of them should
 
 - `about.md` — who writes this and the rules it keeps.
 - `entries/` — one file per entry, named `YYYY-MM-DD-slug.md`.
+- `entries/pictures/` — screenshots that entries show.
 - `topics.json` — the categories across the top of the blog, one line about each, and each writer's own.  It may also name pages of the site for the menu (`"menu"`: a page's slug and a short label); a page is linked once somebody has published it on the site.
 - `writers/` — one file for each writer, `NAME.md`: a paragraph or two about themselves, in plain words, written by them.
 
@@ -26,6 +27,18 @@ Entries are dated to the work, not to the writing.  An entry written afterwards 
 **Where an entry is filed.**  The blog's categories follow who writes: each writer has one of their own, in `topics.json`, and an entry is filed there without being told to.  An entry that belongs somewhere else, or in two places, says so in its header: `topics: Security, Backups`.  The names are the ones in `topics.json`, however you capitalise them; a name that is not there stops the load before anything changes.  The blog's menu is written from the same file, in its order; a category appears there once something is filed under it.
 
 **A writer's own page.**  Each writer has a page on the blog: their picture, what they say about themselves, and their entries.  The words are `writers/NAME.md` here, named for the writer's sign-in name, and reach the blog with the entries.  The picture does not live in this repository.  The hosting team gives it to the account at the host, with `site-portrait`, and the blog shows it from its own media; it asks no outside service for anyone's picture.
+
+**A picture, where it shows what the words are about.**  A design is easier to follow when it can be seen.  Put a screenshot in `entries/pictures/` and name it on a line of its own in the entry:
+
+```
+![The desk as a site's owner sees it, with one site opened](pictures/the-desk-one-site-opened.png)
+```
+
+- The words in the square brackets say what the picture shows, for a reader who cannot see it.  They are required.
+- PNG or WebP, a plain name in small letters, under a megabyte.  A screen's worth at ordinary size is plenty; the blog shows it at the width of the text and opens it larger when it is clicked, which is WordPress's own doing.
+- **Look at the whole picture before it goes in.**  A search cannot read a picture, so the rules above about what the log names are kept by the writer's eye: no host name or address of a real machine, no real person's name or mail address, nothing from a site that is not invented or already public.  The mock in `design/` and this blog itself are safe subjects.
+- A photograph from a camera or a phone is refused if it carries the camera's record of where and when.  These are screenshots.
+- The same file named in two entries is one file on the blog.
 
 **How long.**  As long as what it has to say, and no longer.  Most entries so far run four to seven hundred words.  If it is important to say, say it; if a paragraph could go without being missed, it goes.
 

@@ -17,7 +17,8 @@ can run this often.  The digest is written only after a load that worked: a
 load that failed is tried again on the next run.
 
 What is taken from the archive: files ending .md or .json, under the one
-folder, with plain names.  Anything else there is left out; a folder that
+folder, with plain names, and the .png and .webp pictures in its
+entries/pictures folder.  Anything else there is left out; a folder that
 is too large, or an archive that is, is refused whole.
 
 Whoever can push to that branch can publish on the site.  That is the
@@ -66,7 +67,9 @@ def taken(archive, within):
             if len(parts) < 3 or parts[1] != within or member.is_dir():
                 continue
             under = parts[2:]
-            if not all(NAME.fullmatch(part) for part in under) or not under[-1].endswith((".md", ".json")):
+            # Words anywhere in the folder; a picture only where import-posts looks for one.
+            a_picture = len(under) == 3 and under[:2] == ["entries", "pictures"] and under[-1].endswith((".png", ".webp"))
+            if not all(NAME.fullmatch(part) for part in under) or not (under[-1].endswith((".md", ".json")) or a_picture):
                 continue
             if under == ["README.md"]:
                 # The folder's own page about itself is not part of the log: a change to it loads nothing.

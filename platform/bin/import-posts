@@ -50,6 +50,7 @@ published.  --dry-run reports and changes nothing.
 
 import argparse
 import datetime
+import hashlib
 import html
 import json
 import importlib.machinery
@@ -76,6 +77,12 @@ md2blocks = load("md2blocks", "md2blocks.py")
 pages = load("import_pages", "import-pages")
 
 FILE_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2})-([a-z0-9][a-z0-9-]*)\.md$")
+# A picture in an entry: a screenshot kept beside the entries, in entries/pictures/.
+PICTURE = re.compile(r"^pictures/([a-z0-9][a-z0-9-]{0,80}\.(png|webp))$")
+PICTURE_LIMIT = 1024 * 1024
+PICTURES_AN_ENTRY = 8
+PICTURE_KEY = "_research_web_hosting_picture"
+SLOT = "<!-- sooo:image %d -->"
 WRITER = re.compile(r"^[a-z0-9][a-z0-9._-]{0,59}$")
 TOPIC = re.compile(r"^[A-Za-z][A-Za-z0-9 &-]{0,39}$")
 
@@ -223,17 +230,91 @@ def read_entries(directory):
                 raise EntryError("author is a sign-in name on the site, in lower case, not '%s'" % writer)
             filed = named_topics(header.get("topics", header.get("topic", "")), topics)
             title, markup, slots = md2blocks.convert(body, resolve)
-            if slots:
-                raise EntryError("images are not imported yet")
+            for line in body.splitlines():
+                # Written almost as a picture is how one ends up printed as a line of punctuation.
+                if line.strip().startswith("![") and not md2blocks._IMAGE_LINE.match(line.strip()):
+                    raise EntryError("a picture is a line of its own, ![what it shows](pictures/name.png), with no spaces in the file's name")
+            pictures = [read_picture(folder, slot) for slot in slots]
+            if len(pictures) > PICTURES_AN_ENTRY:
+                raise EntryError("more than %d pictures in one entry" % PICTURES_AN_ENTRY)
         except (EntryError, md2blocks.ConversionError) as error:
             problems.append("%s: %s" % (name, error))
             continue
         entries.append({"key": name[:-3], "slug": match.group(2), "title": title, "date": date, "markup": markup,
-                        "author": writer, "topics": filed})
+                        "author": writer, "topics": filed, "pictures": pictures})
     if problems:
         raise EntryError("\n".join(problems))
     entries.sort(key=lambda entry: (entry["date"], entry["key"]))
     return entries, resolve
+
+
+def read_picture(folder, slot):
+    """One picture an entry names: {"alt", "file", "digest"}.  Raises EntryError for anything that is not one.
+
+    A picture is a PNG or WebP file in entries/pictures/, with a plain name,
+    under a megabyte, and with words that say what it shows.  What the file
+    is, is read from the file and not from its name.  A photograph from a
+    camera or a phone carries where and when it was taken; such a record is
+    refused here, because these are screenshots and nothing should come
+    along with them.
+    """
+    alt = " ".join((slot.get("alt") or "").split())
+    source = slot.get("source") or ""
+    named = PICTURE.match(source)
+    if not named:
+        raise EntryError("a picture is a .png or .webp file in entries/pictures/ with a plain name, written as "
+                         "![what it shows](pictures/name.png), not '%s'" % source[:80])
+    if len(alt) < 8 or len(alt) > 300 or re.search(r"[\x00-\x1f<>]", alt):
+        raise EntryError("the picture %s needs words that say what it shows, for someone who cannot see it: a plain sentence, up to 300 characters" % source)
+    path = Path(folder) / "pictures" / named.group(1)
+    if path.is_symlink() or not path.is_file():
+        raise EntryError("the picture %s is not a file in entries/pictures/" % source)
+    if path.stat().st_size > PICTURE_LIMIT:
+        raise EntryError("the picture %s is larger than a megabyte; save it smaller" % source)
+    data = path.read_bytes()
+    is_png = data[:8] == b"\x89PNG\r\n\x1a\n"
+    is_webp = data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    if not (is_png and named.group(2) == "png") and not (is_webp and named.group(2) == "webp"):
+        raise EntryError("the picture %s is not the kind of file its name says" % source)
+    if (is_png and b"eXIf" in data) or (is_webp and b"EXIF" in data):
+        raise EntryError("the picture %s carries a camera's record of where and when it was taken; save it without" % source)
+    return {"alt": alt, "file": path, "name": named.group(1), "digest": hashlib.sha256(data).hexdigest()}
+
+
+def place_pictures(site, entry, dry_run=False):
+    """The entry's markup with each picture in its place, as the editor saves an image that opens larger when clicked.
+
+    A picture is added to the site's media once: it is found again by a
+    digest of the file, so the same screenshot in two entries is one file on
+    the site, and a second load adds nothing.  The site says what address it
+    serves the picture at; nothing here builds one.
+    """
+    markup = entry["markup"]
+    for number, picture in enumerate(entry.get("pictures") or []):
+        found = site.run("post", "list", "--post_type=attachment", "--post_status=inherit", "--meta_key=%s" % PICTURE_KEY,
+                         "--meta_value=%s" % picture["digest"], "--format=ids").split()
+        if found:
+            identifier = found[0]
+        elif dry_run:
+            print("would add picture %s" % picture["name"])
+            identifier = "0"
+        else:
+            identifier = site.run("media", "import", str(picture["file"]), "--title=%s" % picture["alt"][:120],
+                                  "--alt=%s" % picture["alt"], "--porcelain").strip().splitlines()[-1]
+            if not identifier.isdigit():
+                raise pages.ImportFailure("the site did not take the picture %s" % picture["name"])
+            site.run("post", "meta", "add", identifier, PICTURE_KEY, picture["digest"])
+            print("added    picture %s" % picture["name"])
+        address = "" if identifier == "0" else site.run(
+            "eval", "$p = wp_get_attachment_image_src( %d, 'large' ); echo $p ? $p[0] : '';" % int(identifier)).strip()
+        if identifier != "0" and not re.match(r"^https?://[^\s\"'<>]+$", address):
+            raise pages.ImportFailure("the site gave no address for the picture %s" % picture["name"])
+        figure = '<figure class="wp-block-image size-large"><img src="%s" alt="%s" class="wp-image-%s"/></figure>' % (
+            html.escape(address, quote=True), html.escape(picture["alt"], quote=True), identifier)
+        shown = md2blocks.block("image", figure, {"lightbox": {"enabled": True}, "id": int(identifier),
+                                                  "sizeSlug": "large", "linkDestination": "none"})
+        markup = markup.replace(SLOT % number, shown)
+    return markup
 
 
 def writers(site, entries, default=""):
@@ -503,7 +584,7 @@ def main():
             fields = ["--post_title=%s" % entry["title"], "--post_name=%s" % entry["slug"],
                       "--post_date=%s" % entry["date"].strftime("%Y-%m-%d %H:%M:%S"),
                       *(["--post_author=%s" % accounts[by]] if by else [])]
-            identifier = put(site, "post", entry["key"], fields, entry["markup"], arguments, counts,
+            identifier = put(site, "post", entry["key"], fields, place_pictures(site, entry, arguments.dry_run), arguments, counts,
                              "%s  %s" % (entry["date"].strftime("%Y-%m-%d"), entry["title"]), status)
             # Its own topics, or its writer's; with neither it stays where the site has it.
             filed[identifier] = entry["topics"] or ([own[by]] if by in own else [])

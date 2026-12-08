@@ -473,5 +473,141 @@ class PagesInTheMenu(unittest.TestCase):
                 tool.read_menu_pages(self.directory('{"topics": {"Platform": "x"}, %s}' % menu))
 
 
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+WEBP = b"RIFF" + b"\x40\x00\x00\x00" + b"WEBP" + b"\x00" * 64
+SHOWS = "The desk as a site's owner sees it, with one site opened"
+
+
+class PicturesInAnEntry(unittest.TestCase):
+    """An entry can show a screenshot: a small file beside the entries, checked for what it is, added to the site once."""
+
+    def log(self, body="![%s](pictures/the-desk.png)" % SHOWS, files=(("the-desk.png", PNG),)):
+        folder = Path(tempfile.mkdtemp())
+        (folder / "entries" / "pictures").mkdir(parents=True)
+        self.addCleanup(shutil.rmtree, folder)
+        (folder / "entries" / "2026-12-08-a-picture.md").write_text(
+            "---\ndate: 2026-12-08 10:00\ncommit: abc1234\n---\n# An entry with a picture\n\nBefore it.\n\n%s\n\nAfter it.\n" % body, encoding="utf-8")
+        for name, data in files:
+            (folder / "entries" / "pictures" / name).write_bytes(data)
+        return folder
+
+    def refused(self, **kwargs):
+        with self.assertRaises(tool.EntryError) as caught:
+            tool.read_entries(self.log(**kwargs))
+        return str(caught.exception)
+
+    def test_an_entry_that_names_a_picture_reads_and_knows_the_file(self):
+        entries, _ = tool.read_entries(self.log())
+        (picture,) = entries[0]["pictures"]
+        self.assertEqual((picture["alt"], picture["name"]), (SHOWS, "the-desk.png"))
+        self.assertEqual(len(picture["digest"]), 64)
+        self.assertIn(tool.SLOT % 0, entries[0]["markup"])
+
+    def test_webp_is_a_picture_too(self):
+        entries, _ = tool.read_entries(self.log("![%s](pictures/the-desk.webp)" % SHOWS, (("the-desk.webp", WEBP),)))
+        self.assertEqual(entries[0]["pictures"][0]["name"], "the-desk.webp")
+
+    def test_what_is_not_a_picture(self):
+        for source in ("the-desk.png", "pictures/../about.png", "/etc/passwd", "https://elsewhere.example/a.png",
+                       "pictures/The-Desk.png", "pictures/the-desk.jpg", "pictures/the-desk.svg", "pictures/sub/the-desk.png"):
+            self.assertIn("a .png or .webp file in entries/pictures/", self.refused(body="![%s](%s)" % (SHOWS, source)), source)
+
+    def test_one_written_almost_right_is_refused_and_not_printed_as_punctuation(self):
+        for body in ("![%s](pictures/The Desk.png)" % SHOWS, "![%s](pictures/the-desk.png) and more words" % SHOWS, "![%s]" % SHOWS):
+            self.assertIn("line of its own", self.refused(body=body), body)
+
+    def test_a_picture_says_what_it_shows(self):
+        self.assertIn("needs words that say what it shows", self.refused(body="![desk](pictures/the-desk.png)"))
+        self.assertIn("needs words that say what it shows", self.refused(body="![%s](pictures/the-desk.png)" % ("x" * 301)))
+
+    def test_the_file_is_what_its_name_says_and_is_there_and_is_small(self):
+        self.assertIn("not a file in entries/pictures/", self.refused(files=()))
+        self.assertIn("not the kind of file its name says", self.refused(files=(("the-desk.png", b"<svg onload=x>"),)))
+        self.assertIn("not the kind of file its name says", self.refused(files=(("the-desk.png", WEBP),)))
+        self.assertIn("larger than a megabyte", self.refused(files=(("the-desk.png", PNG + b"\x00" * (1024 * 1024)),)))
+
+    def test_a_link_in_place_of_the_file_is_not_followed(self):
+        folder = self.log(files=())
+        secret = folder / "not-for-publishing.png"
+        secret.write_bytes(PNG)
+        os.symlink(secret, folder / "entries" / "pictures" / "the-desk.png")
+        with self.assertRaises(tool.EntryError) as caught:
+            tool.read_entries(folder)
+        self.assertIn("not a file in entries/pictures/", str(caught.exception))
+
+    def test_a_cameras_record_of_where_it_was_taken_is_refused(self):
+        self.assertIn("where and when it was taken", self.refused(files=(("the-desk.png", PNG + b"eXIf" + b"\x00" * 20),)))
+        self.assertIn("where and when it was taken", self.refused(
+            body="![%s](pictures/the-desk.webp)" % SHOWS, files=(("the-desk.webp", WEBP + b"EXIF" + b"\x00" * 20),)))
+
+    def test_no_more_than_a_few_to_an_entry(self):
+        body = "\n\n".join("![%s](pictures/the-desk.png)" % SHOWS for _ in range(9))
+        self.assertIn("more than 8 pictures", self.refused(body=body))
+
+    class Media:
+        def __init__(self, held=""):
+            self.held, self.calls = held, []
+
+        def run(self, *arguments):
+            self.calls.append(arguments)
+            if arguments[:2] == ("post", "list"):
+                return self.held
+            if arguments[:2] == ("media", "import"):
+                return "41\n"
+            if arguments[0] == "eval":
+                return "https://log.example.org/wp-content/uploads/2026/12/the-desk-1024x640.png"
+            return ""
+
+    def placed(self, site, dry_run=False):
+        entries, _ = tool.read_entries(self.log())
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            markup = tool.place_pictures(site, entries[0], dry_run)
+        return markup, said.getvalue(), entries[0]["pictures"][0]
+
+    def test_a_new_picture_is_added_to_the_sites_media_and_marked_so_it_is_found_again(self):
+        site = self.Media()
+        markup, said, picture = self.placed(site)
+        added = [call for call in site.calls if call[:2] == ("media", "import")]
+        self.assertEqual(len(added), 1)
+        self.assertIn("--alt=%s" % SHOWS, added[0])
+        self.assertIn(("post", "meta", "add", "41", tool.PICTURE_KEY, picture["digest"]), site.calls)
+        self.assertIn("added    picture the-desk.png", said)
+        self.assertNotIn("sooo:image", markup)
+
+    def test_it_is_placed_as_the_editor_saves_an_image_that_opens_larger_when_clicked(self):
+        markup, _, _ = self.placed(self.Media())
+        self.assertIn('<!-- wp:image {"lightbox":{"enabled":true},"id":41,"sizeSlug":"large","linkDestination":"none"} -->', markup)
+        self.assertIn('<figure class="wp-block-image size-large"><img src="https://log.example.org/wp-content/uploads/2026/12/the-desk-1024x640.png" '
+                      'alt="%s" class="wp-image-41"/></figure>' % SHOWS.replace("'", "&#x27;"), markup)
+        self.assertLess(markup.index("Before it."), markup.index("wp:image"))
+        self.assertLess(markup.index("/wp:image"), markup.index("After it."))
+
+    def test_one_already_on_the_site_is_not_added_again(self):
+        site = self.Media(held="41")
+        markup, said, _ = self.placed(site)
+        self.assertEqual([call for call in site.calls if call[:2] == ("media", "import")], [])
+        self.assertEqual(said, "")
+        self.assertIn('"id":41', markup)
+
+    def test_a_dry_run_adds_nothing(self):
+        site = self.Media()
+        _, said, _ = self.placed(site, dry_run=True)
+        self.assertEqual([call for call in site.calls if call[0] in ("media", "eval") or call[:3] == ("post", "meta", "add")], [])
+        self.assertIn("would add picture the-desk.png", said)
+
+    def test_an_address_that_is_not_one_stops_the_load(self):
+        site = self.Media()
+        site.run = lambda *arguments: {"post": "", "media": "41\n", "eval": 'x" onerror="y'}[arguments[0]]
+        entries, _ = tool.read_entries(self.log())
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(tool.pages.ImportFailure):
+            tool.place_pictures(site, entries[0])
+
+    def test_an_entry_with_no_picture_is_as_it_was(self):
+        entries, _ = tool.read_entries(REPOSITORY / "blog")
+        self.assertTrue(all(entry["pictures"] == [] for entry in entries) or any(entry["pictures"] for entry in entries))
+        plain = next(entry for entry in entries if not entry["pictures"])
+        self.assertEqual(tool.place_pictures(self.Media(), plain), plain["markup"])
+
+
 if __name__ == "__main__":
     unittest.main()

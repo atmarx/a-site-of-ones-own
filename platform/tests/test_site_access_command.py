@@ -69,8 +69,8 @@ class Changing(unittest.TestCase):
     def change(self, host, what, address, level="", name="", by=None):
         original = command.desk_reader
 
-        def reader(address, has_standing, run=None, path=None, tree_file=None):
-            return original(address, has_standing, run=run, path=path, tree_file=self.tree)
+        def reader(address, has_standing, run=None, path=None, tree_file=None, name=""):
+            return original(address, has_standing, run=run, path=path, tree_file=self.tree, name=name)
         command.desk_reader = reader
         self.addCleanup(setattr, command, "desk_reader", original)
         return command.change(LAB, what, address, level, name, by, run=host, path=self.path, settings=self.settings, log=self.log)
@@ -159,6 +159,11 @@ class TheDesk(Changing):
         self.assertEqual(host.desk, {PAT: "subscriber"})
         self.assertTrue(any("sign in to the desk" in sentence for sentence in said))
         self.assertIn(["--cut"], host.asked_of("desk-refresh"))
+
+    def test_the_readers_account_carries_their_name_when_it_is_known(self):
+        host = Host()
+        self.change(host, "owner", PAT, name="Pat Example")
+        self.assertIn([DESK, "--grant", PAT, "--role", "subscriber", "--name", "Pat Example"], host.asked_of("site-sso"))
 
     def test_someone_already_on_the_desk_keeps_what_they_have(self):
         host = Host(desk={PAT: "editor"})

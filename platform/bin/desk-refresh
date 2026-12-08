@@ -110,6 +110,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_access  # noqa: E402
 import site_tree  # noqa: E402  (beside this file)
 import tenant_files  # noqa: E402  (beside this file)
 
@@ -344,7 +345,7 @@ def desk_accounts(details):
     """Everyone with an account on the desk site: {lowercased address: {"login", "roles"}}."""
     listing = subprocess.run(
         ["runuser", "-u", details["user"], "--", WP, "--path=%s" % details["web_root"], "--skip-plugins", "--skip-themes",
-         "user", "list", "--fields=user_login,user_email,roles", "--format=json"], capture_output=True, text=True)
+         "user", "list", "--fields=user_login,user_email,display_name,roles", "--format=json"], capture_output=True, text=True)
     if listing.returncode != 0:
         raise RuntimeError("the desk site would not say who has an account on it: %s" % listing.stderr.strip())
     return read_accounts(listing.stdout)
@@ -361,7 +362,8 @@ def read_accounts(text):
         if EMAIL.match(address):
             roles = row.get("roles")
             roles = roles.split(",") if isinstance(roles, str) else (roles if isinstance(roles, list) else [])
-            accounts[address] = {"login": str(row.get("user_login") or ""), "roles": [role.strip() for role in roles if role]}
+            accounts[address] = {"login": str(row.get("user_login") or ""), "roles": [role.strip() for role in roles if role],
+                                 "name": clean(str(row.get("display_name") or ""))[:80]}
     return accounts
 
 
@@ -420,6 +422,8 @@ def with_night(data, report):
     for site in data.get("sites", []):
         if isinstance(site, dict):
             site["notices"], site["kept_back"] = notices(said[site["domain"]]) if site.get("domain") in said else ([], 0)
+            # The night looked at this site, or it did not.  A dial nobody read is not a dial that is fine.
+            site["read"] = ["security", "updates", "site"] if site.get("domain") in said else []
     data["night"] = report.get("when") if isinstance(report, dict) and isinstance(report.get("when"), str) else None
     return data
 
@@ -483,6 +487,7 @@ def with_backups(data, record, now):
                 # A site made since a record nobody has renewed is not "in the next one" on anyone's word.
                 line = {"level": "look", "text": "The backup has not reported for more than a day, so nothing is known about this site's.  " + TOLD}
             site.setdefault("notices", []).append(dict(line, dial="backups"))
+            site.setdefault("read", []).append("backups")
     host = backup_line(record.get("host"), now, stale) if isinstance(record.get("host"), dict) else None
     if host and host.pop("unbelieved", False):
         unbelieved += 1
@@ -644,6 +649,8 @@ def with_dials(data, raw, read, now):
                 line = freshness_notice(dial, site, now)
                 if line:
                     site.setdefault("notices", []).append(line)
+                if site.get("wordpress") and isinstance(site.get("changed"), str) and DAY.match(site["changed"]):
+                    site.setdefault("read", []).append(dial["code"])
         elif dial["kind"] == "reading":
             reading, problem = read(dial["code"])
             if reading is None:
@@ -663,15 +670,88 @@ def with_dials(data, raw, read, now):
             known = set()
             for site in sites:
                 known.add(site["domain"])
-                line = reading_notice(dial, reading["sites"].get(site["domain"]))
+                entry = reading["sites"].get(site["domain"])
+                line = reading_notice(dial, entry)
                 if line:
                     site.setdefault("notices", []).append(line)
+                if isinstance(entry, dict) and entry.get("level") in ("fine", "look", "needs"):
+                    site.setdefault("read", []).append(dial["code"])
             strangers = len([name for name in reading["sites"] if name not in known])
             if strangers:
                 wrong.append("The %s reading names %d site(s) that are not on this host." % (dial["name"], strangers))
     data["dials"] = [{"code": dial["code"], "name": dial["name"]} for dial in dials]
     data["dial_checks"] = wrong
     return data
+
+
+SIZE = re.compile(r"^\s*([0-9]{1,12}(?:\.[0-9]{1,6})?)\s*(bytes|B|KiB|MiB|GiB|TiB|kB|KB|MB|GB|TB)?\s*$")
+SIZE_IN_MB = {None: 1 / 1048576, "bytes": 1 / 1048576, "B": 1 / 1048576, "KiB": 1 / 1024, "kB": 1 / 1024, "KB": 1 / 1024,
+              "MiB": 1, "MB": 1, "GiB": 1024, "GB": 1024, "TiB": 1048576, "TB": 1048576}
+# What the page calls each level.  The record's word for the top rung is
+# "owner", as new-site --owner has always said; the page says who that is at a
+# university.
+PAGE_STANDING = {site_access.OWNER: "faculty", site_access.APPROVER: "approver", site_access.PROPOSER: "proposer"}
+
+
+def megabytes(text):
+    """A size as the control panel writes it ("114.61 MiB", "2 GiB"), in whole megabytes; None for anything else."""
+    found = SIZE.match(text) if isinstance(text, str) else None
+    if not found:
+        return None
+    return int(round(float(found.group(1)) * SIZE_IN_MB[found.group(2)]))
+
+
+def with_numbers(data):
+    """The list, with each site's space as numbers the page can draw.  "Unlimited" and the unknown are None."""
+    for site in data.get("sites", []):
+        if isinstance(site, dict):
+            site["used_mb"], site["quota_mb"] = megabytes(site.get("used")), megabytes(site.get("quota"))
+    return data
+
+
+def with_readings(data):
+    """The list, with each site's reading on every dial: "fine", "look", "needs", or None.
+
+    None is "nobody read this dial for this site", and it is not fine.  A
+    host with no night's report, a site the checker has never heard of, a
+    dial whose reading went stale: each is None.  The page must be able to
+    tell a ring from a dash, because a reader takes a ring as somebody
+    having looked.
+    """
+    codes = [dial["code"] for dial in data.get("dials") or [] if isinstance(dial, dict) and dial.get("code")]
+    for site in data.get("sites", []):
+        if not isinstance(site, dict):
+            continue
+        read = set(site.pop("read", None) or [])
+        worst = {}
+        for line in site.get("notices") or []:
+            if isinstance(line, dict) and line.get("level") in ("needs", "look"):
+                code = line.get("dial")
+                if worst.get(code) != "needs":
+                    worst[code] = line["level"]
+        if isinstance(site.get("kept_back"), int) and site["kept_back"] > 0:
+            worst["security"] = "needs"
+        site["readings"] = {code: (worst.get(code, "fine") if code in read else None) for code in codes}
+    return data
+
+
+def named(address, accounts):
+    """What to call a person: the name on their own account on the desk, or the first part of their address."""
+    name = (accounts.get(address) or {}).get("name") or ""
+    return name if name and name != (accounts.get(address) or {}).get("login") else address.split("@")[0]
+
+
+def people_on(domain, access, accounts, with_addresses):
+    """A site's people from the hosting team's record, owner first.  Addresses only for a reader who needs them."""
+    people = []
+    found = site_access.people_of(access, domain)
+    for level in site_access.LEVELS:
+        for address in found[level]:
+            person = {"name": named(address, accounts), "standing": PAGE_STANDING[level]}
+            if with_addresses:
+                person["address"] = address
+            people.append(person)
+    return people
 
 
 def shown(site, on_top):
@@ -691,35 +771,109 @@ def shown(site, on_top):
     return entry
 
 
-def pages(whole, tree, accounts, names=None, results=(), moved=()):
+def pages(whole, tree, accounts, names=None, results=(), moved=(), access=None, access_problem=None):
     """Every file the desk page may read, as {name: contents}.
 
     whole is the host's full list.  accounts is who has an account on the
-    desk.  With nobody named on the tree there is one file, as there always
-    was; with anyone named there is one per account and no file for all.
-    What was asked from the desk, and by whom, is cut the same way: a
-    person is shown the requests about sites they are shown.
+    desk.  access is the hosting team's record of who stands where on each
+    site, or None on a host that keeps none.
+
+    With nobody named on the tree and nobody on record there is one file, as
+    there always was.  With anyone named or anyone on record there is one
+    per account and no file for all.  A person is shown the sites under the
+    nodes that name them, and the sites they stand on.  Someone named
+    nowhere who stands on nothing is shown nothing, with one exception kept
+    from before there was a record: on a host where nobody is named on the
+    tree, the desk's Editors still see every site.
+
+    What was asked from the desk, and by whom, is cut the same way.
     """
     common = {key: whole.get(key) for key in ("generated", "desk", "night", "rehearsed", "dials")}
     sites = [site for site in whole.get("sites", []) if isinstance(site, dict) and site.get("domain")]
     top = set(tree["staff"].get(site_tree.TOP, []))
-    if not site_tree.cut_in_force(tree):
+    by_tree = site_tree.cut_in_force(tree)
+    recorded = bool(access and access.get("sites"))
+    if not by_tree and not recorded and not access_problem:
         view = site_tree.view(tree, sites, None, names)
         view["sites"] = [shown(site, False) for site in view["sites"]]
         return {"sites.json": dict(common, cut=False, **view)}
+    access = access or site_access.empty()
+    askers = may_ask(accounts)
     files = {}
     for address, account in sorted(accounts.items()):
-        view = site_tree.view(tree, sites, address, names)
-        view["sites"] = [shown(site, address in top) for site in view["sites"]]
-        mine = {site["domain"] for site in view["sites"]}
+        sees_all = address in top or (not by_tree and address in askers)
+        if by_tree:
+            view = site_tree.view(tree, sites, address, names)
+        elif sees_all:
+            view = site_tree.view(tree, sites, None, names)
+        else:
+            view = {"roots": [], "nodes": [], "sites": []}
+        own = site_access.sites_of(access, address)
+        seen = {site["domain"] for site in view["sites"]}
+        for site in sites:
+            if site["domain"] in own and site["domain"] not in seen:
+                view["sites"].append(dict(site, node=site_tree.node_of(tree, site["domain"], site.get("account"))))
+        entries = []
+        for site in view["sites"]:
+            entry = shown(site, address in top)
+            standing = own.get(site["domain"])
+            if standing:
+                entry["yours"] = PAGE_STANDING[standing]
+            if recorded:
+                # From the record and never from the site's own list of users.
+                entry["people"] = people_on(site["domain"], access, accounts, address in top or standing == site_access.OWNER)
+            entries.append(entry)
+        view["sites"] = entries
+        mine = {site["domain"] for site in entries}
         document = dict(common, cut=True, **view)
+        kind = "whole" if sees_all else ("college" if view["roots"] else "researcher")
+        document["viewer"] = {"name": named(address, accounts), "kind": kind, "may_hold": address in askers,
+                              "may_welcome": bool(by_tree and site_tree.nodes_naming(tree, address) and address not in top)}
+        if kind == "college":
+            document["viewer"]["root"] = view["roots"][0]["code"]
+            document["viewer"]["above"] = view["roots"][0]["above"]
         document["results"] = [result for result in results if isinstance(result, dict)
                                and (address in top or result.get("site") in mine)][-RESULTS_SHOWN:]
         if address in top:
             document["checks"] = checks(tree, accounts) + list(moved) + ([whole["host_backup"]] if whole.get("host_backup") else []) \
-                + [check for check in (whole.get("backup_checks") or []) + (whole.get("dial_checks") or []) if isinstance(check, str)]
+                + [check for check in (whole.get("backup_checks") or []) + (whole.get("dial_checks") or []) if isinstance(check, str)] \
+                + access_checks(access, sites, access_problem, tree)
         files[person_file(address)] = document
     return files
+
+
+def read_access(path=None):
+    """The record of who stands where, and a sentence if it could not be trusted whole.
+
+    A record that cannot be read gives nobody a site: (an empty record, why).
+    """
+    try:
+        access, dropped = site_access.load(path or site_access.ACCESS_FILE)
+    except site_access.Unreadable as problem:
+        return site_access.empty(), str(problem)
+    if dropped:
+        return access, "%d line(s) of it were left out: %s" % (len(dropped), "; ".join(dropped[:3]))
+    return access, None
+
+
+def access_checks(access, sites, problem, tree=None):
+    """What the people named on "top" should know about the record of who stands where.
+
+    A site at the top of the tree is the hosting team's own (the guide, the
+    desk, the directory) and has no owner to name, so it is not counted: a
+    line that is always there is a line nobody reads.
+    """
+    if problem:
+        return ["The record of who stands where could not be read, so nobody is shown the sites they stand on until it is "
+                "repaired: %s" % clean(problem)[:300]]
+    if not access.get("sites"):
+        return []
+    nobody = sorted(site["domain"] for site in sites if site.get("wordpress") and not site_access.owner_of(access, site["domain"])
+                    and (tree is None or site_tree.node_of(tree, site["domain"], site.get("account")) != site_tree.TOP))
+    if not nobody:
+        return []
+    return ["%d site(s) have no owner on record, so nobody can invite anyone to them: %s%s.  site-access DOMAIN --owner EMAIL."
+            % (len(nobody), ", ".join(nobody[:5]), " and more" if len(nobody) > 5 else "")]
 
 
 def checks(tree, accounts):
@@ -933,7 +1087,8 @@ def main():
             # The time on this file is how old the answers from the sites are,
             # so a new cut alone does not make it look newer.
             save_whole(whole)
-        write_pages(pages(whole, tree, accounts, unit_names(), results, moved), details["group"])
+        access, access_problem = read_access()
+        write_pages(pages(whole, tree, accounts, unit_names(), results, moved, access, access_problem), details["group"])
         return 0
     listing = subprocess.run([str(TOOLS / "list-sites"), "--json"], capture_output=True, text=True)
     if listing.returncode != 0:
@@ -952,8 +1107,10 @@ def main():
         pass
     data = with_dials(data, load_json(DIAL_SETTINGS, "unreadable") if DIAL_SETTINGS.exists() else None,
                       load_reading, datetime.datetime.now().timestamp())
+    data = with_readings(with_numbers(data))
     save_whole(data)
-    files = pages(data, tree, accounts, unit_names(), results, moved)
+    access, access_problem = read_access()
+    files = pages(data, tree, accounts, unit_names(), results, moved, access, access_problem)
     write_pages(files, details["group"])
     if not requests_only:
         if site_tree.cut_in_force(tree):

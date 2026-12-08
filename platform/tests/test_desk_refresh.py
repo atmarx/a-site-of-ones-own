@@ -369,7 +369,7 @@ class WhatEachPersonIsGiven(unittest.TestCase):
         text = json.dumps([{"user_login": "pat", "user_email": "Pat@Example.test", "roles": "editor,author"},
                            {"user_login": "odd", "user_email": "not-an-address", "roles": "administrator"}])
         accounts = tool.read_accounts(text)
-        self.assertEqual(accounts, {"pat@example.test": {"login": "pat", "roles": ["editor", "author"]}})
+        self.assertEqual(accounts, {"pat@example.test": {"login": "pat", "roles": ["editor", "author"], "name": ""}})
         self.assertEqual(tool.may_ask(dict(accounts, **ACCOUNTS)), {"pat@example.test", "web@example.test"})
         with self.assertRaises(RuntimeError):
             tool.read_accounts("Error: could not connect")
@@ -1095,6 +1095,205 @@ class TheDialsOnThePage(unittest.TestCase):
         self.assertIn("foreach ( $sites as $entry )", counted)
         self.assertNotIn("research_web_hosting_desk_read", counted)
         self.assertIn("esc_html( $name )", counted)
+
+
+LEAD, HELPER, DRAFTER = "lead@example.test", "helper@example.test", "drafter@example.test"
+
+
+def record_of_access():
+    access = tool.site_access.empty()
+    tool.site_access.name_owner(access, "volt.ece.example.test", LEAD)
+    tool.site_access.invite(access, "volt.ece.example.test", HELPER, "approver", by=LEAD)
+    tool.site_access.invite(access, "volt.ece.example.test", DRAFTER, "proposer", by=LEAD)
+    return access
+
+
+READERS = dict(ACCOUNTS, **{
+    LEAD: {"login": "lead", "roles": ["subscriber"], "name": "Lee Lead"},
+    HELPER: {"login": "helper", "roles": ["subscriber"], "name": "helper"},
+    DRAFTER: {"login": "drafter", "roles": ["subscriber"], "name": ""},
+})
+
+
+class ASizeAsANumber(unittest.TestCase):
+    def test_what_the_control_panel_writes(self):
+        for text, megabytes in (("114.61 MiB", 115), ("2 GiB", 2048), ("512 kB", 0), ("1.5 GiB", 1536), ("0 bytes", 0), ("3 TiB", 3145728)):
+            self.assertEqual(tool.megabytes(text), megabytes, text)
+
+    def test_anything_else_is_not_a_number(self):
+        for text in ("", "Unlimited", None, 7, "lots", "1e9 MiB", "-3 MiB", "2 GiB; rm"):
+            self.assertIsNone(tool.megabytes(text), repr(text))
+
+    def test_every_site_gets_both(self):
+        data = tool.with_numbers({"sites": [{"domain": "a.example.test", "used": "1.2 GiB", "quota": "2 GiB"},
+                                            {"domain": "b.example.test", "used": "", "quota": "Unlimited"}]})
+        self.assertEqual((data["sites"][0]["used_mb"], data["sites"][0]["quota_mb"]), (1229, 2048))
+        self.assertEqual((data["sites"][1]["used_mb"], data["sites"][1]["quota_mb"]), (None, None))
+
+
+class AReadingForEveryDial(unittest.TestCase):
+    """From the design: a dial that was read and found fine must not look like one nobody read."""
+
+    def readings(self):
+        data = whole_list()
+        data["dials"] = [{"code": code, "name": name} for code, name in tool.OWN_DIALS]
+        return {site["domain"]: site for site in tool.with_readings(data)["sites"]}
+
+    def test_a_site_the_night_looked_at_has_a_reading_on_each_of_the_nights_dials(self):
+        volt = self.readings()["volt.ece.example.test"]["readings"]
+        self.assertEqual(volt["updates"], "needs")
+        self.assertEqual(volt["site"], "look")
+        self.assertEqual(volt["security"], "needs", "something was kept back, which is a reading and not a quiet one")
+
+    def test_a_site_the_night_did_not_look_at_has_none(self):
+        bond = self.readings()["bond.chem.example.test"]["readings"]
+        self.assertEqual(bond, {"security": None, "backups": None, "updates": None, "site": None})
+
+    def test_backups_are_unread_on_a_host_that_keeps_no_record(self):
+        self.assertIsNone(self.readings()["volt.ece.example.test"]["readings"]["backups"])
+
+    def test_a_dial_read_and_quiet_is_fine(self):
+        data = tool.with_night({"sites": [{"domain": "calm.example.test"}]},
+                               {"when": "2026-12-07 04:10", "sites": [{"domain": "calm.example.test"}]})
+        data["dials"] = [{"code": code, "name": name} for code, name in tool.OWN_DIALS]
+        calm = tool.with_readings(data)["sites"][0]
+        self.assertEqual(calm["readings"], {"security": "fine", "backups": None, "updates": "fine", "site": "fine"})
+        self.assertNotIn("read", calm, "the working list is not left on the site")
+
+    def test_an_outside_reading_marks_only_the_sites_it_names(self):
+        data = {"sites": [{"domain": "a.example.test"}, {"domain": "b.example.test"}]}
+        data = tool.with_dials(data, {"dials": [dict(ACCESS)]}, reading({"a.example.test": {"level": "look", "count": 3}}), T)
+        both = {site["domain"]: site["readings"] for site in tool.with_readings(data)["sites"]}
+        self.assertEqual(both["a.example.test"]["accessibility"], "look")
+        self.assertIsNone(both["b.example.test"]["accessibility"])
+
+
+class YourSites(unittest.TestCase):
+    def pages(self, tree=None, access=None, problem=None):
+        return tool.pages(whole_list(), tree or tool.site_tree.empty(), READERS, None, (), (), access, problem)
+
+    def page(self, files, address):
+        return files[tool.person_file(address)]
+
+    def test_with_nobody_named_and_nobody_on_record_there_is_still_one_list_for_all(self):
+        self.assertEqual(list(self.pages()), ["sites.json"])
+
+    def test_once_anyone_is_on_record_every_account_gets_its_own_list(self):
+        files = self.pages(access=record_of_access())
+        self.assertNotIn("sites.json", files)
+        self.assertEqual(len(files), len(READERS))
+
+    def test_a_researcher_sees_their_own_site_and_no_other(self):
+        mine = self.page(self.pages(access=record_of_access()), LEAD)
+        self.assertEqual([site["domain"] for site in mine["sites"]], ["volt.ece.example.test"])
+        self.assertEqual(mine["sites"][0]["yours"], "faculty")
+        self.assertEqual(mine["viewer"], {"name": "Lee Lead", "kind": "researcher", "may_hold": False, "may_welcome": False})
+
+    def test_someone_invited_sees_the_site_and_their_level(self):
+        files = self.pages(access=record_of_access())
+        self.assertEqual(self.page(files, HELPER)["sites"][0]["yours"], "approver")
+        self.assertEqual(self.page(files, DRAFTER)["sites"][0]["yours"], "proposer")
+
+    def test_a_reader_who_stands_nowhere_sees_nothing(self):
+        mine = self.page(self.pages(access=record_of_access()), "kim@example.test")
+        self.assertEqual(mine["sites"], [])
+        self.assertEqual(mine["viewer"]["kind"], "researcher")
+
+    def test_the_desks_editors_keep_the_whole_list_where_nobody_is_named_on_the_tree(self):
+        mine = self.page(self.pages(access=record_of_access()), "web@example.test")
+        self.assertEqual(len(mine["sites"]), 3)
+        self.assertEqual((mine["viewer"]["kind"], mine["viewer"]["may_hold"]), ("whole", True))
+
+    def test_people_come_from_the_record_and_never_from_the_sites_own_list(self):
+        whole = whole_list()
+        whole["sites"][0]["people"] = [{"login": "intruder", "email": "intruder@example.test", "role": "editor", "name": "<b>Intruder</b>"}]
+        mine = tool.pages(whole, tool.site_tree.empty(), READERS, None, (), (), record_of_access())[tool.person_file(LEAD)]
+        people = mine["sites"][0]["people"]
+        self.assertEqual([(person["name"], person["standing"]) for person in people],
+                         [("Lee Lead", "faculty"), ("helper", "approver"), ("drafter", "proposer")])
+        self.assertNotIn("Intruder", json.dumps(mine))
+
+    def test_only_the_owner_and_the_hosting_team_are_given_addresses(self):
+        tree = campus()
+        tool.site_tree.add_staff(tree, "pat@example.test", "top")
+        tool.site_tree.add_staff(tree, "web@example.test", "eng")
+        files = self.pages(tree=tree, access=record_of_access())
+        self.assertIn("address", self.page(files, LEAD)["sites"][0]["people"][1])
+        self.assertIn("address", self.page(files, "pat@example.test")["sites"][0]["people"][1])
+        for reader in (HELPER, DRAFTER, "web@example.test"):
+            for person in self.page(files, reader)["sites"][0]["people"]:
+                self.assertNotIn("address", person, reader)
+
+    def test_a_colleges_admin_sees_the_college_and_may_write_its_welcome(self):
+        tree = campus()
+        tool.site_tree.add_staff(tree, "web@example.test", "eng")
+        mine = self.page(self.pages(tree=tree, access=record_of_access()), "web@example.test")
+        self.assertEqual([site["domain"] for site in mine["sites"]], ["volt.ece.example.test"])
+        self.assertEqual((mine["viewer"]["kind"], mine["viewer"]["root"], mine["viewer"]["may_welcome"]), ("college", "eng", True))
+        self.assertNotIn("yours", mine["sites"][0])
+
+    def test_someone_named_on_a_node_who_also_owns_a_site_elsewhere_sees_both(self):
+        tree = campus()
+        tool.site_tree.add_staff(tree, LEAD, "chem")
+        mine = self.page(self.pages(tree=tree, access=record_of_access()), LEAD)
+        self.assertEqual({site["domain"] for site in mine["sites"]}, {"bond.chem.example.test", "volt.ece.example.test"})
+        self.assertEqual([site.get("yours") for site in mine["sites"] if site["domain"] == "volt.ece.example.test"], ["faculty"])
+
+    def test_a_name_is_the_persons_own_on_the_desk_or_the_start_of_their_address(self):
+        self.assertEqual(tool.named(LEAD, READERS), "Lee Lead")
+        self.assertEqual(tool.named(HELPER, READERS), "helper", "a name that is only the login is no name")
+        self.assertEqual(tool.named(DRAFTER, READERS), "drafter")
+        self.assertEqual(tool.named("nobody@example.test", READERS), "nobody")
+
+    def test_a_record_that_cannot_be_read_shows_nobody_their_sites_and_tells_the_top(self):
+        tree = campus()
+        tool.site_tree.add_staff(tree, "pat@example.test", "top")
+        files = self.pages(tree=tree, access=tool.site_access.empty(), problem="it is there and cannot be read")
+        self.assertEqual(self.page(files, LEAD)["sites"], [])
+        self.assertTrue(any("could not be read" in check for check in self.page(files, "pat@example.test")["checks"]))
+
+    def test_an_unreadable_record_alone_still_ends_the_list_for_everyone(self):
+        files = self.pages(access=tool.site_access.empty(), problem="it is there and cannot be read")
+        self.assertNotIn("sites.json", files)
+
+    def test_the_top_is_told_which_sites_have_no_owner(self):
+        tree = campus()
+        tool.site_tree.add_staff(tree, "pat@example.test", "top")
+        whole = whole_list()
+        for site in whole["sites"]:
+            site["wordpress"] = True
+        files = tool.pages(whole, tree, READERS, None, (), (), record_of_access())
+        told = [check for check in self.page(files, "pat@example.test")["checks"] if "no owner on record" in check]
+        self.assertEqual(len(told), 1)
+        self.assertIn("1 site(s)", told[0])
+        self.assertIn("bond.chem.example.test", told[0])
+        self.assertNotIn("desk.example.test", told[0], "seen on a host: the hosting team's own sites were counted every night")
+
+
+class ReadingTheRecord(unittest.TestCase):
+    def test_no_file_is_an_empty_record_and_no_problem(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(tool.read_access(os.path.join(folder, "none.json")), (tool.site_access.empty(), None))
+
+    def test_a_file_that_cannot_be_read_is_a_problem_and_gives_nobody_a_site(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "access.json")
+            Path(path).write_text("{ not json", encoding="utf-8")
+            access, problem = tool.read_access(path)
+            self.assertEqual(access, tool.site_access.empty())
+            self.assertIn("cannot be read", problem)
+
+    def test_a_line_left_out_is_said(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "access.json")
+            Path(path).write_text('{"sites": {"a.example.test": {"pat@example.test": "owner", "x": "owner"}}}', encoding="utf-8")
+            access, problem = tool.read_access(path)
+            self.assertEqual(tool.site_access.owner_of(access, "a.example.test"), "pat@example.test")
+            self.assertIn("left out", problem)
+
+    def test_accounts_carry_each_persons_own_name(self):
+        accounts = tool.read_accounts(json.dumps([{"user_login": "lead", "user_email": "Lead@Example.test", "display_name": "Lee  Lead", "roles": "subscriber"}]))
+        self.assertEqual(accounts["lead@example.test"]["name"], "Lee Lead")
 
 
 if __name__ == "__main__":

@@ -131,7 +131,7 @@ def people_on(domain, run=subprocess.run):
     return found
 
 
-def desk_reader(address, has_standing, run=subprocess.run, path=SETTINGS, tree_file=site_tree.TREE_FILE):
+def desk_reader(address, has_standing, run=subprocess.run, path=SETTINGS, tree_file=site_tree.TREE_FILE, name=""):
     """Give someone in the record a reader's account on the desk, or take it back when they stand nowhere.
 
     Never changes an account the desk already has for another reason: a
@@ -148,7 +148,8 @@ def desk_reader(address, has_standing, run=subprocess.run, path=SETTINGS, tree_f
     if has_standing:
         if role:
             return None
-        on_the_site(desk, "--grant", address, "--role", DESK_ROLE, run=run)
+        # With their name, where it is known: the desk shows people by the name on their own account there.
+        on_the_site(desk, "--grant", address, "--role", DESK_ROLE, *(["--name", name] if name else []), run=run)
         return "%s can now sign in to the desk and see their sites." % address
     if role != DESK_ROLE:
         return None
@@ -207,7 +208,7 @@ def change(domain, what, address, level="", name="", by=None, run=subprocess.run
     if printed and what != "take-off":
         said.append(printed)
     try:
-        about_desk = desk_reader(who, still, run=run, path=settings)
+        about_desk = desk_reader(who, still, run=run, path=settings, name=name)
     except Failed as problem:
         about_desk = "Their account on the desk could not be changed (%s)." % problem
     if about_desk:

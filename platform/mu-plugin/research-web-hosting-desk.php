@@ -136,6 +136,11 @@ add_action(
 function research_web_hosting_desk_owners( $entry ) {
 	$owners = array();
 	foreach ( isset( $entry['people'] ) && is_array( $entry['people'] ) ? $entry['people'] : array() as $person ) {
+		if ( isset( $person['standing'], $person['name'] ) ) {
+			// From the hosting team's record of who stands where: a name and a level, and no address.
+			$owners[] = esc_html( $person['name'] . ' (' . $person['standing'] . ')' );
+			continue;
+		}
 		$role  = isset( $person['role'] ) ? $person['role'] : '';
 		$login = isset( $person['login'] ) ? $person['login'] : '';
 		if ( 'platform-support' === $login || ! in_array( $role, array( 'administrator', 'editor' ), true ) ) {

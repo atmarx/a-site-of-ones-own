@@ -680,6 +680,8 @@ OnFailure=research-web-hosting-notify@%n.service
 Type=oneshot
 ExecStart=${PLATFORM_DIR}/bin/site-publish --all
 Nice=15
+# An archive is somebody else's file.  Reading one is given this much and no more.
+MemoryMax=768M
 TimeoutStartSec=3h
 UNIT
 cat > /etc/systemd/system/research-web-hosting-publish.timer <<'UNIT'

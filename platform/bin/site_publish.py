@@ -14,8 +14,10 @@ Three things are not trusted, and each is held separately:
   - The address.  It is typed by a person, and a redirect can change it.
     Only https, only a name, only port 443, and only where every address
     the name resolves to is a public one: the host must not be made to
-    fetch from itself, from the campus network behind it, or from a cloud's
-    own metadata service.  The connection is then made to the address that
+    fetch from its own private addresses, from the campus network behind
+    it, or from a cloud's own metadata service.  (Its own public address
+    passes, as any public address does; nothing on the host trusts a
+    visitor for coming from there.)  The connection is then made to the address that
     was checked, not to whatever the name says a moment later.
 
   - The archive.  It is read before anything is written: how many files,
@@ -48,6 +50,7 @@ import json
 import os
 import re
 import stat
+import struct
 import zipfile
 from urllib.parse import urlsplit
 
@@ -63,13 +66,33 @@ SITES_LIMIT = 2000
 _HOST = re.compile(r"\A(?=.{1,253}\Z)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\Z")
 _PATH = re.compile(r"\A/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*\Z")
 _QUERY = re.compile(r"\A[A-Za-z0-9._~!$&'()*+,;=:@%/?-]*\Z")
+# Forms that carry another address inside them, or that only an inside network gives meaning to.  The
+# library calls some of these public; on a network that translates them they lead inside.
+_NOT_PUBLIC = [ipaddress.ip_network(net) for net in ("64:ff9b::/96", "64:ff9b:1::/48", "::/96", "fec0::/10", "2002::/16", "2001::/32")]
+_PHP = re.compile(r"\.(php[0-9]?|phar|phtml|pht)\Z", re.IGNORECASE)
 _ETAG = re.compile(r'\A(W/)?"[\x21\x23-\x7e]{0,200}"\Z')
 _SHA = re.compile(r"\A[0-9a-f]{64}\Z")
 _MOMENT = re.compile(r"\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\Z")
 
 
 class Refused(Exception):
-    """An address or an archive the rules do not allow.  The message is a sentence for a person."""
+    """An address or an archive the rules do not allow.
+
+    The message is one of this file's own fixed sentences, with nothing in
+    it that a server, an archive or a name on the network supplied: it is
+    what is kept in the record and shown on the desk.  detail is the rest
+    (the name, the number, the other side's own words), made plain, for the
+    hosting team's terminal and the log at the host and nowhere else.
+    """
+
+    def __init__(self, sentence, detail=""):
+        super().__init__(sentence)
+        self.detail = plain(detail)
+
+
+def plain(words, limit=200):
+    """Somebody else's words, safe to print on one line: printable ASCII, cut to length."""
+    return "".join(c if 32 <= ord(c) < 127 else "?" for c in str(words or ""))[:limit]
 
 
 class Unreadable(Exception):
@@ -93,7 +116,7 @@ def address(url):
         raise Refused("Only the ordinary https port.")
     host = (parts.hostname or "").lower()
     if not _HOST.match(host):
-        raise Refused("The address names its server by name, not by number: %s is not a name the host will ask." % (host or "that"))
+        raise Refused("The address names its server by name, not by number.", host)
     if parts.fragment:
         raise Refused("An address with a # part is not taken.")
     path = parts.path or "/"
@@ -117,9 +140,9 @@ def public(addresses):
         mapped = getattr(one, "ipv4_mapped", None)
         if mapped is not None:
             one = mapped
-        if not one.is_global or one.is_multicast:
-            raise Refused("The server's name resolves to %s, which is not a public address.  The host fetches only from "
-                          "the public internet, never from itself or from the network behind it." % one)
+        if not one.is_global or one.is_multicast or any(one.version == net.version and one in net for net in _NOT_PUBLIC):
+            raise Refused("The address, or somewhere it redirects to, is not on the public internet.  The host fetches only "
+                          "from public addresses, never from its own private ones or the network behind it.", "resolves to %s" % one)
         checked.append(one)
     if not checked:
         raise Refused("The server's name did not resolve to any address.")
@@ -131,16 +154,47 @@ def etag(value):
     return value if isinstance(value, str) and _ETAG.match(value) else ""
 
 
+def _listing(handle, entry_limit):
+    """Read the end of the archive, where it says how long its list of contents is, before anything reads that list.
+
+    A list of a million entries costs half a gigabyte to read, and the limit
+    on entries can only be applied after reading it.  So the archive's own
+    statement of the list's size is checked first, the way the library will
+    find it.  The form for very large archives (zip64) is refused whole:
+    nothing within these limits needs it, and it is a second place to state
+    a size.
+    """
+    try:
+        handle.seek(0, 2)
+        size = handle.tell()
+        handle.seek(max(size - 65557, 0))
+        tail = handle.read()
+        handle.seek(0)
+    except (OSError, ValueError):
+        raise Refused("What came back is not a zip archive.  Publish the built site as one .zip file.") from None
+    at = tail.rfind(b"PK\x05\x06")
+    if at < 0 or len(tail) - at < 22:
+        raise Refused("What came back is not a zip archive.  Publish the built site as one .zip file.")
+    _, _, _, _, entries, list_size, list_at, _ = struct.unpack("<4s4H2LH", tail[at:at + 22])
+    # The marker for that form sits just before this record, which is where the library looks for it.
+    if entries == 0xFFFF or list_size == 0xFFFFFFFF or list_at == 0xFFFFFFFF or (at >= 20 and tail[at - 20:at - 16] == b"PK\x06\x07"):
+        raise Refused("The archive is in the form for very large archives (zip64), which the host does not read.  "
+                      "Make it as an ordinary zip; a site within the limits here never needs the other form.")
+    if entries > entry_limit or list_size > entry_limit * 700:
+        raise Refused("The archive has more than %d entries." % entry_limit)
+
+
 def inspect(handle, archive_limit=ARCHIVE_LIMIT, unpacked_limit=UNPACKED_LIMIT, entry_limit=ENTRY_LIMIT):
     """Read a zip archive's list of contents and decide what would be written.  Nothing is unpacked.
 
     Returns {"files": [[name in the archive, place in the site, declared size], ...], "bytes": n, "left_out": n}.
     Raises Refused, saying why, if any entry is one the host will not unpack.
     """
+    _listing(handle, entry_limit)
     try:
         archive = zipfile.ZipFile(handle)
         entries = archive.infolist()
-    except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError, ValueError, NotImplementedError):
+    except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError, ValueError, NotImplementedError, struct.error, MemoryError):
         raise Refused("What came back is not a zip archive.  Publish the built site as one .zip file.") from None
     if len(entries) > entry_limit:
         raise Refused("The archive has more than %d entries." % entry_limit)
@@ -151,14 +205,17 @@ def inspect(handle, archive_limit=ARCHIVE_LIMIT, unpacked_limit=UNPACKED_LIMIT, 
         if entry.flag_bits & 0x1:
             raise Refused("The archive has an encrypted entry.  The host unpacks only what it can read.")
         if stat.S_ISLNK(mode):
-            raise Refused("The archive contains a link (%s).  A published site is files and folders only." % _shown(name))
+            raise Refused("The archive contains a link.  A published site is files and folders only.", name)
         if entry.is_dir():
             continue
+        # Stored or deflated, and nothing else: the other methods can be made to take a great deal of memory to read.
+        if entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+            raise Refused("The archive has an entry packed in a way the host does not read.  Make it as an ordinary zip.", name)
         if not name or name.startswith("/") or "\\" in name or any(ord(c) < 32 or ord(c) == 127 for c in name):
-            raise Refused("The archive has an entry with a name the host will not write: %s." % _shown(name))
+            raise Refused("The archive has an entry with a name the host will not write.", name)
         parts = name.split("/")
         if any(part in ("", ".", "..") for part in parts) or re.match(r"\A[A-Za-z]:", parts[0]):
-            raise Refused("The archive has an entry that points outside its own folder: %s." % _shown(name))
+            raise Refused("The archive has an entry that points outside its own folder.", name)
         try:
             too_long = len(name.encode("utf-8")) > 1000 or any(len(part.encode("utf-8")) > 255 for part in parts)
         except UnicodeEncodeError:
@@ -166,7 +223,11 @@ def inspect(handle, archive_limit=ARCHIVE_LIMIT, unpacked_limit=UNPACKED_LIMIT, 
         if too_long:
             raise Refused("The archive has an entry with a name too long to write.")
         if mode and not (stat.S_ISREG(mode) or stat.S_IFMT(mode) == 0):
-            raise Refused("The archive has an entry that is not a file or a folder: %s." % _shown(name))
+            raise Refused("The archive has an entry that is not a file or a folder.", name)
+        # A site of files runs nothing, and the host's own tools tell a WordPress site by one of these.
+        if _PHP.search(name):
+            raise Refused("The archive has a PHP file in it.  A site of files runs nothing here, so the host will not "
+                          "write one.  Leave PHP files out of the build.", name)
         total += entry.file_size
         if total > unpacked_limit:
             raise Refused("Unpacked, the archive is larger than %d MB." % (unpacked_limit // (1024 * 1024)))
@@ -185,24 +246,19 @@ def inspect(handle, archive_limit=ARCHIVE_LIMIT, unpacked_limit=UNPACKED_LIMIT, 
             continue
         place = "/".join(parts)
         if place.lower() in seen:
-            raise Refused("The archive has two entries for the same place: %s." % _shown(place))
+            raise Refused("The archive has two entries for the same place.", place)
         seen.add(place.lower())
         kept.append([name, place, size])
     for name, place, size in kept:
         above = place.lower().rsplit("/", 1)[0] if "/" in place else None
         while above is not None:
             if above in seen:
-                raise Refused("The archive has a file where it also has a folder: %s." % _shown(above))
+                raise Refused("The archive has a file where it also has a folder.", above)
             above = above.rsplit("/", 1)[0] if "/" in above else None
     if "index.html" not in {place for _, place, _ in kept}:
         raise Refused("The archive has no index.html at its top.  Publish the folder your generator builds "
                       "(often called site, public or _site), with its front page in it.")
     return {"files": kept, "bytes": sum(size for _, _, size in kept), "left_out": left_out}
-
-
-def _shown(name):
-    """A name from an archive, safe to put in a sentence."""
-    return "".join(c if 32 < ord(c) < 127 else "?" for c in str(name))[:80] or "(no name)"
 
 
 # Run as the site's own account, with the archive open on a descriptor it was handed and the plan on its
@@ -215,7 +271,7 @@ plan = json.load(sys.stdin)
 try:
     os.chdir(plan["root"])
 except OSError:
-    print("the site's folder could not be entered", file=sys.stderr)
+    print("folder", file=sys.stderr)
     sys.exit(1)
 stamp = plan["stamp"]
 incoming, previous = ".incoming-" + stamp, ".previous-" + stamp
@@ -224,10 +280,14 @@ def fail(why):
     shutil.rmtree(incoming, ignore_errors=True)
     print(why, file=sys.stderr)
     sys.exit(1)
+# What an earlier try left half done, if it was cut off, is cleared before this one starts.
+for name in os.listdir("."):
+    if name.startswith(".incoming-") and not os.path.islink(name):
+        shutil.rmtree(name, ignore_errors=True)
 try:
     os.mkdir(incoming, 0o755)
 except OSError as problem:
-    print("the site's folder would not take a new folder (%s)" % type(problem).__name__, file=sys.stderr)
+    print("folder", file=sys.stderr)
     sys.exit(1)
 written = 0
 try:
@@ -243,13 +303,14 @@ try:
                         break
                     left -= len(block)
                     if left < 0:
-                        fail("an entry was larger than the archive said it was")
+                        fail("lied")
                     out.write(block)
             written += size
-except OSError as problem:
-    fail("the site's folder would not take the files (%s): is the site at its disk limit?" % (problem.strerror or type(problem).__name__))
-except (zipfile.BadZipFile, RuntimeError, ValueError, KeyError, EOFError) as problem:
-    fail("the archive could not be unpacked (%s)" % type(problem).__name__)
+except OSError:
+    fail("folder")
+except Exception:
+    # Whatever a broken archive raises: nothing is left behind, and the old site stands.
+    fail("broken")
 try:
     os.mkdir(previous, 0o700)
     for name in sorted(os.listdir(".")):
@@ -258,14 +319,25 @@ try:
     for name in sorted(os.listdir(incoming)):
         os.rename(os.path.join(incoming, name), name)
     os.rmdir(incoming)
-except OSError as problem:
-    print("the new files could not all be put in place (%s); the site may be part old and part new" % type(problem).__name__, file=sys.stderr)
+except OSError:
+    print("halfway", file=sys.stderr)
     sys.exit(2)
 for name in os.listdir("."):
     if (name.startswith(".previous-") or name.startswith(".incoming-")) and name != previous and not os.path.islink(name):
         shutil.rmtree(name, ignore_errors=True)
 print(json.dumps({"files": len(plan["files"]), "bytes": written}))
 '''
+
+
+# What the unpacking says is one word, and each word has one sentence here.  Nothing the script prints is
+# repeated to anyone: it runs as the site's account, on an archive somebody else made.
+UNPACK_SAID = {
+    "folder": "The site's folder would not take the files.  Is the site at its disk limit?",
+    "lied": "The archive has an entry larger than it says it is.",
+    "broken": "The archive could not be unpacked: it is damaged, or not made as an ordinary zip.",
+    "halfway": "The new files could not all be put in place, so the site may be part old and part new.  The hosting team has to look.",
+}
+UNPACK_FAILED = "The unpacking stopped before it finished.  Nothing was published."
 
 
 def empty():

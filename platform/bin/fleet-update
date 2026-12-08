@@ -154,6 +154,32 @@ def room_concern(limit_kb, used_kb, needed_kb=ROOM_FOR_AN_UPDATE_KB):
             % (max(left_kb, 0) // 1024, limit_kb // 1024, needed_kb // 1024))
 
 
+
+PUBLISH_RECORD = "/etc/research-web-hosting-publish.json"
+_fetched = None
+
+
+def fetched_sites(path=None):
+    """The sites the host publishes by fetching their build: root's own record of which sites are files.
+
+    A record that cannot be read is treated as naming none.  site-publish
+    will write no PHP file into any site, so what is in such a site's
+    folder cannot be a settings file either way; this is the second lock.
+    """
+    global _fetched
+    if _fetched is None or path:
+        try:
+            with open(path or PUBLISH_RECORD, encoding="utf-8") as handle:
+                raw = json.load(handle)
+            found = set(raw["sites"]) if isinstance(raw, dict) and isinstance(raw.get("sites"), dict) else set()
+        except (OSError, ValueError):
+            found = set()
+        if path:
+            return found
+        _fetched = found
+    return _fetched
+
+
 class Site:
     def __init__(self, record):
         self.domain = record["domain"]
@@ -174,6 +200,9 @@ class Site:
             return os.path.dirname(self.web_root.rstrip("/"))
 
     def is_wordpress(self):
+        # A site the host publishes by fetching is a site of files by root's own record, whatever is in its folder.
+        if self.domain in fetched_sites():
+            return False
         return os.path.isfile(os.path.join(self.web_root, "wp-config.php"))
 
     def wp(self, *arguments):

@@ -137,11 +137,13 @@ sudo site-publish docs.unit.example.edu --stop     # stop fetching; the files st
 
 A timer fetches four times an hour.  When the archive has not changed, nothing is touched.
 
-**When a group says "my change is not showing".**  Run `sudo site-publish` and read the last line for their site.  It is a sentence: the server did not answer, the archive has no `index.html` at its top, the archive has a link in it, the site is at its disk limit.  Almost always the fix is theirs, in what their build leaves at the address.
+**When a group says "my change is not showing".**  Run `sudo site-publish` and read the last line for their site.  It is a sentence: the server did not answer, the archive has no `index.html` at its top, the archive has a link or a PHP file in it, the site is at its disk limit.  Almost always the fix is theirs, in what their build leaves at the address.
 
 **What the address may be.**  https, a server with a name, reachable from the public internet.  An address on the campus network behind the host is refused on purpose: the host does not fetch from private addresses, its own included.  If a group's builds live only inside the campus network, that is the case for the other way in (a transfer-only key), which is not built.
 
-**An address with a token in it** is kept in a file only root reads and is never shown on the desk.  It is still a secret in a file; prefer an address that needs none.
+**An address with a token in it** is kept in a file only root reads and is never shown on the desk or put on a command line the host runs.  Give it with `--from -`, which asks for it without showing it, so that it is not on your own command line or in your shell's history either.  It is still a secret in a file; prefer an address that needs none.
+
+**What a refusal looks like.**  The sentence kept for the site, and shown to its group, is one of the host's own: "The archive contains a link."  The particulars, such as which entry or what the other server said, are printed after it in square brackets when you run the command, and are in `/var/log/research-web-hosting/publish.log`.  They are kept from the desk on purpose: they are somebody else's words.
 
 **The site as it was** is kept once, in `.previous-DATE` inside the site's folder, where nothing serves it.  To go back, the group publishes the older build again; there is no undo command.
 

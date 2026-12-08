@@ -64,6 +64,20 @@ class OnlyPublicAddresses(unittest.TestCase):
             with self.assertRaises(site_publish.Refused, msg=bad):
                 site_publish.public([bad])
 
+    def test_forms_that_carry_another_address_inside_them(self):
+        """From a review: the library calls these public, and a network that translates them leads inside."""
+        for bad in ("64:ff9b::a09:807", "::10.9.8.7", "fec0::1", "2002:0a09:0807::1", "2001:0::1"):
+            with self.assertRaises(site_publish.Refused, msg=bad):
+                site_publish.public([bad])
+
+    def test_an_inside_address_is_not_in_the_sentence(self):
+        """From a review: the card told its reader which inside names exist and where they point."""
+        try:
+            site_publish.public(["10.9.8.7"])
+        except site_publish.Refused as refusal:
+            self.assertNotIn("10.9.8.7", str(refusal))
+            self.assertIn("10.9.8.7", refusal.detail)
+
     def test_every_one_must_be_public_not_any_one(self):
         with self.assertRaises(site_publish.Refused):
             site_publish.public(["93.184.215.14", "10.0.0.1"])
@@ -117,13 +131,59 @@ class ReadingAnArchive(unittest.TestCase):
         with self.assertRaisesRegex(site_publish.Refused, "also has a folder"):
             site_publish.inspect(archive({"index.html": b"x", "docs": b"a", "docs/page.html": b"b"}))
 
-    def test_a_name_from_an_archive_is_made_safe_before_it_is_said(self):
-        try:
-            site_publish.inspect(archive({"index.html": b"x", "../\x1b[31mred": b"y"}))
-        except site_publish.Refused as refusal:
-            self.assertNotIn("\x1b", str(refusal))
-        else:
-            self.fail("not refused")
+    def test_a_name_from_an_archive_is_never_in_the_sentence_and_is_made_plain_beside_it(self):
+        """From a review: a link named like a sign-in address was printed inside the host's own sentence."""
+        lure = "https://sign-in.example.net/publishing-was-stopped--sign-in-again-here"
+        for entries, links in (({"index.html": b"x", lure.replace("/", "-"): b"/etc"}, (lure.replace("/", "-"),)),
+                               ({"index.html": b"x", "../\x1b[31mred\u2028curl: (0) expired": b"y"}, ())):
+            try:
+                site_publish.inspect(archive(entries, links=links))
+            except site_publish.Refused as refusal:
+                self.assertNotIn("sign-in", str(refusal))
+                self.assertNotIn("red", str(refusal))
+                self.assertTrue(refusal.detail)
+                self.assertTrue(all(32 <= ord(c) < 127 for c in refusal.detail))
+            else:
+                self.fail("not refused")
+
+    def test_a_php_file_refuses_the_archive(self):
+        """From a review: a published wp-config.php made the host's nightly tools run it as the site's settings."""
+        for name in ("wp-config.php", "docs/example.PHP", "a/b.phtml", "x.phar", "old.php5"):
+            with self.assertRaisesRegex(site_publish.Refused, "PHP file", msg=name):
+                site_publish.inspect(archive({"index.html": b"x", name: b"<?php touch('/tmp/ran');"}))
+        site_publish.inspect(archive({"index.html": b"x", "php-notes.html": b"about php", "guide.php.txt": b"text"}))
+
+    def test_only_stored_and_deflated_entries(self):
+        held = io.BytesIO()
+        with zipfile.ZipFile(held, "w") as made:
+            made.writestr("index.html", b"x")
+            made.writestr(zipfile.ZipInfo("big.html"), b"0" * 5000, compress_type=zipfile.ZIP_BZIP2)
+        held.seek(0)
+        with self.assertRaisesRegex(site_publish.Refused, "packed in a way"):
+            site_publish.inspect(held)
+
+    def test_the_list_of_contents_is_sized_before_it_is_read(self):
+        """From a review: a million entries cost half a gigabyte before the limit on entries was applied."""
+        held = archive({"index.html": b"x"})
+        raw = bytearray(held.getvalue())
+        at = raw.rfind(b"PK\x05\x06")
+        import struct
+        lying = bytearray(raw)
+        struct.pack_into("<L", lying, at + 12, 600 * 1024 * 1024)
+        with self.assertRaisesRegex(site_publish.Refused, "more than"):
+            site_publish.inspect(io.BytesIO(bytes(lying)))
+        many = bytearray(raw)
+        struct.pack_into("<2H", many, at + 8, 0xFFFF, 0xFFFF)
+        with self.assertRaisesRegex(site_publish.Refused, "zip64"):
+            site_publish.inspect(io.BytesIO(bytes(many)))
+        marked = bytes(raw[:at]) + b"PK\x06\x07" + b"\0" * 16 + bytes(raw[at:])
+        with self.assertRaisesRegex(site_publish.Refused, "zip64"):
+            site_publish.inspect(io.BytesIO(marked))
+        forced = io.BytesIO()
+        with zipfile.ZipFile(forced, "w") as made:
+            with made.open("index.html", "w", force_zip64=True) as entry:
+                entry.write(b"x")
+        site_publish.inspect(forced)
 
 
 class Unpacking(unittest.TestCase):
@@ -175,9 +235,46 @@ class Unpacking(unittest.TestCase):
         plan["files"][0][2] = 10
         ran = self.unpack({"index.html": b"x" * 5000}, plan=plan)
         self.assertEqual(ran.returncode, 1)
-        self.assertIn("larger than the archive said", ran.stderr)
+        self.assertEqual(ran.stderr.strip(), "lied")
+        self.assertIn("lied", site_publish.UNPACK_SAID)
         self.assertEqual((self.root / "index.html").read_text(), "placeholder")
         self.assertEqual(os.listdir(self.root), ["index.html"])
+
+    def test_a_damaged_entry_leaves_nothing_behind_and_says_one_word(self):
+        """From a review: a bad deflate stream raised something the script did not catch, and left a folder each try."""
+        (self.root / "index.html").write_text("placeholder")
+        held = archive({"index.html": b"x" * 20000, "a.html": b"y" * 20000})
+        raw = bytearray(held.getvalue())
+        at = raw.index(b"index.html") + len(b"index.html") + 4
+        raw[at:at + 12] = b"\xff" * 12
+        plan = {"files": [["index.html", "index.html", 20000], ["a.html", "a.html", 20000]]}
+        with tempfile.TemporaryFile() as file:
+            file.write(bytes(raw))
+            file.flush()
+            for stamp in ("20261208T110000Z", "20261208T111500Z"):
+                descriptor = os.open("/proc/self/fd/%d" % file.fileno(), os.O_RDONLY)
+                try:
+                    ran = subprocess.run([sys.executable, "-I", "-c", site_publish.UNPACK], capture_output=True, text=True, cwd="/",
+                                         input=json.dumps(dict(plan, descriptor=descriptor, root=str(self.root), stamp=stamp)), pass_fds=[descriptor])
+                finally:
+                    os.close(descriptor)
+                self.assertEqual((ran.returncode, ran.stderr.strip()), (1, "broken"))
+        self.assertEqual(os.listdir(self.root), ["index.html"])
+        self.assertEqual((self.root / "index.html").read_text(), "placeholder")
+
+    def test_what_an_earlier_try_left_half_done_is_cleared(self):
+        (self.root / ".incoming-20261201T000000Z").mkdir()
+        (self.root / ".incoming-20261201T000000Z" / "half.html").write_text("half")
+        self.assertEqual(self.unpack({"index.html": b"new"}).returncode, 0)
+        self.assertEqual(sorted(name for name in os.listdir(self.root) if name.startswith(".incoming")), [])
+
+    def test_every_word_the_script_says_has_one_sentence_and_nothing_else_is_repeated(self):
+        import re as expressions
+        said = set(expressions.findall(r'fail\("([a-z]+)"\)', site_publish.UNPACK)) | set(expressions.findall(r'print\("([a-z]+)", file=sys.stderr\)', site_publish.UNPACK))
+        self.assertEqual(said, set(site_publish.UNPACK_SAID))
+        unpack = TheCommand.SOURCE[TheCommand.SOURCE.index("def unpack("):TheCommand.SOURCE.index("def publish(")]
+        self.assertIn("site_publish.UNPACK_SAID.get(word, site_publish.UNPACK_FAILED)", unpack)
+        self.assertIn("timeout=UNPACK_SECONDS", unpack)
 
     def test_a_folder_that_cannot_be_entered(self):
         self.root.rmdir()
@@ -254,13 +351,14 @@ class TheCommand(unittest.TestCase):
     def test_the_connection_goes_to_the_address_that_was_checked(self):
         ask = self.SOURCE[self.SOURCE.index("def ask("):self.SOURCE.index("def fetch(")]
         self.assertLess(ask.index("addresses = resolve(host)"), ask.index('"--resolve"'))
-        for needed in ('"--proto", "=https"', '"--max-redirs", "0"', '"--noproxy", "*"', '"--max-filesize"', '"-q"', '"--", url'):
+        for needed in ('"--proto", "=https"', '"--max-redirs", "0"', '"--noproxy", "*"', '"--max-filesize"', '"-q"'):
             self.assertIn(needed, ask)
 
     def test_every_redirect_is_checked_like_the_first_and_there_are_only_a_few(self):
         fetch = self.SOURCE[self.SOURCE.index("def fetch("):self.SOURCE.index("def unpack(")]
         self.assertIn("for _ in range(site_publish.HOPS):", fetch)
-        self.assertIn("ask(url, user, domain, known_etag, out)", fetch)
+        self.assertIn("ask(url, user, known_etag, out, left)", fetch)
+        self.assertIn("until = time.monotonic() + FETCH_SECONDS", fetch)
 
     def test_what_was_inspected_is_what_is_unpacked_and_it_is_handed_over_for_reading_only(self):
         self.assertIn('os.open("/proc/self/fd/%d" % archive.fileno(), os.O_RDONLY)', self.SOURCE)
@@ -284,18 +382,65 @@ class TheCommand(unittest.TestCase):
     def test_an_address_is_never_repeated_in_what_is_said(self):
         """It can carry a token, and what is said is shown on the desk."""
         publish = self.SOURCE[self.SOURCE.index("def publish("):self.SOURCE.index("def one(")]
-        self.assertNotIn('% (status, entry["from"])', publish)
-        self.assertIn("site_publish.address(entry[\"from\"])[0], status", publish)
+        self.assertIn('raise site_publish.Refused("The server answered %d." % status, site_publish.address(entry["from"])[0])', publish)
+        listing = self.SOURCE[self.SOURCE.index("            for name, entry in sorted(data[\"sites\"].items()):"):]
+        self.assertIn('site_publish.address(entry["from"])[0], entry["published"]', listing)
 
     def test_removing_and_renaming_a_site_tell_the_record(self):
         self.assertIn('bin/site-publish" "${domain}" --removed', (PLATFORM / "bin" / "remove-site").read_text(encoding="utf-8"))
         self.assertIn('bin/site-publish" --renamed "${old}" "${new}"', (PLATFORM / "bin" / "rename-site").read_text(encoding="utf-8"))
 
+    def test_the_address_is_never_on_a_command_line_the_host_runs(self):
+        """From a review: another site's account read the whole address, token and all, from the process list."""
+        ask = self.SOURCE[self.SOURCE.index("def ask("):self.SOURCE.index("def fetch(")]
+        self.assertIn('"--config", "-"]', ask)
+        self.assertIn("running.stdin.write(('url = \"%s\"\\n' % url).encode(\"ascii\"))", ask)
+        command = ask[ask.index("command = ["):ask.index("with tempfile.TemporaryFile")]
+        self.assertNotIn("url", command.replace("redirect_url", ""))
+        self.assertIn('if source == "-":', self.SOURCE)
+        self.assertIn("getpass.getpass(", self.SOURCE)
+        for unsafe in ('"', "\\", " ", "\n"):
+            with self.assertRaises(site_publish.Refused, msg=repr(unsafe)):
+                site_publish.address("https://builds.example.edu/a%sb.zip" % unsafe)
+
+    def test_nothing_the_server_sends_can_leave_root_waiting(self):
+        """From a review: a very long header filled a pipe, and one server stopped all publishing and removal."""
+        ask = self.SOURCE[self.SOURCE.index("def ask("):self.SOURCE.index("def fetch(")]
+        self.assertIn("stderr=said_file", ask)
+        self.assertNotIn("stderr=subprocess.PIPE", ask)
+        self.assertIn("clock = threading.Timer(limit + 15, running.kill)", ask)
+        self.assertIn("said_file.read(SAID_LIMIT)", ask)
+
+    def test_the_record_is_not_locked_while_a_server_is_waited_on(self):
+        one = self.SOURCE[self.SOURCE.index("def one("):self.SOURCE.index("def main(")]
+        self.assertLess(one.index("changed, said = publish(domain, entry)"), one.index("with site_publish.changing() as data:"))
+        self.assertEqual(one.count("site_publish.changing()"), 1)
+        self.assertIn("fcntl.LOCK_EX | fcntl.LOCK_NB", one)
+        self.assertIn('current["from"] == known["from"]', one)
+
+    def test_what_is_kept_and_shown_is_the_fixed_sentence_and_the_rest_goes_to_the_log(self):
+        one = self.SOURCE[self.SOURCE.index("def one("):self.SOURCE.index("def main(")]
+        self.assertIn('"refused: %s" % refusal, refusal.detail', one)
+        self.assertIn('record({"site": domain, "said": said, "detail": detail})', one)
+        self.assertIn("said=said)", one)
+        self.assertNotIn("detail", one[one.index("current.update("):one.index("finally:")])
+        ask = self.SOURCE[self.SOURCE.index("def ask("):self.SOURCE.index("def fetch(")]
+        self.assertIn('raise site_publish.Refused("The server could not be fetched from.", "%s: %s" % (host, why))', ask)
+
+    def test_a_fetched_site_is_a_site_of_files_whatever_is_in_its_folder(self):
+        enforce = (PLATFORM / "bin" / "site-enforce").read_text(encoding="utf-8")
+        self.assertIn('if "${PLATFORM_DIR}/bin/site-publish" "${domain}" --fetched >/dev/null 2>&1 || [[ ! -f "${web_root}/wp-config.php" ]]; then', enforce)
+        update = (PLATFORM / "bin" / "fleet-update").read_text(encoding="utf-8")
+        self.assertIn("if self.domain in fetched_sites():\n            return False", update)
+
     def test_it_says_what_is_asking_and_not_whom_for(self):
         self.assertIn('"--user-agent", "research-web-hosting site-publish (Hogarth)"', self.SOURCE)
 
     def test_the_answer_is_read_from_marked_lines_and_a_status_that_is_not_a_number_is_a_failure(self):
-        self.assertIn("len(answers) != 3 or not answers[0].isdigit()", self.SOURCE)
+        self.assertIn('len(answers) != 3 or not re.fullmatch(r"[1-5][0-9][0-9]", answers[0])', self.SOURCE)
+        ask = self.SOURCE[self.SOURCE.index("def ask("):self.SOURCE.index("def fetch(")]
+        self.assertIn('lines = said.split("\\n")', ask, "a line ends at a newline and nowhere else")
+        self.assertNotIn("splitlines", ask)
 
 
 if __name__ == "__main__":

@@ -110,7 +110,10 @@ enforce_site() {
   # of plain files) carries the short set of rules for such sites and stops
   # here.  Those rules are what let it be closed, and what stop a script left
   # in the folder from being handed out as text.
-  if [[ ! -f "${web_root}/wp-config.php" ]]; then
+  # A site the host publishes by fetching is a site of files by root's own
+  # record, whatever is in its folder: nothing in the folder can make the
+  # host treat it as WordPress and run its settings file to find out.
+  if "${PLATFORM_DIR}/bin/site-publish" "${domain}" --fetched >/dev/null 2>&1 || [[ ! -f "${web_root}/wp-config.php" ]]; then
     if ! grep -q 'include /etc/nginx/research-web-hosting/static.conf;' <<< "${server_block}"; then
       report 'the platform Nginx rules for a site of plain files were not attached'
       if (( ! check_only )); then

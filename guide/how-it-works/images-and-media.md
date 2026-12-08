@@ -26,6 +26,8 @@ Safe sources: your own camera, the university's official photo library, and free
 
 Ask before you publish a photo of someone, and take extra care with students.  A simple habit that solves this: when you take the yearly group photo, ask everyone right then whether they are fine appearing on the site.
 
+On your [people page](../site-pages/people.md) the site asks this for you.  Nobody is shown there until you tick **They agreed to be listed here** and say how they agreed, and a photo has its own box, **They agreed to this photo being shown**.  Elsewhere on the site, in a news post or a gallery, nothing asks.  The habit is yours to keep.
+
 ## Describe every image
 
 Every image needs **alt text** — a one-sentence description that screen-reading software speaks aloud for visitors who cannot see the image.  There is a field for it in the image's settings in the editor.  This matters enough to have [its own page](accessibility.md).

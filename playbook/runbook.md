@@ -328,6 +328,18 @@ Choice 10.  A new site asks search engines to stay away and is left off the dire
 
 The same choice takes a launch back.  That hides nothing: the site still answers anyone who has its address.  To take a site out of view, put it on hold (choice 5).
 
+## Once a year
+
+Four things, about an hour together.  Nothing on the host reminds you yet, so put them on a calendar the day the host goes into service.
+
+1. **Compare the backup key's check with the envelope.**  `sudo backup-key status` prints a short code, `check XXXX-XXXX-XXXX`.  The same code belongs on the outside of the sealed envelope that holds the recovery sheet; if nobody wrote it there, write it there now.  Compare the two without opening the envelope.
+   - **The same:** the envelope holds this host's key.
+   - **Different:** it holds some other host's key, or an earlier one.  Stop and find out which before anything else, because every backup made since is locked with a key that is in no envelope.
+   - **A copy kept anywhere else**, such as a password manager, is compared the same way.  A flash drive in the envelope is a convenience: everything on it is on the paper.
+2. **Bring one site back from the paper.**  The code proves which key is in the envelope.  It does not prove the sheet inside can be read, or that the sheet alone is enough.  Only a restore proves that: on another machine, with a copy of the sheet and nothing else, bring one site back.  The steps are in the [template notes](../templates/proxmox/README.md#rebuilding-a-host-from-its-backups).  `launch-check` says the same thing every time it is run, and this is the day to do it.
+3. **Read the list of sites for the ones nobody is looking after.**  Under choice 1 of `sites`, "the longest untouched first" sorts by when each site was last edited, and "one site in full" names its people and when each last accepted the terms.  Everyone is asked to accept once a year, so an owner whose last acceptance is more than a year old has not signed in since.  Ask them, or ask their unit.
+4. **Run `sudo launch-check` and read it as if for the first time.**  Settings drift: a sign-in service is renamed, a mail relay moves, a network range changes.  Anything it calls unsettled that was settled a year ago is the thing to chase.
+
 ## What is not on the list
 
 These are deliberately left to someone who knows the host, because each one deserves a moment's thought:

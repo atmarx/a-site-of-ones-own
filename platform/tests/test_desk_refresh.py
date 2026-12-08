@@ -1623,7 +1623,8 @@ class TheOpenDoor(unittest.TestCase):
         self.assertIn("research_web_hosting_desk_read( 'settings.json' )", self.DOOR)
         self.assertNotIn("get_option", self.DOOR)
         source = (PLATFORM / "bin" / "desk-refresh").read_text(encoding="utf-8")
-        self.assertIn('write_for_desk(DESK_DIR / "settings.json", {"open_to": open_to()}, details["group"])', source)
+        self.assertIn('write_for_desk(DESK_DIR / "settings.json", desk_settings(), details["group"])', source)
+        self.assertIn('return {"open_to": open_to(text),', source)
 
     def test_whoever_comes_in_is_a_reader_whatever_the_site_or_the_plugin_would_have_made_them(self):
         self.assertIn("$data['role'] = 'subscriber';", self.DOOR)
@@ -1680,6 +1681,43 @@ class TheOpenDoor(unittest.TestCase):
         self.assertIn("is faculty or staff, and knows they have been named", command)
         check = (PLATFORM / "bin" / "launch-check").read_text(encoding="utf-8")
         self.assertIn('"Anyone the campus sign-in knows may sign in to the desk"', check)
+
+
+class TheDesksOwnWords(unittest.TestCase):
+    """The service's name, the institution's, and three phrases on the request form are the host's settings."""
+
+    def test_they_are_read_from_the_hosts_settings_and_kept_plain_and_short(self):
+        told = tool.desk_settings("DESK_OPEN_TO='any'\nSERVICE_NAME='Research web hosting'\nINSTITUTION='Example University'\n"
+                                  "ANSWER_WITHIN='three working days'\nSUGGESTED_GENERATOR=''\nOTHER_GENERATORS='%s'\n" % ("x" * 200))
+        self.assertEqual((told["open_to"], told["service"], told["institution"]), ("any", "Research web hosting", "Example University"))
+        self.assertEqual(told["words"]["within"], "three working days")
+        self.assertNotIn("suggest", told["words"], "one that is not set is left to the page's own")
+        self.assertEqual(len(told["words"]["also"]), 80)
+
+    def test_a_host_that_says_nothing_tells_the_desk_nothing(self):
+        self.assertEqual(tool.desk_settings("DESK_SITE='desk.example.test'\n"), {"open_to": "", "service": "", "institution": "", "words": {}})
+
+    def test_the_page_takes_them_from_the_file_only_root_writes_and_falls_back_to_its_own_title(self):
+        self.assertIn("'host'          => research_web_hosting_desk_words( 'service', get_bloginfo( 'name' ) ),", PAGE)
+        self.assertIn("'institution'   => research_web_hosting_desk_words( 'institution', get_bloginfo( 'description' ) ),", PAGE)
+        words = PAGE[PAGE.index("function research_web_hosting_desk_words("):PAGE.index("function research_web_hosting_desk_open_to()")]
+        self.assertIn("research_web_hosting_desk_read( 'settings.json' )", words)
+        self.assertNotIn("get_option", words)
+        adapt = (PLATFORM / "desk" / "adapt.js").read_text(encoding="utf-8")
+        self.assertIn("[ 'within', 'suggest', 'also' ].forEach(", adapt)
+
+    def test_host_prepare_refuses_words_that_could_end_their_quotes(self):
+        prepare = (PLATFORM / "bin" / "host-prepare").read_text(encoding="utf-8")
+        self.assertIn("SERVICE_NAME='${service_name}'", prepare)
+        self.assertIn('for words in "${service_name}" "${institution}" "${answer_within}" "${suggested_generator}" "${other_generators}"; do', prepare)
+        check = prepare[prepare.index("# The few words on the desk that are an institution's own."):prepare.index("# Who may sign in to the desk without")]
+        self.assertIn("(( ${#words} > 80 ))", check)
+        # Found on a real host: an apostrophe in one option's message paired with the next one's and swallowed that option.
+        options = prepare[prepare.index("while (( $# > 0 )); do") if "while (( $# > 0 )); do" in prepare else 0:prepare.index("# The few words on the desk")]
+        for line in options.splitlines():
+            if line.lstrip().startswith("--") and "${2" in line:
+                self.assertEqual(line.count("'") % 2, 0, line.strip()[:80])
+        self.assertIn("[[:cntrl:]]", check)
 
 
 class ASiteThatIsFetched(unittest.TestCase):

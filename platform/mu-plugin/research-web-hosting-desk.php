@@ -65,6 +65,27 @@ function research_web_hosting_desk_data() {
  * requests.  Their name is the sign-in service's, kept as plain text.  An
  * address the sign-in service says is not verified gets no account.
  */
+/*
+ * The few words on the desk that are an institution's own: what the service
+ * is called, whose it is, and three phrases on the form that asks for a site.
+ * The host's, from the same file only root writes; this site's own title and
+ * tagline where the host has set none.
+ */
+function research_web_hosting_desk_words( $which, $otherwise ) {
+	$settings = research_web_hosting_desk_read( 'settings.json' );
+	if ( 'words' === $which ) {
+		$kept = array();
+		foreach ( array( 'within', 'suggest', 'also' ) as $key ) {
+			if ( is_array( $settings ) && isset( $settings['words'][ $key ] ) && is_string( $settings['words'][ $key ] ) && '' !== trim( $settings['words'][ $key ] ) ) {
+				$kept[ $key ] = substr( sanitize_text_field( $settings['words'][ $key ] ), 0, 80 );
+			}
+		}
+		return $kept;
+	}
+	$said = is_array( $settings ) && isset( $settings[ $which ] ) && is_string( $settings[ $which ] ) ? substr( sanitize_text_field( $settings[ $which ] ), 0, 80 ) : '';
+	return '' !== $said ? $said : $otherwise;
+}
+
 function research_web_hosting_desk_open_to() {
 	$settings = research_web_hosting_desk_read( 'settings.json' );
 	$open     = is_array( $settings ) && isset( $settings['open_to'] ) && is_string( $settings['open_to'] ) ? strtolower( trim( $settings['open_to'] ) ) : '';
@@ -225,8 +246,9 @@ add_action(
 		$flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE;
 		$made  = ( $data && ! empty( $data['generated'] ) ) ? strtotime( (string) $data['generated'] ) : 0;
 		$page  = array(
-			'host'          => get_bloginfo( 'name' ),
-			'institution'   => get_bloginfo( 'description' ),
+			'host'          => research_web_hosting_desk_words( 'service', get_bloginfo( 'name' ) ),
+			'institution'   => research_web_hosting_desk_words( 'institution', get_bloginfo( 'description' ) ),
+			'words'         => research_web_hosting_desk_words( 'words', array() ),
 			'generated_ago' => $made ? human_time_diff( $made, time() ) : '',
 			'sign_out'      => wp_logout_url( home_url( '/' ) ),
 			'list'          => research_web_hosting_desk_url(),
@@ -241,10 +263,10 @@ add_action(
 		header( 'X-Content-Type-Options: nosniff' );
 		header( 'Referrer-Policy: same-origin' );
 		echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-			. '<meta name="robots" content="noindex, nofollow"><title>' . esc_html( get_bloginfo( 'name' ) ) . '</title>'
+			. '<meta name="robots" content="noindex, nofollow"><title>' . esc_html( research_web_hosting_desk_words( 'service', get_bloginfo( 'name' ) ) ) . '</title>'
 			. '<style>html,body{margin:0}' . research_web_hosting_desk_asset( 'theme.css' ) . research_web_hosting_desk_asset( 'dash.css' ) . '</style></head><body>'; // phpcs:ignore -- the host's own files.
 		if ( ! $data ) {
-			echo '<main style="font:1rem/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem"><h1>' . esc_html( get_bloginfo( 'name' ) ) . '</h1><p>'
+			echo '<main style="font:1rem/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem"><h1>' . esc_html( research_web_hosting_desk_words( 'service', get_bloginfo( 'name' ) ) ) . '</h1><p>'
 				. esc_html( 'The host has not written your list of sites yet.  It does so within the hour.' ) . '</p><p><a href="' . esc_url( $page['sign_out'] ) . '">' . esc_html( 'Sign out' ) . '</a></p></main></body></html>';
 			exit;
 		}

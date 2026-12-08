@@ -172,6 +172,16 @@ A person may have three requests open at a time, and the host takes thirty a day
 
 **Who can ask, and who a site belongs to.**  Who asks does not matter: it is often a student asking for the person who leads the group.  Who the site will belong to does.  **A site is owned by a member of the faculty or staff.**  The host does not know who is one.  You check, before you make the site, and `site-requests R12` reminds you.
 
+**The desk's own words.**  Five things on the desk are your institution's to say, and are host settings:
+
+```bash
+sudo host-prepare --service-name "Research web hosting" --institution "Example University"
+sudo host-prepare --answer-within "two working days"
+sudo host-prepare --suggested-generator "Zensical" --other-generators "MkDocs, Hugo and Jekyll"
+```
+
+The first two are the names at the head of every page of the desk.  The third is how long someone asking for a site is told to expect to wait; say what you can keep.  The last two are what the request form names for a site built from files.  Give any of them as `""` to go back to the platform's own words.  Until the first two are set, the desk shows its own site's title and tagline.
+
 **Letting people in to ask.**  As a host is first set up, only people you have given an account can sign in to the desk, so someone with no site yet cannot ask for their first there.  To open it:
 
 ```bash

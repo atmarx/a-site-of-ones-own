@@ -63,6 +63,15 @@ set -Eeuo pipefail
 # that stops matching its checksum is not served, and the outline stands
 # alone.  The word "none" takes the map away.
 #
+# --service-name and --institution are the two names at the head of the desk:
+# what this service is called ("Research web hosting") and whose it is
+# ("Example University").  Without them the desk shows its own site's title
+# and tagline.  --answer-within is how long someone asking for a site is told
+# to expect to wait ("two working days").  --suggested-generator and
+# --other-generators are what the request form names for a site built from
+# files ("Zensical"; "MkDocs, Hugo and Jekyll").  Each is plain words, and an
+# empty value ("") goes back to the platform's own.
+#
 # --desk-open-to says who may sign in to the desk without the hosting team
 # having made them an account first.  "nobody" is the default: every account
 # on the desk is one you made, or one made for someone on record for a site.
@@ -166,6 +175,11 @@ SITE_LIMIT_MB=''
 UPLOAD_LIMIT_MB=''
 OWNERS_MAY_INVITE=''
 DESK_OPEN_TO=''
+SERVICE_NAME=''
+INSTITUTION=''
+ANSWER_WITHIN=''
+SUGGESTED_GENERATOR=''
+OTHER_GENERATORS=''
 MAP_SHA256=''
 if [[ -f "${SETTINGS_FILE}" ]]; then
   # shellcheck source=/dev/null
@@ -191,6 +205,11 @@ site_limit=${SITE_LIMIT_MB}
 upload_limit=${UPLOAD_LIMIT_MB:-25}
 owners_may_invite=${OWNERS_MAY_INVITE}
 desk_open_to=${DESK_OPEN_TO}
+service_name=${SERVICE_NAME}
+institution=${INSTITUTION}
+answer_within=${ANSWER_WITHIN}
+suggested_generator=${SUGGESTED_GENERATOR}
+other_generators=${OTHER_GENERATORS}
 map_sha=${MAP_SHA256}
 map_given=''
 reboot_window=${REBOOT_WINDOW:-Sun *-*-* 05:30:00}
@@ -224,6 +243,11 @@ while (( $# > 0 )); do
       shift 2 ;;
     --upload-limit) upload_limit=${2:?--upload-limit needs a number of megabytes}; shift 2 ;;
     --owners-may-invite) owners_may_invite=${2:?--owners-may-invite needs address endings with commas between, or the word own}; shift 2 ;;
+    --service-name) service_name=${2?--service-name needs what the service is called, in quotes}; shift 2 ;;
+    --institution) institution=${2?--institution needs the name of the institution, in quotes}; shift 2 ;;
+    --answer-within) answer_within=${2?--answer-within needs words such as "two working days"}; shift 2 ;;
+    --suggested-generator) suggested_generator=${2?--suggested-generator needs a name}; shift 2 ;;
+    --other-generators) other_generators=${2?--other-generators needs names, in quotes}; shift 2 ;;
     --desk-open-to) desk_open_to=${2:?--desk-open-to needs the word any, address endings with commas between, or the word nobody}; shift 2 ;;
     --map) map_given=${2:?--map needs the path of a hierloom.js, or the word none}; shift 2 ;;
     --site-limit) site_limit=${2:?--site-limit needs megabytes, a number and a G, or the word unlimited}; shift 2 ;;
@@ -275,6 +299,15 @@ owners_may_invite=$(printf '%s' "${owners_may_invite}" | tr 'A-Z' 'a-z' | tr -d 
 if [[ "${owners_may_invite}" == own ]]; then
   owners_may_invite=''
 fi
+# The few words on the desk that are an institution's own.  Plain words, kept
+# short, and nothing that could end the quotes they are kept in.
+for words in "${service_name}" "${institution}" "${answer_within}" "${suggested_generator}" "${other_generators}"; do
+  if (( ${#words} > 80 )) || [[ "${words}" =~ [[:cntrl:]] ]] || [[ "${words}" == *[\'\"\\\$\<\>\`]* ]]; then
+    echo "Not words the desk can show: ${words:0:90}.  Up to 80 characters, with no quotes, backslashes, dollar signs or angle brackets." >&2
+    exit 2
+  fi
+done
+
 # Who may sign in to the desk without the hosting team having made them an
 # account: nobody (the default), anyone the campus sign-in knows, or anyone
 # whose address ends in one of these.
@@ -1074,6 +1107,11 @@ SITE_LIMIT_MB=${site_limit}
 UPLOAD_LIMIT_MB=${upload_limit}
 OWNERS_MAY_INVITE='${owners_may_invite}'
 DESK_OPEN_TO='${desk_open_to}'
+SERVICE_NAME='${service_name}'
+INSTITUTION='${institution}'
+ANSWER_WITHIN='${answer_within}'
+SUGGESTED_GENERATOR='${suggested_generator}'
+OTHER_GENERATORS='${other_generators}'
 MAP_SHA256=${map_sha}
 SETTINGS
 chmod 0644 "${SETTINGS_FILE}"

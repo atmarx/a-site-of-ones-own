@@ -998,6 +998,21 @@ def open_to(text=None):
     return value if value == "any" or re.fullmatch("%s(,%s)*" % (ending, ending), value) else ""
 
 
+def desk_settings(text=None):
+    """What the desk's own site is told of the host's settings: who may come in, and the few words that are an institution's."""
+    if text is None:
+        try:
+            text = SETTINGS.read_text(encoding="utf-8")
+        except OSError:
+            text = ""
+
+    def words(name):
+        return clean(setting(text, name))[:80]
+    said = {"within": words("ANSWER_WITHIN"), "suggest": words("SUGGESTED_GENERATOR"), "also": words("OTHER_GENERATORS")}
+    return {"open_to": open_to(text), "service": words("SERVICE_NAME"), "institution": words("INSTITUTION"),
+            "words": {key: value for key, value in said.items() if value}}
+
+
 def pages(whole, tree, accounts, names=None, results=(), moved=(), access=None, access_problem=None, door=None):
     """Every file the desk page may read, as {name: contents}.
 
@@ -1329,7 +1344,7 @@ def main():
         install_page(details)
         install_assets(details["group"])
         # What the desk's own site needs to know of the host's settings, where it can read and not write.
-        write_for_desk(DESK_DIR / "settings.json", {"open_to": open_to()}, details["group"])
+        write_for_desk(DESK_DIR / "settings.json", desk_settings(), details["group"])
         map_problem = install_map(details["group"], setting(SETTINGS.read_text(encoding="utf-8"), "MAP_SHA256") if SETTINGS.exists() else "")
         if map_problem:
             print(map_problem, file=sys.stderr)

@@ -7,7 +7,9 @@ import io
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -101,6 +103,35 @@ class TheWayUp(unittest.TestCase):
             tool.above(MADE["site"], fetch=self.published)
         self.assertIn("did not sign", str(refused.exception))
 
+    def test_the_certificate_itself_served_back_is_not_the_one_above_it(self):
+        """openssl agrees a certificate 'verifies' against itself.  From review: an address serving the site's own certificate gave four kept."""
+        self.assertTrue(tool.stands_above(MADE["site"], MADE["site"]), "which is why above() has to ask more than this")
+        self.published.at["http://ca.example.org/between"] = MADE["site.der"]
+        with self.assertRaises(tool.Problem) as refused:
+            tool.above(MADE["site"], fetch=self.published)
+        self.assertIn("already in hand", str(refused.exception))
+        self.assertEqual(len(self.published.asked), 1)
+
+    def test_one_already_kept_served_back_further_up_is_refused_too(self):
+        self.published.at["http://ca.example.org/root"] = MADE["between.der"]
+        with self.assertRaises(tool.Problem) as refused:
+            tool.above(MADE["site"], fetch=self.published)
+        self.assertIn("already in hand", str(refused.exception))
+
+    def test_its_name_has_to_be_the_name_the_one_below_says_signed_it(self):
+        source = Path(_path).read_text(encoding="utf-8")
+        self.assertIn("if about(found)[0] != issuer or not stands_above(found, current):", source)
+
+    def test_a_failure_does_not_repeat_the_address_which_is_a_strangers_words(self):
+        """From review: a mis-shaped address was printed whole, markup and all, and a well-shaped one reads as a sentence."""
+        for certificate, at in ((MADE["odd"], None), (MADE["site"], b"<html>"), (MADE["site"], MADE["other.der"]), (MADE["site"], MADE["site.der"])):
+            self.published.at["http://ca.example.org/between"] = at
+            with self.assertRaises(tool.Problem) as refused:
+                tool.above(certificate, fetch=self.published)
+            self.assertNotIn("ca.example.org", str(refused.exception))
+            self.assertNotIn("://", str(refused.exception))
+            self.assertIn("authorityInfoAccess", str(refused.exception), "and says how to see it")
+
     def test_nothing_fetched_or_something_that_is_no_certificate_is_a_problem(self):
         for answer in (None, b"", b"<html>not found</html>", b"\x30\x82" + b"\x00" * 40, MADE["between.der"] * 200):
             self.published.at["http://ca.example.org/between"] = answer
@@ -126,6 +157,31 @@ class TheWayUp(unittest.TestCase):
     def test_text_is_taken_as_it_is_and_binary_is_turned_into_text(self):
         self.assertEqual(tool.as_pem(MADE["between"].encode()), MADE["between"])
         self.assertEqual(tool.as_pem(MADE["between.der"]), MADE["between"])
+
+
+class TheFetch(unittest.TestCase):
+    def test_no_redirect_is_followed(self):
+        """From review: it was said to follow two and followed none.  None is right, and this keeps a later hand from adding one."""
+        for never in ("-L", "--location", "--location-trusted", "--max-redirs", "--proto-redir"):
+            self.assertNotIn(never, tool.FETCH)
+        self.assertEqual(tool.FETCH[-1], "--", "the address is an address and never an option")
+        self.assertIn("=http,https", tool.FETCH)
+
+    def test_the_size_is_counted_here_and_not_on_the_fetching_programs_word(self):
+        """From review: an older curl handed back 300 MB when the server never said how much was coming."""
+        endless = [sys.executable, "-c", "import sys\nwhile True: sys.stdout.buffer.write(b'x' * 65536)"]
+        began = time.monotonic()
+        self.assertIsNone(tool.fetch("http://ca.example.org/x", command=endless))
+        self.assertLess(time.monotonic() - began, 10, "stopped, not waited out")
+
+    def test_exactly_the_most_allowed_is_taken_and_one_byte_more_is_not(self):
+        say = "import sys; sys.stdout.buffer.write(b'x' * %d)"
+        self.assertEqual(len(tool.fetch("http://ca.example.org/x", command=[sys.executable, "-c", say % tool.LARGEST])), tool.LARGEST)
+        self.assertIsNone(tool.fetch("http://ca.example.org/x", command=[sys.executable, "-c", say % (tool.LARGEST + 1)]))
+
+    def test_a_fetch_that_failed_gives_nothing_even_if_it_wrote_something(self):
+        self.assertIsNone(tool.fetch("http://ca.example.org/x", command=[sys.executable, "-c", "import sys; sys.stdout.write('partial'); sys.exit(22)"]))
+        self.assertEqual(tool.fetch("http://ca.example.org/x", command=[sys.executable, "-c", "import sys; sys.stdout.write('whole')"]), b"whole")
 
 
 class TheCommand(unittest.TestCase):

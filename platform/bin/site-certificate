@@ -40,6 +40,15 @@ steps at most, stopping at a root: a browser has the root or it does not.
 What is fetched is trusted because of that check and not because of where it
 came from.  The control panel then installs them, by its own command.
 
+The fetch is narrow on purpose, because the address is words inside a
+certificate.  Only a plain web address is asked.  No redirect is followed.
+At most 64 KB is read, by this program and not on the fetching program's
+word.  What comes back is refused if it is the certificate that named it, if
+its name is not the name the one below says signed it, or if the signature
+does not hold.  And when any of that fails, the address is not repeated in
+what is printed: a line of a nightly report is not a place for a stranger's
+words.
+
 Exit status: 0 in order, or not this tool's to read; 3 it was being served
 without them (put right, or would be); 1 it could not be put right.
 """
@@ -57,6 +66,10 @@ ADDRESS = re.compile(r"^https?://[A-Za-z0-9.-]{1,253}(:\d{1,5})?(/[A-Za-z0-9._~/
 STEPS_UP = 4
 LARGEST = 65536
 DOMAIN = re.compile(r"^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$")
+
+
+# Said with every failure of the way up, in place of the address itself.
+TO_SEE = "To see the address: openssl x509 -noout -ext authorityInfoAccess -in the site's certificate file"
 
 
 class Problem(Exception):
@@ -122,12 +135,33 @@ def stands_above(above, below):
         os.rmdir(folder)
 
 
-def fetch(address):
-    """The bytes published at an address, or None.  Plain web addresses only, small, and not followed far."""
-    asked = subprocess.run(
-        ["curl", "-fsS", "--max-time", "20", "--max-filesize", str(LARGEST), "--proto", "=http,https",
-         "--proto-redir", "=http,https", "--max-redirs", "2", "-A", "site-certificate", address], capture_output=True)
-    return asked.stdout if asked.returncode == 0 else None
+# No option here follows a redirect, and none is to be added: an authority
+# publishes the certificate at the address it wrote, and a redirect is a way
+# to be sent somewhere the address did not say.
+FETCH = ["curl", "-fsS", "--max-time", "20", "--max-filesize", str(LARGEST), "--proto", "=http,https", "-A", "site-certificate", "--"]
+
+
+def fetch(address, command=None):
+    """The bytes published at an address, or None.  A plain web address, no redirect, and no more than LARGEST bytes.
+
+    The size is counted here.  The fetching program is asked to stop at the
+    same size, and an older one does not when the server never says how much
+    is coming; so this reads that much and one byte, and stops it.
+    """
+    asked = subprocess.Popen([*(command or FETCH), address], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+    data = b""
+    try:
+        while len(data) <= LARGEST:
+            piece = asked.stdout.read(LARGEST + 1 - len(data))
+            if not piece:
+                break
+            data += piece
+    finally:
+        asked.stdout.close()
+        if asked.poll() is None and len(data) > LARGEST:
+            asked.kill()
+        status = asked.wait()
+    return data if status == 0 and len(data) <= LARGEST else None
 
 
 def above(leaf, fetch=fetch, steps=STEPS_UP):
@@ -146,12 +180,14 @@ def above(leaf, fetch=fetch, steps=STEPS_UP):
         if not address:
             break
         if not ADDRESS.match(address):
-            raise Problem("a certificate names the one above it at an address this will not fetch: %s" % address[:120])
+            raise Problem("a certificate names the one above it at an address this will not fetch.  " + TO_SEE)
         found = as_pem(fetch(address))
         if not found:
-            raise Problem("nothing that is a certificate could be fetched from %s" % address)
-        if not stands_above(found, current):
-            raise Problem("what is published at %s did not sign the certificate that names it" % address)
+            raise Problem("nothing that is a certificate could be fetched from the address a certificate names.  " + TO_SEE)
+        if "".join(found.split()) in ("".join(held.split()) for held in [leaf, *chain]):
+            raise Problem("what is published at the address a certificate names is a certificate already in hand, not the one above it.  " + TO_SEE)
+        if about(found)[0] != issuer or not stands_above(found, current):
+            raise Problem("what is published at the address a certificate names did not sign that certificate.  " + TO_SEE)
         if signed_itself(found):
             break
         chain.append(found)

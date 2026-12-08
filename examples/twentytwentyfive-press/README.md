@@ -24,14 +24,18 @@ It was worked out on a throwaway WordPress 7.1.5 in a container with the log's e
 
 | Template in the editor | File | What it is |
 |---|---|---|
-| Blog Home | `home.html` | The jacket: one full-width block in the theme's section style **Style 2** (the palette's apricot, black type) holding the menu, the site's name at 100 pixels and centred so it stacks in two lines like a title page, the tagline in italic, and the newest entry with its byline and opening lines.  Then every earlier entry on paper, as a row of title, writer and date. |
+| Blog Home | `home.html` and `home-category.html` | The jacket: one full-width block in the theme's section style **Style 2** (the palette's apricot, black type) holding the menu, the site's name at 100 pixels and centred so it stacks in two lines like a title page, the tagline in italic, and the newest entry with its byline and opening lines.  Then, on paper, three short sections where there used to be one long list: **Latest**, the next six entries as cards (category, title, opening words, writer and date); **By category**, a block for each category with its name, its count, its one line and its newest three titles; **By month**, WordPress's own list of months. |
 | Single Posts | `single.html` | Title, then one small line: the date, who wrote it, and the categories it is filed under.  The text, with the space between paragraphs set to 1.4 em on the Content block.  Links to the entries before and after. |
 | All Archives | `archive.html` | A category or a month, as a chapter's opening: the header's band carries on down in the same Style 2 and holds the category's name in the serif and its one line in italic, the way the jacket holds the tagline.  Then the same rows as the front page, or "Nothing is filed here yet."  Past a hundred rows, links to newer and older. |
 | Author Archives | `author.html` | A writer's page: the same opening, holding their name and their own paragraph on the left and their picture on the right, then rows that show each entry's categories where the other lists show the writer.  The paragraph is the Biography block and the picture is the Avatar block at 160 pixels, square corners; on a writer's page both find the writer by themselves.  A writer with no picture, no paragraph or neither still gets a page that lines up: the name sits on the list's left edge either way.  On a phone the picture falls under the paragraph. |
 | Header (a template part) | `header.html` | The theme's ordinary header in the same Style 2, so every page carries a band of the jacket's colour.  The row is set to wrap, so the menu drops under the name when the two do not fit on one line. |
 | Footer (a template part) | `footer.html` | The same Style 2, read as a printer's colophon: who makes the log, and that Northwinds is fictional. |
 
-The rows in the three lists are the theme's "Text blog" row with these block settings changed: the title's appearance is Medium and its letter spacing is 0; the row is set to wrap; and the title has a fixed width of 30 rem.  On a desktop the title, the writer and the date sit on one line.  On a phone the title is wider than the screen allows, so it takes the line to itself and the writer and date fall under it.  That is the whole of the phone layout, and it needs no code.
+The rows in the lists on a category's and a writer's page are the theme's "Text blog" row with these block settings changed: the title's appearance is Medium and its letter spacing is 0; the row is set to wrap; and the title has a fixed width of 30 rem.  On a desktop the title, the writer and the date sit on one line.  On a phone the title is wider than the screen allows, so it takes the line to itself and the writer and date fall under it.  That is the whole of the phone layout, and it needs no code.
+
+**The front page's cards and category blocks are the Query Loop and the Grid, as they come.**  A card is a Group with a rule above it; the cards sit in the Query Loop's own grid with a least width of 19 rem, so they are three across on a desktop and one on a phone with no setting for either.  A category's block is two blocks from WordPress: the Terms Query, for its name, count and line, and a Query Loop filtered to it, for its three titles.  The front page went from about 6,200 pixels tall to 3,700 at a desktop width with the same 53 entries.
+
+**A Query Loop names a category by its number,** as it does when a person picks one in the editor, and the number differs from site to site.  So `home-category.html` is one category's block with the number left out, and `apply.php` writes it into the front page once for each category that has entries, in the order of the site's menu.  By hand, it is the same block copied and its category picked.  A new category appears on the front page when the command is next run.
 
 Changing the jacket's colour is one choice: the palette, or which of the five section styles the four blocks use.  The palette Morning with Style 3 gives a cornflower-blue jacket on stone-grey paper.
 
@@ -41,7 +45,7 @@ Everything above can be done by hand in the editor.  A hosting team rebuilding t
 
     wp eval-file apply.php /path/to/this/folder
 
-- It writes the styles, the three settings and the six templates in the places the editor saves them.  It adds no code to the site, and a person can change any of it in the editor afterwards.
+- It writes the styles, the three settings and the six templates in the places the editor saves them, with the front page's category blocks filled in from the site's own categories.  It adds no code to the site, and a person can change any of it in the editor afterwards.
 - It reads every file before it writes anything, and stops with nothing changed on a site that runs another theme.
 - Running it again puts the design back as it is here; the editor keeps the earlier versions of each template.
 - It does not file entries under topics, set a logo or touch the menu.

@@ -59,6 +59,32 @@ foreach ( $files as $one ) {
 	$contents[ $one[3] ] = $read( $folder . '/' . $one[3] );
 }
 
+/*
+ * The front page has one block for each category that has entries, in the
+ * order the site's menu lists them.  A template names a category by its
+ * number, as the editor does when a person picks one, so the numbers are
+ * looked up here.
+ */
+$one      = $read( $folder . '/' . 'home-category.html' );
+$ordered  = array();
+$menus    = get_posts( array( 'post_type' => 'wp_navigation', 'post_status' => 'publish', 'posts_per_page' => 1, 'orderby' => 'date', 'order' => 'DESC' ) );
+if ( $menus && preg_match_all( '/"type":"category","id":(\d+)/', $menus[0]->post_content, $found ) ) {
+	$ordered = array_map( 'intval', $found[1] );
+}
+foreach ( get_terms( array( 'taxonomy' => 'category', 'hide_empty' => true, 'fields' => 'ids', 'orderby' => 'name' ) ) as $id ) {
+	if ( ! in_array( (int) $id, $ordered, true ) ) {
+		$ordered[] = (int) $id;
+	}
+}
+$blocks = '';
+foreach ( $ordered as $n => $id ) {
+	$term = get_term( $id, 'category' );
+	if ( $term instanceof WP_Term && $term->count > 0 ) {
+		$blocks .= str_replace( array( '{{id}}', '{{query}}' ), array( (string) $id, (string) ( 20 + $n ) ), $one );
+	}
+}
+$contents['home.html'] = str_replace( '{{categories}}', $blocks, $contents['home.html'] );
+
 // The site's account is nobody signed in, and what the editor saves would be cut down.
 kses_remove_filters();
 

@@ -4,7 +4,7 @@ Each release is a tag.  If you run [your own copy](playbook/your-own-copy.md), t
 
 Every entry answers the same four questions: what is in it, what to run on a host after taking it, what has to be done by hand on a host that already exists, and what is not proven.
 
-## After 0.2.1 — on main, not yet tagged
+## 0.2.2 — 8 December 2026
 
 A site restored from a backup keeps its whole certificate, and restic's backups have a place to go on a cloud host.  The first is a fault that every rebuild and every fall-back would have met on a host that holds certificates from an authority; take this release before the first restore on such a host.  The rest is small: a log that loads in seconds, the launch check naming a host's own plugins, and the backup key's check on the outside of its envelope.
 

@@ -61,6 +61,10 @@
 			used_mb: 'number' === typeof site.used_mb ? site.used_mb : null,
 			quota_mb: 'number' === typeof site.quota_mb ? site.quota_mb : null,
 			yours: text( site.yours ),
+			// The door to the site's own dashboard.  The address is the host's; from the dash, a site on the
+			// campus sign-in sends the reader straight on, already known.  A site that is files has no dashboard.
+			door: false !== site.wordpress && text( site.domain ) ? 'https://' + text( site.domain ) + '/wp-login.php' + ( 'campus' === site.sign_in ? '?from=dash' : '' ) : '',
+			door_note: 'campus' === site.sign_in ? '' : 'This site signs in with a password of its own.',
 			people: rows( site.people ).filter( ( person ) => text( person.standing ) ).map( ( person ) => ( {
 				name: text( person.name ), standing: text( person.standing ), address: text( person.address ), since: text( person.since ),
 			} ) ),

@@ -253,7 +253,9 @@
 	const card = ( site ) => '<article class="card' + ( site.held ? ' site-held' : '' ) + '"><header class="card-head">'
 		+ '<div><h3 class="card-title">' + esc( site.title ) + '</h3><p class="site-where"><a href="#">' + esc( site.domain ) + '</a> ' + view( site ) + '</p>'
 		+ '<p class="card-standing">You are ' + ( 'faculty' === standing( site ) ? 'its faculty member' : ( 'approver' === standing( site ) ? 'an approver' : 'a proposer' ) + ' here, invited by ' + esc( faculty( site ) ) ) + '.</p></div>'
-		+ '<div class="card-go"><a class="button" href="#">Open its dashboard</a><span class="small">On campus or the VPN.  You are already signed in.</span></div>'
+		// On a host the door is the site's own sign-in, which knows a reader who came from here.  A site that is files has none.
+		+ ( D.viewer && ! site.door ? '<div class="card-go"><span class="small">This site is a folder of files.  It has no dashboard to open.</span></div>'
+			: '<div class="card-go"><a class="button" href="' + esc( D.viewer ? site.door : '#' ) + '">Open its dashboard</a><span class="small">' + esc( site.door_note || 'On campus or the VPN.  You are already signed in.' ) + '</span></div>' )
 		+ '</header>' + sheet( site ) + '</article>';
 
 	/* ---- the reader's own sites, on a page that is a unit's: the same card, folded ---- */

@@ -636,6 +636,49 @@ if ( defined( 'RESEARCH_WEB_HOSTING_SSO' ) && RESEARCH_WEB_HOSTING_SSO ) {
 	add_filter( 'default_option_openid_connect_generic_settings', 'research_web_hosting_sso_settings' );
 
 	/*
+	 * Coming from the dash.  Someone who is on the web team's desk has already
+	 * signed in with their campus account, so the door from there to this
+	 * site's dashboard should not stop at a page with one button on it.  A
+	 * visit to the sign-in page that says it came from the dash is sent
+	 * straight on to the campus sign-in, which knows them and sends them back
+	 * signed in.
+	 *
+	 * Nothing is taken on trust from the visit.  It carries no token and names
+	 * no destination: where the person lands is this site's own dashboard,
+	 * written here.  All it can do is start the same sign-in the button
+	 * starts, and whether this site has an account for whoever comes back is
+	 * decided as it always is.
+	 */
+	add_action(
+		'login_init',
+		function () {
+			if ( ! isset( $_GET['from'] ) || 'dash' !== $_GET['from'] ) { // phpcs:ignore
+				return;
+			}
+			if ( is_user_logged_in() ) {
+				wp_safe_redirect( admin_url() );
+				exit;
+			}
+			if ( ! class_exists( 'OpenID_Connect_Generic' ) ) {
+				return;
+			}
+			$plugin = OpenID_Connect_Generic::instance();
+			if ( ! isset( $plugin->client_wrapper ) || ! method_exists( $plugin->client_wrapper, 'get_authentication_url' ) ) {
+				return;
+			}
+			$start = $plugin->client_wrapper->get_authentication_url( array( 'redirect_to' => admin_url() ) );
+			$here  = wp_parse_url( home_url(), PHP_URL_HOST );
+			// Only to this site's own start of the sign-in.  Anything else, and the page with the button is shown as usual.
+			if ( is_string( $start ) && $here && wp_parse_url( $start, PHP_URL_HOST ) === $here ) {
+				nocache_headers();
+				wp_safe_redirect( $start );
+				exit;
+			}
+		},
+		1
+	);
+
+	/*
 	 * Where the sign-in service has a page of its own in front of the campus
 	 * one, skip it.  That page offers a password form nobody has a password for.
 	 */

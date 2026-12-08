@@ -207,5 +207,33 @@ class TheMap(unittest.TestCase):
         self.assertIn("MAP_SHA256=${map_sha}", prepare)
 
 
+class TheDoorToASitesDashboard(unittest.TestCase):
+    RULES = (PLATFORM / "mu-plugin" / "research-web-hosting.php").read_text(encoding="utf-8")
+    DOOR = RULES[RULES.index("	 * Coming from the dash."):RULES.index("	 * Where the sign-in service has a page of its own")]
+
+    def test_the_address_is_the_hosts_and_says_only_that_it_came_from_the_dash(self):
+        self.assertIn("'https://' + text( site.domain ) + '/wp-login.php' + ( 'campus' === site.sign_in ? '?from=dash' : '' )", ADAPT)
+        self.assertIn("door: false !== site.wordpress && text( site.domain ) ?", ADAPT)
+
+    def test_the_visit_carries_no_token_and_names_no_destination(self):
+        self.assertIn("'redirect_to' => admin_url()", self.DOOR)
+        for never in ("$_GET['redirect_to']", "$_REQUEST", "$_GET['to']", "$_GET['token']", "wp_set_auth_cookie", "wp_set_current_user"):
+            self.assertNotIn(never, self.DOOR)
+
+    def test_it_only_ever_starts_this_sites_own_sign_in(self):
+        self.assertIn("wp_parse_url( $start, PHP_URL_HOST ) === $here", self.DOOR)
+        self.assertIn("wp_safe_redirect( $start );", self.DOOR)
+        self.assertNotIn("wp_redirect(", self.DOOR)
+
+    def test_without_the_sign_in_plugin_the_page_with_the_button_is_shown_as_usual(self):
+        self.assertLess(self.DOOR.index("if ( ! class_exists( 'OpenID_Connect_Generic' ) ) {\n\t\t\t\treturn;"), self.DOOR.index("get_authentication_url("))
+
+    def test_only_a_site_on_the_campus_sign_in_has_it(self):
+        self.assertLess(self.RULES.index("if ( defined( 'RESEARCH_WEB_HOSTING_SSO' ) && RESEARCH_WEB_HOSTING_SSO ) {"), self.RULES.index("	 * Coming from the dash."))
+
+    def test_a_site_that_is_files_has_no_door(self):
+        self.assertIn("D.viewer && ! site.door ?", SCRIPT)
+
+
 if __name__ == "__main__":
     unittest.main()

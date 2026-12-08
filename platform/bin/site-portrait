@@ -14,7 +14,10 @@ their own page, in the dashboard.
 
 The file is a JPEG, PNG or WebP of up to eight megabytes.  Make it square,
 480 pixels a side or more: it is shown square wherever it appears, and one
-that is not square is said to be, here, when you give it.  Giving an account a new
+that is not square is said to be, here, when you give it.  One of 512
+pixels a side or less is shown as the very file you gave, so anything
+written inside it, such as a record of how it was made, reaches whoever
+saves it; a larger one is shown as a smaller copy, which does not carry that.  Giving an account a new
 picture removes its old one from the media.  --none takes the picture away.
 With a site alone, it lists who has one.
 

@@ -41,6 +41,11 @@ class TheRule(unittest.TestCase):
         self.assertNotIn("return $args;\n\t\t}", self.BLOCK.split("$picture =")[0], "no early way out that leaves the address unset")
         self.assertNotIn("http", self.BLOCK, "the rule itself names no address anywhere")
 
+    def test_a_small_picture_is_served_as_it_was_given(self):
+        """Found on a real host: the resized copies had lost the record of how a picture was made that its maker wrote inside it."""
+        self.assertIn("$shape['width'] <= 512 && $shape['height'] <= 512", self.BLOCK)
+        self.assertIn("$small ? wp_get_attachment_url( $picture ) : wp_get_attachment_image_url(", self.BLOCK)
+
     def test_the_picture_is_the_one_the_hosting_team_named_and_is_a_picture(self):
         self.assertIn("get_user_meta( $user->ID, 'research_web_hosting_portrait', true )", self.BLOCK)
         self.assertIn("wp_attachment_is_image( $picture )", self.BLOCK)

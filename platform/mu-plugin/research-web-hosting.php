@@ -1375,9 +1375,14 @@ add_filter(
 			$user = get_user_by( 'email', $who );
 		}
 		$picture = $user ? (int) get_user_meta( $user->ID, 'research_web_hosting_portrait', true ) : 0;
-		$address = $picture && wp_attachment_is_image( $picture )
-			? wp_get_attachment_image_url( $picture, array( (int) $args['width'], (int) $args['height'] ) )
-			: false;
+		$address = false;
+		if ( $picture && wp_attachment_is_image( $picture ) ) {
+			// A small picture is served as it was given.  The copies WordPress makes at other sizes drop whatever
+			// its maker wrote inside it, such as the record of how it was made; a large one is served near the size asked for.
+			$shape   = wp_get_attachment_metadata( $picture );
+			$small   = is_array( $shape ) && ! empty( $shape['width'] ) && ! empty( $shape['height'] ) && $shape['width'] <= 512 && $shape['height'] <= 512;
+			$address = $small ? wp_get_attachment_url( $picture ) : wp_get_attachment_image_url( $picture, array( (int) $args['width'], (int) $args['height'] ) );
+		}
 		// A value here, even false, is the answer: WordPress goes no further and builds no outside address.
 		$args['url']          = $address ? $address : false;
 		$args['found_avatar'] = (bool) $address;

@@ -10,7 +10,7 @@ The first time, a short tour called **Welcome to the editor** appears.  Click th
 
 ## Fill in a blank
 
-Your draft pages are full of text in square brackets, [like this].  Click into it, select the text (drag across it, or press Ctrl+A once, Cmd+A on a Mac), and type over it.  Delete any bracketed paragraph you do not need: select its text, delete it, and press Backspace once more to remove the empty line.
+Your draft pages are full of text in square brackets, [like this].  Click into it, select the text (drag across it, or press Ctrl+A once, Cmd+A on a Mac), and type over it.  Delete any bracketed paragraph you do not need: select its text, delete it, and press Backspace once more to remove the empty line.  Keep `[tplist]` on Publications and `[contact-form-7 …]` on Contact: those are your publication list and your contact form.
 
 ## Add something new
 

@@ -18,7 +18,7 @@ Your site is the front door of your group, not the lab itself.  It is not a plac
 
 ## Your site, start to finish
 
-Your site starts with drafts of the core pages already in place.  Anything in square brackets, [like this], is a blank for you to fill in or delete.  Drafts are private, so work at your own pace and leave things half-done overnight.  A page you publish before launch is not hidden: search engines are asked to stay away and the site is not in the directory, but anyone who has the address can open it.
+Your site starts with drafts of the core pages already in place.  Anything in square brackets, [like this], is a blank for you to fill in or delete.  Two bracketed lines are the exception, because they are working parts: `[tplist]` on Publications is your publication list, and `[contact-form-7 …]` on Contact is your contact form.  The note under each one says so.  Drafts are private, so work at your own pace and leave things half-done overnight.  A page you publish before launch is not hidden: search engines are asked to stay away and the site is not in the directory, but anyone who has the address can open it.
 
 Take the steps in this order.  Each links to the page that explains it.
 

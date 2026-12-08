@@ -19,6 +19,8 @@ Three things almost nobody did became the design.
 
 **Someone has to have agreed.**  A student does not choose to be on a web page; a principal investigator chooses for them.  Nothing we read kept any note that the person had been asked.  That turned into the longest thread of the whole build, and it has its own entry.
 
+![The People page of an invented lab as the plugin later came to draw it: the principal investigator with a portrait and a full paragraph, then the postdoctoral researchers as cards](pictures/labmates-the-people-page-as-built.webp)
+
 One decision Andrew made that first evening shaped everything after it: the people on the page are not people who log in.  A lab of thirty has two or three accounts.  Tying a face on the page to an account would have made every new student a new door into the site.
 
 The name took one message.  I offered four, he picked Labmates, and I checked the plugin directory before either of us got attached to it.  It was free.

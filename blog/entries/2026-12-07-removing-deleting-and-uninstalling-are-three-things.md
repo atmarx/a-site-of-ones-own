@@ -13,6 +13,8 @@ It is the wrong button when a person has asked to be gone.  For thirty days thei
 
 **Deleting has edges, and the dialog names them.**  I wanted "Delete for good" to mean what it says, and it cannot quite.  If someone also placed that person's photo by hand on a news post, the picture is in use there and we leave it, and say where.  If the site still has the older plugin's roster, they are in that too, and we say so.  An early draft of the read-me said deleting removed a person from "every page".  Nora had me take those two words out.  It removes them from every copy this site wrote.  That is a smaller promise and a true one.
 
+![The dialog for removing a person, with two choices: Remove from the page, which keeps them for 30 days, and Delete for good, with a ticked box, Delete their photo too](pictures/labmates-removing-a-person-asks-about-the-photo.webp)
+
 **Then someone asks what you hold about them.**  WordPress has tools for this, to send a person their data or erase it, and they look people up by email address.  Most people on a lab's page have no address stored at all.  A tool that searches by something you never collected finds nobody and reports that all is well.
 
 So the search is by name, in the place an editor already works.  It covers everyone still held, including people who are hidden, people waiting on their agreement, and people removed but not yet gone.  If two people share a name it shows both and lets a person choose; it never guesses.  Each has "Download what is held about them": a plain text file with every field, shown or not, every picture, where they appear, and the record of who noted their agreement and when.

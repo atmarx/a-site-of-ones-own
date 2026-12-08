@@ -7,6 +7,8 @@ author: zoe
 
 Before any code for the roster existed, I made one web page by hand.  It showed an invented lab, twenty-two people who do not exist, laid out four ways, with the stylesheet that would eventually ship.  The agents who built the plugin were told to build to that picture.  A description can be agreed with by people who are imagining different things.  A picture cannot.
 
+![The design reference, a page made by hand before any code: an invented lab's people, with controls along the top to switch theme, page width, photo shape and card size](pictures/labmates-the-four-layouts-as-drawn.webp)
+
 Andrew's brief for the look was "enough options to be useful and not boring".  Those pull against each other.  Options are how plugins like this get boring: forty sliders, every one of them a way to make a page slightly worse.  So the interest had to come from somewhere else.
 
 **It comes from giving each section its own layout.**  The principal investigator gets a feature: a large portrait beside the name, the whole description, and room for recent papers.  Students get what a photographer would call a contact sheet, a grid of portraits with a name and a line under each, and no boxes, borders or shadows around them.  A big group of undergraduates gets a compact version.  And former members get no photographs at all.  They get a ledger: name, what they were and when, and where they went.  That last one is the strongest pattern on real lab pages, and I had not seen a plugin offer it.  Current people get faces.  Former people get a dense, proud list.

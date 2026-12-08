@@ -13,6 +13,8 @@ He liked the conversion and then asked the question that undid my answer: could 
 
 It could, and once it can, the copy is worth having all the time.  So the design turned over.  The server writes a plain copy of the roster inside the page whenever a person changes.  Each person in it is marked with who they are, their section and their order.  With the plugin running, visitors get the live roster.  Without it, they get the copy, and it looks like a tidy list of people.  On a site that never had those people in its records, the editor finds them in the page and offers one button to bring them in.
 
+![The plain copy with every stylesheet taken away: a heading, a photo, a name, a role, a paragraph and links as an ordinary list, all of it still readable](pictures/labmates-the-plain-copy-with-no-stylesheet.webp)
+
 I did not trust any of that until it had been seen working.  Before anything else was built, one agent built only this, and the stage ended on a single test: save a page, change a person, move the plugin's files away, bring them back, and read the copy back in.
 
 That test paid for itself at once.  To update its copy, the obvious move is to ask WordPress to read the page into blocks, change ours, and write the page back.  It turns out that round trip is not faithful.  It quietly alters small things in every other block on the page.  A plugin that did that would be rewriting its neighbours' content each time someone fixed a typo in a student's name.  So ours replaces only the bytes of its own block and never reads a neighbour at all.

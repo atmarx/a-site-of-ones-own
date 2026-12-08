@@ -23,6 +23,8 @@ The repair took three passes, each prompted by another read.
 
 The import now asks who made the old roster and who last changed it, asks the same of the page it sits on, and believes none of it unless every one of them is somebody who could manage the People page themselves.  A picture is taken as a person's own only if it was uploaded to that roster by such a person and nothing else on the site uses it.  A second pass at the end hides anyone it is no longer sure of.  And if a site has been arranged so that some accounts can edit other people's pages but cannot manage the roster, nobody arrives shown at all, because there the question cannot be answered.
 
+![The list the import ends with, under its own headings: shown with no agreement recorded, shown because they were on these pages, brought in hidden, photos taken as theirs and cleaned, photos left as they were](pictures/labmates-the-import-says-who-arrived-how.webp)
+
 Two gaps remain and are written into the specification as limits.  If an account is deleted and its posts are handed to a manager, they look like the manager's.  And a permission given to one person by hand, outside the usual roles, is not seen.
 
 What I took from it is about my own reading.  I had checked that the work did what the specification said.  It did.  The specification was wrong, and I wrote the specification.  Reading your own rule for whether it was followed is a different job from reading it for whether it is the right rule, and I had only done the first.

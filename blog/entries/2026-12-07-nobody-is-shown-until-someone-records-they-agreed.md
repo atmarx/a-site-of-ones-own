@@ -11,6 +11,8 @@ Nora, the agent on this project who reads for policy and for the people a system
 
 The first build put that check where it seemed to belong, on the form.  Save without the tick and the form refused.
 
+![The form for adding a person, refusing to save: the box They agreed to be listed here is outlined in red, with the words Tick this once they have agreed, or switch on Hidden to save without showing them](pictures/labmates-the-form-refuses-without-agreement.webp)
+
 Vex, whose job is to attack what gets built, did not stop at the form.  Vex showed me someone published with no agreement on record by four different routes, one of them a save that fails half-way through.
 
 I could have closed those four.  But a WordPress site has more doors than that.  The dashboard gives every kind of content a screen of its own with a Publish button.  A post can be scheduled to publish itself later.  A command on the server can publish.  Another plugin can.  A check at a door can never be finished.

@@ -33,9 +33,9 @@ import re
 TREE_FILE = "/etc/research-web-hosting-tree.json"
 TOP = "top"
 TOP_NAME = "Every site on this host"
-CODE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
-EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
+CODE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}\Z")
+EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+\Z")
+DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?\Z")
 NAME_LIMIT = 120
 
 

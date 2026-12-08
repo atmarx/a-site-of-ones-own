@@ -34,6 +34,8 @@ list and its rules.  site-access changes it and carries each change out on
 the site; desk-refresh reads it to cut what each person is shown.
 """
 
+import contextlib
+import fcntl
 import json
 import os
 import re
@@ -50,12 +52,23 @@ WORDPRESS_ROLE = {OWNER: "editor", APPROVER: "editor", PROPOSER: "proposer"}
 # decide; the file can hold it, and this is the only line that says no.
 OWNERS_PER_SITE = 1
 PEOPLE_PER_SITE = 50
-EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
+# What an address may be.  An invited person's address is the owner's words:
+# it is shown to other people and handed to the command that makes the
+# account.  So it is refused here unless it is plain, and no page or tool
+# after this has to be careful with it.  \Z, not $: $ also matches before a
+# final newline.
+_LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+_HOST = r"%s(?:\.%s)+" % (_LABEL, _LABEL)
+DOMAIN = re.compile(r"\A%s\Z" % _HOST)
+EMAIL = re.compile(r"\A[a-z0-9](?:[a-z0-9._+-]{0,62}[a-z0-9_+-])?@(%s)\Z" % _HOST)
 
 
 class Refused(Exception):
     """A change the rules do not allow.  The message is a sentence for a person."""
+
+
+class Unreadable(Exception):
+    """The file is there and cannot be trusted whole.  Never the same thing as an empty record."""
 
 
 def empty():
@@ -66,8 +79,14 @@ def person(address):
     """An address as the record keeps it, or None if it is not one."""
     if not isinstance(address, str):
         return None
-    address = address.strip().lower()
-    return address if EMAIL.match(address) and len(address) <= 254 else None
+    address = address.strip(" \t\r\n").lower()
+    return address if len(address) <= 254 and EMAIL.match(address) else None
+
+
+def ending(address):
+    """The part of an address after the @, or None."""
+    who = person(address)
+    return who.split("@", 1)[1] if who else None
 
 
 def tidy(raw):
@@ -80,7 +99,7 @@ def tidy(raw):
     if not isinstance(raw, dict) or not isinstance(raw.get("sites", {}), dict):
         return record, ["the file does not hold a record of access"]
     for domain, people in raw.get("sites", {}).items():
-        if not isinstance(domain, str) or not DOMAIN.match(domain) or not isinstance(people, dict):
+        if not isinstance(domain, str) or len(domain) > 253 or not DOMAIN.match(domain) or not isinstance(people, dict):
             dropped.append("the entry for %r could not be read" % (domain,))
             continue
         kept, owners = {}, 0
@@ -88,6 +107,9 @@ def tidy(raw):
             who = person(address)
             if who is None or level not in LEVELS:
                 dropped.append("on %s, %r as %r could not be read" % (domain, address, level))
+                continue
+            if who in kept:
+                dropped.append("on %s, %s is written twice; the second, as %s, was left out" % (domain, who, level))
                 continue
             if level == OWNER:
                 owners += 1
@@ -101,15 +123,55 @@ def tidy(raw):
 
 
 def load(path=ACCESS_FILE):
-    """The record on this host, and anything in the file that had to be left out.  No file is an empty record."""
+    """The record on this host, and anything in the file that had to be left out.
+
+    No file at all is an empty record: a new host.  A file that is there and
+    cannot be read is not: it raises Unreadable, so that no caller can take
+    "I could not read who is on your sites" for "nobody is".
+    """
     try:
         with open(path, encoding="utf-8") as handle:
             raw = json.load(handle)
     except FileNotFoundError:
         return empty(), []
     except (OSError, ValueError, RecursionError) as problem:
-        return empty(), ["the record of access could not be read (%s)" % type(problem).__name__]
+        raise Unreadable("The record of who stands where (%s) is there and cannot be read (%s).  Nothing was changed.  "
+                         "Repair it by hand, keeping a copy of it as it is first." % (path, type(problem).__name__)) from None
     return tidy(raw)
+
+
+@contextlib.contextmanager
+def changing(path=ACCESS_FILE):
+    """Change the record: `with changing() as record:` and alter it; it is saved when the block ends.
+
+    Every change goes through here, for two reasons.  One lock is held from
+    the reading to the writing, so two changes at once cannot each save over
+    the other.  And the file must have been read whole: if it cannot be read,
+    or if any line of it had to be left out, this raises Unreadable and
+    writes nothing.  Saving a record that was only partly read would quietly
+    take people off sites, and a tool that then made the sites follow the
+    record would finish the job.
+
+    Nothing is saved if the block raises, or if it changed nothing.
+    """
+    descriptor = os.open("%s.lock" % path, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
+        record, dropped = load(path)
+        if dropped:
+            raise Unreadable("The record of who stands where (%s) has %d line(s) that could not be read: %s.  Nothing was "
+                             "changed.  Repair it by hand, keeping a copy of it as it is first."
+                             % (path, len(dropped), "; ".join(dropped[:5])))
+        before = json.dumps(record, sort_keys=True)
+        yield record
+        if json.dumps(record, sort_keys=True) != before:
+            save(record, path)
+    finally:
+        # Unlocked by name, not only by closing: a lock outlives a close for
+        # as long as any copy of the descriptor is open somewhere.
+        with contextlib.suppress(OSError):
+            fcntl.flock(descriptor, fcntl.LOCK_UN)
+        os.close(descriptor)
 
 
 def save(record, path=ACCESS_FILE):
@@ -161,15 +223,16 @@ def everyone(record):
 
 
 def _site(domain):
-    if not isinstance(domain, str) or not DOMAIN.match(domain):
-        raise Refused("Not a site's address: %s" % (domain,))
+    if not isinstance(domain, str) or len(domain) > 253 or not DOMAIN.match(domain):
+        raise Refused("Not a site's address: %r" % (domain,))
     return domain
 
 
 def _who(address):
     who = person(address)
     if who is None:
-        raise Refused("Not an email address: %s" % (address,))
+        raise Refused("Not an email address this record will take: %r.  Plain letters, digits and . _ + - before the @, "
+                      "and a host name after it." % (address,))
     return who
 
 
@@ -204,11 +267,17 @@ def may_invite(record, domain, by):
     return "Only the owner of %s may invite someone to it or take someone off it." % domain
 
 
-def invite(record, domain, address, level, by=None):
+def invite(record, domain, address, level, by=None, endings=None):
     """Let a person in as an approver or a proposer.
 
     by is the address of whoever asked.  None means the hosting team, at the
-    host.  Anyone else must be the site's owner.  Returns what changed.
+    host, who may let in anyone.  Anyone else must be the site's owner, and
+    an owner may invite only addresses at the institution: those whose part
+    after the @ is one of `endings`, or, where the institution has named
+    none, the same as the owner's own.  Until this existed only the hosting
+    team decided who had an account; an owner inviting any address at all
+    would be an account for someone the institution has never heard of.
+    Returns what changed.
     """
     domain, who = _site(domain), _who(address)
     if level not in INVITED:
@@ -217,6 +286,10 @@ def invite(record, domain, address, level, by=None):
         reason = may_invite(record, domain, by)
         if reason:
             raise Refused(reason)
+        allowed = sorted({str(one).strip().lower().lstrip("@") for one in (endings or []) if str(one).strip()}) or [ending(by)]
+        if ending(who) not in allowed:
+            raise Refused("%s is not an address an owner can invite here: only addresses ending in %s.  For someone "
+                          "elsewhere, ask the hosting team." % (who, " or ".join("@" + one for one in allowed)))
     people = record["sites"].setdefault(domain, {})
     was = people.get(who)
     if was == OWNER:

@@ -231,21 +231,125 @@ class TheFile(unittest.TestCase):
             self.assertEqual(os.listdir(folder), ["access.json"])
             self.assertEqual(site_access.load(path), (record, []))
 
-    def test_a_file_that_is_not_json_gives_nobody_anything(self):
+    def test_a_file_that_cannot_be_read_is_never_an_empty_record(self):
+        """From a review: one trailing comma, one invitation, and every other site's people were gone."""
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "access.json")
-            Path(path).write_text("{ not json", encoding="utf-8")
-            record, dropped = site_access.load(path)
-            self.assertEqual(record, site_access.empty())
-            self.assertEqual(len(dropped), 1)
+            for broken in ("{ not json", '{"sites": {"lab.example.edu": {"pat@example.edu": "owner"},}}', "[" * 200000):
+                Path(path).write_text(broken, encoding="utf-8")
+                with self.assertRaises(site_access.Unreadable):
+                    site_access.load(path)
+                with self.assertRaises(site_access.Unreadable):
+                    with site_access.changing(path) as record:
+                        site_access.invite(record, LAB, SAM, "approver")
+                self.assertEqual(Path(path).read_text(encoding="utf-8"), broken, "the file is as the person left it")
 
-    def test_brackets_nested_past_what_python_reads_are_not_a_crash(self):
-        with tempfile.TemporaryDirectory() as folder:
-            path = os.path.join(folder, "access.json")
-            Path(path).write_text("[" * 200000, encoding="utf-8")
-            record, dropped = site_access.load(path)
-            self.assertEqual(record, site_access.empty())
-            self.assertTrue(dropped)
+
+class ChangingTheRecord(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.path = os.path.join(self.folder.name, "access.json")
+
+    def test_a_change_is_saved_when_the_block_ends(self):
+        with site_access.changing(self.path) as record:
+            site_access.name_owner(record, LAB, PAT)
+        self.assertEqual(site_access.load(self.path)[0]["sites"], {LAB: {PAT: "owner"}})
+        self.assertEqual(stat.S_IMODE(os.stat(self.path).st_mode), 0o600)
+
+    def test_a_refusal_saves_nothing(self):
+        with site_access.changing(self.path) as record:
+            site_access.name_owner(record, LAB, PAT)
+        before = Path(self.path).read_bytes()
+        with self.assertRaises(site_access.Refused):
+            with site_access.changing(self.path) as record:
+                site_access.invite(record, LAB, SAM, "approver", by=PAT)
+                site_access.invite(record, LAB, LEE, "proposer", by=SAM)
+        self.assertEqual(Path(self.path).read_bytes(), before)
+
+    def test_a_line_left_out_stops_every_change(self):
+        """The gentler case from the review: a level in the wrong case was dropped on reading and then dropped for good by the next save."""
+        written = '{"sites": {"lab.example.edu": {"pat@example.edu": "owner", "sam@example.edu": "Approver"}}}'
+        Path(self.path).write_text(written, encoding="utf-8")
+        with self.assertRaises(site_access.Unreadable) as stopped:
+            with site_access.changing(self.path) as record:
+                site_access.invite(record, LAB, LEE, "proposer", by=PAT)
+        self.assertIn("could not be read", str(stopped.exception))
+        self.assertEqual(Path(self.path).read_text(encoding="utf-8"), written)
+
+    def test_two_changes_at_once_do_not_save_over_each_other(self):
+        """From a review: two readings, a take-off saved, an invitation saved, and the person taken off was back."""
+        with site_access.changing(self.path) as record:
+            site_access.name_owner(record, LAB, PAT)
+            site_access.invite(record, LAB, SAM, "approver", by=PAT)
+        import subprocess
+        code = ("import sys; sys.path.insert(0, %r); import site_access\n"
+                "with site_access.changing(%r) as record:\n"
+                "    site_access.invite(record, %r, %r, 'proposer', by=%r)\n") % (str(PLATFORM / "bin"), self.path, LAB, LEE, PAT)
+        with site_access.changing(self.path) as record:
+            other = subprocess.Popen([sys.executable, "-I", "-c", code])
+            self.addCleanup(other.kill)
+            with self.assertRaises(subprocess.TimeoutExpired, msg="the second change waited for the first"):
+                other.wait(0.6)
+            site_access.take_off(record, LAB, SAM, by=PAT)
+        self.assertEqual(other.wait(10), 0)
+        self.assertEqual(site_access.load(self.path)[0]["sites"], {LAB: {PAT: "owner", LEE: "proposer"}})
+
+    def test_a_block_that_changes_nothing_writes_nothing(self):
+        with site_access.changing(self.path):
+            pass
+        self.assertFalse(os.path.exists(self.path))
+
+
+class WhatAnAddressMayBe(unittest.TestCase):
+    def test_a_sites_address_is_a_host_name_and_nothing_more(self):
+        for bad in ("lab.example.edu\n", "a..example.edu", ".example.edu", "lab.example.edu.", "lab", "lab_x.example.edu",
+                    "-lab.example.edu", "lab.example.edu/x", "x" * 250 + ".edu"):
+            with self.assertRaises(site_access.Refused, msg=repr(bad)):
+                site_access.name_owner(site_access.empty(), bad, PAT)
+
+    def test_an_address_with_anything_but_plain_characters_is_not_a_person(self):
+        for bad in ("<!--@x.y", "javascript:alert(1)//@x.y", 'a"b@example.edu', "a<b@example.edu", "pat@example.edu\nx",
+                    "p\u0430t@example.edu", "pat@example.edu\u200b", "pat@exam ple.edu", ".pat@example.edu", "pat.@example.edu",
+                    "pat@example", "pat@@example.edu", "pat@-example.edu"):
+            self.assertIsNone(site_access.person(bad), repr(bad))
+        for good in ("pat@example.edu", " Pat.O-Neil+web@Cs.Example.edu ", "p_1@a.b"):
+            self.assertIsNotNone(site_access.person(good), good)
+        # Space around an address is typing, and is taken off; what is kept is the plain address.
+        self.assertEqual(site_access.person("  Pat@Example.edu\n"), "pat@example.edu")
+
+    def test_two_spellings_of_one_person_in_a_hand_edit_are_said(self):
+        record, dropped = site_access.tidy({"sites": {LAB: {"Pat@example.edu": "approver", "pat@example.edu": "owner"}}})
+        self.assertEqual(len(record["sites"][LAB]), 1)
+        self.assertEqual(len(dropped), 1)
+        self.assertIn("written twice", dropped[0])
+
+
+class WhomAnOwnerMayInvite(unittest.TestCase):
+    def test_someone_at_the_owners_own_institution_by_default(self):
+        record = with_owner()
+        self.assertEqual(len(site_access.invite(record, LAB, SAM, "approver", by=PAT)), 1)
+
+    def test_not_an_address_anywhere_else(self):
+        """From a review: an owner could give an Editor's account to anyone at all."""
+        record = with_owner()
+        with self.assertRaises(site_access.Refused) as refused:
+            site_access.invite(record, LAB, "anyone@outside.example", "approver", by=PAT)
+        self.assertIn("ask the hosting team", str(refused.exception))
+        self.assertIsNone(site_access.standing(record, LAB, "anyone@outside.example"))
+
+    def test_the_institution_names_the_endings_an_owner_may_invite(self):
+        record = with_owner()
+        endings = ["example.edu", "@partner.example.org ", ""]
+        site_access.invite(record, LAB, "kim@partner.example.org", "proposer", by=PAT, endings=endings)
+        with self.assertRaises(site_access.Refused):
+            site_access.invite(record, LAB, "kim@sub.partner.example.org", "proposer", by=PAT, endings=endings)
+        with self.assertRaises(site_access.Refused):
+            site_access.invite(record, LAB, "kim@notexample.edu", "proposer", by=PAT, endings=endings)
+
+    def test_the_hosting_team_at_the_host_may_let_in_anyone(self):
+        record = with_owner()
+        self.assertEqual(len(site_access.invite(record, LAB, "anyone@outside.example", "proposer")), 1)
 
     def test_the_file_rides_with_the_hosts_other_settings(self):
         self.assertEqual(site_access.ACCESS_FILE, "/etc/research-web-hosting-access.json")

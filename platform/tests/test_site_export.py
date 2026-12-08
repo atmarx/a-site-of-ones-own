@@ -474,6 +474,9 @@ class PagesAPersonCanRead(unittest.TestCase):
         self.assertIn("apply_filters( 'the_content', $page->post_content )", tool.DRAW)
         for word in ("wp_set_current_user", "switch_to_user", "current_user"):
             self.assertNotIn(word, tool.DRAW)
+        # The day a page last changed is asked in the clock the copy's own date is in.
+        self.assertIn("$page->post_modified_gmt", tool.DRAW)
+        self.assertIn("datetime.datetime.now(datetime.timezone.utc)", SOURCE)
         # Said before it is drawn, so that a page that stops the drawing can be named.
         self.assertLess(tool.DRAW.index("$mark about"), tool.DRAW.index("apply_filters"))
         self.assertLess(tool.DRAW.index("apply_filters"), tool.DRAW.index("$mark drawn"))

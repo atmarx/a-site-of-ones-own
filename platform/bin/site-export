@@ -129,7 +129,8 @@ foreach ( array_slice( $left, 0, $most ) as $id ) {
         'id' => (int) $page->ID, 'kind' => (string) $page->post_type, 'status' => (string) $page->post_status,
         'name' => (string) $page->post_name,
         'title' => html_entity_decode( wp_strip_all_tags( (string) $page->post_title ), ENT_QUOTES, 'UTF-8' ),
-        'date' => substr( (string) $page->post_date, 0, 10 ), 'changed' => substr( (string) $page->post_modified, 0, 10 ),
+        'date' => substr( (string) $page->post_date, 0, 10 ),
+        'changed' => substr( (string) ( '0000' === substr( (string) $page->post_modified_gmt, 0, 4 ) ? $page->post_modified : $page->post_modified_gmt ), 0, 10 ),
         'address' => (string) get_permalink( $page ), 'locked' => '' !== (string) $page->post_password ), $flags ) . "\n";
     $GLOBALS['post'] = $page;
     setup_postdata( $page );
@@ -630,7 +631,9 @@ def site_text(user, root, domain):
 
 def export(domain, user, home, root, out_dir, now=None):
     """home is the account's home folder: the one place its owner cannot swap for a link."""
-    now = now or datetime.datetime.now()
+    # One clock for every date in the copy: a page's "last changed" is asked of
+    # the site in the same one, so no page reads as changed after it was copied.
+    now = now or datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     os.chmod(out_dir, 0o700)

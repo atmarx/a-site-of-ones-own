@@ -45,7 +45,11 @@ what differs.  It is how you find a site whose people were let in before the
 record existed, and it is how you would notice a site that had given itself
 an Editor.  It changes nothing.
 
-Exit status: 0 done (or nothing to do), 1 refused or failed, 2 it could not run.
+Exit status: 0 done (or nothing to do); 1 refused by the record's rules, or the
+record could not be read; 2 it could not run; 3 the site itself could not be
+changed.  The last is kept apart because what is printed then includes what
+the site said, and a site's own words are not shown to anyone but the hosting
+team.
 """
 
 import argparse
@@ -316,7 +320,9 @@ def main(argv=None):
             if arguments.from_desk and not by:
                 print("--from-desk is for a request someone made: it needs --by.", file=sys.stderr)
                 return 2
-            for sentence in change(domain, what, address, arguments.level or "", arguments.name or "", by,
+            # A name is the hosting team's to give, at the host.  Asked for on someone's behalf, nobody is named:
+            # the person asking would be choosing what other people are told this account is called.
+            for sentence in change(domain, what, address, arguments.level or "", "" if by else (arguments.name or ""), by,
                                    recut=not arguments.from_desk):
                 print(sentence)
             return 0
@@ -329,7 +335,7 @@ def main(argv=None):
         return 1
     except Failed as problem:
         print("The site could not be changed, so the record was left as it was: %s" % problem, file=sys.stderr)
-        return 1
+        return 3
 
     for sentence in dropped:
         print("Left out of the record as read: %s" % sentence, file=sys.stderr)

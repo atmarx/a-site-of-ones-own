@@ -76,6 +76,9 @@ add_filter(
 			return array();
 		}
 		$data['user_email'] = $held->user_email;
+		// And the name, for the same reason from the other side: the host reads it back and shows it to other
+		// people on the dash with no address beside it, so it is not the account holder's to choose here.
+		$data['display_name'] = $held->display_name;
 		return $data;
 	},
 	PHP_INT_MAX,
@@ -202,7 +205,6 @@ add_action(
 		$reason = isset( $_POST['reason'] ) ? sanitize_text_field( wp_unslash( $_POST['reason'] ) ) : '';
 		$who    = isset( $_POST['who'] ) ? strtolower( sanitize_email( wp_unslash( $_POST['who'] ) ) ) : '';
 		$level  = isset( $_POST['level'] ) ? sanitize_key( wp_unslash( $_POST['level'] ) ) : '';
-		$name   = isset( $_POST['name'] ) ? substr( sanitize_text_field( wp_unslash( $_POST['name'] ) ), 0, 80 ) : '';
 		$data   = research_web_hosting_desk_data();
 		$known  = false;
 		foreach ( ( $data && isset( $data['sites'] ) && is_array( $data['sites'] ) ) ? $data['sites'] : array() as $entry ) {
@@ -224,7 +226,6 @@ add_action(
 		if ( $access ) {
 			$request['who']   = $who;
 			$request['level'] = $level;
-			$request['name']  = $name;
 		}
 		$file    = RESEARCH_WEB_HOSTING_DESK_DIR . '/requests/' . gmdate( 'Ymd\THis' ) . '-' . wp_generate_password( 12, false ) . '.json';
 		$written = false !== @file_put_contents( $file, wp_json_encode( $request ) ); // phpcs:ignore

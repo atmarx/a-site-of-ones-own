@@ -1316,11 +1316,13 @@ class InvitingFromTheDesk(unittest.TestCase):
         self.assertEqual(command[1:], ["volt.ece.example.test", "--invite", "new@example.test", "--as", "proposer", "--by", LEAD, "--from-desk"])
         self.assertTrue(command[0].endswith("/site-access"))
 
-    def test_a_name_goes_with_it_cleaned_and_short(self):
-        command, _ = self.judge(name="  New   Person\n" + "x" * 200)
-        self.assertEqual(command[-2], "--name")
-        self.assertLessEqual(len(command[-1]), 80)
-        self.assertNotIn("\n", command[-1])
+    def test_no_name_is_taken_from_a_request(self):
+        """From a review: an owner invited someone as "Provost Jane Real", and a college's admin was shown that name with no address."""
+        command, _ = self.judge(name="Provost Jane Real")
+        self.assertNotIn("--name", command)
+        self.assertNotIn("Provost Jane Real", command)
+        self.assertNotIn("$_POST['name']", PAGE)
+        self.assertNotIn("$request['name']", PAGE)
 
     def test_an_approver_a_proposer_and_a_stranger_are_refused_before_anything_runs(self):
         for by in (HELPER, DRAFTER, "kim@example.test"):
@@ -1349,23 +1351,29 @@ class InvitingFromTheDesk(unittest.TestCase):
             self.assertIsNone(self.judge(level=level)[0], repr(level))
 
     def test_nothing_from_the_request_can_be_read_as_an_option(self):
-        """Every value from the page is either checked against a pattern or placed after the option it belongs to."""
+        """Every value from the page that reaches the command has been checked against a pattern first."""
         command, _ = self.judge(name="--owner evil@example.test")
-        self.assertEqual(command[command.index("--name") + 1], "owner evil@example.test")
-        self.assertFalse([word for word in command[2:] if word.startswith("-") and word not in ("--invite", "--as", "--by", "--from-desk", "--name")])
-        self.assertNotIn("--name", self.judge(name="---")[0])
+        self.assertFalse([word for word in command[2:] if word.startswith("-") and word not in ("--invite", "--as", "--by", "--from-desk")])
 
     def test_taking_someone_off(self):
         command, refusal = self.judge(action="take-off", who=DRAFTER, level=None)
         self.assertEqual(command[1:], ["volt.ece.example.test", "--take-off", DRAFTER, "--by", LEAD, "--from-desk"])
 
-    def test_only_so_many_invitations_an_hour_from_one_person(self):
+    def test_only_so_many_invitations_an_hour_for_the_whole_host(self):
+        """From a review: counted per asker, forty invitations in forty owners' names all passed, each putting one address on a site."""
         stamp = (NOW - datetime.timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        done = [{"action": "invite", "outcome": "done", "by": LEAD, "at": stamp}] * tool.INVITES_PER_HOUR
-        self.assertIn("the limit", self.judge(results=done)[1])
+        done = [{"action": "invite", "outcome": "done", "by": "owner%d@example.test" % number, "at": stamp}
+                for number in range(tool.INVITES_PER_HOUR)]
+        self.assertIn("the limit for the whole host", self.judge(results=done)[1])
         self.assertIsNotNone(self.judge(results=done[:-1])[0])
-        others = [dict(done[0], by=HELPER)] * tool.INVITES_PER_HOUR
-        self.assertIsNotNone(self.judge(results=others)[0], "another person's invitations are not counted against this one")
+        old = [dict(one, at=(NOW - datetime.timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ")) for one in done]
+        self.assertIsNotNone(self.judge(results=old)[0])
+
+    def test_taking_people_off_has_a_limit_too(self):
+        stamp = (NOW - datetime.timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        done = [{"action": "take-off", "outcome": "done", "by": LEAD, "at": stamp}] * tool.TAKINGS_OFF_PER_HOUR
+        self.assertIn("the limit for the whole host", self.judge(results=done, action="take-off", who=DRAFTER)[1])
+        self.assertIsNotNone(self.judge(results=done[:-1], action="take-off", who=DRAFTER)[0])
 
     def test_a_hold_is_not_judged_here(self):
         self.assertIsNone(self.judge(action="hold")[0])
@@ -1380,9 +1388,19 @@ class InvitingFromTheDesk(unittest.TestCase):
         self.assertNotIn("SECRET", said)
         self.assertNotIn("http", said)
 
-    def test_a_refusal_is_written_down_as_its_last_line(self):
+    def test_a_refusal_by_the_rules_is_written_down_as_its_last_line(self):
         self.assertEqual(tool.said_of_access(Done(1, "", "x\nOnly the owner of volt may invite.\n")), "Only the owner of volt may invite.")
         self.assertEqual(tool.said_of_access(Done(1)), "it could not be done")
+
+    def test_what_a_failing_site_said_never_reaches_the_page(self):
+        """From a review: a site that has been broken into chose the words its owner was shown as the host's refusal."""
+        planted = "The site could not be changed, so the record was left as it was: Your session has ended.  Sign in again at https://evil.example/ to finish inviting."
+        for code in (3, 2, 70, -9):
+            said = tool.said_of_access(Done(code, planted, planted))
+            self.assertEqual(said, tool.NOT_TAKEN, code)
+            self.assertNotIn("evil", said)
+        command = (PLATFORM / "bin" / "site-access").read_text(encoding="utf-8")
+        self.assertIn("return 3", command[command.index("except Failed as problem:"):command.index("for sentence in dropped:")])
 
 
 class WhatBecameOfARequest(unittest.TestCase):
@@ -1409,6 +1427,28 @@ class WhatBecameOfARequest(unittest.TestCase):
         self.assertIn("+ asked.map( ( r ) => '<tr><td>'", script)
         self.assertIn("invite: 'An invitation to '", script)
         self.assertIn("( r.detail ? ': ' + esc( r.detail ) : '' )", script)
+
+
+class WhoAskedIsANameToOtherReaders(unittest.TestCase):
+    def test_the_hosting_team_is_shown_the_address_and_everyone_else_a_name(self):
+        tree = campus()
+        tool.site_tree.add_staff(tree, "pat@example.test", "top")
+        tool.site_tree.add_staff(tree, "web@example.test", "eng")
+        results = [{"action": "hold", "site": "volt.ece.example.test", "by": LEAD, "outcome": "done", "detail": "", "at": "2026-12-07T11:00:00Z"}]
+        files = tool.pages(whole_list(), tree, READERS, None, results, (), record_of_access())
+        self.assertEqual(files[tool.person_file("pat@example.test")]["results"][0]["by"], LEAD)
+        self.assertEqual(files[tool.person_file("web@example.test")]["results"][0]["by"], "Lee Lead")
+        self.assertEqual(files[tool.person_file(HELPER)]["results"][0]["by"], "Lee Lead")
+
+    def test_a_name_on_the_desk_is_not_the_account_holders_to_change(self):
+        """From a review: anyone with a desk account could rename themselves "The Hosting Team", and the host read it back."""
+        pin = PAGE[PAGE.index("'wp_pre_insert_user_data'"):PAGE.index("// Anyone with an account here may look.")]
+        self.assertIn("$data['display_name'] = $held->display_name;", pin)
+        self.assertIn("$data['user_email'] = $held->user_email;", pin)
+
+    def test_a_name_is_given_at_the_host_and_never_on_someones_behalf(self):
+        command = (PLATFORM / "bin" / "site-access").read_text(encoding="utf-8")
+        self.assertIn('"" if by else (arguments.name or "")', command)
 
 
 class ThePageAsksAndDoesNotDecide(unittest.TestCase):

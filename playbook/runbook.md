@@ -100,7 +100,7 @@ A site has three kinds of people, and the hosting team keeps its own record of w
 
 - **The owner** is the person the site belongs to: a faculty member, a group's lead.  The owner publishes, and is the only one who may invite anyone else.
 - **An approver** was invited by the owner and decides: publishes, as the owner does.
-- **A proposer** was invited by the owner and drafts and suggests.  A proposer cannot publish and cannot touch a page that is already published.  Everything a proposer saves is a draft until an approver or the owner publishes it.
+- **A proposer** was invited by the owner and drafts and suggests.  A proposer cannot publish a page or a post and cannot touch one that is already published.  Everything a proposer writes is a draft until an approver or the owner publishes it.  A file a proposer uploads is the exception: it has an address the moment it lands.
 
 ```bash
 sudo site-access                                   # every site, and who stands where

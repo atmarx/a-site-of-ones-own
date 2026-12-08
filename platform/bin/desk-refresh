@@ -246,15 +246,20 @@ def judge(request, sites, desk, may_ask, held, results, now, reach=None):
     return [str(TOOLS / "site-hold"), site, "--release", "--by", by, "--via", "desk"], ""
 
 
+# For the whole host, as holds are, and not for each person asking.  Root cannot check who was really signed in
+# to the desk: the desk site writes "by" itself.  Counted per asker, a desk that had been broken into could ask
+# in every owner's name in turn and put one address on every site in an hour.
 INVITES_PER_HOUR = 20
+TAKINGS_OFF_PER_HOUR = 40
 ACCESS_ACTIONS = ("invite", "take-off")
+NOT_TAKEN = "The site did not take the change, so nothing was changed.  The hosting team has been told."
 
 
-def asked_by_in_the_past_hour(results, now, by, actions):
-    """How many of these one person has had carried out in the past hour."""
+def carried_out_in_the_past_hour(results, now, actions):
+    """How many of these the host has carried out in the past hour, whoever asked."""
     count = 0
     for result in results:
-        if result.get("action") in actions and result.get("outcome") == "done" and result.get("by") == by:
+        if result.get("action") in actions and result.get("outcome") == "done":
             try:
                 at = datetime.datetime.strptime(result.get("at", ""), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
             except ValueError:
@@ -291,19 +296,19 @@ def judge_access(request, sites, desk, accounts, access, results, now):
     if who is None:
         return None, "that is not an address this host will take: plain letters, digits and . _ + - before the @"
     if action == "take-off":
+        if carried_out_in_the_past_hour(results, now, ("take-off",)) >= TAKINGS_OFF_PER_HOUR:
+            return None, ("%d people have been taken off sites from the desk in the past hour, which is the limit for the "
+                          "whole host; the hosting team can do this at the host" % TAKINGS_OFF_PER_HOUR)
         return [str(TOOLS / "site-access"), site, "--take-off", who, "--by", by, "--from-desk"], ""
     level = request.get("level")
     if level not in site_access.INVITED:
         return None, "a person is invited as an approver or as a proposer"
-    if asked_by_in_the_past_hour(results, now, by, ("invite",)) >= INVITES_PER_HOUR:
-        return None, ("%d invitations of yours have been carried out in the past hour, which is the limit; "
-                      "the hosting team can let more people in at the host" % INVITES_PER_HOUR)
-    command = [str(TOOLS / "site-access"), site, "--invite", who, "--as", level, "--by", by, "--from-desk"]
-    # A name is words, and words that begin with a dash would be read by the command as an option.
-    name = clean(request.get("name"))[:80].lstrip("-").strip() if isinstance(request.get("name"), str) else ""
-    if name:
-        command += ["--name", name]
-    return command, ""
+    if carried_out_in_the_past_hour(results, now, ("invite",)) >= INVITES_PER_HOUR:
+        return None, ("%d invitations have been carried out from the desk in the past hour, which is the limit for the "
+                      "whole host; the hosting team can let more people in at the host" % INVITES_PER_HOUR)
+    # No name is taken from the request.  Whoever asks would be choosing what other people are told this account
+    # is called, and a college's admin is shown the name with no address beside it.
+    return [str(TOOLS / "site-access"), site, "--invite", who, "--as", level, "--by", by, "--from-desk"], ""
 
 
 def said_of_access(ran):
@@ -313,9 +318,15 @@ def said_of_access(ran):
     with passwords that is a link to choose one.  A link like that belongs
     to the hosting team's terminal and never to a list other people read.
     """
-    if ran.returncode != 0:
-        lines = [line for line in (ran.stderr or ran.stdout or "").splitlines() if line.strip()]
+    if ran.returncode == 1:
+        # Refused by the record's own rules.  The sentence is the host's, made of an address and a site's
+        # address it has already checked the shape of.
+        lines = [line for line in (ran.stderr or "").splitlines() if line.strip()]
         return clean(lines[-1])[:300] if lines else "it could not be done"
+    if ran.returncode != 0:
+        # The site could not be changed, and what was printed then includes what the site itself said.  A site
+        # that has been broken into chooses those words.  They stay at the host.
+        return NOT_TAKEN
     kept = [line.strip() for line in ran.stdout.splitlines()
             if " is now " in line or " is no longer " in line or line.startswith("Nothing to change")]
     return clean(" ".join(kept))[:300]
@@ -909,9 +920,13 @@ def pages(whole, tree, accounts, names=None, results=(), moved=(), access=None, 
             document["viewer"]["above"] = view["roots"][0]["above"]
         # What became of an invitation names the person invited, by address.  It is shown to whoever asked and to
         # the hosting team, and not to everyone who can see the site.
-        document["results"] = [result for result in results if isinstance(result, dict)
-                               and (address in top or (result.get("by") == address if result.get("action") in ACCESS_ACTIONS
-                                                       else result.get("site") in mine))][-RESULTS_SHOWN:]
+        seen = [result for result in results if isinstance(result, dict)
+                and (address in top or (result.get("by") == address if result.get("action") in ACCESS_ACTIONS
+                                        else result.get("site") in mine))][-RESULTS_SHOWN:]
+        # Who asked is an address.  The hosting team is shown it; anyone else is shown a name.
+        document["results"] = seen if address in top else [
+            dict(result, by=named(result["by"], accounts) if isinstance(result.get("by"), str) and "@" in result["by"] else "")
+            for result in seen]
         if address in top:
             document["checks"] = checks(tree, accounts) + list(moved) + ([whole["host_backup"]] if whole.get("host_backup") else []) \
                 + [check for check in (whole.get("backup_checks") or []) + (whole.get("dial_checks") or []) if isinstance(check, str)] \
@@ -1168,6 +1183,7 @@ def main():
                       "site": clean(shown.get("site"))[:253], "by": clean(shown.get("by"))[:254]}
             if about_access:
                 result["who"] = site_access.person(shown.get("who")) or ""
+            for_the_host = ""
             if command is None:
                 result.update(outcome="refused", detail=refusal)
             else:
@@ -1175,6 +1191,9 @@ def main():
                 if about_access:
                     said = said_of_access(ran)
                     access_changed = access_changed or ran.returncode == 0
+                    if ran.returncode not in (0, 1):
+                        # What the site said, for the hosting team and nobody else.
+                        for_the_host = clean(" ".join((ran.stderr or ran.stdout or "").split()))[:400]
                 else:
                     said = clean(" ".join((ran.stdout if ran.returncode == 0 else ran.stderr or ran.stdout).split()))[:300]
                 result.update(outcome="done" if ran.returncode == 0 else "refused", detail=said)
@@ -1183,8 +1202,9 @@ def main():
                                                          result["site"] or "?", result["by"] or "?", result["detail"]))
             tell("[%s] From the desk: %s of %s was %s" % (os.uname().nodename, result["action"] or "a request",
                                                            result["site"] or "an unnamed site", result["outcome"]),
-                 "Asked for by %s through the desk at %s.\n\n%s\n\nReason given: %s\n" % (
-                     result["by"] or "nobody named", desk, result["detail"], clean(shown.get("reason")) or "none"))
+                 "Asked for by %s through the desk at %s.\n\n%s\n\nReason given: %s\n%s" % (
+                     result["by"] or "nobody named", desk, result["detail"], clean(shown.get("reason")) or "none",
+                     "\nAt the host, the command said: %s\n" % for_the_host if for_the_host else ""))
         write_for_desk(results_path, {"results": results[-RESULTS_KEPT:]}, details["group"])
         if access_changed:
             # Someone let in has a reader's account on the desk now, and needs a list of their own.

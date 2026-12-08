@@ -34,6 +34,8 @@ Settings the platform reads on the host.  Each is a file under `/etc`; the examp
 | `research-web-hosting-analytics.json` | Each site's identifier in your page-view counting service. | you |
 | `research-web-hosting-dials.json` | What the desk's dials are called and what each state means in your words: how long without an edit is too long, and the dials your own checking tools fill. | you |
 
+One more file is yours and lives nowhere on the host: **the list of your units**.  It is read in with `site-tree --load` and not kept; the tree it makes is.  Keep the list in the overlay, have the pipeline run `site-tree --load` after `host-prepare`, and a change to your units is a change to that one file.  If the institution already publishes such a list for another system, the overlay can fetch that one: `platform/units.example.yaml` gives the shape, and fields this does not know are not read.
+
 And the words:
 
 - **The guide, localized.**  The guide names no institution.  It has one bracketed placeholder, on its front page: the address faculty write to for help.  The rest of making it yours is ordinary editing: your office hours, your service's name, your own photographs.  Your edited copy is overlay.
@@ -74,7 +76,7 @@ Some files under `/etc` look like settings and are not yours to write:
 
 - `research-web-hosting-held.json` — which sites are on hold, and why.
 - `research-web-hosting-blocked.json` — which plugins and themes are switched off everywhere.
-- `research-web-hosting-tree.json` — how your units nest, which site was placed where by hand, and who is named on each part.  It decides what each person on the desk is shown.
+- `research-web-hosting-tree.json` — how your units nest, which site was placed where by hand, and who is named on each part.  It decides what each person on the desk is shown.  The nesting comes from your list of units; the placing and the people are said on the host and are in no other file.
 
 Those are decisions people made on the host, recorded by the tools that carried them out.  They are not in the overlay; putting them there would undo the last hold the next time the pipeline ran.  They are in the nightly backup, with every other `research-web-hosting*` file from `/etc`, which is how a rebuilt host gets them back.
 

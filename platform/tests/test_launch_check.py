@@ -3,6 +3,7 @@
 import importlib.machinery
 import importlib.util
 import stat
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -18,11 +19,14 @@ def ready_host(**changes):
         "settings": {"TLS_MODE": "host", "CANARY": "guide.example.test", "SUPPORT_EMAIL": "web@example.test",
                      "STAGING": "", "ADMIN_NETWORKS": "192.0.2.0/24", "OS_UPDATES": "1",
                      "REBOOT_WINDOW": "Sun *-*-* 05:30:00", "DIRECTORY_SITE": "sites.example.test", "METRICS_FROM": "",
-                     "MAIL_RELAY": "smtp.example.test:25", "MAIL_FROM": "web@example.test", "MAIL_DOMAINS": "example.test", "MESSAGES_KEPT_DAYS": "365"},
+                     "MAIL_RELAY": "smtp.example.test:25", "MAIL_FROM": "web@example.test", "MAIL_DOMAINS": "example.test", "MESSAGES_KEPT_DAYS": "365",
+                     "SITE_LIMIT_MB": "2048", "DESK_SITE": "desk.example.test"},
         "settings_missing": False, "failed_units": [], "hook": "ok", "report_age": 3600, "report_asks": False,
         "backup_configured": True, "backup_worked": True, "terms": "ok", "feed": True, "identity": True, "mail": True,
         "forms_unkept": [], "outbound_fenced": True,
         "sites": ["guide.example.test", "sites.example.test"],
+        "limits_differ": [], "desk_administrators": 0,
+        "tree": {"dropped": 0, "nodes": 12, "strays": [], "named": True, "top": True},
     }
     settings = changes.pop("settings", {})
     facts.update(changes)
@@ -277,10 +281,165 @@ class SmallThings(unittest.TestCase):
         self.assertFalse(tool.hook_ok(stat.S_IFREG | 0o770, 0))
         self.assertFalse(tool.hook_ok(stat.S_IFREG | 0o600, 0))
 
+    def test_it_changes_nothing_in_the_tree_it_reads(self):
+        body = SOURCE.split('"""', 2)[2]
+        for word in ("site_tree.save", "set_node", "apply_definition", "add_staff", ".place("):
+            self.assertNotIn(word, body, word)
+
     def test_it_changes_nothing(self):
         body = SOURCE.split('"""', 2)[2]
         for word in ("write_text", "open(", ".unlink", "os.remove", "systemctl\", \"start", "systemctl\", \"enable\""):
             self.assertNotIn(word, body, word)
+
+
+LISTING = """guide.example.test
+    ID: 1
+    Username: guide
+    Server block quota: 2097152
+    Server quota: 2 GiB
+chem.example.test
+    ID: 2
+    Username: chem_bond
+    Username for mailboxes: chem_bond
+    Server block quota: 10485760
+old.example.test
+    ID: 3
+    Username: hist_past
+    Server block quota: Unlimited
+"""
+
+
+class TheDiskLimit(unittest.TestCase):
+    def test_no_limit_set_is_not_ready_and_says_why_a_rebuild_matters(self):
+        line = about(tool.judge(ready_host(settings={"SITE_LIMIT_MB": ""})), "disk limit")[0]
+        self.assertEqual(line[0], tool.NOT_READY)
+        self.assertIn("--site-limit", line[2])
+        self.assertIn("rebuilt", line[2])
+
+    def test_a_limit_is_said_back(self):
+        line = about(tool.judge(ready_host()), "2048 MB")[0]
+        self.assertEqual((line[0], line[2]), (tool.READY, ""))
+
+    def test_sites_with_a_limit_of_their_own_are_named_and_do_not_refuse_the_host(self):
+        line = about(tool.judge(ready_host(limits_differ=["chem.example.test", "old.example.test"])), "2048 MB")[0]
+        self.assertEqual(line[0], tool.READY)
+        self.assertIn("2 sites have a different limit", line[2])
+        self.assertIn("chem.example.test", line[2])
+
+    def test_no_limit_at_all_is_a_choice_that_is_shown(self):
+        line = about(tool.judge(ready_host(settings={"SITE_LIMIT_MB": "unlimited"})), "no disk limit")[0]
+        self.assertEqual(line[0], tool.NOTE)
+
+    def test_each_sites_limit_is_read_from_the_panels_own_list(self):
+        sites = tool.read_listing(LISTING)
+        self.assertEqual(sites["chem.example.test"], {"account": "chem_bond", "blocks": "10485760"})
+        self.assertEqual(tool.limits_differ(sites, "2048"), ["chem.example.test", "old.example.test"])
+        self.assertEqual(tool.limits_differ(sites, "unlimited"), ["chem.example.test", "guide.example.test"])
+        self.assertIsNone(tool.limits_differ(sites, ""))
+
+    def test_new_site_gives_the_limit_itself_and_reads_it_back(self):
+        script = (PLATFORM / "bin" / "new-site").read_text(encoding="utf-8")
+        given = script[script.index("step='setting the disk limit'"):script.index("certificate='self-signed")]
+        self.assertIn('--quota "${limit_blocks}" --uquota "${limit_blocks}"', given)
+        self.assertIn("Server block quota: ", given)
+        self.assertIn('[[ "${given}" == "${limit_blocks}" ]]', given)
+        self.assertLess(script.index("virtualmin create-domain"), script.index("step='setting the disk limit'"))
+
+    def test_host_prepare_remembers_the_limit_and_changes_no_site_that_has_one(self):
+        script = (PLATFORM / "bin" / "host-prepare").read_text(encoding="utf-8")
+        self.assertIn("SITE_LIMIT_MB=${site_limit}", script)
+        self.assertNotIn("modify-domain --domain", script.replace('echo "  To change one:  virtualmin modify-domain --domain', ""))
+        self.assertNotIn("--apply", script[script.index("virtualmin modify-plan"):script.index('cat > "${SETTINGS_FILE}"')])
+
+    def test_host_prepare_reads_megabytes_or_gigabytes_and_refuses_too_little(self):
+        script = (PLATFORM / "bin" / "host-prepare").read_text(encoding="utf-8")
+        check = script[script.index('if [[ "${site_limit}" =~ ^[0-9]{1,4}[Gg]$ ]]'):script.index('if [[ -n "${mail_relay}" ]]; then\n  if [[ !')]
+        def read(value):
+            done = subprocess.run(["bash", "-c", 'site_limit="$1"\n%s\nprintf "%%s" "${site_limit}"' % check, "bash", value],
+                                  capture_output=True, text=True)
+            return done.returncode, done.stdout
+        self.assertEqual(read("2G"), (0, "2048"))
+        self.assertEqual(read("2048"), (0, "2048"))
+        self.assertEqual(read("0800"), (0, "800"))
+        self.assertEqual(read("unlimited"), (0, "unlimited"))
+        self.assertEqual(read(""), (0, ""))
+        for bad in ("100", "2T", "lots", "-5", "2 G"):
+            self.assertEqual(read(bad)[0], 2, bad)
+
+
+class TheTreeOfUnits(unittest.TestCase):
+    def tree(self, **changes):
+        return dict({"dropped": 0, "nodes": 12, "strays": [], "named": True, "top": True}, **changes)
+
+    def test_a_tree_every_site_sits_on_is_ready(self):
+        line = about(tool.judge(ready_host()), "node of the tree")[0]
+        self.assertEqual(line[0], tool.READY)
+        self.assertIn("12 nodes", line[2])
+
+    def test_a_site_in_a_unit_that_is_not_a_node(self):
+        line = about(tool.judge(ready_host(tree=self.tree(strays=["past.hist.example.test"]))), "not in the tree")[0]
+        self.assertEqual(line[0], tool.NOT_READY)
+        self.assertIn("1 site sits", line[1])
+        self.assertIn("past.hist.example.test", line[1])
+
+    def test_a_tree_file_that_could_not_be_read_whole(self):
+        line = about(tool.judge(ready_host(tree=self.tree(dropped=1))), "could not be read")[0]
+        self.assertEqual(line[0], tool.NOT_READY)
+        self.assertIn("do not move it aside", line[2])
+
+    def test_no_tree_is_a_note_and_says_what_it_costs(self):
+        line = about(tool.judge(ready_host(tree=self.tree(nodes=0, named=False, top=False))), "no tree of units")[0]
+        self.assertEqual(line[0], tool.NOTE)
+        self.assertIn("--load", line[2])
+
+    def test_a_tree_that_could_not_be_looked_at_is_not_waved_through(self):
+        self.assertEqual(about(tool.judge(ready_host(tree=None)), "could not be looked at")[0][0], tool.NOT_READY)
+
+    def test_the_facts_come_from_the_tree_and_the_panels_list(self):
+        tree = tool.site_tree.empty()
+        tool.site_tree.set_node(tree, "chem", "Chemistry")
+        tool.site_tree.add_staff(tree, "pat@example.test", "chem")
+        facts = tool.tree_facts(tree, [], tool.read_listing(LISTING))
+        self.assertEqual(facts, {"dropped": 0, "nodes": 1, "strays": ["old.example.test"], "named": True, "top": False})
+
+
+class TheDesk(unittest.TestCase):
+    def test_an_administrator_on_the_desk(self):
+        line = about(tool.judge(ready_host(desk_administrators=2)), "Administrators")[0]
+        self.assertEqual(line[0], tool.NOT_READY)
+        self.assertIn("2 people are Administrators", line[1])
+        self.assertIn("--role editor", line[2])
+
+    def test_accounts_that_could_not_be_read_are_not_waved_through(self):
+        self.assertEqual(about(tool.judge(ready_host(desk_administrators=None)), "could not be read")[0][0], tool.NOT_READY)
+
+    def test_the_support_account_and_people_named_on_top_are_the_hosting_team(self):
+        people = [{"login": "platform-support", "role": "administrator", "email": "web@example.test"},
+                  {"login": "sam", "role": "administrator", "email": "Sam@Example.test"},
+                  {"login": "pat", "role": "administrator", "email": "pat@example.test"},
+                  {"login": "lee", "role": "editor", "email": "lee@example.test"}]
+        self.assertEqual(tool.desk_administrators(people, {"sam@example.test"}), 1)
+        self.assertEqual(tool.desk_administrators(people, set()), 2)
+
+    def test_nobody_named_yet_means_everyone_sees_everything_and_it_is_said(self):
+        lines = tool.judge(ready_host(tree={"dropped": 0, "nodes": 3, "strays": [], "named": False, "top": False}))
+        line = about(lines, "shown every site")[0]
+        self.assertEqual(line[0], tool.NOTE)
+        self.assertIn("top first", line[2])
+
+    def test_named_people_and_nobody_on_top_is_remarked_on(self):
+        lines = tool.judge(ready_host(tree={"dropped": 0, "nodes": 3, "strays": [], "named": True, "top": False}))
+        self.assertEqual(about(lines, "Nobody is named on the top")[0][0], tool.NOTE)
+
+    def test_a_host_with_no_desk_is_asked_nothing_about_one(self):
+        lines = tool.judge(ready_host(settings={"DESK_SITE": ""}, desk_administrators=None))
+        self.assertEqual(about(lines, "no desk")[0][0], tool.NOTE)
+        self.assertFalse(about(lines, "Administrator"))
+        self.assertNotIn(tool.NOT_READY, states(lines))
+
+    def test_nobody_on_the_desk_is_named_by_this(self):
+        lines = tool.judge(ready_host(desk_administrators=1))
+        self.assertFalse(any("@" in what or "@" in more.replace("EMAIL", "") for _, what, more in lines if "desk" in what))
 
 
 if __name__ == "__main__":

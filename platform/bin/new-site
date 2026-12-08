@@ -37,7 +37,10 @@ set -Eeuo pipefail
 #              They get an Editor account.
 #   --under    where the site sits in the host's tree of units (see
 #              site-tree), when that is not the unit its account name
-#              starts with.  The node has to exist already.
+#              starts with.  The node has to exist already.  Once the
+#              tree has nodes, a site whose account names a unit that is
+#              not one of them is refused without this; "--under top" is
+#              for the hosting team's own.
 #
 # The site's only other account is a support administrator whose password
 # nobody holds.
@@ -98,6 +101,7 @@ fail() { echo "$1" >&2; exit 1; }
 [[ -x "${WP}" && -f /etc/nginx/research-web-hosting/wordpress.conf ]] || fail 'Run host-prepare on this host first.'
 TLS_MODE=''
 SUPPORT_EMAIL=''
+SITE_LIMIT_MB=''
 if [[ -f /etc/research-web-hosting-platform.conf ]]; then
   # shellcheck source=/dev/null
   source /etc/research-web-hosting-platform.conf
@@ -117,7 +121,11 @@ fi
 if [[ -n "${under}" ]]; then
   # Asked now, so a mistyped node stops this before anything is made.
   "${PLATFORM_DIR}/bin/site-tree" --has-node "${under}" \
-    || fail "There is no node ${under} in the tree of units.  \`site-tree\` shows it; make the node first, or leave --under off."
+    || fail "There is no node ${under} in the tree of units.  \`site-tree\` shows it; make the node first, or name one that is there."
+else
+  # On a host whose tree has nodes, a unit comes from that tree.  A mistyped
+  # one would otherwise make a unit of its own that nobody looks after.
+  misfit=$("${PLATFORM_DIR}/bin/site-tree" --account-fits "${site_user}" 2>&1) || fail "${misfit}"
 fi
 existing_domains=$(virtualmin list-domains --name-only)
 if grep -Fxq "${domain}" <<< "${existing_domains}"; then
@@ -172,6 +180,26 @@ if ! created=$(virtualmin create-domain \
 fi
 rm -f -- "${secret_dir}/account"
 
+# The disk limit is the platform's own setting (host-prepare --site-limit),
+# given here whatever the control panel's plan says, and read back: a host
+# rebuilt from its settings then limits its sites as the old one did.
+disk_limit="the control panel's own; host-prepare --site-limit sets one"
+if [[ -n "${SITE_LIMIT_MB}" ]]; then
+  step='setting the disk limit'
+  if [[ "${SITE_LIMIT_MB}" == unlimited ]]; then
+    limit_blocks='Unlimited'
+    virtualmin modify-domain --domain "${domain}" --quota UNLIMITED --uquota UNLIMITED >/dev/null
+    disk_limit='none'
+  else
+    limit_blocks=$(( SITE_LIMIT_MB * 1024 ))
+    virtualmin modify-domain --domain "${domain}" --quota "${limit_blocks}" --uquota "${limit_blocks}" >/dev/null
+    disk_limit="${SITE_LIMIT_MB} MB"
+  fi
+  given=$(virtualmin list-domains --domain "${domain}" --multiline | sed -n 's/^ *Server block quota: //p' | head -n 1)
+  [[ "${given}" == "${limit_blocks}" ]] \
+    || fail "The site was made, and its disk limit reads ${given:-nothing} where ${limit_blocks} was set.  Look at it in the control panel before anyone uses the site."
+fi
+
 certificate='self-signed; the front door holds the certificate visitors see'
 if [[ "${TLS_MODE}" == host ]]; then
   step='requesting the certificate'
@@ -184,6 +212,16 @@ if [[ "${TLS_MODE}" == host ]]; then
     certificate="STILL SELF-SIGNED: the request failed.  When ${domain} reaches this host on port 80, run:  virtualmin generate-acme-cert --domain ${domain} --host ${domain} --renew --web"
   fi
 fi
+
+# Where the site sits in the tree of units.  Both kinds of site are placed,
+# so this is one function and not a step one of them could skip.
+placed='the unit its account name starts with'
+place_in_tree() {
+  [[ -n "${under}" ]] || return 0
+  step='placing the site in the tree of units'
+  "${PLATFORM_DIR}/bin/site-tree" --place "${domain}" --under "${under}" >/dev/null
+  placed="${under}"
+}
 
 if [[ "${kind}" == static ]]; then
   step='switching PHP off'
@@ -207,6 +245,7 @@ PAGE
   if [[ -f /etc/fail2ban/jail.d/research-web-hosting.conf ]]; then
     systemctl reload fail2ban >/dev/null 2>&1 || true
   fi
+  place_in_tree
   systemctl start --no-block research-web-hosting-directory.service >/dev/null 2>&1 || true
   systemctl list-units 'fcgiwrap-*.service' --all --state=failed --no-legend --plain 2>/dev/null \
     | awk '$2 == "not-found" { print $1 }' | xargs -r systemctl reset-failed >/dev/null 2>&1 || true
@@ -223,6 +262,8 @@ Site created.
   account   ${site_user}   (home $(dirname "${web_root}"))
   kind      static: a folder of files.  No WordPress, no PHP, no database, nobody to sign in
   files go  ${web_root}
+  disk      ${disk_limit}
+  sits under ${placed}
 
 It shows a placeholder until the group's own index.html replaces it, and
 joins the directory of sites when it does.  site-hold --closed takes it out
@@ -344,12 +385,7 @@ if [[ -n "${owner}" ]]; then
   "${PLATFORM_DIR}/bin/site-sso" "${domain}" --grant "${owner}" --role editor ${owner_name:+--name "${owner_name}"} >/dev/null
 fi
 
-placed='the unit its account name starts with'
-if [[ -n "${under}" ]]; then
-  step='placing the site in the tree of units'
-  "${PLATFORM_DIR}/bin/site-tree" --place "${domain}" --under "${under}" >/dev/null
-  placed="${under}"
-fi
+place_in_tree
 
 systemctl start --no-block research-web-hosting-directory.service >/dev/null 2>&1 || true
 
@@ -376,6 +412,7 @@ Site created.
   indexed   $([[ ${public} -eq 1 ]] && echo yes || echo 'no (search engines asked to stay away)')
   sign-in   ${sign_in}
   owner     ${owner:-nobody yet}
+  disk      ${disk_limit}
   sits under ${placed}
 
 To let someone else in:

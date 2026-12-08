@@ -50,6 +50,15 @@ set -Eeuo pipefail
 # site then keeps every message until one of its owners deletes it.  Whatever
 # you choose, your privacy notice has to say the same.
 #
+# --site-limit says how much disk a new site may use: megabytes, or a number
+# and a G, so "2048" and "2G" are the same.  Every site new-site makes is
+# given it, and it is remembered here, so a host rebuilt from these settings
+# limits its sites as the old one did; left to itself the control panel
+# starts a new host with a limit of its own choosing.  The control panel's
+# default plan is set to match.  A site already on the host keeps the limit
+# it has: this says how many differ and changes none of them.  The word
+# "unlimited" is a choice too, and then one site can fill the disk for all.
+#
 # --counting names your own page-view counting service, as http://ADDRESS:PORT
 # (an IPv4 address, not a name).
 # It is expected to be a self-hosted, cookieless one (the tag is Umami's).
@@ -125,6 +134,7 @@ MESSAGES_KEPT_DAYS=''
 OS_UPDATES=''
 REBOOT_WINDOW=''
 ADMIN_NETWORKS=''
+SITE_LIMIT_MB=''
 if [[ -f "${SETTINGS_FILE}" ]]; then
   # shellcheck source=/dev/null
   source "${SETTINGS_FILE}"
@@ -145,6 +155,7 @@ mail_domains=${MAIL_DOMAINS}
 messages_kept=${MESSAGES_KEPT_DAYS}
 os_updates=${OS_UPDATES}
 admin_networks=${ADMIN_NETWORKS}
+site_limit=${SITE_LIMIT_MB}
 reboot_window=${REBOOT_WINDOW:-Sun *-*-* 05:30:00}
 while (( $# > 0 )); do
   case "$1" in
@@ -174,6 +185,7 @@ while (( $# > 0 )); do
       admin_networks=${2:?--admin-networks needs a list of networks, or the word any}
       [[ "${admin_networks}" == any ]] && admin_networks=''
       shift 2 ;;
+    --site-limit) site_limit=${2:?--site-limit needs megabytes, a number and a G, or the word unlimited}; shift 2 ;;
     --reboot-window) reboot_window=${2:?--reboot-window needs a time, such as "Sun *-*-* 05:30:00"}; shift 2 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
@@ -186,6 +198,16 @@ fi
 if [[ ! -f /var/lib/research-web-hosting/bootstrap-complete ]]; then
   echo 'This host has not completed the template bootstrap.' >&2
   exit 1
+fi
+if [[ "${site_limit}" =~ ^[0-9]{1,4}[Gg]$ ]]; then
+  site_limit=$(( 10#${site_limit%[Gg]} * 1024 ))
+fi
+if [[ -n "${site_limit}" && "${site_limit}" != unlimited ]]; then
+  if [[ ! "${site_limit}" =~ ^[0-9]{1,8}$ ]] || (( 10#${site_limit} < 512 )); then
+    echo "Not a disk limit for a site: ${site_limit}.  It is megabytes, 512 or more, or a number and a G, or the word unlimited." >&2
+    exit 2
+  fi
+  site_limit=$(( 10#${site_limit} ))
 fi
 if [[ -n "${mail_relay}" ]]; then
   if [[ ! "${mail_relay}" =~ ^[A-Za-z0-9.-]+:[0-9]{1,5}$ ]]; then
@@ -888,6 +910,24 @@ SIGNAL_ACTION
   fi
 fi
 
+# The disk limit a new site is given.  new-site sets it on each site it
+# makes, whatever the control panel's plan says; the plan is set to match so
+# that the panel does not show one thing and the host do another.
+limits_differ=''
+if [[ -n "${site_limit}" ]]; then
+  if [[ "${site_limit}" == unlimited ]]; then
+    limit_blocks='Unlimited'
+    virtualmin modify-plan --id 0 --no-quota --no-admin-quota >/dev/null 2>&1 \
+      || echo "NOTE: the control panel's default plan could not be set to match.  New sites are given the limit all the same."
+  else
+    limit_blocks=$(( site_limit * 1024 ))
+    virtualmin modify-plan --id 0 --quota "${limit_blocks}" --admin-quota "${limit_blocks}" >/dev/null 2>&1 \
+      || echo "NOTE: the control panel's default plan could not be set to match.  New sites are given the limit all the same."
+  fi
+  limits_differ=$(virtualmin list-domains --toplevel --multiline 2>/dev/null \
+    | awk -v want="${limit_blocks}" '/^[^ ]/ { name = $1 } /^ +Server block quota: / { if ($4 != want) print name }' | paste -sd' ' || true)
+fi
+
 cat > "${SETTINGS_FILE}" <<SETTINGS
 # Written by host-prepare.  Read by new-site.
 TLS_MODE=${tls_mode}
@@ -907,9 +947,21 @@ MESSAGES_KEPT_DAYS=${messages_kept}
 OS_UPDATES=${os_updates}
 REBOOT_WINDOW='${reboot_window}'
 ADMIN_NETWORKS=${admin_networks}
+SITE_LIMIT_MB=${site_limit}
 SETTINGS
 chmod 0644 "${SETTINGS_FILE}"
 echo "Certificates: ${tls_mode}-terminated."
+if [[ "${site_limit}" == unlimited ]]; then
+  echo 'Disk: a new site has no limit.  One site that fills the disk stops uploads and updates on every site.'
+elif [[ -n "${site_limit}" ]]; then
+  echo "Disk: a new site may use ${site_limit} MB."
+else
+  echo 'NOTE: no disk limit is set for new sites, so each gets whatever the control panel starts with.  Set one: --site-limit 2G.'
+fi
+if [[ -n "${limits_differ}" ]]; then
+  echo "  These sites have a different limit and keep it: ${limits_differ}."
+  echo "  To change one:  virtualmin modify-domain --domain NAME --quota ${limit_blocks^^} --uquota ${limit_blocks^^}"
+fi
 if [[ -n "${admin_networks}" ]]; then
   echo "Sign-in and dashboard: reachable only from ${admin_networks}."
 fi

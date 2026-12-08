@@ -32,6 +32,7 @@ ACCOUNT = re.compile(r"^[a-z][a-z0-9_]{1,30}$")
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 EPPN = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}$")
 SLUG = re.compile(r"^[a-z0-9][a-z0-9._-]{0,99}$")
+NODE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 
 
 class Leave(Exception):
@@ -69,9 +70,11 @@ def suggest_account(domain):
     return name if ACCOUNT.match(name) else ""
 
 
-def plan_add_site(domain, account, title, owner="", owner_name="", starter_dir="", public=False):
+def plan_add_site(domain, account, title, owner="", owner_name="", starter_dir="", public=False, under=""):
     commands = []
     create = [tool("new-site"), "--domain", domain, "--user", account, "--title", title]
+    if under:
+        create += ["--under", under]
     if starter_dir:
         commands.append([tool("md2blocks.py"), str(TOOLS.parent / "starter"), starter_dir])
         create += ["--content", starter_dir, "--drafts"]
@@ -270,6 +273,32 @@ def do_look(runner):
     runner.look(plan_look(what, pick_site() if what == "site" else ""))
 
 
+def misfit(account):
+    """Why the host's tree of units has no place for this account, as a sentence; empty when it has."""
+    asked = subprocess.run([tool("site-tree"), "--account-fits", account], capture_output=True, text=True)
+    return asked.stderr.strip() if asked.returncode == 1 else ""
+
+
+def is_node(code):
+    return subprocess.run([tool("site-tree"), "--has-node", code], capture_output=True, text=True).returncode == 0
+
+
+def ask_where(account):
+    """The node a new site goes under, when its account name does not land on one.  Empty when it does."""
+    reason = misfit(account)
+    if not reason:
+        return ""
+    print()
+    print("  %s" % reason.split("  If ")[0])
+    print("  A site can still go under a unit its account name does not say.  `site-tree` in another window shows them;")
+    print("  \"top\" is for the hosting team's own.  A new unit has to be made first (q goes back).")
+    while True:
+        under = ask("The unit to put it under", pattern=NODE, hint="A unit's code: lowercase letters, digits and hyphens.").lower()
+        if is_node(under):
+            return under
+        print("  There is no unit %s on this host." % under)
+
+
 def do_add_site(runner):
     print()
     print("A new site needs an address that already reaches this host.  Ask for the name first, then come back.")
@@ -277,6 +306,7 @@ def do_add_site(runner):
     print("Its account is the site's name on this host: the unit, an underscore, the group.  It is not shown to visitors.")
     account = ask("Its account", default=suggest_account(domain), pattern=ACCOUNT,
                   hint="Lowercase letters, digits and underscores, starting with a letter.")
+    under = ask_where(account)
     title = ask("Its title, as visitors will see it")
     owner = ask("Email address of the person who will run it", pattern=EMAIL, optional=True, hint="An email address.")
     owner_name = ask("Their full name", optional=True) if owner else ""
@@ -284,7 +314,7 @@ def do_add_site(runner):
     if (TOOLS.parent / "starter").is_dir() and yes("Give it the starter pages, as drafts to fill in?", default=True):
         # Built where only root can write, so nothing can be left in its way.
         starter = "%s/pages-%s" % (STARTER_BUILDS, datetime.datetime.now().strftime("%Y%m%d%H%M%S"))
-    runner.change(plan_add_site(domain, account, title, owner, owner_name, starter))
+    runner.change(plan_add_site(domain, account, title, owner, owner_name, starter, under=under))
 
 
 def do_person(runner):

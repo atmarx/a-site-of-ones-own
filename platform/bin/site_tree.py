@@ -362,3 +362,147 @@ def remove_staff(tree, address, on=None):
     if not gone:
         raise ValueError("%s is not named on %s." % (address, on or "any node"))
     return "%s is no longer named on %s." % (address, ", ".join(gone))
+
+
+# An institution's own list of its units, read into the tree.
+
+DEFINITION_LIMIT = 5000
+# What an account name may start with: a code like this can be the first half of one.
+ACCOUNT_START = re.compile(r"^[a-z][a-z0-9]*$")
+
+
+def read_definition(raw):
+    """Nodes from an institution's own list of its units: ({code: {"name", "parent"}}, [what is wrong with it]).
+
+    The list is {"nodes": [...]}, or the list itself.  Each unit says:
+
+        id      what other units call it when they name it as their parent
+        abbr    its short code on this host, when that is not its id
+        name    what people call it
+        parent  the id of the unit it sits under; nothing, for a unit under no other
+
+    Anything else a unit says is left unread, so a file kept for another
+    purpose can be read as it stands.  Nothing is taken from a list with
+    anything wrong in it: half a hierarchy is worse than none.
+    """
+    units = raw.get("nodes") if isinstance(raw, dict) else raw
+    if not isinstance(units, list) or not units:
+        return {}, ['the file does not hold a list of units: "nodes", each with an id, a name and a parent']
+    if len(units) > DEFINITION_LIMIT:
+        return {}, ["the file lists %d units; this reads up to %d" % (len(units), DEFINITION_LIMIT)]
+    wanted, problems, codes, parents = {}, [], {}, {}
+    for place, unit in enumerate(units, 1):
+        if not isinstance(unit, dict):
+            problems.append("unit %d is not a set of fields" % place)
+            continue
+        ident = unit.get("id") if unit.get("id") is not None else unit.get("abbr")
+        code = unit.get("abbr") if unit.get("abbr") is not None else unit.get("id")
+        if ident is None:
+            problems.append("unit %d has no id" % place)
+            continue
+        if not isinstance(ident, str) or not isinstance(code, str):
+            problems.append("unit %d: an id and an abbr are text.  Put quotes round a value like 101, yes or no" % place)
+            continue
+        ident, code = ident.strip(), code.strip().lower()
+        if code == TOP:
+            problems.append('unit %d (%s): "top" is the whole host and cannot be a unit\'s code; give it an abbr' % (place, ident))
+            continue
+        if not CODE.match(code):
+            problems.append("unit %d (%s): %r cannot be a code.  A code is lower-case letters, digits and hyphens, up to 40, "
+                            "starting with a letter or digit; give the unit an abbr that is" % (place, ident, code))
+            continue
+        name = unit.get("name")
+        name = " ".join(name.split())[:NAME_LIMIT] if isinstance(name, str) else ""
+        if not name:
+            problems.append("unit %d (%s) has no name" % (place, ident))
+            continue
+        if ident in codes:
+            problems.append("two units have the id %s" % ident)
+            continue
+        if code in wanted:
+            problems.append("two units have the code %s" % code)
+            continue
+        codes[ident] = code
+        wanted[code] = {"name": name, "parent": ""}
+        parents[code] = unit.get("parent")
+    for code, parent in parents.items():
+        if parent is None or parent == "":
+            continue
+        if not isinstance(parent, str):
+            problems.append("unit %s: a parent is another unit's id, as text" % code)
+        elif parent.strip() in codes:
+            wanted[code]["parent"] = codes[parent.strip()]
+        elif parent.strip().lower() != TOP:
+            problems.append("unit %s names a parent, %s, that is not in the file" % (code, parent.strip()))
+    for code in sorted(wanted):
+        if _climbs_to({"nodes": wanted}, wanted[code]["parent"], code):
+            problems.append("unit %s sits under itself, by way of %s" % (code, wanted[code]["parent"]))
+    return ({} if problems else wanted), problems
+
+
+def plan_definition(tree, wanted):
+    """What reading the list in would change: ([a sentence for each change], [nodes here that the list does not have])."""
+    changes = []
+    for code in sorted(wanted, key=lambda code: (len(path_to({"nodes": wanted}, code)), code)):
+        new, old = wanted[code], tree["nodes"].get(code)
+        where = new["parent"] or TOP
+        if old is None:
+            changes.append("Made node %s (%s), under %s." % (code, new["name"], where))
+            continue
+        if old["name"] != new["name"]:
+            changes.append("Renamed node %s: %s is now %s." % (code, old["name"] or "a node with no name", new["name"]))
+        if (old["parent"] or TOP) != where:
+            changes.append("Moved node %s from under %s to under %s." % (code, old["parent"] or TOP, where))
+    return changes, sorted(code for code in tree["nodes"] if code not in wanted)
+
+
+def apply_definition(tree, wanted):
+    """Make the tree's nodes say what the list says.  Nodes the list does not have, staff and placed sites are left alone.
+
+    The list has no loop in it and names no parent outside itself, and a
+    node it does not have keeps the parent it had, so no loop can come of
+    this whatever order the nodes were in before.
+    """
+    for code, node in wanted.items():
+        tree["nodes"][code] = {"name": node["name"], "parent": node["parent"]}
+
+
+def strays(tree, entries):
+    """Sites sitting in a unit nobody made a node for, on a host whose tree has nodes: [(domain, unit)].
+
+    On a host with no nodes every unit is whatever an account name says, as
+    before there was a tree, and nothing is a stray.
+    """
+    if not tree["nodes"]:
+        return []
+    found = []
+    for entry in entries:
+        code = node_of(tree, entry.get("domain"), entry.get("account"))
+        if code != TOP and code not in tree["nodes"]:
+            found.append((entry.get("domain"), code))
+    return sorted(found)
+
+
+def account_fits(tree, account):
+    """Why a new site with this account name would not land on a node, as a sentence; None when it would.
+
+    A host whose tree has no nodes takes any account, as before there was a
+    tree.  Once it has them, a mistyped unit would otherwise make a unit of
+    its own that nobody looks after.
+    """
+    if not tree["nodes"]:
+        return None
+    unit = unit_of(account)
+    if unit is None:
+        return ("The account %s has no unit in its name (the unit, an underscore, the group), so the site would sit at the "
+                "top of the tree, beside the hosting team's own.  If that is where it belongs, say so: --under top." % account)
+    if unit in tree["nodes"]:
+        return None
+    return ("The account %s puts the site in the unit %s, and this host's tree of units has no %s.  `site-tree` shows the "
+            "units there are.  If the site belongs under one its account name does not say, add --under CODE.  If %s is a "
+            "new unit, make it first: site-tree --node %s --name \"...\"." % (account, unit, unit, unit, unit))
+
+
+def codes_no_account_starts_with(wanted):
+    """Codes that cannot be the first half of an account name, so a site reaches them only by being placed."""
+    return sorted(code for code in wanted if not ACCOUNT_START.match(code))

@@ -177,7 +177,18 @@ sudo /opt/research-web-hosting/bin/site-tree --node eng --name "College of Engin
 sudo /opt/research-web-hosting/bin/site-tree --node ece --name "Electrical and Computer Engineering" --under eng
 ```
 
+If your institution already keeps a list of its units, do not type them in.  Read the list in, dry first:
+
+```
+sudo /opt/research-web-hosting/bin/site-tree --load units.yaml --dry-run
+sudo /opt/research-web-hosting/bin/site-tree --load units.yaml
+```
+
+The file is a list of units, each with an id, a short code, a name and the id of the unit above it; `/opt/research-web-hosting/units.example.yaml` shows the shape, and anything else a unit says is not read.  The dry run prints every node it would make, rename or move and changes nothing.  A file with one thing wrong in it changes nothing either, and every fault is listed.  Nodes the file does not have are left as they are, and so is everyone named on any node: the list says what the units are, never who looks after them.  Read it in again whenever the list changes.
+
 A site lands in the unit its account name starts with (`ece_voltlab` is in `ece`), so most sites need nothing more.  For one that belongs elsewhere, say so when you make it (`new-site ... --under CODE`) or afterwards (`site-tree --place ADDRESS --under CODE`).
+
+**Once the tree has nodes, a unit comes from the tree.**  `new-site` refuses an account whose unit is not a node, and says so before it makes anything: `chme_voltlab` is a typing mistake, not a new unit.  An account with no unit in its name is refused too, unless you say `--under top`, which is where the hosting team's own sites go.  The one-command tool asks which unit instead of refusing.  `site-tree` lists any site already on the host whose unit is not a node, and `launch-check` holds the host "not ready" until each has been placed.  Load your units before the first research group's site, not after.
 
 **What each line on the desk is about.**  Every line starts with its dial: Security, Backups, Updates, The site itself.  Those four are the host's own.  If your institution already runs something that checks pages (accessibility, broken links, spelling), its results can be a dial too, in your words:
 

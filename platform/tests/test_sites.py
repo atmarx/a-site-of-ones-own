@@ -79,6 +79,36 @@ class WhatEachChoiceRuns(unittest.TestCase):
         self.assertNotIn("--owner", commands[0])
         self.assertNotIn("--content", commands[0])
 
+    def test_a_new_site_placed_under_a_unit_says_so_to_the_tool_that_makes_it(self):
+        commands = tool.plan_add_site("a.unit.example.test", "unit_a", "A Lab", under="eng")
+        self.assertEqual(commands[-1][-2:], ["--under", "eng"])
+        self.assertNotIn("--under", tool.plan_add_site("a.unit.example.test", "unit_a", "A Lab")[-1])
+
+    def test_an_account_that_lands_on_a_unit_is_not_asked_where_it_goes(self):
+        with mock.patch.object(tool, "misfit", return_value=""), mock.patch("builtins.print"), \
+                mock.patch("builtins.input", side_effect=AssertionError("nothing to ask")):
+            self.assertEqual(tool.ask_where("unit_a"), "")
+
+    def test_an_account_in_no_unit_the_host_has_is_asked_where_until_a_real_unit_is_named(self):
+        said = []
+        with mock.patch.object(tool, "misfit", return_value="The account chme_a puts the site in the unit chme, and this "
+                               "host's tree of units has no chme.  `site-tree` shows the units there are.  If the site belongs"), \
+                mock.patch.object(tool, "is_node", side_effect=lambda code: code == "chem"), \
+                mock.patch("builtins.print", side_effect=lambda *words: said.append(" ".join(str(word) for word in words))), \
+                mock.patch("builtins.input", side_effect=["Not A Code", "chme", "chem"]):
+            self.assertEqual(tool.ask_where("chme_a"), "chem")
+        self.assertTrue(any("has no chme" in line for line in said))
+        self.assertTrue(any("There is no unit chme" in line for line in said))
+
+    def test_asking_the_tree_reads_and_never_changes(self):
+        with mock.patch.object(tool.subprocess, "run") as run:
+            run.return_value.returncode, run.return_value.stderr = 1, "No place for it.\n"
+            self.assertEqual(tool.misfit("chme_a"), "No place for it.")
+            run.return_value.returncode = 2          # the tree could not be asked: the tool that makes the site has the last word
+            self.assertEqual(tool.misfit("chme_a"), "")
+        for call in run.call_args_list:
+            self.assertEqual(call.args[0][1], "--account-fits")
+
     def test_the_account_suggested_puts_the_unit_first(self):
         self.assertEqual(tool.suggest_account("alpha.chem.example.edu"), "chem_alpha")
         self.assertEqual(tool.suggest_account("big-lab.chem.example.edu"), "chem_big_lab")

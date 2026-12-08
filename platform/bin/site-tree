@@ -10,6 +10,7 @@
     sudo site-tree --staff EMAIL --on CODE           name someone on a node
     sudo site-tree --unstaff EMAIL [--on CODE]       take them off one node, or off all of them
     sudo site-tree --who EMAIL                       what one person is shown
+    sudo site-tree --load FILE [--dry-run]           make the nodes match your institution's own list of its units
     sudo site-tree --json                            all of it, for another program
 
 A node is a college, a department, an institute: any level that has people
@@ -35,12 +36,32 @@ Until someone is named somewhere, the desk shows every site to everyone
 with an account on it, as it did before there was a tree.  The moment one
 person is named, everyone on the desk is shown only what names them.
 
+An institution that already keeps a list of its units need not type them
+in.  --load reads that list and makes the nodes match it:
+
+    nodes:
+      - {id: eng,       abbr: eng,  name: "College of Engineering"}
+      - {id: chemistry, abbr: chem, name: "Chemistry", parent: eng}
+
+"id" is what other units call a unit when they name it as their parent.
+"abbr" is its code here, the first half of its sites' account names; left
+out, the id is the code.  Anything else a unit says is not read.  The file
+is YAML or JSON.  --dry-run says what would change and changes nothing; run
+it first.  Nodes the file does not have are left as they are and listed,
+and so is everyone named on any node and every placed site: the file says
+what the units are, never who looks after them.  A file with anything wrong
+in it changes nothing at all.
+
+Once the tree has nodes, new-site refuses a site whose account names a unit
+that is not one of them, unless --under says where the site goes.
+
 Every change is written, with the time and who ran this, to
 /var/log/research-web-hosting/tree.log, which only root can read.
 """
 
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import subprocess
@@ -54,6 +75,7 @@ TOOLS = Path(__file__).resolve().parent
 LOG_DIR = Path("/var/log/research-web-hosting")
 LOG = LOG_DIR / "tree.log"
 DIRECTORY_SETTINGS = Path("/etc/research-web-hosting-directory.json")
+DEFINITION_BYTES = 1024 * 1024
 SETTINGS = Path("/etc/research-web-hosting-platform.conf")
 
 
@@ -117,9 +139,75 @@ def outline(tree, sites, names=None, address=None):
     return lines
 
 
+def read_units(path):
+    """An institution's list of its units, from a YAML or JSON file: (what it holds, its fingerprint).
+
+    Raises ValueError with a sentence when the file cannot be read at all.
+    What it holds is judged by site_tree.read_definition.
+    """
+    try:
+        with open(path, "rb") as handle:
+            held = handle.read(DEFINITION_BYTES + 1)
+    except OSError as problem:
+        raise ValueError("%s could not be read (%s)." % (path, problem.strerror or problem))
+    if len(held) > DEFINITION_BYTES:
+        raise ValueError("%s is larger than a list of units has any reason to be." % path)
+    try:
+        text = held.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError("%s is not text." % path)
+    fingerprint = hashlib.sha256(held).hexdigest()[:12]
+    if str(path).lower().endswith(".json") or text.lstrip().startswith(("{", "[")):
+        try:
+            return json.loads(text), fingerprint
+        except ValueError as problem:
+            if str(path).lower().endswith(".json"):
+                raise ValueError("%s is not JSON (%s)." % (path, problem))
+    try:
+        import yaml
+    except ImportError:
+        raise ValueError("This host's Python cannot read YAML.  Give the list as JSON, or install python3-pyyaml.")
+    try:
+        return yaml.safe_load(text), fingerprint
+    except yaml.YAMLError as problem:
+        raise ValueError("%s is not YAML (%s)." % (path, " ".join(str(problem).split())[:200]))
+
+
+def load_units(tree, path, sites=None):
+    """What --load would do: (the nodes wanted, [lines to print], [changes to make and record]).
+
+    Raises ValueError, with every fault in the file, when nothing should be done.
+    """
+    raw, fingerprint = read_units(path)
+    wanted, problems = site_tree.read_definition(raw)
+    if problems:
+        raise ValueError("Nothing was changed.  %s has %d thing%s wrong with it:\n  %s" % (
+            path, len(problems), "" if len(problems) == 1 else "s", "\n  ".join(problems)))
+    changes, left = site_tree.plan_definition(tree, wanted)
+    lines = []
+    if left:
+        lines.append("In the tree and not in the file, left as they are: %s." % ", ".join(left))
+        lines.append("  `site-tree --remove-node CODE` removes one that has nothing under it.")
+    awkward = site_tree.codes_no_account_starts_with(wanted)
+    if awkward:
+        lines.append("No account name can start with %s (a hyphen, or a digit first), so a site goes under %s by "
+                     "--under, never by its name." % (", ".join(awkward), "one of them" if len(awkward) > 1 else "it"))
+    if sites is not None:
+        after = {"nodes": dict(tree["nodes"], **wanted), "sites": tree["sites"], "staff": tree["staff"]}
+        astray = site_tree.strays(after, [{"domain": domain, "account": account} for domain, account in sites.items()])
+        for domain, unit in astray:
+            lines.append("%s sits in the unit %s, which is not in the file.  Put it where it belongs: "
+                         "site-tree --place %s --under CODE." % (domain, unit, domain))
+    return wanted, lines, changes, fingerprint
+
+
 def checks(tree, sites, dropped):
     """Things in the tree that no longer match the host."""
     found = list(dropped)
+    for domain, unit in site_tree.strays(tree, [{"domain": domain, "account": account} for domain, account in sites.items()]):
+        if domain not in tree["sites"]:
+            found.append("%s sits in the unit %s, which nobody has made a node.  --place %s --under CODE puts it where it "
+                         "belongs; or make the node." % (domain, unit, domain))
     for domain, code in sorted(tree["sites"].items()):
         if domain not in sites:
             found.append("%s is placed under %s and is not a site on this host any more.  --unplace %s tidies it away." % (domain, code, domain))
@@ -151,6 +239,16 @@ def desk_named():
     return ""
 
 
+def cut_desk():
+    """What the desk shows is cut from this tree, so it is cut again after any change to it."""
+    if not desk_named():
+        return
+    cut = subprocess.run([str(TOOLS / "desk-refresh"), "--cut"], capture_output=True, text=True)
+    if cut.returncode != 0:
+        print("The desk could not be brought up to date (%s).  It will be within the hour, or run desk-refresh."
+              % (cut.stderr.strip().splitlines() or ["no reason given"])[-1], file=sys.stderr)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter,
                                      epilog="\n\n".join(__doc__.split("\n\n")[1:]))
@@ -163,6 +261,9 @@ def main(argv=None):
     parser.add_argument("--renamed", nargs=2, metavar=("OLD", "NEW"), help=argparse.SUPPRESS)
     parser.add_argument("--removed", metavar="DOMAIN", help=argparse.SUPPRESS)
     parser.add_argument("--has-node", metavar="CODE", help=argparse.SUPPRESS)
+    parser.add_argument("--account-fits", metavar="ACCOUNT", help=argparse.SUPPRESS)
+    parser.add_argument("--load", metavar="FILE")
+    parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--staff", metavar="EMAIL")
     parser.add_argument("--unstaff", metavar="EMAIL")
     parser.add_argument("--on", metavar="CODE")
@@ -174,7 +275,7 @@ def main(argv=None):
     if os.geteuid() != 0:
         print("Run this as root (sudo).", file=sys.stderr)
         return 2
-    asked = [name for name in ("node", "remove_node", "place", "unplace", "renamed", "removed", "staff", "unstaff")
+    asked = [name for name in ("node", "remove_node", "place", "unplace", "renamed", "removed", "staff", "unstaff", "load")
              if getattr(arguments, name)]
     if len(asked) > 1:
         print("One change at a time: %s were all asked for." % ", ".join("--" + name.replace("_", "-") for name in asked), file=sys.stderr)
@@ -185,6 +286,15 @@ def main(argv=None):
         # For new-site: is this a node a site could be placed under?
         code = arguments.has_node.strip().lower()
         return 0 if code == site_tree.TOP or code in tree["nodes"] else 1
+    if arguments.account_fits:
+        # For new-site: would a site with this account land on a node?
+        refusal = site_tree.account_fits(tree, arguments.account_fits.strip())
+        if refusal:
+            print(refusal, file=sys.stderr)
+        return 1 if refusal else 0
+    if arguments.dry_run and not arguments.load:
+        print("--dry-run goes with --load.", file=sys.stderr)
+        return 2
     if arguments.removed and arguments.removed.strip().lower() not in tree["sites"]:
         return 0
     if asked and dropped:
@@ -195,6 +305,35 @@ def main(argv=None):
         print("Put %s right by hand and run this again.  Do not move it aside: with no file at all, the desk shows every "
               "site to everyone on it." % site_tree.TREE_FILE, file=sys.stderr)
         return 1
+
+    if arguments.load:
+        try:
+            sites = host_sites()
+        except RuntimeError:
+            sites = None
+        try:
+            wanted, lines, changes, fingerprint = load_units(tree, arguments.load, sites)
+        except ValueError as refusal:
+            print(refusal, file=sys.stderr)
+            return 1
+        if not changes:
+            print("The tree already has the %d units in %s as the file has them." % (len(wanted), arguments.load))
+        elif arguments.dry_run:
+            print("Nothing was changed.  Reading %s in would do this:" % arguments.load)
+            for sentence in changes:
+                print("  %s" % sentence.replace("Made ", "Make ", 1).replace("Renamed ", "Rename ", 1).replace("Moved ", "Move ", 1))
+        else:
+            site_tree.apply_definition(tree, wanted)
+            site_tree.save(tree)
+            by = arguments.by.strip() or os.environ.get("SUDO_USER") or "root"
+            record("Read the units in %s (%s): %d changes." % (arguments.load, fingerprint, len(changes)), by)
+            for sentence in changes:
+                record(sentence, by)
+                print(sentence)
+            cut_desk()
+        for line in lines:
+            print(line)
+        return 0
 
     if asked:
         try:
@@ -229,12 +368,7 @@ def main(argv=None):
         site_tree.save(tree)
         record(said, arguments.by.strip() or os.environ.get("SUDO_USER") or "root")
         print(said)
-        if desk_named():
-            # What the desk shows is cut from this tree, so it is cut again now.
-            cut = subprocess.run([str(TOOLS / "desk-refresh"), "--cut"], capture_output=True, text=True)
-            if cut.returncode != 0:
-                print("The desk could not be brought up to date (%s).  It will be within the hour, or run desk-refresh."
-                      % (cut.stderr.strip().splitlines() or ["no reason given"])[-1], file=sys.stderr)
+        cut_desk()
         return 0
 
     try:

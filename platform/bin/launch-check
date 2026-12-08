@@ -29,6 +29,9 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_tree  # noqa: E402  (beside this file)
+
 PLATFORM_SETTINGS = Path("/etc/research-web-hosting-platform.conf")
 HOST_SETTINGS = Path("/etc/research-web-hosting.conf")
 NOTIFY = Path("/etc/research-web-hosting-notify")
@@ -39,6 +42,7 @@ STATE = Path("/var/lib/research-web-hosting")
 REPORT = STATE / "fleet-report.txt"
 # Where PHP hands a message to be sent.  A minimal host has nothing there.
 SENDMAIL = "/usr/sbin/sendmail"
+SUPPORT_LOGIN = "platform-support"
 A_NIGHT = 36 * 3600
 READY, NOT_READY, NOTE = "ready", "NOT READY", "note"
 
@@ -83,6 +87,53 @@ def forms_unkept(report):
         if "contact-form-7" in active and "flamingo" not in active:
             found.append(site.get("domain", "?"))
     return found
+
+
+def read_listing(listing):
+    """{address: {"account", "blocks"}} from the control panel's own list of sites.
+
+    "blocks" is the site's disk limit as the panel prints it: a number of
+    kilobytes, or its word for no limit.
+    """
+    sites, domain = {}, None
+    for line in listing.splitlines():
+        if line and not line.startswith(" "):
+            domain = line.strip()
+            sites[domain] = {"account": "", "blocks": ""}
+        elif domain and line.strip().startswith("Username: "):
+            sites[domain]["account"] = sites[domain]["account"] or line.strip().partition(": ")[2]
+        elif domain and line.strip().startswith("Server block quota: "):
+            sites[domain]["blocks"] = line.strip().partition(": ")[2]
+    return sites
+
+
+def limits_differ(sites, limit):
+    """The sites whose disk limit is not the one new sites are given.  None when no limit is set to compare with."""
+    if not limit:
+        return None
+    want = "unlimited" if limit == "unlimited" else str(int(limit) * 1024) if limit.isdigit() else None
+    if want is None:
+        return None
+    return sorted(domain for domain, site in sites.items() if site["blocks"] and site["blocks"].lower() != want)
+
+
+def tree_facts(tree, dropped, sites):
+    """What the tree of units says about this host, as plain facts."""
+    entries = [{"domain": domain, "account": site["account"]} for domain, site in sites.items()]
+    return {"dropped": len(dropped), "nodes": len(tree["nodes"]),
+            "strays": [domain for domain, _ in site_tree.strays(tree, entries)],
+            "named": site_tree.cut_in_force(tree), "top": bool(tree["staff"].get(site_tree.TOP))}
+
+
+def desk_administrators(people, on_top):
+    """How many people could change who is on the desk: Administrators there, the support account and those named on top apart."""
+    return sum(1 for person in people
+               if person.get("role") == "administrator" and person.get("login") != SUPPORT_LOGIN
+               and (person.get("email") or "").strip().lower() not in on_top)
+
+
+def plural(count, one, many):
+    return "%d %s" % (count, one if count == 1 else many)
 
 
 def hook_ok(mode, owner):
@@ -221,6 +272,61 @@ def judge(facts):
     if not settings.get("SUPPORT_EMAIL"):
         say(NOT_READY, "No support address is set", "host-prepare --support-email; every site's support account uses it")
 
+    limit = settings.get("SITE_LIMIT_MB")
+    if not limit:
+        say(NOT_READY, "No disk limit is set for new sites",
+            "host-prepare --site-limit 2G, or a number of your own; without it each site gets whatever the control "
+            "panel starts with, and a rebuilt host may start with something else")
+    elif limit == "unlimited":
+        say(NOTE, "Sites have no disk limit", "one site that fills the disk stops uploads and updates on every site")
+    else:
+        differ = facts.get("limits_differ") or []
+        say(READY, "A new site may use %s MB of disk" % limit,
+            "%s a different limit, which is right if you gave it: %s" % (
+                plural(len(differ), "site has", "sites have"), ", ".join(differ[:4]) + (" ..." if len(differ) > 4 else ""))
+            if differ else "")
+
+    tree = facts.get("tree")
+    if tree is None:
+        say(NOT_READY, "The tree of units could not be looked at", "site-tree shows it, and says what is wrong with it")
+    elif tree["dropped"]:
+        say(NOT_READY, "The tree of units has something in it that could not be read",
+            "site-tree says what.  Put %s right by hand; do not move it aside" % site_tree.TREE_FILE)
+    elif not tree["nodes"]:
+        say(NOTE, "This host has no tree of units",
+            "a site's unit is whatever its account name says, so a mistyped one makes a unit of its own.  "
+            "site-tree --load FILE reads your institution's own list in")
+    elif tree["strays"]:
+        say(NOT_READY, "%s in a unit that is not in the tree: %s" % (
+            plural(len(tree["strays"]), "site sits", "sites sit"), ", ".join(tree["strays"][:4]) + (" ..." if len(tree["strays"]) > 4 else "")),
+            "site-tree --place DOMAIN --under CODE puts one where it belongs; or make the node")
+    else:
+        say(READY, "Every site sits on a node of the tree of units, or at its top",
+            "%s; new-site refuses a unit that is not one of them" % plural(tree["nodes"], "node", "nodes"))
+
+    if settings.get("DESK_SITE"):
+        administrators = facts.get("desk_administrators")
+        if administrators is None:
+            say(NOT_READY, "The accounts on the desk could not be read", "list-sites %s shows them" % settings["DESK_SITE"])
+        elif administrators:
+            say(NOT_READY, "%s on the desk beside the support account" % plural(administrators, "person is an Administrator", "people are Administrators"),
+                "an Administrator there can make anyone an Editor, and so decide who may ask for holds.  "
+                "Make them an Editor: site-sso %s --grant EMAIL --role editor" % settings["DESK_SITE"])
+        else:
+            say(READY, "Nobody on the desk can change who is on it but the hosting team")
+        if tree and tree["named"]:
+            say(READY, "People on the desk are shown only the sites under the nodes that name them")
+            if not tree["top"]:
+                say(NOTE, "Nobody is named on the top of the tree",
+                    "so nobody on the desk is shown every site, or told when something about the desk itself is wrong: "
+                    "site-tree --staff EMAIL --on top")
+        elif tree:
+            say(NOTE, "Everyone with an account on the desk is shown every site",
+                "nobody is named on any node yet.  Name your own team on top first: the moment one person is named, "
+                "everyone else is shown only what names them")
+    else:
+        say(NOTE, "This host has no desk", "the web team's page of every site; host-prepare --desk-site")
+
     if settings.get("ADMIN_NETWORKS"):
         say(READY, "Sign-in and the dashboard answer only on the networks you named")
     else:
@@ -330,6 +436,25 @@ def gather():
         facts["tracker"] = word if word in ("same", "changed", "none") else "unknown"
     names = subprocess.run(["virtualmin", "list-domains", "--no-alias", "--name-only"], capture_output=True, text=True)
     facts["sites"] = [line.strip() for line in names.stdout.splitlines() if line.strip()]
+    listed = subprocess.run(["virtualmin", "list-domains", "--no-alias", "--multiline"], capture_output=True, text=True)
+    sites = read_listing(listed.stdout) if listed.returncode == 0 else None
+    facts["limits_differ"] = limits_differ(sites or {}, facts["settings"].get("SITE_LIMIT_MB"))
+    facts["tree"], on_top = None, set()
+    if sites is not None:
+        tree, dropped = site_tree.load()
+        facts["tree"] = tree_facts(tree, dropped, sites)
+        on_top = set(tree["staff"].get(site_tree.TOP, []))
+    facts["desk_administrators"] = None
+    desk = facts["settings"].get("DESK_SITE")
+    if desk:
+        try:
+            asked = subprocess.run([str(Path(__file__).resolve().parent / "list-sites"), desk, "--json"],
+                                   capture_output=True, text=True, timeout=120)
+            people = json.loads(asked.stdout).get("people")
+            if asked.returncode == 0 and isinstance(people, list):
+                facts["desk_administrators"] = desk_administrators(people, on_top)
+        except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
+            pass
     return facts
 
 

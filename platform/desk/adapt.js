@@ -79,6 +79,9 @@
 		} ) ),
 		checks: Array.isArray( list.checks ) ? list.checks.filter( ( check ) => 'string' === typeof check ) : [],
 		invite_hint: text( page.invite_hint ),
+		// Requests for a new site: the reader's own, and for the hosting team everything still open.
+		asks: rows( list.asks ),
+		site_requests: rows( list.site_requests ),
 		viewer: viewer,
 	};
 }() );

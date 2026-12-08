@@ -8,7 +8,7 @@
  * "What was asked here".  Nothing is fetched and nothing is sent anywhere else.
  *
  * Connected: inviting someone to a site, taking someone off it, a unit's
- * welcome, asking for a hold and for its release.  A form that is not
+ * welcome, asking for a new site, asking for a hold and for its release.  A form that is not
  * connected says so when pressed, beside its button.
  */
 ( function () {
@@ -51,6 +51,19 @@
 		form.addEventListener( 'submit', ( event ) => {
 			event.preventDefault();
 			const button = form.querySelector( 'button[type="submit"]' ) || form;
+			if ( 'site' === form.dataset.ask ) {
+				// Asking for a new site.  The fields are read by their names; the host keeps each as plain words.
+				const value = ( name ) => {
+					const field = form.querySelector( '[name="' + name + '"]:not([type="radio"]), [name="' + name + '"]:checked' );
+					return field ? field.value.trim() : '';
+				};
+				if ( ! value( 'kind' ) || value( 'group' ).length < 3 ) {
+					note( button, 'Choose which kind of site, and give the group’s name.' );
+					return;
+				}
+				send( { what: 'site', kind: value( 'kind' ), group: value( 'group' ), unit: value( 'unit' ), owner: value( 'owner' ), helper: value( 'helper' ), note: value( 'note' ) } );
+				return;
+			}
 			if ( 'welcome' === form.dataset.ask ) {
 				const words = form.querySelector( 'textarea[name="text"]' );
 				send( { what: 'welcome', node: form.dataset.node, text: words ? words.value : '' } );

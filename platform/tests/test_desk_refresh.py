@@ -1460,11 +1460,12 @@ class ThePageAsksAndDoesNotDecide(unittest.TestCase):
     def test_every_request_is_checked_for_having_come_from_this_site(self):
         self.assertLess(self.HANDLER.index("check_admin_referer( 'research_web_hosting_desk_request' );"), self.HANDLER.index("$_POST['what']"))
 
-    def test_only_five_things_can_be_asked(self):
-        self.assertIn("in_array( $what, array( 'hold', 'release', 'invite', 'take-off', 'welcome' ), true ) ? $what : 'hold';", self.HANDLER)
+    def test_only_six_things_can_be_asked(self):
+        self.assertIn("in_array( $what, array( 'hold', 'release', 'invite', 'take-off', 'welcome', 'site' ), true ) ? $what : 'hold';", self.HANDLER)
+
 
     def test_a_hold_still_takes_an_editor_of_the_desk(self):
-        self.assertIn("if ( ! $access && ! $welcome && ! research_web_hosting_desk_may_ask() ) {", self.HANDLER)
+        self.assertIn("if ( ! $access && ! $welcome && ! $wanted && ! research_web_hosting_desk_may_ask() ) {", self.HANDLER)
 
     def test_who_asked_is_whoever_is_signed_in_and_never_a_field(self):
         self.assertIn("'by'     => wp_get_current_user()->user_email,", self.HANDLER)
@@ -1482,6 +1483,64 @@ class ThePageAsksAndDoesNotDecide(unittest.TestCase):
     def test_a_form_that_is_not_connected_still_says_so(self):
         self.assertIn("if ( 'invite' !== form.dataset.ask ) {", self.FORMS)
         self.assertIn("Nothing was sent.", self.FORMS)
+
+
+class AskingForANewSite(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.path = os.path.join(self.folder.name, "requests.json")
+
+    def take(self, **request):
+        asked = dict({"action": "site", "kind": "static", "name": "Coastal Sediments Group", "unit": "chem", "owner": "",
+                      "helper": "", "note": "Replacing an old site.", "by": LEAD}, **request)
+        return tool.take_site_request(asked, campus(), READERS, NOW, self.path)
+
+    def test_it_is_written_down_and_nothing_is_made(self):
+        made, refusal = self.take()
+        self.assertEqual((refusal, made["id"], made["status"], made["owner"]), ("", "R1", "waiting", LEAD))
+        self.assertEqual(made["unit"], "Chemistry (chem)", "a unit the tree knows is kept by its own name")
+        source = (PLATFORM / "bin" / "desk-refresh").read_text(encoding="utf-8")
+        take = source[source.index("def take_site_request("):source.index("def asks_of(")]
+        for never in ("new-site", "subprocess", "site-access", "virtualmin"):
+            self.assertNotIn(never, take)
+
+    def test_a_unit_the_tree_does_not_know_is_the_askers_words(self):
+        self.assertEqual(self.take(unit="  The Marine\tStation ")[0]["unit"], "The Marine Station")
+
+    def test_someone_with_no_account_on_the_desk_and_a_request_that_is_not_one(self):
+        self.assertEqual(self.take(by="ghost@example.test"), (None, "nobody with that address may ask for this"))
+        self.assertIsNone(self.take(kind="multisite")[0])
+        self.assertIsNone(self.take(name="")[0])
+        self.assertIsNone(self.take(owner="<!--@x.y")[0])
+        self.assertFalse(os.path.exists(self.path))
+
+    def test_each_person_is_shown_their_own_and_the_hosting_team_what_is_open(self):
+        self.take()
+        self.take(by=HELPER, owner=LEAD, name="Another Group")
+        self.take(by=DRAFTER, name="A Third")
+        mine, waiting = tool.asks_of(LEAD, False, READERS, self.path)
+        self.assertEqual([one["id"] for one in mine], ["R2", "R1"])
+        self.assertEqual(waiting, [])
+        self.assertNotIn("@", json.dumps(mine), "names, never addresses, for anyone but the hosting team")
+        self.assertEqual(mine[0]["asked_by"], "helper")
+        mine, waiting = tool.asks_of("pat@example.test", True, READERS, self.path)
+        self.assertEqual((mine, [one["id"] for one in waiting]), ([], ["R1", "R2", "R3"]))
+        self.assertEqual(waiting[0]["by"], LEAD)
+
+    def test_a_list_that_cannot_be_read_shows_nobody_anything(self):
+        Path(self.path).write_text("{ not json", encoding="utf-8")
+        self.assertEqual(tool.asks_of(LEAD, True, READERS, self.path), ([], []))
+        self.assertIn("cannot be read", self.take()[1])
+
+    def test_what_became_of_asking_is_for_whoever_asked(self):
+        self.assertIn("site", tool.PERSONAL_ACTIONS)
+
+    def test_the_hosting_teams_command_makes_nothing_either(self):
+        command = (PLATFORM / "bin" / "site-requests").read_text(encoding="utf-8")
+        for never in ("new-site", "virtualmin", "site-access"):
+            self.assertNotIn('"%s"' % never, command)
+        self.assertIn("It does not make it", command)
 
 
 class AUnitsWelcome(unittest.TestCase):

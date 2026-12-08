@@ -111,6 +111,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import site_access  # noqa: E402
+import site_requests  # noqa: E402
 import site_tree  # noqa: E402  (beside this file)
 import tenant_files  # noqa: E402  (beside this file)
 
@@ -254,7 +255,7 @@ TAKINGS_OFF_PER_HOUR = 40
 ACCESS_ACTIONS = ("invite", "take-off")
 WELCOMES_PER_HOUR = 10
 # What became of these is shown to whoever asked and to the hosting team, not to everyone who can see a site.
-PERSONAL_ACTIONS = ACCESS_ACTIONS + ("welcome",)
+PERSONAL_ACTIONS = ACCESS_ACTIONS + ("welcome", "site")
 NOT_TAKEN = "The site did not take the change, so nothing was changed.  The hosting team has been told."
 
 
@@ -341,6 +342,53 @@ def judge_welcome(request, tree, accounts, results, now):
                       % WELCOMES_PER_HOUR)
     # The words go as one argument joined to its option, so that words beginning with a dash are still words.
     return [str(TOOLS / "site-tree"), "--welcome", code, "--text=%s" % site_tree.plain(text), "--by", by, "--from-desk"], ""
+
+
+def take_site_request(request, tree, accounts, now, path=None):
+    """Write down a request for a new site.  Returns (the request, "") or (None, why it was refused).
+
+    Nothing is made.  The request goes on the hosting team's list and waits
+    for a person.  Who is asking is an address with an account on the desk;
+    everything else in it is that person's words, kept plain and short.
+    """
+    if not isinstance(request, dict) or request.get("action") != "site":
+        return None, "the request could not be read"
+    by = request.get("by")
+    by = by.strip().lower() if isinstance(by, str) else ""
+    if not EMAIL.match(by) or by not in accounts:
+        return None, "nobody with that address may ask for this"
+    unit = request.get("unit") if isinstance(request.get("unit"), str) else ""
+    # A unit the tree knows is kept by its own name; anything else is the asker's words.
+    if site_tree.CODE.match(unit) and unit in tree["nodes"]:
+        unit = "%s (%s)" % (tree["nodes"][unit]["name"] or unit, unit)
+    try:
+        with site_requests.changing(path or site_requests.REQUESTS_FILE) as data:
+            made = site_requests.ask(data, by, request.get("kind"), request.get("name"), unit, request.get("owner") or "",
+                                     request.get("helper") or "", request.get("note"), now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+    except site_requests.Refused as refusal:
+        return None, str(refusal)
+    except site_requests.Unreadable:
+        return None, "the hosting team's list of requests cannot be read, so nothing can be asked for until they have put it right"
+    return made, ""
+
+
+def asks_of(address, on_top, accounts, path=None):
+    """The requests for sites one person is shown: their own; and for the hosting team, everything still open."""
+    try:
+        data, _ = site_requests.load(path or site_requests.REQUESTS_FILE)
+    except site_requests.Unreadable:
+        return [], []
+
+    def shown(one, with_addresses):
+        entry = {"id": one["id"], "on": one["at"][:10], "kind": one["kind"], "name": one["name"], "unit": one["unit"],
+                 "status": one["status"], "answer": one["answer"], "answered": one["answered"][:10], "site": one["site"],
+                 "for": named(one["owner"], accounts), "asked_by": named(one["by"], accounts)}
+        if with_addresses:
+            entry.update(by=one["by"], owner=one["owner"], helper=one["helper"], note=one["note"])
+        return entry
+    mine = [shown(one, False) for one in site_requests.of(data, address)][:10]
+    waiting = [shown(one, True) for one in site_requests.unanswered(data)][:50] if on_top else []
+    return mine, waiting
 
 
 def said_of_access(ran):
@@ -963,6 +1011,9 @@ def pages(whole, tree, accounts, names=None, results=(), moved=(), access=None, 
         document["results"] = seen if address in top else [
             dict(result, by=named(result["by"], accounts) if isinstance(result.get("by"), str) and "@" in result["by"] else "")
             for result in seen]
+        document["asks"], waiting = asks_of(address, address in top, accounts)
+        if waiting:
+            document["site_requests"] = waiting
         if address in top:
             document["checks"] = checks(tree, accounts) + list(moved) + ([whole["host_backup"]] if whole.get("host_backup") else []) \
                 + [check for check in (whole.get("backup_checks") or []) + (whole.get("dial_checks") or []) if isinstance(check, str)] \
@@ -1260,6 +1311,21 @@ def main():
             shown = request if isinstance(request, dict) else {}
             about_access = shown.get("action") in ACCESS_ACTIONS
             about_welcome = shown.get("action") == "welcome"
+            about_site = shown.get("action") == "site"
+            if about_site:
+                asked_for, refusal = take_site_request(request, tree, accounts, now)
+                results.append({"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "action": "site", "site": "", "by": clean(shown.get("by"))[:254],
+                                "outcome": "done" if asked_for else "refused",
+                                "detail": ("Request %s is waiting.  A person on the hosting team reads every request." % asked_for["id"])
+                                if asked_for else refusal})
+                print("%s a request for a site, asked for by %s: %s" % (results[-1]["outcome"], results[-1]["by"] or "?", results[-1]["detail"]))
+                if asked_for:
+                    tell("[%s] A site was asked for from the desk: %s" % (os.uname().nodename, asked_for["id"]),
+                         "Asked for by %s through the desk at %s.\n\nThe group: %s\nWhich kind: %s\nWill belong to: %s\n\n"
+                         "Read it and answer it at the host: site-requests %s\n" % (
+                             asked_for["by"], desk, asked_for["name"], site_requests.KIND_WORDS[asked_for["kind"]], asked_for["owner"],
+                             asked_for["id"]))
+                continue
             if about_welcome:
                 # The tree as it is now: an earlier request in this run may have changed who is named.
                 tree_now, tree_wrong = site_tree.load()

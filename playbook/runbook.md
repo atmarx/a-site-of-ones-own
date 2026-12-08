@@ -124,6 +124,27 @@ Everyone on record is given a reader's account on the desk, if the host has one,
 
 **Not yet:** choice 3 of `sites` (above) still adds and removes people on the site directly and does not write the record.  Until it does, use `site-access` for owners, approvers and proposers, and run `--check` if both have been used.
 
+## Requests for a new site
+
+People ask for a site from the desk: which kind, the group's name, where it sits, whose it will be.  Nothing is made when they ask.  The request waits for one of you, and you are told it arrived the way you are told about anything else (see "Who gets told").
+
+```bash
+sudo site-requests                       # what is waiting, oldest first
+sudo site-requests R12                   # one request, in full
+sudo site-requests R12 --question --say "Which college is the group in?"
+sudo site-requests R12 --approve
+sudo site-requests R12 --made lab.example.edu
+sudo site-requests R12 --decline --say "This service is for research groups."
+```
+
+Reading it is the gate.  Check what your institution wants checked before a site exists: that the person named as responsible knows they have been named, and that the unit's web office knows.  Then make the site the usual way ("Add a site", with its owner), and come back and say `--made`.
+
+What you say is shown to the person who asked and to the person the site will belong to, on their own page of the desk.  A question and a no need words they can act on.
+
+A person may have three requests open at a time, and the host takes thirty a day.
+
+**Who can ask.**  Only someone who can sign in to the desk, which today is someone already on record for a site or named on the tree.  A person with no site yet cannot reach the page to ask for their first.  Until that is settled, a first site is asked for however your institution takes requests now, and made by you.
+
 ## Give a site a new address
 
 Choice 4.  The new address has to reach this host first.  Say yes to keeping the old address unless it was never public: visitors arriving at the old one are sent on to the same page at the new one.

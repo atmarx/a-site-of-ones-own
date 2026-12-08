@@ -1,0 +1,220 @@
+"""Requests for a new site: asked for from the desk, read by a person on the hosting team.
+
+Nothing here makes a site.  A request is somebody's wish written down: which
+kind of site, the group's name, where it sits, whose it will be.  It waits
+until a person on the hosting team has read it, and that person makes the
+site with new-site, or asks a question, or says no.  The asker sees where it
+stands on their own page of the desk.
+
+    {
+      "next": 3,
+      "requests": [
+        {"id": "R1", "at": "2026-12-08T09:00:00Z", "by": "sam@example.edu",
+         "kind": "static", "name": "Coastal Sediments Group", "unit": "geo",
+         "owner": "pat@example.edu", "helper": "", "note": "",
+         "status": "waiting", "answer": "", "answered": "", "site": ""}
+      ]
+    }
+
+Kept where only root can read it: it names people.  Every word in it that a
+person typed is kept as plain text of a bounded length, and is shown to
+anyone else only as that person's words.
+"""
+
+import contextlib
+import fcntl
+import json
+import os
+import re
+
+import site_access
+
+REQUESTS_FILE = "/var/lib/research-web-hosting/site-requests.json"
+KINDS = ("static", "wordpress", "unsure")
+KIND_WORDS = {"static": "a site built from files", "wordpress": "a site written in the browser", "unsure": "not sure which kind yet"}
+WAITING, QUESTION, APPROVED, MADE, DECLINED = "waiting", "question", "approved", "made", "declined"
+STATUSES = (WAITING, QUESTION, APPROVED, MADE, DECLINED)
+OPEN = (WAITING, QUESTION, APPROVED)
+STATUS_WORDS = {WAITING: "Waiting", QUESTION: "We have a question", APPROVED: "Approved", MADE: "Made", DECLINED: "Declined"}
+NAME_LIMIT, UNIT_LIMIT, NOTE_LIMIT, ANSWER_LIMIT = 120, 80, 600, 600
+OPEN_PER_PERSON = 3
+PER_DAY = 30
+KEPT = 500
+ID = re.compile(r"\AR[1-9][0-9]{0,8}\Z")
+MOMENT = re.compile(r"\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\Z")
+
+
+class Refused(Exception):
+    """A request or an answer the rules do not allow.  The message is a sentence for a person."""
+
+
+class Unreadable(Exception):
+    """The file is there and cannot be trusted whole."""
+
+
+def plain(text, limit):
+    """Words as one plain paragraph: no control characters, runs of space made one, cut to length."""
+    if not isinstance(text, str):
+        return ""
+    return " ".join("".join(character if character.isprintable() or character.isspace() else " " for character in text).split())[:limit]
+
+
+def empty():
+    return {"next": 1, "requests": []}
+
+
+def _one(raw):
+    """A request as it is kept, or None if what was read is not one."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("id"), str) or not ID.match(raw["id"]):
+        return None
+    by, owner = site_access.person(raw.get("by")), site_access.person(raw.get("owner"))
+    helper = site_access.person(raw.get("helper")) if raw.get("helper") else ""
+    if by is None or owner is None or helper is None:
+        return None
+    if raw.get("kind") not in KINDS or raw.get("status") not in STATUSES:
+        return None
+    if not isinstance(raw.get("at"), str) or not MOMENT.match(raw["at"]):
+        return None
+    name = plain(raw.get("name"), NAME_LIMIT)
+    if not name:
+        return None
+    site = raw.get("site") if isinstance(raw.get("site"), str) and site_access.DOMAIN.match(raw.get("site")) else ""
+    answered = raw.get("answered") if isinstance(raw.get("answered"), str) and MOMENT.match(raw.get("answered")) else ""
+    return {"id": raw["id"], "at": raw["at"], "by": by, "kind": raw["kind"], "name": name, "unit": plain(raw.get("unit"), UNIT_LIMIT),
+            "owner": owner, "helper": helper, "note": plain(raw.get("note"), NOTE_LIMIT), "status": raw["status"],
+            "answer": plain(raw.get("answer"), ANSWER_LIMIT), "answered": answered, "site": site}
+
+
+def tidy(raw):
+    data, dropped = empty(), []
+    if not isinstance(raw, dict) or not isinstance(raw.get("requests", []), list):
+        return data, ["the file does not hold requests"]
+    seen = set()
+    for entry in raw.get("requests", []):
+        kept = _one(entry)
+        if kept is None or kept["id"] in seen:
+            dropped.append("a request could not be read")
+            continue
+        seen.add(kept["id"])
+        data["requests"].append(kept)
+    highest = max([int(one["id"][1:]) for one in data["requests"]] or [0])
+    following = raw.get("next")
+    data["next"] = max(highest + 1, following if isinstance(following, int) and not isinstance(following, bool) and 0 < following < 10 ** 9 else 1)
+    return data, dropped
+
+
+def load(path=REQUESTS_FILE):
+    """The requests, and anything that had to be left out.  No file is none; a file that cannot be read raises."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            raw = json.load(handle)
+    except FileNotFoundError:
+        return empty(), []
+    except (OSError, ValueError, RecursionError) as problem:
+        raise Unreadable("The requests for sites (%s) are there and cannot be read (%s).  Nothing was changed."
+                         % (path, type(problem).__name__)) from None
+    return tidy(raw)
+
+
+def save(data, path=REQUESTS_FILE):
+    temporary = "%s.new" % path
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        json.dump(data, handle, indent=2, sort_keys=True)
+        handle.write("\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.chmod(temporary, 0o600)
+    os.replace(temporary, path)
+
+
+@contextlib.contextmanager
+def changing(path=REQUESTS_FILE):
+    """Change the requests under one lock, from reading to writing.  A file not read whole is never written over."""
+    descriptor = os.open("%s.lock" % path, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
+        data, dropped = load(path)
+        if dropped:
+            raise Unreadable("The requests for sites (%s) have %d entr(ies) that could not be read.  Nothing was changed.  "
+                             "Repair the file by hand, keeping a copy of it as it is first." % (path, len(dropped)))
+        before = json.dumps(data, sort_keys=True)
+        yield data
+        if json.dumps(data, sort_keys=True) != before:
+            save(data, path)
+    finally:
+        with contextlib.suppress(OSError):
+            fcntl.flock(descriptor, fcntl.LOCK_UN)
+        os.close(descriptor)
+
+
+def ask(data, by, kind, name, unit, owner, helper, note, now):
+    """Write a request down.  now is "YYYY-MM-DDTHH:MM:SSZ".  Returns the request; raises Refused with why not."""
+    who = site_access.person(by)
+    if who is None:
+        raise Refused("A request comes from a person with an address.")
+    if kind not in KINDS:
+        raise Refused("Say which kind of site: built from files, written in the browser, or not sure yet.")
+    name = plain(name, NAME_LIMIT)
+    if len(name) < 3:
+        raise Refused("A request needs the group's name, as it should appear on the site.")
+    whose = site_access.person(owner) if owner else who
+    if whose is None:
+        raise Refused("The faculty member responsible is given by their address: plain letters, digits and . _ + - before the @.")
+    helping = ""
+    if helper:
+        helping = site_access.person(helper)
+        if helping is None:
+            raise Refused("Whoever will do the day-to-day work is given by their address, or left out.")
+    if len([one for one in data["requests"] if one["by"] == who and one["status"] in OPEN]) >= OPEN_PER_PERSON:
+        raise Refused("You have %d requests waiting already.  The hosting team will answer those first." % OPEN_PER_PERSON)
+    if len([one for one in data["requests"] if one["at"][:10] == now[:10]]) >= PER_DAY:
+        raise Refused("%d sites have been asked for today, which is as many as the hosting team reads in a day.  Ask again tomorrow." % PER_DAY)
+    made = {"id": "R%d" % data["next"], "at": now, "by": who, "kind": kind, "name": name, "unit": plain(unit, UNIT_LIMIT),
+            "owner": whose, "helper": helping, "note": plain(note, NOTE_LIMIT), "status": WAITING, "answer": "", "answered": "", "site": ""}
+    data["next"] += 1
+    data["requests"].append(made)
+    # The oldest answered ones go first when the file is full; one still open is never dropped.
+    while len(data["requests"]) > KEPT:
+        closed = next((one for one in data["requests"] if one["status"] not in OPEN), None)
+        if closed is None:
+            break
+        data["requests"].remove(closed)
+    return made
+
+
+def find(data, identifier):
+    for one in data["requests"]:
+        if one["id"] == identifier:
+            return one
+    raise Refused("There is no request %s." % (identifier,))
+
+
+def answer(data, identifier, status, say, now, site=""):
+    """The hosting team's answer.  Returns a sentence saying what changed."""
+    one = find(data, identifier)
+    if status not in (QUESTION, APPROVED, MADE, DECLINED):
+        raise Refused("An answer is a question, an approval, a site that was made, or a no.")
+    if one["status"] in (MADE, DECLINED):
+        raise Refused("%s was already answered: %s." % (one["id"], STATUS_WORDS[one["status"]].lower()))
+    say = plain(say, ANSWER_LIMIT)
+    if status in (QUESTION, DECLINED) and not say:
+        raise Refused("Say it in words the person can act on: --say \"...\".")
+    if status == MADE:
+        if not isinstance(site, str) or not site_access.DOMAIN.match(site):
+            raise Refused("Say which site was made for it: its address.")
+        one["site"] = site
+    one["status"], one["answer"], one["answered"] = status, say, now
+    return "%s (%s, asked for by %s) is now: %s%s" % (one["id"], one["name"], one["by"], STATUS_WORDS[status].lower(),
+                                                      ", at %s" % site if status == MADE else "")
+
+
+def of(data, address):
+    """The requests one person asked for or is named as the owner of, newest first."""
+    who = site_access.person(address)
+    return [one for one in reversed(data["requests"]) if who and who in (one["by"], one["owner"])]
+
+
+def unanswered(data):
+    """What the hosting team still has to read or act on, oldest first."""
+    return [one for one in data["requests"] if one["status"] in OPEN]

@@ -192,12 +192,13 @@ add_action(
 	function () {
 		check_admin_referer( 'research_web_hosting_desk_request' );
 		$what = isset( $_POST['what'] ) ? sanitize_key( wp_unslash( $_POST['what'] ) ) : 'hold';
-		$what = in_array( $what, array( 'hold', 'release', 'invite', 'take-off', 'welcome' ), true ) ? $what : 'hold';
+		$what = in_array( $what, array( 'hold', 'release', 'invite', 'take-off', 'welcome', 'site' ), true ) ? $what : 'hold';
 		// Inviting someone to a site, or taking them off it, is the site's owner's to ask.  This page does not know
 		// who owns what and does not decide: it writes down who asked, and the host reads its own record.
 		$access  = in_array( $what, array( 'invite', 'take-off' ), true );
 		$welcome = 'welcome' === $what;
-		if ( ! $access && ! $welcome && ! research_web_hosting_desk_may_ask() ) {
+		$wanted  = 'site' === $what;
+		if ( ! $access && ! $welcome && ! $wanted && ! research_web_hosting_desk_may_ask() ) {
 			wp_die( esc_html( 'Your account here can look at the list but cannot ask for a hold.' ), '', array( 'response' => 403 ) );
 		}
 		$dash = isset( $_POST['from'] ) && 'dash' === $_POST['from'] && research_web_hosting_desk_has_dash();
@@ -219,9 +220,19 @@ add_action(
 				$known = true;
 			}
 		}
-		if ( $welcome ? ( '' === $node || strlen( $text ) > 2400 )
+		// A new site.  Nothing is made by asking: the host writes the request down for a person on the hosting team.
+		$kind   = isset( $_POST['kind'] ) ? sanitize_key( wp_unslash( $_POST['kind'] ) ) : '';
+		$group  = isset( $_POST['group'] ) ? sanitize_text_field( wp_unslash( $_POST['group'] ) ) : '';
+		$unit   = isset( $_POST['unit'] ) ? sanitize_text_field( wp_unslash( $_POST['unit'] ) ) : '';
+		$owner  = isset( $_POST['owner'] ) ? strtolower( sanitize_email( wp_unslash( $_POST['owner'] ) ) ) : '';
+		$helper = isset( $_POST['helper'] ) ? strtolower( sanitize_email( wp_unslash( $_POST['helper'] ) ) ) : '';
+		$note   = isset( $_POST['note'] ) ? sanitize_textarea_field( wp_unslash( $_POST['note'] ) ) : '';
+		if ( $wanted && ( '' === $group || ! in_array( $kind, array( 'static', 'wordpress', 'unsure' ), true ) || strlen( $note ) > 2400 ) ) {
+			$back( 'incomplete' );
+		}
+		if ( $wanted ? false : ( $welcome ? ( '' === $node || strlen( $text ) > 2400 )
 			: ( ! $known || ( 'hold' === $what && '' === $reason ) || ( $access && '' === $who )
-				|| ( 'invite' === $what && ! in_array( $level, array( 'approver', 'proposer' ), true ) ) ) ) {
+				|| ( 'invite' === $what && ! in_array( $level, array( 'approver', 'proposer' ), true ) ) ) ) ) {
 			$back( 'incomplete' );
 		}
 		$request = array(
@@ -234,6 +245,19 @@ add_action(
 		if ( $access ) {
 			$request['who']   = $who;
 			$request['level'] = $level;
+		}
+		if ( $wanted ) {
+			$request = array(
+				'action' => 'site',
+				'kind'   => $kind,
+				'name'   => $group,
+				'unit'   => $unit,
+				'owner'  => $owner,
+				'helper' => $helper,
+				'note'   => $note,
+				'by'     => wp_get_current_user()->user_email,
+				'at'     => gmdate( 'Y-m-d\TH:i:s\Z' ),
+			);
 		}
 		if ( $welcome ) {
 			$request = array(

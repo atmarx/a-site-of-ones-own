@@ -1298,5 +1298,146 @@ class ReadingTheRecord(unittest.TestCase):
         self.assertEqual(accounts["lead@example.test"]["name"], "Lee Lead")
 
 
+class Done:
+    def __init__(self, returncode=0, stdout="", stderr=""):
+        self.returncode, self.stdout, self.stderr = returncode, stdout, stderr
+
+
+class InvitingFromTheDesk(unittest.TestCase):
+    SITES = {"volt.ece.example.test", "bond.chem.example.test", "desk.example.test"}
+
+    def judge(self, results=(), **request):
+        asked = dict({"action": "invite", "site": "volt.ece.example.test", "who": "new@example.test", "level": "proposer", "by": LEAD}, **request)
+        return tool.judge_access(asked, self.SITES, "desk.example.test", READERS, record_of_access(), list(results), NOW)
+
+    def test_the_owner_invites_and_the_command_carries_who_asked(self):
+        command, refusal = self.judge()
+        self.assertEqual(refusal, "")
+        self.assertEqual(command[1:], ["volt.ece.example.test", "--invite", "new@example.test", "--as", "proposer", "--by", LEAD, "--from-desk"])
+        self.assertTrue(command[0].endswith("/site-access"))
+
+    def test_a_name_goes_with_it_cleaned_and_short(self):
+        command, _ = self.judge(name="  New   Person\n" + "x" * 200)
+        self.assertEqual(command[-2], "--name")
+        self.assertLessEqual(len(command[-1]), 80)
+        self.assertNotIn("\n", command[-1])
+
+    def test_an_approver_a_proposer_and_a_stranger_are_refused_before_anything_runs(self):
+        for by in (HELPER, DRAFTER, "kim@example.test"):
+            command, refusal = self.judge(by=by)
+            self.assertIsNone(command, by)
+            self.assertIn("Only the owner", refusal)
+
+    def test_someone_with_no_account_on_the_desk_is_nobody(self):
+        self.assertEqual(self.judge(by="ghost@example.test"), (None, "nobody with that address may ask for this"))
+        self.assertIsNone(self.judge(by=["lead@example.test"])[0])
+
+    def test_the_owner_of_one_site_cannot_ask_about_another(self):
+        command, refusal = self.judge(site="bond.chem.example.test")
+        self.assertIsNone(command)
+        self.assertIn("no owner on record", refusal)
+
+    def test_a_site_that_is_not_here_or_is_the_desk(self):
+        self.assertEqual(self.judge(site="nowhere.example.test")[1], "there is no such site on this host")
+        self.assertEqual(self.judge(site="volt.ece.example.test\n")[1], "there is no such site on this host")
+        self.assertIn("desk", self.judge(site="desk.example.test")[1])
+
+    def test_an_address_that_is_not_plain_and_a_level_that_is_not_one(self):
+        for who in ("<!--@x.y", "javascript:alert(1)//@x.y", "", None, ["a@b.test"], "--owner"):
+            self.assertIsNone(self.judge(who=who)[0], repr(who))
+        for level in ("owner", "administrator", "editor", "", None, "--owner"):
+            self.assertIsNone(self.judge(level=level)[0], repr(level))
+
+    def test_nothing_from_the_request_can_be_read_as_an_option(self):
+        """Every value from the page is either checked against a pattern or placed after the option it belongs to."""
+        command, _ = self.judge(name="--owner evil@example.test")
+        self.assertEqual(command[command.index("--name") + 1], "owner evil@example.test")
+        self.assertFalse([word for word in command[2:] if word.startswith("-") and word not in ("--invite", "--as", "--by", "--from-desk", "--name")])
+        self.assertNotIn("--name", self.judge(name="---")[0])
+
+    def test_taking_someone_off(self):
+        command, refusal = self.judge(action="take-off", who=DRAFTER, level=None)
+        self.assertEqual(command[1:], ["volt.ece.example.test", "--take-off", DRAFTER, "--by", LEAD, "--from-desk"])
+
+    def test_only_so_many_invitations_an_hour_from_one_person(self):
+        stamp = (NOW - datetime.timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        done = [{"action": "invite", "outcome": "done", "by": LEAD, "at": stamp}] * tool.INVITES_PER_HOUR
+        self.assertIn("the limit", self.judge(results=done)[1])
+        self.assertIsNotNone(self.judge(results=done[:-1])[0])
+        others = [dict(done[0], by=HELPER)] * tool.INVITES_PER_HOUR
+        self.assertIsNotNone(self.judge(results=others)[0], "another person's invitations are not counted against this one")
+
+    def test_a_hold_is_not_judged_here(self):
+        self.assertIsNone(self.judge(action="hold")[0])
+
+    def test_what_is_written_down_is_the_change_and_never_a_link(self):
+        """On a host with passwords site-sso prints a link to choose one.  That is for the hosting team's terminal."""
+        ran = Done(0, "new@example.test is now a proposer on volt.ece.example.test.\n"
+                      "Send them this link.  It works once:\n  https://volt.ece.example.test/wp-login.php?action=rp&key=SECRET\n"
+                      "new@example.test can now sign in to the desk and see their sites.\n")
+        said = tool.said_of_access(ran)
+        self.assertIn("is now a proposer", said)
+        self.assertNotIn("SECRET", said)
+        self.assertNotIn("http", said)
+
+    def test_a_refusal_is_written_down_as_its_last_line(self):
+        self.assertEqual(tool.said_of_access(Done(1, "", "x\nOnly the owner of volt may invite.\n")), "Only the owner of volt may invite.")
+        self.assertEqual(tool.said_of_access(Done(1)), "it could not be done")
+
+
+class WhatBecameOfARequest(unittest.TestCase):
+    def test_an_invitations_outcome_is_for_whoever_asked_and_the_hosting_team(self):
+        """It names the person invited by address, which a college's admin and the other people on a site are not given."""
+        tree = campus()
+        tool.site_tree.add_staff(tree, "pat@example.test", "top")
+        tool.site_tree.add_staff(tree, "web@example.test", "eng")
+        results = [{"action": "invite", "site": "volt.ece.example.test", "by": LEAD, "who": "new@example.test", "outcome": "done",
+                    "detail": "new@example.test is now a proposer on volt.ece.example.test.", "at": "2026-12-07T10:00:00Z"},
+                   {"action": "hold", "site": "volt.ece.example.test", "by": "web@example.test", "outcome": "done", "detail": "", "at": "2026-12-07T11:00:00Z"}]
+        files = tool.pages(whole_list(), tree, READERS, None, results, (), record_of_access())
+        seen = {who: [result["action"] for result in files[tool.person_file(who)]["results"]] for who in (LEAD, HELPER, "web@example.test", "pat@example.test")}
+        self.assertEqual(seen[LEAD], ["invite", "hold"])
+        self.assertEqual(seen[HELPER], ["hold"])
+        self.assertEqual(seen["web@example.test"], ["hold"])
+        self.assertEqual(seen["pat@example.test"], ["invite", "hold"])
+
+    def test_the_page_shows_a_refusal_with_its_reason_to_whoever_asked(self):
+        script = (PLATFORM / "desk" / "dash.js").read_text(encoding="utf-8")
+        self.assertIn("if ( D.viewer ? ! D.results.length : 'whole' !== me.kind ) {", script)
+        self.assertIn("invite: 'An invitation to '", script)
+        self.assertIn("( r.detail ? ': ' + esc( r.detail ) : '' )", script)
+
+
+class ThePageAsksAndDoesNotDecide(unittest.TestCase):
+    HANDLER = PAGE[PAGE.index("'admin_post_research_web_hosting_desk_request'"):]
+    FORMS = (PLATFORM / "desk" / "forms.js").read_text(encoding="utf-8")
+
+    def test_every_request_is_checked_for_having_come_from_this_site(self):
+        self.assertLess(self.HANDLER.index("check_admin_referer( 'research_web_hosting_desk_request' );"), self.HANDLER.index("$_POST['what']"))
+
+    def test_only_four_things_can_be_asked(self):
+        self.assertIn("in_array( $what, array( 'hold', 'release', 'invite', 'take-off' ), true ) ? $what : 'hold';", self.HANDLER)
+
+    def test_a_hold_still_takes_an_editor_of_the_desk(self):
+        self.assertIn("if ( ! $access && ! research_web_hosting_desk_may_ask() ) {", self.HANDLER)
+
+    def test_who_asked_is_whoever_is_signed_in_and_never_a_field(self):
+        self.assertIn("'by'     => wp_get_current_user()->user_email,", self.HANDLER)
+        self.assertNotIn("$_POST['by']", self.HANDLER)
+
+    def test_the_page_sends_one_ordinary_form_and_fetches_nothing(self):
+        self.assertIn("form.submit();", self.FORMS)
+        self.assertIn("field.value = String( all[ name ] );", self.FORMS)
+        for never in ("fetch(", "XMLHttpRequest", "innerHTML", "insertAdjacentHTML", "eval("):
+            self.assertNotIn(never, self.FORMS)
+
+    def test_taking_someone_off_takes_two_presses(self):
+        self.assertLess(self.FORMS.index("button.dataset.sure = 'yes';"), self.FORMS.index("send( { what: 'take-off'"))
+
+    def test_the_welcome_still_says_it_is_not_connected(self):
+        self.assertIn("if ( 'invite' !== form.dataset.ask ) {", self.FORMS)
+        self.assertIn("Nothing was sent.", self.FORMS)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -246,6 +246,81 @@ def judge(request, sites, desk, may_ask, held, results, now, reach=None):
     return [str(TOOLS / "site-hold"), site, "--release", "--by", by, "--via", "desk"], ""
 
 
+INVITES_PER_HOUR = 20
+ACCESS_ACTIONS = ("invite", "take-off")
+
+
+def asked_by_in_the_past_hour(results, now, by, actions):
+    """How many of these one person has had carried out in the past hour."""
+    count = 0
+    for result in results:
+        if result.get("action") in actions and result.get("outcome") == "done" and result.get("by") == by:
+            try:
+                at = datetime.datetime.strptime(result.get("at", ""), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+            except ValueError:
+                continue
+            if 0 <= (now - at).total_seconds() < 3600:
+                count += 1
+    return count
+
+
+def judge_access(request, sites, desk, accounts, access, results, now):
+    """Decide a request to invite someone to a site or take someone off it.  Returns (command, "") or (None, why not).
+
+    The page that filed it runs as the desk site and is not believed about
+    anything.  Who is asking is an address with an account on the desk; that
+    they are this site's owner is read from the hosting team's own record,
+    here and again by site-access, which is what carries the change out.
+    """
+    if not isinstance(request, dict):
+        return None, "the request could not be read"
+    action, site, by = request.get("action"), request.get("site"), request.get("by")
+    if action not in ACCESS_ACTIONS:
+        return None, "only an invitation or a taking off can be asked for here"
+    if not isinstance(site, str) or not DOMAIN.match(site) or site not in sites:
+        return None, "there is no such site on this host"
+    if site == desk:
+        return None, "nobody is invited to the desk from the desk"
+    by = by.strip().lower() if isinstance(by, str) else ""
+    if not EMAIL.match(by) or by not in accounts:
+        return None, "nobody with that address may ask for this"
+    refusal = site_access.may_invite(access, site, by)
+    if refusal:
+        return None, refusal
+    who = site_access.person(request.get("who"))
+    if who is None:
+        return None, "that is not an address this host will take: plain letters, digits and . _ + - before the @"
+    if action == "take-off":
+        return [str(TOOLS / "site-access"), site, "--take-off", who, "--by", by, "--from-desk"], ""
+    level = request.get("level")
+    if level not in site_access.INVITED:
+        return None, "a person is invited as an approver or as a proposer"
+    if asked_by_in_the_past_hour(results, now, by, ("invite",)) >= INVITES_PER_HOUR:
+        return None, ("%d invitations of yours have been carried out in the past hour, which is the limit; "
+                      "the hosting team can let more people in at the host" % INVITES_PER_HOUR)
+    command = [str(TOOLS / "site-access"), site, "--invite", who, "--as", level, "--by", by, "--from-desk"]
+    # A name is words, and words that begin with a dash would be read by the command as an option.
+    name = clean(request.get("name"))[:80].lstrip("-").strip() if isinstance(request.get("name"), str) else ""
+    if name:
+        command += ["--name", name]
+    return command, ""
+
+
+def said_of_access(ran):
+    """What to write down about an access change: the change itself, or why it was refused, and nothing else.
+
+    site-access also prints what site-sso said, and on a host that signs in
+    with passwords that is a link to choose one.  A link like that belongs
+    to the hosting team's terminal and never to a list other people read.
+    """
+    if ran.returncode != 0:
+        lines = [line for line in (ran.stderr or ran.stdout or "").splitlines() if line.strip()]
+        return clean(lines[-1])[:300] if lines else "it could not be done"
+    kept = [line.strip() for line in ran.stdout.splitlines()
+            if " is now " in line or " is no longer " in line or line.startswith("Nothing to change")]
+    return clean(" ".join(kept))[:300]
+
+
 def collect(directory, owner_uid):
     """Read and delete everything in the requests folder.  Returns the readable requests, oldest first.
 
@@ -832,8 +907,11 @@ def pages(whole, tree, accounts, names=None, results=(), moved=(), access=None, 
         if kind == "college":
             document["viewer"]["root"] = view["roots"][0]["code"]
             document["viewer"]["above"] = view["roots"][0]["above"]
+        # What became of an invitation names the person invited, by address.  It is shown to whoever asked and to
+        # the hosting team, and not to everyone who can see the site.
         document["results"] = [result for result in results if isinstance(result, dict)
-                               and (address in top or result.get("site") in mine)][-RESULTS_SHOWN:]
+                               and (address in top or (result.get("by") == address if result.get("action") in ACCESS_ACTIONS
+                                                       else result.get("site") in mine))][-RESULTS_SHOWN:]
         if address in top:
             document["checks"] = checks(tree, accounts) + list(moved) + ([whole["host_backup"]] if whole.get("host_backup") else []) \
                 + [check for check in (whole.get("backup_checks") or []) + (whole.get("dial_checks") or []) if isinstance(check, str)] \
@@ -1069,21 +1147,36 @@ def main():
         names = subprocess.run(["virtualmin", "list-domains", "--no-alias", "--name-only"], capture_output=True, text=True)
         sites = {line.strip() for line in names.stdout.splitlines() if line.strip()}
         allowed = may_ask(accounts)
+        access_changed = False
         # A site made since the list was written is in nobody's reach until the list is written again.
         reach = site_tree.reach(tree, whole["sites"] if whole else [])
         for request in asked:
             now = datetime.datetime.now(datetime.timezone.utc)
             held = load_json(HOLD_FILE, {}).get("sites", {})
             # With a tree that cannot be read there is no knowing who may ask about what.
-            command, refusal = (None, UNREADABLE) if unread else judge(request, sites, desk, allowed, held, results, now, reach)
             shown = request if isinstance(request, dict) else {}
+            about_access = shown.get("action") in ACCESS_ACTIONS
+            if about_access:
+                # Read afresh for each: the request before this one may have changed it.
+                access_now, access_wrong = read_access()
+                command, refusal = (None, "the record of who stands where cannot be read, so nothing can be asked for until "
+                                          "the hosting team has put it right") if access_wrong \
+                    else judge_access(request, sites, desk, accounts, access_now, results, now)
+            else:
+                command, refusal = (None, UNREADABLE) if unread else judge(request, sites, desk, allowed, held, results, now, reach)
             result = {"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "action": clean(shown.get("action"))[:20],
                       "site": clean(shown.get("site"))[:253], "by": clean(shown.get("by"))[:254]}
+            if about_access:
+                result["who"] = site_access.person(shown.get("who")) or ""
             if command is None:
                 result.update(outcome="refused", detail=refusal)
             else:
                 ran = subprocess.run(command, capture_output=True, text=True)
-                said = clean(" ".join((ran.stdout if ran.returncode == 0 else ran.stderr or ran.stdout).split()))[:300]
+                if about_access:
+                    said = said_of_access(ran)
+                    access_changed = access_changed or ran.returncode == 0
+                else:
+                    said = clean(" ".join((ran.stdout if ran.returncode == 0 else ran.stderr or ran.stdout).split()))[:300]
                 result.update(outcome="done" if ran.returncode == 0 else "refused", detail=said)
             results.append(result)
             print("%s %s on %s, asked for by %s: %s" % (result["outcome"], result["action"] or "request",
@@ -1093,6 +1186,12 @@ def main():
                  "Asked for by %s through the desk at %s.\n\n%s\n\nReason given: %s\n" % (
                      result["by"] or "nobody named", desk, result["detail"], clean(shown.get("reason")) or "none"))
         write_for_desk(results_path, {"results": results[-RESULTS_KEPT:]}, details["group"])
+        if access_changed:
+            # Someone let in has a reader's account on the desk now, and needs a list of their own.
+            try:
+                accounts = desk_accounts(details)
+            except RuntimeError:
+                pass
 
     if unread:
         # Not a tree with nobody named, which would show everyone everything:

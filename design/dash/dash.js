@@ -109,13 +109,13 @@
 		const own = 'faculty' === standing( site );
 		let out = '<ul class="people">' + site.people.map( ( p ) => '<li><span class="person">' + esc( p.name ) + '</span>'
 			+ '<span class="standing">' + STANDING[ p.standing ] + ( p.since ? ', invited ' + esc( p.since ) : '' ) + '</span>'
-			+ ( own && 'faculty' !== p.standing ? '<button type="button" class="link">Remove</button>' : '' ) + '</li>' ).join( '' ) + '</ul>';
+			+ ( own && 'faculty' !== p.standing ? '<button type="button" class="link" data-ask="take-off" data-site="' + esc( site.domain ) + '" data-who="' + esc( p.address || '' ) + '" data-name="' + esc( p.name ) + '">Remove</button>' : '' ) + '</li>' ).join( '' ) + '</ul>';
 		if ( own ) {
-			out += '<details class="invite"><summary>Invite someone to this site</summary><form onsubmit="return false">'
-				+ '<label class="field"><span>Their campus address</span><input type="email" placeholder="name@northwinds.example"></label>'
+			out += '<details class="invite"><summary>Invite someone to this site</summary><form data-ask="invite" data-site="' + esc( site.domain ) + '" onsubmit="return false">'
+				+ '<label class="field"><span>Their campus address</span><input type="email" name="who" required placeholder="' + esc( D.invite_hint || 'name@northwinds.example' ) + '"></label>'
 				+ '<fieldset class="levels"><legend>What they may do</legend>'
-				+ '<label><input type="radio" name="level-' + esc( site.domain ) + '" checked> <span><b>Proposer</b> drafts and suggests changes.  Nothing they write is published until you or an approver says so.</span></label>'
-				+ '<label><input type="radio" name="level-' + esc( site.domain ) + '"> <span><b>Approver</b> publishes, and decides on what proposers send.</span></label></fieldset>'
+				+ '<label><input type="radio" name="level-' + esc( site.domain ) + '" value="proposer" checked> <span><b>Proposer</b> drafts and suggests changes.  Nothing they write is published until you or an approver says so.</span></label>'
+				+ '<label><input type="radio" name="level-' + esc( site.domain ) + '" value="approver"> <span><b>Approver</b> publishes, and decides on what proposers send.</span></label></fieldset>'
 				+ '<button type="submit" class="button">Invite</button>'
 				+ '<p class="small">They will find this site on their own page the next time they sign in.  No mail is sent.</p></form></details>';
 		} else if ( 'researcher' === me.kind ) {
@@ -144,8 +144,8 @@
 		let asks = '';
 		if ( me.may_hold ) {
 			asks = site.held
-				? '<div class="asks"><button type="button" class="button button-quiet">Ask for release</button><span class="small">You asked for this hold, so you can ask for its release.</span></div>'
-				: '<div class="asks"><button type="button" class="button button-quiet">Ask for a hold</button><span class="small">A hold takes the site out of view until someone releases it.  It needs a reason.</span></div>';
+				? '<div class="asks"><button type="button" class="button button-quiet" data-ask="release" data-site="' + esc( site.domain ) + '">Ask for release</button><span class="small">You asked for this hold, so you can ask for its release.</span></div>'
+				: '<div class="asks"><button type="button" class="button button-quiet" data-ask="hold" data-site="' + esc( site.domain ) + '">Ask for a hold</button><span class="small">A hold takes the site out of view until someone releases it.  It needs a reason.</span></div>';
 		}
 
 		return '<div class="sheet">'
@@ -296,11 +296,13 @@
 	}
 
 	function results() {
-		if ( 'whole' !== me.kind ) {
+		// On a host, whoever asked for something is shown what became of it: a refusal nobody sees is a silence.
+		if ( D.viewer ? ! D.results.length : 'whole' !== me.kind ) {
 			return '';
 		}
+		const ASKED = { hold: 'A hold on ', release: 'Release of ', invite: 'An invitation to ', 'take-off': 'Taking someone off ' };
 		return '<section class="asked"><h2>What was asked here, and what the host did</h2><table><thead><tr><th>When</th><th>Who</th><th>Asked for</th><th>Outcome</th></tr></thead><tbody>'
-			+ D.results.map( ( r ) => '<tr><td>' + esc( r.at ) + '</td><td>' + esc( r.by ) + '</td><td>' + ( 'release' === r.action ? 'Release of ' : 'A hold on ' ) + esc( r.site ) + '</td><td>' + ( 'done' === r.outcome ? 'Done' : '<strong>Refused</strong>' ) + '</td></tr>' ).join( '' )
+			+ D.results.map( ( r ) => '<tr><td>' + esc( r.at ) + '</td><td>' + esc( r.by ) + '</td><td>' + ( ASKED[ r.action ] || 'A request about ' ) + esc( r.site ) + '</td><td>' + ( 'done' === r.outcome ? 'Done' : '<strong>Refused</strong>' ) + ( r.detail ? ': ' + esc( r.detail ) : '' ) + '</td></tr>' ).join( '' )
 			+ '</tbody></table></section>';
 	}
 

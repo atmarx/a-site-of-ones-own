@@ -174,7 +174,7 @@ def cut_desk(run=subprocess.run, path=SETTINGS):
 
 
 def change(domain, what, address, level="", name="", by=None, run=subprocess.run, path=site_access.ACCESS_FILE,
-           settings=SETTINGS, log=None):
+           settings=SETTINGS, log=None, recut=True):
     """Make one change: ask the rules, change the site, save and log.  Returns the sentences to print.
 
     Raises site_access.Refused, site_access.Unreadable or Failed, and in each
@@ -213,7 +213,8 @@ def change(domain, what, address, level="", name="", by=None, run=subprocess.run
         about_desk = "Their account on the desk could not be changed (%s)." % problem
     if about_desk:
         said.append(about_desk)
-    cut_desk(run, settings)
+    if recut:
+        cut_desk(run, settings)
     return said
 
 
@@ -263,6 +264,8 @@ def main(argv=None):
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--renamed", nargs=2, metavar=("OLD", "NEW"), help=argparse.SUPPRESS)
     parser.add_argument("--removed", metavar="DOMAIN", help=argparse.SUPPRESS)
+    # For desk-refresh, which is already writing the desk's lists and will write them again when this returns.
+    parser.add_argument("--from-desk", action="store_true", help=argparse.SUPPRESS)
     arguments = parser.parse_args(argv)
 
     if os.geteuid() != 0:
@@ -310,7 +313,11 @@ def main(argv=None):
         if asked:
             what = asked[0].replace("_", "-")
             address = getattr(arguments, asked[0])
-            for sentence in change(domain, what, address, arguments.level or "", arguments.name or "", by):
+            if arguments.from_desk and not by:
+                print("--from-desk is for a request someone made: it needs --by.", file=sys.stderr)
+                return 2
+            for sentence in change(domain, what, address, arguments.level or "", arguments.name or "", by,
+                                   recut=not arguments.from_desk):
                 print(sentence)
             return 0
         access, dropped = site_access.load()

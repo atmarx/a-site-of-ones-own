@@ -1,25 +1,104 @@
 /*
- * The forms on the dash.
+ * The forms on the dash: what each button does.
  *
- * The design draws four: invite someone, take someone off, change a college's
- * welcome, ask for a hold.  None of them is carried out by the host from this
- * page yet.  A button that looks as if it worked and did nothing would be the
- * worst thing on the page, so until each is connected, pressing it says so,
- * in words, beside the button.
+ * Nothing here decides anything or changes anything.  A press writes down
+ * what was asked, who is signed in and when, as one ordinary form sent to
+ * this site; the host reads it within a minute or two, checks it against its
+ * own records and carries it out or refuses it.  The answer appears under
+ * "What was asked here".  Nothing is fetched and nothing is sent anywhere else.
+ *
+ * Connected: inviting someone to a site, taking someone off it, asking for a
+ * hold and for its release.  Not connected: a college's welcome.  A form that
+ * is not connected says so when pressed, beside its button.
  */
 ( function () {
-	document.querySelectorAll( '#dash form' ).forEach( ( form ) => {
+	const page = window.RWH_PAGE || {};
+	const dash = document.getElementById( 'dash' );
+	if ( ! dash ) {
+		return;
+	}
+
+	function note( beside, words ) {
+		let said = beside.parentNode.querySelector( '.rwh-said' );
+		if ( ! said ) {
+			said = document.createElement( 'p' );
+			said.className = 'small rwh-said';
+			said.setAttribute( 'role', 'status' );
+			beside.parentNode.appendChild( said );
+		}
+		said.textContent = words;
+	}
+
+	// One ordinary form, sent by the browser.  Every value is set as a value, never written as markup.
+	function send( fields ) {
+		const form = document.createElement( 'form' );
+		form.method = 'post';
+		form.action = String( page.post || '' );
+		const all = Object.assign( { action: 'research_web_hosting_desk_request', _wpnonce: String( page.nonce || '' ), from: 'dash' }, fields );
+		Object.keys( all ).forEach( ( name ) => {
+			const field = document.createElement( 'input' );
+			field.type = 'hidden';
+			field.name = name;
+			field.value = String( all[ name ] );
+			form.appendChild( field );
+		} );
+		document.body.appendChild( form );
+		form.submit();
+	}
+
+	dash.querySelectorAll( 'form' ).forEach( ( form ) => {
 		form.onsubmit = null;
 		form.addEventListener( 'submit', ( event ) => {
 			event.preventDefault();
-			let said = form.querySelector( '.rwh-not-sent' );
-			if ( ! said ) {
-				said = document.createElement( 'p' );
-				said.className = 'small rwh-not-sent';
-				said.setAttribute( 'role', 'status' );
-				form.appendChild( said );
+			const button = form.querySelector( 'button[type="submit"]' ) || form;
+			if ( 'invite' !== form.dataset.ask ) {
+				note( button, 'Nothing was sent.  This form is not connected to the host yet; the hosting team can do this for you today.' );
+				return;
 			}
-			said.textContent = 'Nothing was sent.  This form is not connected to the host yet; the hosting team can do this for you today.';
+			const who = form.querySelector( 'input[name="who"]' );
+			const level = form.querySelector( 'input[type="radio"]:checked' );
+			if ( ! who || ! who.value.trim() || ! level ) {
+				note( button, 'Give their address and choose what they may do.' );
+				return;
+			}
+			send( { what: 'invite', site: form.dataset.site, who: who.value.trim(), level: level.value } );
 		} );
 	} );
+
+	dash.querySelectorAll( 'button[data-ask]' ).forEach( ( button ) => {
+		button.addEventListener( 'click', () => {
+			const ask = button.dataset.ask, site = button.dataset.site;
+			if ( 'take-off' === ask ) {
+				if ( ! button.dataset.who ) {
+					note( button, 'Only the site’s faculty member can take someone off it.' );
+				} else if ( 'yes' !== button.dataset.sure ) {
+					// Twice, so a slip of the hand takes nobody off a site.
+					button.dataset.sure = 'yes';
+					button.textContent = 'Press again to take ' + ( button.dataset.name || 'them' ) + ' off this site';
+				} else {
+					send( { what: 'take-off', site: site, who: button.dataset.who } );
+				}
+			} else if ( 'release' === ask ) {
+				send( { what: 'release', site: site } );
+			} else if ( 'hold' === ask ) {
+				// A hold needs a reason, and the page that asks for one is the list under Sites.
+				window.location.assign( String( page.list || '' ) + '&hold=' + encodeURIComponent( site ) );
+			}
+		} );
+	} );
+
+	const answers = {
+		yes: 'Asked.  The host acts on requests within a minute or two and records what it did under “What was asked here”.  Reload this page to see it.',
+		incomplete: 'Nothing was asked: something was missing from the request.',
+		failed: 'The request could not be written down, so nothing was asked.  Tell the hosting team.',
+	};
+	if ( answers[ page.asked ] ) {
+		const said = document.createElement( 'p' );
+		said.className = 'rwh-asked';
+		said.setAttribute( 'role', 'status' );
+		said.textContent = answers[ page.asked ];
+		said.style.cssText = 'margin:0;padding:.75rem 1.5rem;font-weight:600';
+		const bar = dash.querySelector( '.bar' );
+		( bar && bar.parentNode ? bar.parentNode : dash ).insertBefore( said, bar ? bar.nextSibling : dash.firstChild );
+	}
 }() );

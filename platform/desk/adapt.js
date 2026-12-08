@@ -74,6 +74,7 @@
 			outcome: text( result.outcome ), detail: text( result.detail ),
 		} ) ),
 		checks: Array.isArray( list.checks ) ? list.checks.filter( ( check ) => 'string' === typeof check ) : [],
+		invite_hint: text( page.invite_hint ),
 		viewer: viewer,
 	};
 }() );

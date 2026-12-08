@@ -125,6 +125,10 @@ add_action(
 			'generated_ago' => $made ? human_time_diff( $made, time() ) : '',
 			'sign_out'      => wp_logout_url( home_url( '/' ) ),
 			'list'          => research_web_hosting_desk_url(),
+			'post'          => admin_url( 'admin-post.php' ),
+			'nonce'         => wp_create_nonce( 'research_web_hosting_desk_request' ),
+			'asked'         => isset( $_GET['asked'] ) ? sanitize_key( wp_unslash( $_GET['asked'] ) ) : '', // phpcs:ignore
+			'invite_hint'   => 'name@' . substr( (string) strrchr( (string) wp_get_current_user()->user_email, '@' ), 1 ),
 		);
 		nocache_headers();
 		header( 'Content-Type: text/html; charset=utf-8' );
@@ -180,13 +184,25 @@ add_action(
 add_action(
 	'admin_post_research_web_hosting_desk_request',
 	function () {
-		if ( ! research_web_hosting_desk_may_ask() ) {
+		check_admin_referer( 'research_web_hosting_desk_request' );
+		$what = isset( $_POST['what'] ) ? sanitize_key( wp_unslash( $_POST['what'] ) ) : 'hold';
+		$what = in_array( $what, array( 'hold', 'release', 'invite', 'take-off' ), true ) ? $what : 'hold';
+		// Inviting someone to a site, or taking them off it, is the site's owner's to ask.  This page does not know
+		// who owns what and does not decide: it writes down who asked, and the host reads its own record.
+		$access = in_array( $what, array( 'invite', 'take-off' ), true );
+		if ( ! $access && ! research_web_hosting_desk_may_ask() ) {
 			wp_die( esc_html( 'Your account here can look at the list but cannot ask for a hold.' ), '', array( 'response' => 403 ) );
 		}
-		check_admin_referer( 'research_web_hosting_desk_request' );
+		$dash = isset( $_POST['from'] ) && 'dash' === $_POST['from'] && research_web_hosting_desk_has_dash();
+		$back = function ( $asked ) use ( $dash ) {
+			wp_safe_redirect( $dash ? add_query_arg( 'asked', $asked, home_url( '/' ) ) : research_web_hosting_desk_url( array( 'asked' => $asked ) ) );
+			exit;
+		};
 		$site   = isset( $_POST['site'] ) ? strtolower( sanitize_text_field( wp_unslash( $_POST['site'] ) ) ) : '';
-		$what   = ( isset( $_POST['what'] ) && 'release' === $_POST['what'] ) ? 'release' : 'hold';
 		$reason = isset( $_POST['reason'] ) ? sanitize_text_field( wp_unslash( $_POST['reason'] ) ) : '';
+		$who    = isset( $_POST['who'] ) ? strtolower( sanitize_email( wp_unslash( $_POST['who'] ) ) ) : '';
+		$level  = isset( $_POST['level'] ) ? sanitize_key( wp_unslash( $_POST['level'] ) ) : '';
+		$name   = isset( $_POST['name'] ) ? substr( sanitize_text_field( wp_unslash( $_POST['name'] ) ), 0, 80 ) : '';
 		$data   = research_web_hosting_desk_data();
 		$known  = false;
 		foreach ( ( $data && isset( $data['sites'] ) && is_array( $data['sites'] ) ) ? $data['sites'] : array() as $entry ) {
@@ -194,9 +210,9 @@ add_action(
 				$known = true;
 			}
 		}
-		if ( ! $known || ( 'hold' === $what && '' === $reason ) ) {
-			wp_safe_redirect( research_web_hosting_desk_url( array( 'asked' => 'incomplete' ) ) );
-			exit;
+		if ( ! $known || ( 'hold' === $what && '' === $reason ) || ( $access && '' === $who )
+			|| ( 'invite' === $what && ! in_array( $level, array( 'approver', 'proposer' ), true ) ) ) {
+			$back( 'incomplete' );
 		}
 		$request = array(
 			'action' => $what,
@@ -205,10 +221,14 @@ add_action(
 			'by'     => wp_get_current_user()->user_email,
 			'at'     => gmdate( 'Y-m-d\TH:i:s\Z' ),
 		);
+		if ( $access ) {
+			$request['who']   = $who;
+			$request['level'] = $level;
+			$request['name']  = $name;
+		}
 		$file    = RESEARCH_WEB_HOSTING_DESK_DIR . '/requests/' . gmdate( 'Ymd\THis' ) . '-' . wp_generate_password( 12, false ) . '.json';
 		$written = false !== @file_put_contents( $file, wp_json_encode( $request ) ); // phpcs:ignore
-		wp_safe_redirect( research_web_hosting_desk_url( array( 'asked' => $written ? 'yes' : 'failed' ) ) );
-		exit;
+		$back( $written ? 'yes' : 'failed' );
 	}
 );
 

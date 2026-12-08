@@ -159,7 +159,7 @@
 	}
 
 	/* ---- a site as a row of the outline ---- */
-	const row = ( site ) => '<details class="site' + ( site.held ? ' site-held' : '' ) + '"><summary class="row">'
+	const row = ( site ) => '<details id="site-' + esc( site.domain ) + '" class="site' + ( site.held ? ' site-held' : '' ) + '"><summary class="row">'
 		+ '<span class="cell-name"><span class="site-title">' + esc( site.title ) + ( site.held || ! site.public ? ' ' + view( site ) : '' ) + '</span><span class="site-where">' + esc( site.domain ) + '</span></span>'
 		+ '<span class="cell-who">' + esc( faculty( site ) ) + '</span>'
 		+ '<span class="cell-edited">' + ( site.changed ? esc( site.ago ) : 'Not yet' ) + '</span>'
@@ -238,10 +238,58 @@
 		if ( 'researcher' === me.kind ) {
 			out += pencil( 'not', 'Want help building your site?', 'An assistant that drafts and proposes, inside your own permissions.  Waits on the site agent.' )
 				+ pencil( 'not', 'The terms you accepted, and when', 'Waits on the terms pair.' );
-		} else {
-			out += pencil( 'not', 'The tree drawn as a map', 'The same outline as a picture you can filter and drill into.  Waits on hierloom entering this repository.' );
 		}
 		return out;
+	}
+
+	/*
+	 * The tree as a map.  hierloom draws it; this hands it the same cut the
+	 * outline was drawn from and nothing more.  A site is named by its address,
+	 * never its title: the title is the site's own words and goes in the side
+	 * panel, marked as such.
+	 */
+	const installed = !! customElements.get( 'hier-loom' );
+	function mapData() {
+		const RANKED = [ 'fine', 'none', 'look', 'needs' ];
+		const tail = '.' + sites[ 0 ].domain.split( '.' ).slice( -2 ).join( '.' );
+		const nodes = D.nodes.filter( ( n ) => under( me.root ).includes( n.code ) )
+			.map( ( n ) => ( { id: 'unit-' + n.code, parent: n.code === me.root ? undefined : 'unit-' + n.parent, label: n.name } ) );
+		sites.forEach( ( site ) => {
+			let level = 'fine';
+			const tags = [ 'view:' + ( site.held ? 'held' : site.public ? 'public' : 'not' ) ];
+			const props = [ { key: 'Its own title', value: site.title, from: 'the site' }, { key: 'Who runs it', value: faculty( site ) },
+				{ key: 'Space used', value: gb( site.used_mb ) + ' of ' + gb( site.quota_mb ) + ' GB' }, { key: 'Last edited', value: site.changed || 'Nothing published yet' } ];
+			D.dials.forEach( ( dial ) => {
+				const r = reading( site, dial );
+				if ( RANKED.indexOf( r ) > RANKED.indexOf( level ) ) {
+					level = r;
+				}
+				if ( 'fine' !== r ) {
+					tags.push( 'dial:' + dial.code );
+				}
+				const said = site.notices.filter( ( n ) => n.dial === dial.code && 'info' !== n.level ).map( ( n ) => n.text ).join( '  ' );
+				props.push( { key: dial.name, value: WORD[ r ] + ( said ? ': ' + said : '' ) } );
+			} );
+			tags.push( 'reading:' + level );
+			nodes.push( { id: site.domain, parent: 'unit-' + site.node, label: site.domain.replace( tail, '' ), tags, attrs: { size: site.used_mb, time: site.changed || undefined }, href: '#site-' + site.domain, props } );
+		} );
+		const style = {
+			'reading:fine': { label: 'Fine', color: 'var(--hl-node)' }, 'reading:none': { label: 'No reading', color: 'var(--hl-ink-2)', dash: 'dashed' },
+			'reading:look': { label: 'Look at', color: 'var(--hl-alarm)' }, 'reading:needs': { label: 'Needs someone', color: 'var(--hl-red)' },
+			'view:public': { label: 'Public' }, 'view:not': { label: 'Not yet public', dash: 'dashed' }, 'view:held': { label: 'On hold', color: 'var(--hl-red)' },
+		};
+		D.dials.forEach( ( dial ) => ( style[ 'dial:' + dial.code ] = { label: dial.name } ) );
+		return { nodes, schema: { order: { reading: RANKED }, strips: [ 'reading', 'dial', 'view' ], alarms: [ 'view:held' ],
+			labels: { reading: 'Worst reading', dial: 'On which dial', view: 'In view' }, style } };
+	}
+	function map() {
+		if ( 'researcher' === me.kind ) {
+			return '';
+		}
+		return '<details class="map" open><summary><span class="map-title">The tree as a map</span><span class="small">The same sites as the outline below.  Choosing one takes you to its row.</span></summary>'
+			+ ( installed ? '<hier-loom route="orthogonal" layout="tree" export-name="sites" theme="' + ( 'dark' === ask.get( 'scheme' ) ? 'dark' : 'light' ) + '"></hier-loom>'
+				: '<div class="pencil"><span class="tag">Not installed</span><span class="pencil-name">The map is not installed</span><span class="pencil-waits">This copy has no hierloom beside it, so the outline below stands alone.  Nothing is missing from it.</span></div>' )
+			+ '</details>';
 	}
 
 	function results() {
@@ -269,10 +317,25 @@
 		+ '<main class="page"><div class="head"><h1>' + esc( title ) + '</h1>'
 		+ ( me.above ? '<p class="small above">Part of ' + esc( me.above.join( ' › ' ) ) + '</p>' : '' )
 		+ '<p class="say-big">' + headline() + '</p><p class="lede">' + esc( lede ) + '  This list was written by the host ' + esc( D.generated ) + ' ago.</p></div>'
-		+ welcome() + tiles()
+		+ welcome() + tiles() + map()
 		+ '<div class="cols"><div class="main">'
 		+ ( 'researcher' === me.kind ? sites.map( card ).join( '' ) : '<div class="outline">' + columns + branch( root, 0 ) + '</div>' )
 		+ results()
 		+ '<p class="small foot">What the host has to say comes from its nightly check of every site, last run ' + esc( D.night ) + '.  Rebuilding this host from its backups was last rehearsed on ' + esc( D.rehearsed ) + '.</p>'
 		+ '</div><aside class="aside"><h2 class="vh">Also here</h2>' + aside() + '</aside></div></main>';
+
+	const loom = document.querySelector( '.rwh-dash hier-loom' );
+	if ( loom ) {
+		loom.data = mapData();
+		// Choosing a site on the map opens its row in the outline.
+		loom.addEventListener( 'hierloom:open', ( event ) => {
+			const at = document.getElementById( 'site-' + event.detail.id );
+			if ( at ) {
+				event.preventDefault();
+				at.open = true;
+				at.scrollIntoView( { block: 'center' } );
+				at.querySelector( 'summary' ).focus();
+			}
+		} );
+	}
 }() );

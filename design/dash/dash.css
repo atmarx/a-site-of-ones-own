@@ -112,6 +112,14 @@
 .rwh-dash .pencil-name { font-weight: var(--d-label-weight); color: var(--d-ink-2); }
 .rwh-dash .pencil-waits { font-size: var(--d-small); line-height: 1.4; color: var(--d-ink-2); }
 
+/* The map.  hierloom takes the same theme by itself. */
+.rwh-dash .map { background: var(--d-surface); border: 1px solid var(--d-rule); border-radius: var(--d-r-lg); margin-bottom: var(--d-xl); overflow: hidden; }
+.rwh-dash .map > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--d-md); padding: var(--d-sm) var(--d-md); }
+.rwh-dash .map-title { font: 700 calc(var(--d-h2) * 0.86) / 1.25 var(--d-display); }
+.rwh-dash .map[open] > summary { border-bottom: 1px solid var(--d-rule); }
+.rwh-dash .map hier-loom { display: block; height: 27rem; }
+.rwh-dash .map .pencil { margin: var(--d-md); }
+
 /* Two columns: the list, and what is said to everyone. */
 .rwh-dash .cols { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: var(--d-xl); align-items: start; }
 .rwh-dash .aside { display: grid; gap: var(--d-md); }

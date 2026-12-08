@@ -28,9 +28,22 @@ Three things, none of which a theme changes.
 
 **"By asking"** (the host can do it today; the page has no button): a copy to take away, a launch, a new site, a site's earlier names, its plugins and theme.
 
-**"Not yet"**, each with what it waits on: notices from the hosting team; page views; back up, copy or check now; break glass; the tree drawn as a map; help from an assistant; the terms accepted and when; an Accessibility dial.
+**"Not yet"**, each with what it waits on: notices from the hosting team; page views; back up, copy or check now; break glass; help from an assistant; the terms accepted and when; an Accessibility dial.
 
 Two rules the drawing keeps.  A pencilled piece never sits in a site's row as if it were that site's state: the unbuilt dial is at the head and in no row.  And a pencilled piece shows no invented numbers: no empty chart, no zero.
+
+## The map
+
+For a college's admin and the web team, the same tree is drawn as a map above the outline, by hierloom.  A researcher's page has none: three sites are not a tree.
+
+**hierloom is not in this repository.**  The mock loads `vendor/hierloom.js` if a copy has been put there (the folder is ignored by git) and says "The map is not installed" if not.  The outline is complete without it, and it is what a keyboard and a screen reader walk.
+
+- **Where:** a full-width panel between the dials and the outline, which folds away.  A map needs width; the side column is too narrow for it.
+- **Three strips, not one per dial.**  *Worst reading* (fine, no reading, look at, needs someone), ranked, so a unit rolls up to its worst.  *On which dial*, one chip per dial that is not fine on some site.  *In view* (public, not yet public, on hold).  The outline's columns say exactly which dial stands where; the map answers where in the tree the trouble is.  Six strips of three chips each would be twenty chips over a small picture.
+- **A site's label is its address without the institution's ending** (`selwick.chem`), never its title.  The title is the site's own words; it is in the side panel as "Its own title", marked as from the site.
+- **Size** is space used.  **On hold** is an alarm, so it survives every fold.
+- **Choosing a site opens its row** in the outline and moves there.  That is the only script the map needs from the page: a few lines, at the foot of `dash.js`.
+- **The page tells the map light or dark** with `theme=`.  Left alone it follows the reader's system, and would turn dark inside a light page.
 
 ## The data it wants
 
@@ -80,13 +93,14 @@ hierloom reads the same names for paper, ink, primary, error, warning, rules, fa
 ## For whoever builds the page
 
 - Everything is under `.rwh-dash`, so it can sit inside another page's frame.
-- Nothing opens or closes by script.  The outline, a site's sheet, the invitation and the welcome's form are all `<details>`.  `dash.js` exists only to draw three people's pages from one file.
+- Nothing opens or closes by script, the map aside.  The outline, a site's sheet, the invitation and the welcome's form are all `<details>`.  `dash.js` exists only to draw three people's pages from one file.
 - The dark page is asked for with `data-scheme="dark"`.  It does not follow the reader's system setting, because the page may sit inside a frame that is always light.
 - Below about 56rem the columns give way to the same readings in words on each row.
 
 ## Not checked
 
 - One browser, Chromium, at three widths.  No Firefox, no Safari.
+- The map was seen drawn, themed and folded, and its "open" was seen to open a row by sending the event by hand.  Nobody has clicked through it, filtered it or used its list view on this page.
 - No screen reader has read it, and nobody has walked it by keyboard.
 - Secondary text's contrast is by arithmetic (about 6 to 1 on Neutral's paper), not measured on the page.
 - Eighteen sites.  An institution has hundreds; the outline has not been tried at that size, and nothing here pages or searches.

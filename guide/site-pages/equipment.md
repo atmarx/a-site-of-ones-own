@@ -19,3 +19,16 @@ Grant applications routinely require a description of your facilities and resour
 ## Keep it honest
 
 When an instrument is decommissioned, sold, or permanently broken, take it off the page.  A collaborator who writes to ask about a machine that left the building in 2019 will not write twice.
+
+## On your site
+
+Your Equipment and Facilities page already exists as a draft, with a heading for one instrument and a blank under it.
+
+**If you have no instruments worth showing,** leave the page as a draft.  A draft never appears in your site's menu, so visitors will not miss it.  To be rid of it, open **Pages**, point at its title, and click **Trash**.
+
+Otherwise:
+
+1. **The first instrument.**  Replace the bracketed heading with the instrument's name and model.  Replace the blank under it with what it does in plain words, a capability or two, and who can use it.  Link the words "get in touch" to your Contact page.
+2. **Its photo.**  At the end of its heading, press Enter, type **/image**, and upload your own photo of it.  Describe it under **Alternative text**.
+3. **More instruments.**  At the end of the last paragraph, press Enter, type **/heading**, choose **Heading 2**, and repeat.
+4. **Delete the first bracketed line** at the top, then **Publish**.

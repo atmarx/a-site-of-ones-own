@@ -25,3 +25,11 @@ There is no shame in either answer.  There is only shame in the three-year-old p
 ## The good news about news
 
 If you do keep the page, the academic calendar writes it for you.  Students arrive in fall.  Papers land all year.  Defenses cluster in spring.  You never have to invent news — you only have to write down the good things within a week of them happening, while the photo is still on someone's phone.
+
+## On your site
+
+**To write a post:** in the dashboard, open **Posts**, then **Add Post**.  Type the title, press Enter, and write.  Add a picture the same way as on a page, with **/image**.  Click **Publish**, then **Publish** again under "Are you ready to publish?".
+
+**To give your posts a page,** once, before your first post goes up: open **Pages**, then **Add Page**.  Title it **News**, press Enter, type **/latest posts**, and press Enter.  Your posts appear in it, newest first.  In the panel on the right, turn on **Display post date**, so visitors can see the news is current.  (If the panel is closed, click **Settings**, the square icon at the top right.)  **Publish** the page, and it joins your site's menu.
+
+Every post you publish from then on appears on that page by itself.  You never edit the News page again.

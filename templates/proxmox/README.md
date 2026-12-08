@@ -93,7 +93,7 @@ Then fill in the [acceptance record](../azure/acceptance-record-template.md) and
 
 > **Rehearsed once, December 2026.**  An empty VM became a working copy of the reference host, from the off-host backup alone, in 13 minutes 13 seconds.  That is seven small sites and 482 MB.  The table below says where the time went; yours will differ, and the two steps that grow with the size of the host are marked.
 
-This is the whole of the availability story: one host, and a way to stand up another from what it sent away the night before.  Up to a day of edits is lost.  Readers are without the sites for as long as this takes.
+This is the whole of the availability story: one host, and a way to stand up another from what it sent away the night before.  With a second VM to spare, the same steps run on a schedule give you [a second host, kept cold](../../playbook/a-second-host.md).  Up to a day of edits is lost.  Readers are without the sites for as long as this takes.
 
 1. Make a new VM and run the bootstrap, exactly as for a first host.  The filled-in settings file from the first time is not in the backup; keep a copy with your team's notes, or fill in the nine lines again.
 2. Give it a way to read the backups.  The backup key is deliberately not in the backup it unlocks: make a new one and have the far end accept it, or restore the old one from wherever your team keeps such things.  Start this at the same moment as step 1.  It is the one step that waits on another person, and on the rehearsal it was the slowest thing that happened.

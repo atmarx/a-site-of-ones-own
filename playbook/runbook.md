@@ -353,7 +353,7 @@ These are deliberately left to someone who knows the host, because each one dese
 - **Restoring a site from a backup.**  The command is printed when a site is removed, and in the [platform notes](../platform/README.md).
 - **Connecting a site to campus sign-in, or disconnecting it** (`site-sso`).
 - **Changing how the host itself is set up**: which networks may reach the dashboard, when the maintenance window is, where failures are reported (`host-prepare`).
-- **Rebuilding the whole host.**  The steps, and how long they took the one time it was done, are in the [template notes](../templates/proxmox/README.md#rebuilding-a-host-from-its-backups).
+- **Rebuilding the whole host.**  The steps, and how long they took the one time it was done, are in the [template notes](../templates/proxmox/README.md#rebuilding-a-host-from-its-backups).  Keeping a second host ready to take over is [its own page](a-second-host.md).
 
 ## What this has been through
 

@@ -1,8 +1,9 @@
 /*
- * Draws the mock from data.js.  This script exists only so one file of
- * invented data can show three people's pages; the page that ships is drawn
- * on the server and needs no script.  Nothing here opens or closes anything:
- * the outline is <details>, as on the desk today.
+ * Draws the dash from the list it is handed: a host's, cut for one reader, or
+ * the mock's data.js, which carries several readers.  The page says the short
+ * thing.  What explains it sits behind a small button, and what is not the
+ * reader's first question is folded; both are <details>, so they open with no
+ * script at all.
  */
 ( function () {
 	const D = window.DASH;
@@ -31,14 +32,14 @@
 			+ '<span class="vh">' + esc( said ) + '</span></span>';
 	}
 
-	// A piece that is not on the page yet, drawn in pencil.  Never a control.
-	function pencil( kind, name, waits ) {
-		return '<div class="pencil"><span class="tag">' + ( 'ask' === kind ? 'By asking' : 'Not yet' ) + '</span>'
-			+ '<span class="pencil-name">' + esc( name ) + '</span><span class="pencil-waits">' + esc( waits ) + '</span></div>';
-	}
+	// Words that explain, kept behind a small button.  A <details>, so it opens with no script.
+	const info = ( about, html, end ) => '<details class="info' + ( end ? ' info-end' : '' ) + '"><summary><span class="vh">About ' + esc( about ) + '</span></summary><div class="info-say">' + html + '</div></details>';
+	// A part of the page folded to one line.
+	const fold = ( name, count, html, shown ) => '<details class="fold"' + ( shown ? ' open' : '' ) + '><summary><span class="fold-name">' + name + '</span>'
+		+ ( count ? '<span class="fold-n">' + count + '</span>' : '' ) + '<span class="chev" aria-hidden="true"></span></summary><div class="fold-in">' + html + '</div></details>';
 
-	const lacking = ( kind, name, waits ) => '<li class="lack"><span class="tag">' + ( 'ask' === kind ? 'By asking' : 'Not yet' ) + '</span>'
-		+ '<span class="pencil-name">' + esc( name ) + '</span><span class="pencil-waits">' + esc( waits ) + '</span></li>';
+	// A piece that is not on the page yet, drawn in pencil.  Never a control: what it waits on is behind its button.
+	const pencil = ( name, waits ) => '<li class="pencil"><span class="pencil-name">' + esc( name ) + '</span>' + info( name, esc( waits ) ) + '</li>';
 
 	/* ---- the cut.  On the host, root does this and the page never sees the rest. ---- */
 	const kids = {};
@@ -106,10 +107,13 @@
 		: '<span class="view' + ( site.public ? '' : ' view-not' ) + '">' + ( site.public ? 'Public' : 'Not yet public' ) + '</span>';
 	const faculty = ( site ) => ( site.people.find( ( p ) => 'faculty' === p.standing ) || { name: 'nobody yet' } ).name;
 
-	/* ---- one site, opened ---- */
-	function says( site ) {
-		return '<ul class="says">' + D.dials.map( ( dial ) => {
+	/* ---- one site, opened: what is not fine is said; the rest is folded ---- */
+	function says( site, all ) {
+		const out = D.dials.map( ( dial ) => {
 			const level = reading( site, dial );
+			if ( ! all && 'fine' === level ) {
+				return '';
+			}
 			const mine = site.notices.filter( ( n ) => n.dial === dial.code );
 			let text = mine.map( ( n ) => esc( n.text ) + ( n.link ? ' <a href="' + esc( n.link ) + '">See the report</a>' : '' ) ).join( '  ' );
 			if ( 'none' === level ) {
@@ -117,7 +121,8 @@
 			}
 			return '<li class="say say-' + level + '">' + mark( level, '' ) + '<span class="say-dial">' + esc( dial.name ) + '</span>'
 				+ '<span class="say-text"><span class="say-word">' + WORD[ level ] + ( text ? ':' : '.' ) + '</span> ' + text + '</span></li>';
-		} ).join( '' ) + '</ul>';
+		} ).join( '' );
+		return out ? '<ul class="says">' + out + '</ul>' : '<p class="all-fine">' + mark( 'fine', '' ) + 'Every dial fine.</p>';
 	}
 
 	function people( site ) {
@@ -135,8 +140,8 @@
 				+ '<fieldset class="levels"><legend>What they may do</legend>'
 				+ '<label><input type="radio" name="level-' + esc( site.domain ) + '" value="proposer" checked> <span><b>Proposer</b> drafts and suggests changes.  Nothing they write is published until you or an approver says so.</span></label>'
 				+ '<label><input type="radio" name="level-' + esc( site.domain ) + '" value="approver"> <span><b>Approver</b> publishes, and decides on what proposers send.</span></label></fieldset>'
-				+ '<button type="submit" class="button">Invite</button>'
-				+ '<p class="small">They will find this site on their own page the next time they sign in.  No mail is sent.</p></form></details>';
+				+ '<div class="send"><button type="submit" class="button">Invite</button>'
+				+ info( 'inviting someone', 'They will find this site on their own page the next time they sign in.  No mail is sent.' ) + '</div></form></details>';
 		} else if ( standing( site ) ) {
 			out += '<p class="small">Only a site’s faculty member invites people to it.</p>';
 		}
@@ -144,40 +149,27 @@
 	}
 
 	function sheet( site ) {
-		const own = 'faculty' === standing( site );
-		const later = [];
-		if ( standing( site ) ) {
-			later.push( lacking( 'ask', 'A copy to take away', 'The hosting team can make one today.  The button is not on this page yet.' ) );
-			if ( ! site.public ) {
-				later.push( lacking( 'ask', 'Launch this site', 'The hosting team launches a site when its checklist is done.  Ask them.' ) );
-			}
-		}
-		later.push( lacking( 'ask', 'Earlier names, and where they point', site.old.length ? 'It has ' + plural( site.old.length, 'earlier name', 'earlier names' ) + '.  The host knows them; this page does not show them yet.' : 'The host keeps them; this page does not show them yet.' ) );
-		later.push( lacking( 'ask', 'Its plugins and theme', 'The host lists them on request.  Not on this page yet.' ) );
-		later.push( lacking( 'not', 'Page views', 'Waits on a counting service, and the nightly fetch.' ) );
-		later.push( lacking( 'not', 'Back up, copy or check it now', 'Waits on a job queue.' ) );
-		if ( 'whole' === me.kind ) {
-			later.push( lacking( 'not', 'Break glass', 'Waits on the access record, and on telling owners.' ) );
-		}
-
 		let asks = '';
 		if ( me.may_hold ) {
 			asks = site.held
-				? '<div class="asks"><button type="button" class="button button-quiet" data-ask="release" data-site="' + esc( site.domain ) + '">Ask for release</button><span class="small">You asked for this hold, so you can ask for its release.</span></div>'
-				: '<div class="asks"><button type="button" class="button button-quiet" data-ask="hold" data-site="' + esc( site.domain ) + '">Ask for a hold</button><span class="small">A hold takes the site out of view until someone releases it.  It needs a reason.</span></div>';
+				? '<div class="asks"><button type="button" class="button button-quiet" data-ask="release" data-site="' + esc( site.domain ) + '">Ask for release</button>' + info( 'release', 'You asked for this hold, so you can ask for its release.' ) + '</div>'
+				: '<div class="asks"><button type="button" class="button button-quiet" data-ask="hold" data-site="' + esc( site.domain ) + '">Ask for a hold</button>' + info( 'a hold', 'A hold takes the site out of view until someone releases it.  It needs a reason.' ) + '</div>';
 		}
 
-		return '<div class="sheet">'
-			+ ( site.held ? '<p class="held"><strong>On hold.</strong>  ' + esc( site.held.reason ) + '  Asked for by ' + esc( site.held.by ) + '.</p>' : '' )
-			+ '<div class="sheet-cols"><div><h4>What the host has to say</h4>' + says( site ) + '</div>'
-			+ '<div><h4>The site</h4><dl class="facts">'
+		const facts = '<dl class="facts">'
 			+ '<div><dt>Last edited</dt><dd>' + ( site.changed ? esc( site.changed ) + ' <span class="small">' + esc( site.ago ) + '</span>' : 'Nothing published yet' ) + '</dd></div>'
 			+ '<div><dt>Space used</dt><dd>' + space( site ) + '</dd></div>'
-			+ '<div><dt>In view</dt><dd>' + view( site ) + '</dd></div>'
-			+ '</dl><h4>Who has access</h4>' + people( site ) + '</div></div>'
-			+ asks
-			+ '<div><h4>Not on this page yet</h4><ul class="later">' + later.join( '' ) + '</ul></div>'
-			+ '</div>';
+			+ '<div><dt>In view</dt><dd>' + view( site ) + '</dd></div></dl>';
+		const who = people( site );
+
+		// A refusal opens the part it was asked in: a refusal nobody sees is a silence.
+		return '<div class="sheet">'
+			+ ( site.held ? '<p class="held"><strong>On hold.</strong>  ' + esc( site.held.reason ) + '  Asked for by ' + esc( site.held.by ) + '.</p>' : '' )
+			+ says( site, false )
+			+ '<div class="folds">'
+			+ fold( 'All ' + D.dials.length + ' readings', '', says( site, true ) + facts )
+			+ fold( 'Who has access', site.people.length, who, who.includes( 'class="refused"' ) )
+			+ '</div>' + asks + '</div>';
 	}
 
 	/* ---- a site as a row of the outline ---- */
@@ -193,7 +185,8 @@
 		const here = sites.filter( ( s ) => s.node === node.code );
 		const needs = all.filter( ( s ) => D.dials.some( ( d ) => 'needs' === reading( s, d ) ) || s.held ).length;
 		const said = plural( all.length, 'site', 'sites' ) + ( needs ? ', ' + needs + ( 1 === needs ? ' needs someone' : ' need someone' ) : '' );
-		return '<details class="unit unit-' + depth + '" open><summary class="row row-unit">'
+		// The top of the tree is open.  Below it, a unit opens by itself only when something under it needs someone.
+		return '<details class="unit unit-' + depth + '"' + ( 0 === depth || needs ? ' open' : '' ) + '><summary class="row row-unit">'
 			+ '<span class="cell-name"><span class="unit-name">' + esc( node.name ) + '</span><span class="unit-said">' + said + '</span></span>'
 			+ strip( all, true ) + words( all, true ) + '<span class="chev" aria-hidden="true"></span></summary><div class="unit-in">'
 			+ ( all.length ? '' : '<p class="small empty">No sites here yet.</p>' )
@@ -229,26 +222,31 @@
 		return look ? 'Nothing needs you.  ' + looks : 'All quiet.';
 	}
 	function tiles() {
-		return '<ol class="dials">' + D.dials.map( ( dial ) => {
+		const legend = '<span class="legend">' + [ 'fine', 'look', 'needs', 'none' ].map( ( l ) => '<span>' + mark( l, '' ) + WORD[ l ] + '</span>' ).join( '' ) + '</span>'
+			+ ( 1 < sites.length ? 'Each dial shows the worst reading among these ' + sites.length + ' sites, and how many share it.' : 'What the host’s nightly check found on each dial.' );
+		return '<div class="dials"><ol>' + D.dials.map( ( dial ) => {
 			const n = { needs: 0, look: 0, none: 0, fine: 0 };
 			sites.forEach( ( s ) => n[ reading( s, dial ) ]++ );
 			const level = n.needs ? 'needs' : n.look ? 'look' : 'fine';
 			const parts = [];
 			if ( n.needs ) {
-				parts.push( '<strong>' + plural( n.needs, 'site needs someone', 'sites need someone' ) + '</strong>' );
+				parts.push( plural( n.needs, 'site needs someone', 'sites need someone' ) );
 			}
 			if ( n.look ) {
 				parts.push( n.look + ' to look at' );
 			}
 			if ( ! parts.length ) {
-				parts.push( 'Fine on ' + ( n.fine === sites.length ? ( 1 === n.fine ? 'your site' : 'all ' + n.fine ) : n.fine ) );
+				parts.push( 'fine on ' + ( n.fine === sites.length ? ( 1 === n.fine ? 'your site' : 'all ' + n.fine ) : n.fine ) );
 			}
 			if ( n.none ) {
 				parts.push( n.none + ' with no reading' );
 			}
-			return '<li class="dial dial-' + level + '">' + mark( level, '' ) + '<span class="dial-name">' + esc( dial.name ) + '</span><span class="dial-said">' + parts.join( ', ' ) + '</span></li>';
-		} ).join( '' )
-			+ '<li class="dial dial-pencil"><span class="tag">Not yet</span><span class="dial-name">Accessibility</span><span class="dial-said">Waits on an institution’s checker.  It has no reading, so it is in no row below.</span></li></ol>';
+			// One mark, the name, and a count when there is more than one site.  The sentence is the mark's own words.
+			const said = dial.name + ': ' + parts.join( ', ' ) + '.';
+			const count = n.needs || n.look;
+			return '<li class="dial dial-' + level + '" title="' + esc( said ) + '">' + mark( level, said ) + '<span class="dial-name" aria-hidden="true">' + esc( dial.name ) + '</span>'
+				+ ( count && 1 < sites.length ? '<span class="dial-n" aria-hidden="true">' + count + '</span>' : '' ) + '</li>';
+		} ).join( '' ) + '</ol>' + info( 'the dials', legend, true ) + '</div>';
 	}
 
 	function welcome() {
@@ -258,26 +256,26 @@
 			return '';
 		}
 		const w = unit.welcome || { text: '' };
+		const about = info( 'the welcome', 'The unit’s own words.  They are shown here, above the list, with the writer’s name and the day.' );
 		return '<section class="welcome">'
-			+ ( w.text ? '<p class="welcome-text">' + esc( w.text ) + '</p><p class="small">The college’s own words.  Written by ' + esc( w.by ) + ', ' + esc( w.on ) + '.</p>'
-				: '<p class="small">Nobody has written a welcome for ' + esc( unit.name ) + ' yet.  It is shown here, above the list, as the unit’s own words.</p>' )
+			+ ( w.text ? '<p class="welcome-text">' + esc( w.text ) + '</p><div class="small welcome-by">' + esc( w.by ) + ', ' + esc( w.on ) + about + '</div>'
+				: '<div class="small welcome-by">Nobody has written a welcome for ' + esc( unit.name ) + ' yet.' + about + '</div>' )
 			+ ( me.may_welcome ? '<details class="welcome-edit"><summary>' + ( w.text ? 'Change the welcome' : 'Write the welcome' ) + '</summary><form data-ask="welcome" data-node="' + esc( unit.code ) + '" onsubmit="return false">'
 				+ '<label class="field"><span>The welcome, in plain text</span><textarea name="text" rows="4" maxlength="600">' + esc( w.text ) + '</textarea></label>'
-				+ '<p class="small">Up to 600 characters.  No links or formatting.  It is shown above this list with your name and the day.</p>'
-				+ '<button type="submit" class="button">Save the welcome</button></form></details>' : '' ) + '</section>';
+				+ '<div class="send"><button type="submit" class="button">Save the welcome</button>' + info( 'writing the welcome', 'Up to 600 characters.  No links or formatting.  It is shown above this list with your name and the day.' ) + '</div></form></details>' : '' ) + '</section>';
 	}
 
-	/* ---- a researcher's page: their sites, opened ---- */
+	/* ---- a researcher's page: their sites, each a card ---- */
 	const card = ( site ) => '<article class="card' + ( site.held ? ' site-held' : '' ) + '"><header class="card-head">'
-		+ '<div><h3 class="card-title">' + esc( site.title ) + '</h3><p class="site-where"><a href="#">' + esc( site.domain ) + '</a> ' + view( site ) + '</p>'
-		+ '<p class="card-standing">You are ' + ( 'faculty' === standing( site ) ? 'its faculty member' : ( 'approver' === standing( site ) ? 'an approver' : 'a proposer' ) + ' here, invited by ' + esc( faculty( site ) ) ) + '.</p></div>'
+		+ '<div><h3 class="card-title">' + esc( site.title ) + '</h3><div class="site-where"><a href="#">' + esc( site.domain ) + '</a> ' + view( site ) + '</div>'
+		+ '<div class="small card-standing">You are ' + ( 'faculty' === standing( site ) ? 'its faculty member' : ( 'approver' === standing( site ) ? 'an approver' : 'a proposer' ) + ' here, invited by ' + esc( faculty( site ) ) ) + '.</div></div>'
 		// On a host the door is the site's own sign-in, which knows a reader who came from here.  A site that is files has none.
 		+ ( D.viewer && ! site.door ? '<div class="card-go"><span class="small">This site is a folder of files.  It has no dashboard to open.</span></div>'
-			: '<div class="card-go"><a class="button" href="' + esc( D.viewer ? site.door : '#' ) + '">Open its dashboard</a><span class="small">' + esc( site.door_note || 'On campus or the VPN.  You are already signed in.' ) + '</span></div>' )
+			: '<div class="card-go"><a class="button" href="' + esc( D.viewer ? site.door : '#' ) + '">Open its dashboard</a>' + info( 'opening its dashboard', esc( site.door_note || 'On campus or the VPN.  You are already signed in.' ), true ) + '</div>' )
 		+ '</header>' + sheet( site ) + '</article>';
 
 	/* ---- the reader's own sites, on a page that is a unit's: the same card, folded ---- */
-	const folded = ( site ) => card( site ).replace( '</header>', '</header><details class="card-more"><summary><span class="card-more-say">What the host has to say, and who has access</span>'
+	const folded = ( site ) => card( site ).replace( '</header>', '</header><details class="card-more"><summary><span class="card-more-say">Readings and access</span>'
 		+ words( [ site ], false ) + '<span class="chev" aria-hidden="true"></span></summary>' ).replace( /<\/article>$/, '</details></article>' );
 	function yours() {
 		if ( ! mine.length ) {
@@ -287,19 +285,30 @@
 		const said = ! apart.length ? ( 1 === mine.length ? 'It is' : 'They are' ) + ' also in the outline below.'
 			: apart.length === mine.length ? ( 1 === mine.length ? 'It is' : 'They are' ) + ' outside ' + where + ', so ' + ( 1 === mine.length ? 'it is' : 'they are' ) + ' not counted or listed below.'
 				: plural( apart.length, 'is', 'are' ) + ' outside ' + where + ', and not counted or listed below.';
-		return '<section class="yours"><h2>Your sites</h2><p class="small">' + plural( mine.length, 'site', 'sites' ) + ' you run or were invited to.  ' + esc( said ) + '</p>'
+		return '<section class="yours"><div class="h-row"><h2>Your sites</h2>' + info( 'your sites', plural( mine.length, 'site', 'sites' ) + ' you run or were invited to.  ' + esc( said ) ) + '</div>'
 			+ mine.map( folded ).join( '' ) + '</section>';
 	}
 
+	// What the page does not carry yet, at its foot: one line each, and never a control.
+	// First what the hosting team already does by hand; then what waits on something.
 	function aside() {
-		let out = pencil( 'not', 'From the hosting team', 'Notices to everyone: planned work, changes to the service.  Nothing stands in its way; it is not built.' )
-			+ '<div class="aside-live"><span class="aside-name">Ask for a new site</span><span class="small">A person on the hosting team reads every request.  Nothing is made by asking.</span>'
-			+ ( 3 <= open.length ? '<span class="small">You have three requests waiting, so the form is closed for now.</span>' : '<a href="#ask-for-a-site">Go to the form</a>' ) + '</div>';
-		if ( 'researcher' === me.kind ) {
-			out += pencil( 'not', 'Want help building your site?', 'An assistant that drafts and proposes, inside your own permissions.  Waits on the site agent.' )
-				+ pencil( 'not', 'The terms you accepted, and when', 'Waits on the terms pair.' );
+		const own = sites.some( standing ) || mine.length;
+		const ask = ( own ? pencil( 'A copy of a site to take away', 'The hosting team can make one today.  The button is not on this page yet.' )
+			+ pencil( 'Launching a site', 'The hosting team launches a site when its checklist is done.  Ask them.' ) : '' )
+			+ pencil( 'A site’s earlier names', 'The host keeps them, and where they point; this page does not show them yet.' )
+			+ pencil( 'A site’s plugins and theme', 'The host lists them on request.  Not on this page yet.' );
+		let not = pencil( 'Notices from the hosting team', 'Notices to everyone: planned work, changes to the service.  Nothing stands in its way; it is not built.' )
+			+ pencil( 'An accessibility dial', 'Waits on an institution’s checker.  It has no reading, so it is in no row above.' )
+			+ pencil( 'Page views', 'Waits on a counting service, and the nightly fetch.' )
+			+ pencil( 'Back up, copy or check a site now', 'Waits on a job queue.' );
+		if ( 'whole' === me.kind ) {
+			not += pencil( 'Break glass', 'Waits on the access record, and on telling owners.' );
 		}
-		return out;
+		if ( 'researcher' === me.kind ) {
+			not += pencil( 'Help building your site', 'An assistant that drafts and proposes, inside your own permissions.  Waits on the site agent.' )
+				+ pencil( 'The terms you accepted, and when', 'Waits on the terms pair.' );
+		}
+		return '<aside class="also"><h2>By asking the hosting team</h2><ul>' + ask + '</ul><h2>Not here yet</h2><ul>' + not + '</ul></aside>';
 	}
 
 	/*
@@ -324,9 +333,6 @@
 				if ( RANKED.indexOf( r ) > RANKED.indexOf( level ) ) {
 					level = r;
 				}
-				if ( 'fine' !== r ) {
-					tags.push( 'dial:' + dial.code );
-				}
 				const said = site.notices.filter( ( n ) => n.dial === dial.code && 'info' !== n.level ).map( ( n ) => n.text ).join( '  ' );
 				props.push( { key: dial.name, value: WORD[ r ] + ( said ? ': ' + said : '' ) } );
 			} );
@@ -338,17 +344,17 @@
 			'reading:look': { label: 'Look at', color: 'var(--hl-alarm)' }, 'reading:needs': { label: 'Needs someone', color: 'var(--hl-red)' },
 			'view:public': { label: 'Public' }, 'view:not': { label: 'Not yet public', dash: 'dashed' }, 'view:held': { label: 'On hold', color: 'var(--hl-red)' },
 		};
-		D.dials.forEach( ( dial ) => ( style[ 'dial:' + dial.code ] = { label: dial.name } ) );
-		return { nodes, schema: { order: { reading: RANKED }, strips: [ 'reading', 'dial', 'view' ], alarms: [ 'view:held' ],
-			labels: { reading: 'Worst reading', dial: 'On which dial', view: 'In view' }, style } };
+		return { nodes, schema: { order: { reading: RANKED }, strips: [ 'reading', 'view' ], alarms: [ 'view:held' ],
+			labels: { reading: 'Worst reading', view: 'In view' }, style } };
 	}
 	function map() {
 		if ( 'researcher' === me.kind ) {
 			return '';
 		}
-		return '<details class="map" open><summary><span class="map-title">The tree as a map</span><span class="small">The same sites as the outline below.  Choosing one takes you to its row.</span></summary>'
+		// Folded: the page is the sentence and the rows.  The map is one press away, and choosing a site on it opens that site's row.
+		return '<details class="map"><summary><span class="fold-name">The tree as a map</span><span class="chev" aria-hidden="true"></span></summary>'
 			+ ( installed ? '<hier-loom route="orthogonal" layout="tree" export-name="sites" theme="' + ( 'dark' === ask.get( 'scheme' ) ? 'dark' : 'light' ) + '"></hier-loom>'
-				: '<div class="pencil"><span class="tag">Not installed</span><span class="pencil-name">The map is not installed</span><span class="pencil-waits">This copy has no hierloom beside it, so the outline below stands alone.  Nothing is missing from it.</span></div>' )
+				: '<p class="small map-none">The map is not installed on this copy, so the outline below stands alone.  Nothing is missing from it.</p>' )
 			+ '</details>';
 	}
 
@@ -360,7 +366,7 @@
 		const said = a.answer ? '<p class="ask-answer"><span class="small">The hosting team' + ( a.answered ? ', ' + esc( a.answered ) : '' ) + '</span>' + esc( a.answer ) + '</p>' : '';
 		const whose = ( a.for && a.asked_by && a.for !== a.asked_by ? '  For ' + esc( a.for ) + ', asked by ' + esc( a.asked_by ) + '.' : '' )
 			+ ( a.with ? '  ' + esc( a.with ) + ' is to manage it with them.' : '' );
-		let then = '';
+		let then = '', more = '';
 		if ( team ) {
 			// The hosting team answers at the host; the page only shows what is waiting and what to type.
 			then = '<dl class="facts ask-facts"><div><dt>Whose it will be</dt><dd>' + esc( a.for || '' ) + ' <span class="small">' + esc( a.owner || '' ) + '</span></dd></div>'
@@ -370,21 +376,21 @@
 				+ '<p class="small">Answered at the host: <code>site-requests ' + esc( a.id ) + ' ' + ( 'approved' === a.status ? '--made ADDRESS' : '--approve' ) + '</code>, or <code>--question --say "…"</code>, or <code>--decline --say "…"</code>.</p>';
 		} else if ( 'waiting' === a.status ) {
 			// Waiting again after a question: show what the hosting team asked and what was said back, each as its own.
-			then = ( a.reply ? '<p class="small">The hosting team asked: “' + esc( a.answer ) + '”  You answered, ' + esc( a.replied ) + ': “' + esc( a.reply ) + '”</p>' : '' )
-				+ '<p class="small">A person reads every request.  Expect an answer within ' + esc( SAYS.within ) + ', on this page.</p>';
+			then = a.reply ? '<p class="small">The hosting team asked: “' + esc( a.answer ) + '”  You answered, ' + esc( a.replied ) + ': “' + esc( a.reply ) + '”</p>' : '';
+			more = info( 'waiting', 'A person reads every request.  Expect an answer within ' + esc( SAYS.within ) + ', on this page.' );
 		} else if ( 'question' === a.status ) {
 			then = '<form class="ask-reply" data-ask="reply" data-request="' + esc( a.id ) + '" onsubmit="return false">'
 				+ '<label class="field"><span>Your answer</span><textarea name="text" rows="3" maxlength="600" required></textarea></label>'
-				+ '<p class="small">Up to 600 characters, in plain words.  It goes to the hosting team, and the request waits for them again.</p>'
-				+ '<button type="submit" class="button">Send the answer</button></form>';
+				+ '<div class="send"><button type="submit" class="button">Send the answer</button>'
+				+ info( 'answering', 'Up to 600 characters, in plain words.  It goes to the hosting team, and the request waits for them again.' ) + '</div></form>';
 		} else if ( 'approved' === a.status ) {
-			then = '<p class="small">The hosting team is making it.  It appears under “Your sites” when it is ready.</p>';
+			more = info( 'an approved request', 'The hosting team is making it.  It appears under “Your sites” when it is ready.' );
 		} else if ( 'made' === a.status && a.site ) {
 			then = '<p class="small">It is ' + esc( a.site ) + ', under “Your sites”.</p>';
 		}
 		return '<li class="ask ask-' + esc( a.status ) + '"><div class="ask-head">' + ( 'question' === a.status ? mark( 'look', '' ) : '' ) + '<span class="ask-status">' + STATUS[ a.status ] + '</span>'
-			+ '<span class="ask-name">' + esc( a.name ) + '</span><span class="small ask-id">Request ' + esc( a.id ) + '</span></div>'
-			+ '<p class="ask-what">' + KIND[ a.kind ] + ( a.unit ? ', in ' + esc( unitName( a.unit ) ) : '' ) + '.  Asked ' + esc( a.on ) + '.' + ( team ? '' : whose ) + '</p>'
+			+ '<span class="ask-name">' + esc( a.name ) + '</span>' + more + '<span class="small ask-id">Request ' + esc( a.id ) + '</span></div>'
+			+ '<p class="small ask-what">' + KIND[ a.kind ] + ( a.unit ? ', in ' + esc( unitName( a.unit ) ) : '' ) + '.  Asked ' + esc( a.on ) + '.' + ( team ? '' : whose ) + '</p>'
 			+ said + then + '</li>';
 	}
 	function yourAsks() {
@@ -405,14 +411,19 @@
 		// Folded: the line says how many, and how many nobody has answered.  The dials stay in sight.
 		return '<details class="asks-team"><summary><span class="asks-team-say">' + plural( queue.length, 'request for a new site is open', 'requests for a new site are open' )
 			+ ( fresh ? ', ' + fresh + ' not answered yet' : '' ) + '</span><span class="chev" aria-hidden="true"></span></summary>'
-			+ '<p class="small">Nothing is made by asking.  Each is answered at the host, and the person who asked reads the answer on their own page.</p>'
 			+ '<ul class="ask-list">' + queue.map( ( a ) => request( a, true ) ).join( '' ) + '</ul></details>';
 	}
 
-	// The two kinds are described where they are chosen, side by side and row for row, files first.
-	const point = ( name, text ) => '<span class="kind-point"><b>' + name + '</b> ' + text + '</span>';
-	const kind = ( value, name, lead, points ) => '<div class="kind"><span class="kind-head"><input type="radio" name="kind" value="' + value + '" id="kind-' + value + '" aria-describedby="about-' + value + '" required>'
-		+ '<label for="kind-' + value + '">' + name + '</label></span><span class="kind-about" id="about-' + value + '"><span class="kind-lead">' + lead + '</span>' + points.join( '' ) + '</span></div>';
+	// The two kinds are chosen side by side, files first.  What each asks and gives is one table, folded under them.
+	const versus = {};
+	const point = ( name, text ) => ( { name, text } );
+	const kind = ( value, name, lead, points ) => {
+		versus[ value ] = points;
+		return '<div class="kind"><span class="kind-head"><input type="radio" name="kind" value="' + value + '" id="kind-' + value + '" aria-describedby="about-' + value + '" required>'
+			+ '<label for="kind-' + value + '">' + name + '</label></span><span class="kind-about" id="about-' + value + '">' + lead + '</span></div>';
+	};
+	// A field of the form: its name, the words about it behind a button, and the box.
+	const field = ( id, name, about, box, wide ) => '<div class="field' + ( wide ? ' field-wide' : '' ) + '"><div class="field-name"><label for="ask-' + id + '">' + name + '</label>' + info( 'this field', about ) + '</div>' + box + '</div>';
 	function askForm() {
 		const head = fresh && ! asks.length ? 'Ask for a site' : sites.length || mine.length ? 'Ask for another site' : 'Ask for a site';
 		if ( 3 <= open.length ) {
@@ -421,39 +432,41 @@
 		const units = D.nodes.filter( ( n ) => 'researcher' !== me.kind && under( me.root ).includes( n.code ) );
 		const depth = ( n ) => n.code === me.root ? 0 : 1 + depth( D.nodes.find( ( up ) => up.code === n.parent ) || { code: me.root } );
 		const where = units.length
-			? '<select name="unit" id="ask-unit"><option value="">Choose one</option>' + units.map( ( n ) => '<option value="' + esc( n.code ) + '">' + '\u00a0\u00a0'.repeat( depth( n ) ) + esc( n.name ) + '</option>' ).join( '' ) + '</select>'
+			? '<select name="unit" id="ask-unit"><option value="">Choose one</option>' + units.map( ( n ) => '<option value="' + esc( n.code ) + '">' + '  '.repeat( depth( n ) ) + esc( n.name ) + '</option>' ).join( '' ) + '</select>'
 			: '<input type="text" name="unit" id="ask-unit" maxlength="120">';
-		const form = '<form data-ask="site" onsubmit="return false">'
-			+ '<fieldset class="kinds"><legend>Which kind of site?</legend><p class="small kinds-say">Both are fully supported here, and neither is the beginner’s version of the other.  The difference is where you do the writing.</p><div class="kinds-two">'
-			+ kind( 'static', 'A site built from files', 'You write your pages as plain text files, on your own computer, and a site generator turns them into a website.  We suggest ' + esc( SAYS.suggest ) + '; ' + esc( SAYS.also ) + ' work too.  You publish the finished site here.', [
-				point( 'What it asks of you', 'Someone in the group who is comfortable editing text files and running a command or two.  Most groups that already use GitHub or write in Markdown are there already.' ),
-				point( 'What you get', 'A fast site with nothing to log into and nothing to keep patched, so there is very little that can break or be broken into.  Your pages live in a folder you own, and will open in any text editor in twenty years.' ),
-				point( 'What it costs you later', 'Almost nothing.  You change a file and publish again.  For now, the hosting team puts each new version in place for you.' ),
-				point( 'What it does not do by itself', 'A contact form, or a roster that people agree to join.  You write those pages by hand.' ) ] )
+		const hint = esc( D.invite_hint || 'name@northwinds.example' );
+		const two = kind( 'static', 'A site built from files', 'You write your pages as plain text files, on your own computer, and a site generator turns them into a website.  We suggest ' + esc( SAYS.suggest ) + '; ' + esc( SAYS.also ) + ' work too.  You publish the finished site here.', [
+			point( 'What it asks of you', 'Someone in the group who is comfortable editing text files and running a command or two.  Most groups that already use GitHub or write in Markdown are there already.' ),
+			point( 'What you get', 'A fast site with nothing to log into and nothing to keep patched, so there is very little that can break or be broken into.  Your pages live in a folder you own, and will open in any text editor in twenty years.' ),
+			point( 'What it costs you later', 'Almost nothing.  You change a file and publish again.  For now, the hosting team puts each new version in place for you.' ),
+			point( 'What it does not do by itself', 'A contact form, or a roster that people agree to join.  You write those pages by hand.' ) ] )
 			+ kind( 'wordpress', 'A site written in the browser', 'You sign in and edit your pages in WordPress, the way you would write a document.  Your site starts with draft pages for a research group already in place, and the guide walks you through each one.', [
 				point( 'What it asks of you', 'Nothing beyond a browser and an afternoon.  You never touch a file.' ),
 				point( 'What you get', 'A contact form, a people page that asks each person’s agreement before they appear, a publication list imported from your citation manager, and a checker that flags accessibility problems as you write.' ),
 				point( 'What it costs you later', 'A little looking after.  The hosting team keeps WordPress and its plugins up to date every night, but a site you sign into is a site someone has to keep an eye on: who has an account, and whether the pages are still true.' ),
-				point( 'What it does not do', 'Install plugins or themes of your own.  You choose from the catalog.' ) ] )
-			+ '</div><div class="kind kind-unsure"><span class="kind-head"><input type="radio" name="kind" value="unsure" id="kind-unsure" aria-describedby="about-unsure"><label for="kind-unsure">Not sure yet: suggest one</label></span>'
-			+ '<span class="kind-about" id="about-unsure"><span class="kind-lead">Tell us a little about the group in the note below, and we will suggest one.</span></span></div>'
-			+ '<p class="small">Whichever you choose, you can take a full copy of your site away at any time.</p></fieldset>'
+				point( 'What it does not do', 'Install plugins or themes of your own.  You choose from the catalog.' ) ] );
+		const form = '<form data-ask="site" onsubmit="return false">'
+			+ '<fieldset class="kinds"><legend>Which kind of site?</legend><p class="small kinds-say">Both are fully supported here, and neither is the beginner’s version of the other.  The difference is where you do the writing.</p><div class="kinds-two">' + two + '</div>'
+			+ '<div class="kind kind-unsure"><span class="kind-head"><input type="radio" name="kind" value="unsure" id="kind-unsure" aria-describedby="about-unsure"><label for="kind-unsure">Not sure yet: suggest one</label></span>'
+			+ '<span class="kind-about" id="about-unsure">Tell us a little about the group in the note below, and we will suggest one.</span></div>'
+			+ '<details class="versus"><summary>Compare the two, side by side</summary><table><thead><tr><td></td><th scope="col">Built from files</th><th scope="col">Written in the browser</th></tr></thead><tbody>'
+			+ versus.static.map( ( p, i ) => '<tr><th scope="row">' + versus.wordpress[ i ].name + '</th><td data-kind="From files">' + p.text + '</td><td data-kind="In the browser">' + versus.wordpress[ i ].text + '</td></tr>' ).join( '' )
+			+ '</tbody></table><p class="small">Whichever you choose, you can take a full copy of your site away at any time.</p></details></fieldset>'
 			+ '<div class="ask-fields">'
-			+ '<label class="field" for="ask-group"><span>The group’s name</span><input type="text" name="group" id="ask-group" minlength="3" maxlength="120" required><i class="small">As it should appear on the site.  For example, “The Allard Lab” or “Coastal Sediments Group”.</i></label>'
-			+ '<label class="field" for="ask-unit"><span>Where the group sits</span>' + where + '<i class="small">' + ( units.length ? 'If it is somewhere else, leave this and say where in the note.' : 'The college and department.' ) + '</i></label>'
-			+ '<label class="field" for="ask-owner"><span>The faculty or staff member responsible</span><input type="email" name="owner" id="ask-owner" placeholder="' + esc( D.invite_hint || 'name@northwinds.example' ) + '">'
-			+ '<i class="small">The person who leads the group.  The site will be theirs: they decide what goes on it and who may help.  A site here belongs to a member of the faculty or staff.  Leave this empty only if that is you.  If you are asking for someone else, as students often do, give their campus address, and the hosting team will check with them before the site is made.</i></label>'
-			+ '<div class="field"><label for="ask-helper"><span>Someone to manage the site with them <em>optional</em></span></label>'
-			+ '<label class="check"><input type="checkbox" name="helper_me" value="1" onchange="this.form.querySelector(\'[name=helper]\').disabled = this.checked"> That is me: I will be setting the site up.</label>'
-			+ '<input type="email" name="helper" id="ask-helper" placeholder="' + esc( D.invite_hint || 'name@northwinds.example' ) + '">'
-			+ '<i class="small">One person who can act for them on this site: write, publish and approve.  Often the person filling in this form.  The hosting team checks with the site’s owner first, and that person is let in when the site is made.  The owner can add more people from this page afterwards.</i></div>'
-			+ '<label class="field field-wide" for="ask-note"><span>Anything we should know <em>optional</em></span><textarea name="note" id="ask-note" rows="4" maxlength="600"></textarea>'
-			+ '<i class="small">An old site you are replacing, a date you are working towards, or why you are not sure which kind to choose.  Up to 600 characters.</i></label>'
-			+ '</div><div class="ask-send"><button type="submit" class="button">Ask for the site</button>'
-			+ '<span class="small">Nothing is made by asking.  The request appears on this page as Waiting, then Approved or We have a question.  When the site is made it appears under “Your sites”.</span></div></form>';
-		// On someone's first visit the form is the page.  Anywhere else it waits behind its heading.
-		return '<section class="ask-site" id="ask-for-a-site"><h2>' + head + '</h2>'
-			+ ( fresh && ! asks.length ? form : '<details class="ask-fold"><summary>Open the form</summary>' + form + '</details>' ) + '</section>';
+			+ field( 'group', 'The group’s name', 'As it should appear on the site.  For example, “The Allard Lab” or “Coastal Sediments Group”.', '<input type="text" name="group" id="ask-group" minlength="3" maxlength="120" required>' )
+			+ field( 'unit', 'Where the group sits', units.length ? 'If it is somewhere else, leave this and say where in the note.' : 'The college and department.', where )
+			+ field( 'owner', 'The faculty or staff member responsible', 'The person who leads the group.  The site will be theirs: they decide what goes on it and who may help.  A site here belongs to a member of the faculty or staff.  Leave this empty only if that is you.  If you are asking for someone else, as students often do, give their campus address, and the hosting team will check with them before the site is made.',
+				'<input type="email" name="owner" id="ask-owner" placeholder="' + hint + '"><span class="small">Leave this empty only if that is you.</span>' )
+			+ field( 'helper', 'Someone to manage the site with them <em>optional</em>', 'One person who can act for them on this site: write, publish and approve.  Often the person filling in this form.  The hosting team checks with the site’s owner first, and that person is let in when the site is made.  The owner can add more people from this page afterwards.',
+				'<label class="check"><input type="checkbox" name="helper_me" value="1" onchange="this.form.querySelector(\'[name=helper]\').disabled = this.checked"> That is me: I will be setting the site up.</label>'
+				+ '<input type="email" name="helper" id="ask-helper" placeholder="' + hint + '">' )
+			+ field( 'note', 'Anything we should know <em>optional</em>', 'An old site you are replacing, a date you are working towards, or why you are not sure which kind to choose.  Up to 600 characters.', '<textarea name="note" id="ask-note" rows="3" maxlength="600"></textarea>', true )
+			+ '</div><div class="send ask-send"><button type="submit" class="button">Ask for the site</button><span class="small">A person on the hosting team reads every request.</span>'
+			+ info( 'what happens next', 'Nothing is made by asking.  The request appears on this page as Waiting, then Approved or We have a question.  When the site is made it appears under “Your sites”.' ) + '</div></form>';
+		// On someone's first visit the form is the page.  Anywhere else it is one folded line.
+		return '<section class="ask-site" id="ask-for-a-site">'
+			+ ( fresh && ! asks.length ? '<h2>' + head + '</h2>' + form
+				: '<details class="ask-fold"><summary><span class="fold-name">' + head + '</span><span class="chev" aria-hidden="true"></span></summary>' + form + '</details>' ) + '</section>';
 	}
 
 	function results() {
@@ -462,19 +475,31 @@
 			return '';
 		}
 		const ASKED = { hold: 'A hold on ', release: 'Release of ', invite: 'An invitation to ', 'take-off': 'Taking someone off ', site: 'A new site', reply: 'An answer to the hosting team', welcome: 'A unit’s welcome' };
-		return '<section class="asked"><h2>What was asked here, and what the host did</h2><table><thead><tr><th>When</th><th>Who</th><th>Asked for</th><th>Outcome</th></tr></thead><tbody>'
+		// Folded to a line that counts the refusals.  It opens by itself when the newest answer is a refusal
+		// that is said nowhere else: one about an invitation is already said on its site.
+		const no = asked.filter( ( r ) => 'done' !== r.outcome ).length;
+		const inPlace = [ 'invite', 'take-off' ];
+		return '<details class="asked"' + ( 'done' !== asked[ 0 ].outcome && ! inPlace.includes( asked[ 0 ].action ) ? ' open' : '' ) + '><summary><span class="fold-name">What was asked here</span><span class="fold-n">' + asked.length + '</span>'
+			+ ( no ? '<span class="asked-no">' + mark( 'look', '' ) + no + ' refused</span>' : '' ) + '<span class="chev" aria-hidden="true"></span></summary>'
+			+ '<table><thead><tr><th>When</th><th>Who</th><th>Asked for</th><th>Outcome</th></tr></thead><tbody>'
 			+ asked.map( ( r ) => '<tr><td>' + esc( r.at ) + '</td><td>' + esc( r.by ) + '</td><td>' + ( ASKED[ r.action ] || 'A request about ' ) + esc( r.site ) + '</td><td>' + ( 'done' === r.outcome ? 'Done' : '<strong>Refused</strong>' ) + ( r.detail ? ': ' + esc( r.detail ) : '' ) + '</td></tr>' ).join( '' )
-			+ '</tbody></table></section>';
+			+ '</tbody></table></details>';
 	}
 
 	const root = D.nodes.find( ( n ) => n.code === me.root );
 	const title = fresh ? 'Welcome' : { researcher: 'Your sites', college: root && root.name, whole: 'Sites you look after' }[ me.kind ];
-	const lede = {
-		researcher: fresh ? 'This is the university’s service for research websites: one site for each lab, group, project or center, on a university address, kept up to date and backed up every night by the hosting team.  The site belongs to the group.  The faculty member who leads the group decides what goes on it and who else may work on it.'
-			: plural( sites.length, 'site', 'sites' ) + ': the ones you run, and the ones you were invited to.',
-		college: plural( sites.length, 'site', 'sites' ) + ' under ' + ( root ? root.name : 'this part of the tree' ) + '.  You are reading: nothing on a site can be changed from here' + ( mine.length ? ', except on your own, which come first.' : '.' ),
-		whole: plural( sites.length, 'site', 'sites' ) + ' at ' + D.host.institution + '.  You can ask for a site to be put on hold.',
-	}[ me.kind ];
+	// One short line under the sentence.  Who the list is for, where its readings come from and how old they are sit behind its button.
+	const lede = plural( sites.length, 'site', 'sites' ) + { researcher: '', college: ' under ' + ( root ? root.name : 'this part of the tree' ), whole: ' at ' + D.host.institution }[ me.kind ]
+		+ '.  Read by the host ' + D.generated + ' ago.';
+	const about = { researcher: 'The sites you run, and the ones you were invited to.',
+		college: 'You are reading: nothing on a site can be changed from here' + ( mine.length ? ', except on your own, which come first.' : '.' ),
+		whole: 'You can ask for a site to be put on hold.' }[ me.kind ]
+		+ '  What the host has to say comes from its nightly check of every site, last run ' + D.night + '.  '
+		+ ( D.rehearsed ? 'Rebuilding this host from its backups was last rehearsed on ' + D.rehearsed + '.' : 'Nobody has recorded a rehearsal of rebuilding this host from its backups.' );
+	// Someone with no site: two sentences, and the rest of the welcome one press away.
+	const hello = '<div class="lede">' + ( asks.length ? '' : 'You do not have a site yet.  To get one, ask below.'
+		+ info( 'asking', 'A person on the hosting team reads every request, so it is not instant: expect an answer within ' + esc( SAYS.within ) + '.  The answer appears on this page.  Nothing is sent by email.' ) ) + '</div>'
+		+ '<details class="more"><summary>What this service is</summary><p>This is the university’s service for research websites: one site for each lab, group, project or center, on a university address, kept up to date and backed up every night by the hosting team.  The site belongs to the group.  The faculty member who leads the group decides what goes on it and who else may work on it.</p></details>';
 
 	const columns = '<div class="row row-head" aria-hidden="true"><span class="cell-name">Site</span><span class="cell-who">Who runs it</span><span class="cell-edited">Last edited</span>'
 		+ '<span class="strip strip-head">' + D.dials.map( ( d ) => '<span><i>' + esc( d.name ) + '</i></span>' ).join( '' ) + '</span><span class="cell-space">Space used</span><span class="chev"></span></div>';
@@ -483,31 +508,48 @@
 		+ '<span class="bar-me">' + esc( me.name ) + '</span><a class="bar-out" href="#">Sign out</a></header>';
 	const top = '<div class="head"><h1>' + esc( title ) + '</h1>'
 		+ ( me.above ? '<p class="small above">Part of ' + esc( me.above.join( ' › ' ) ) + '</p>' : '' )
-		+ '<p class="say-big">' + headline() + '</p><p class="lede">' + esc( lede ) + ( fresh ? '' : '  This list was written by the host ' + esc( D.generated ) + ' ago.' ) + '</p>'
-		+ ( fresh && ! asks.length ? '<p class="lede">You do not have a site yet.  To get one, ask below.  A person on the hosting team reads every request, so it is not instant: expect an answer within ' + esc( SAYS.within ) + '.  The answer appears on this page.  Nothing is sent by email.</p>' : '' ) + '</div>';
+		+ '<p class="say-big">' + headline() + '</p>'
+		+ ( fresh ? hello : '<div class="lede">' + esc( lede ) + info( 'this list', esc( about ) ) + '</div>' ) + '</div>';
 	// Requests still open are said first; ones already answered sit beside the form.
 	const early = open.length ? yourAsks() : '', late = open.length ? '' : yourAsks();
 
 	document.getElementById( 'dash' ).innerHTML = bar + ( fresh
 		? '<main class="page page-fresh">' + top + early + late + askForm() + results() + '</main>'
-		: '<main class="page">' + top + early + theQueue()
+		: '<main class="page' + ( 'researcher' === me.kind ? ' page-own' : '' ) + '">' + top + early + theQueue()
 			+ yours() + welcome() + tiles() + map()
-			+ '<div class="cols"><div class="main">'
+			+ '<div class="main">'
 			+ ( 'researcher' === me.kind ? sites.map( card ).join( '' ) : '<div class="outline">' + columns + branch( root, 0 ) + '</div>' )
-			+ late + askForm() + results()
-			+ '<p class="small foot">What the host has to say comes from its nightly check of every site, last run ' + esc( D.night ) + '.  ' + ( D.rehearsed ? 'Rebuilding this host from its backups was last rehearsed on ' + esc( D.rehearsed ) + '.' : 'Nobody has recorded a rehearsal of rebuilding this host from its backups.' ) + '</p>'
-			+ '</div><aside class="aside"><h2 class="vh">Also here</h2>' + aside() + '</aside></div></main>' );
+			+ late + askForm() + results() + '</div>' + aside() + '</main>' );
+
+	// A button's words close when something else is pressed, or on Escape.  Without this they still open and close on the button.
+	const dash = document.getElementById( 'dash' );
+	const shut = ( but ) => dash.querySelectorAll( 'details.info[open]' ).forEach( ( d ) => d === but || ( d.open = false ) );
+	dash.addEventListener( 'click', ( event ) => shut( event.target.closest ? event.target.closest( 'details.info' ) : null ) );
+	dash.addEventListener( 'keydown', ( event ) => {
+		const at = 'Escape' === event.key && dash.querySelector( 'details.info[open]' );
+		if ( at ) {
+			at.open = false;
+			at.querySelector( 'summary' ).focus();
+		}
+	} );
 
 	const loom = document.querySelector( '.rwh-dash hier-loom' );
 	if ( loom ) {
-		loom.data = mapData();
+		// The map is folded, and has no size until it is opened: it is handed the tree the first time it is.
+		const frame = loom.closest( 'details' );
+		const fill = () => frame.open && ! loom.dataset.given && ( loom.dataset.given = 'yes', loom.data = mapData() );
+		frame.addEventListener( 'toggle', fill );
+		fill();
 		// Choosing a site on the map opens its row in the outline.
 		loom.addEventListener( 'hierloom:open', ( event ) => {
 			// Never the widget's own navigation: a choice on the map only ever opens a row on this page.
 			event.preventDefault();
 			const at = document.getElementById( 'site-' + event.detail.id );
 			if ( at ) {
-				at.open = true;
+				// The row may sit inside units that are folded.
+				for ( let up = at; up; up = up.parentElement && up.parentElement.closest( 'details' ) ) {
+					up.open = true;
+				}
 				at.scrollIntoView( { block: 'center' } );
 				at.querySelector( 'summary' ).focus();
 			}

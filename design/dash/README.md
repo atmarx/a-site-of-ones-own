@@ -12,24 +12,37 @@ Open `index.html` in a browser, straight from the folder.  It asks the network f
 | A college's admin | Every site under the college, as an outline | Read.  Write the college's welcome, shown above the list |
 | The web team | Every site, as an outline | Ask for a hold, and for the release of one they asked for |
 
-It is one page with a narrower or wider cut.  The head, the dials, a site's sheet and the side column are the same pieces in all three.
+It is one page, in one column, with a narrower or wider cut.  The head, the dials and a site's sheet are the same pieces in all three.
+
+## The page says the short thing
+
+The operator's word, 2026-12-08, on the first drawing: *"holy moley - the desk looks INTENSE!  we want to keep it simple, so lots of text hidden behind (i) info tooltips, collapsed divs etc"*.  So the page is redrawn on one rule: **what a reader came for is on the page; what explains it is behind a button; what is not their first question is folded.**
+
+- **The button.**  A small ringed *i* beside the thing it explains.  It is a `<details>`, so it opens with no script, by mouse, touch or keyboard.  The script only adds two courtesies: pressing anywhere else closes it, and Escape closes it and returns to the button.  On a narrow screen its words take the page's width under the line they belong to.
+- **The head** is the sentence and one short line: how many sites, and how old the reading is.  Who the list is for, where the readings come from and the day a rebuild was last rehearsed are behind that line's button.
+- **The dials are one line**: a mark, a name, and a count when a dial is not fine.  The four shapes are explained behind the line's button.  Each dial's full sentence is the mark's own words for a screen reader, and its hover title.
+- **A site, opened, says only what is not fine**, or "Every dial fine."  Under that are two folded lines: all the readings with the site's facts, and who has access.  The fold with a refusal in it opens by itself.
+- **A unit in the outline opens by itself only when something under it needs someone.**  The top of the tree is always open.  Choosing a site on the map opens its row and every unit above it.
+- **The map is folded**, one press away, with one row of filters.  The first thing on the page is the sentence and the rows.
+- **What was asked here** is one line that counts the refusals.  It opens by itself when the newest answer is a refusal said nowhere else on the page.
+- **Pencil is at the foot.**  Every piece the page does not carry yet is one dashed chip there, in two rows: what the hosting team already does by asking, and what waits on something.  What each waits on is behind its button.  They used to sit beside the list and inside every site, where they were most of the words on the page.
 
 **Someone can be two of these at once.**  A person named on a unit may also run a site, or have been invited to one, inside the unit or outside it.  Their page is still the unit's, and their own sites come first under "Your sites": the researcher's card, folded, with its door and their standing on it.  A site of theirs outside the unit is in that block and nowhere else: the unit's sentence, its dials, the map and the outline count only the unit, and the block says so.  If one of those outside sites needs someone, the sentence at the head says that apart ("Your own site needs someone too.").
 
-**A refusal is said where it was asked.**  The table at the foot is the whole record, but on a researcher's page it sits under every card.  So the newest answer about access to a site, when it is a refusal, is also shown in that site's "Who has access", above the invite button, to its faculty member.  It goes when a later request about that site is carried out.
+**A refusal is said where it was asked.**  The table at the foot is the whole record, but it is folded.  So the newest answer about access to a site, when it is a refusal, is shown in that site's "Who has access", above the invite button, to its faculty member, and that fold is open.  It goes when a later request about that site is carried out.
 
 ## Asking for a site
 
 The words are Piper's, in `welcome-and-request.md`.  What is drawn from them:
 
-- **Someone with no site** gets a page that is the welcome and the form and nothing else: no dials, no side column.  The head is still a sentence.  On a first visit it is the welcome's first line; after asking it says where the request stands ("The hosting team has a question for you.").
-- **The two kinds are described where they are chosen.**  The welcome's comparison and the form's first question were the same thing said twice, so they are one: two panels side by side, files first, the same four questions on the same lines in both, and the whole panel chooses.  "Not sure yet" is a third, slimmer choice under them.
+- **Someone with no site** gets a page that is the welcome and the form and nothing else: no dials.  The head is still a sentence.  On a first visit it is the welcome's first line, then "You do not have a site yet.  To get one, ask below."; how long an answer takes is behind that line's button, and what the service is, is one folded line.  After asking, the sentence says where the request stands ("The hosting team has a question for you.").
+- **The two kinds are chosen side by side**, files first, each with its opening paragraph, and the whole panel chooses.  "Not sure yet" is a third, slimmer choice under them.  The four questions asked of both ("What it asks of you" and the rest) are one table, row for row, folded under them as "Compare the two, side by side".  Every word is still Piper's; none was cut, only folded.
+- **Each field's help is behind its button.**  One line stays in sight, because the form is filled in wrong without it: "Leave this empty only if that is you."  The box "That is me" beside the second person stays in sight too.  
 - **"Your requests"** is the reader's own, newest first.  Open ones come first on the page; answered ones sit folded beside the form.  A question from the hosting team shows a triangle, its words and its day.
 - **Three open requests close the form**, and the page says so in the form's place.
 - **The hosting team** gets the open requests as one folded line near the top ("3 requests for a new site are open, 1 not answered yet"), each with addresses, the note as the asker's own words, and the command that answers it.  Nothing is answered from the page.
-- **Everywhere else** the form waits behind "Ask for another site" under the list, and the box in the side column that used to be pencil is a link to it.
-
-**In pencil:** answering a question.  The host can ask one; the page cannot yet take the reply.
+- **Everywhere else** the form is one folded line under the list: "Ask for another site".
+- **A question is answered on the page**, in a box under the hosting team's words.
 
 **What the page reads that an institution may want to set:** `D.words` with `within` ("two working days"), `suggest` ("Zensical") and `also` ("MkDocs, Hugo and Jekyll").  Without it, those are the words.
 
@@ -37,9 +50,9 @@ The words are Piper's, in `welcome-and-request.md`.  What is drawn from them:
 
 Three things, none of which a theme changes.
 
-- **The strip of dials.**  One mark per dial, in the same order everywhere: at the head with counts in words, on every unit with its worst reading and how many sites share it, on every site.  The columns keep one width down the whole outline, so a dial is found by running the eye down.
+- **The strip of dials.**  One mark per dial, in the same order everywhere: at the head with its name and a count, on every unit with its worst reading and how many sites share it, on every site.  The columns keep one width down the whole outline, so a dial is found by running the eye down.
 - **Four shapes.**  A ring is fine.  A triangle wants a look.  A filled square needs someone.  A short dash is no reading.  The colour agrees with the shape and is never the only signal, and each mark carries its words for a screen reader.
-- **Pencil.**  A piece that is not on the page yet has a dashed edge, hatching, and a tag in words.  Its text stays at reading strength.  It is never a button or a link, so it takes no focus.
+- **Pencil.**  A piece that is not on the page yet has a dashed edge and hatching, under a heading that says which kind it is.  It is never a control.  The one thing in it that takes focus is the button that says what it waits on.
 
 ## What is drawn live, and what is in pencil
 
@@ -49,19 +62,19 @@ Three things, none of which a theme changes.
 
 **"Not yet"**, each with what it waits on: notices from the hosting team; page views; back up, copy or check now; break glass; help from an assistant; the terms accepted and when; an Accessibility dial.
 
-Two rules the drawing keeps.  A pencilled piece never sits in a site's row as if it were that site's state: the unbuilt dial is at the head and in no row.  And a pencilled piece shows no invented numbers: no empty chart, no zero.
+Two rules the drawing keeps.  A pencilled piece never sits in a site's row as if it were that site's state: the unbuilt dial is at the foot and in no row.  And a pencilled piece shows no invented numbers: no empty chart, no zero.
 
 ## The map
 
-For a college's admin and the web team, the same tree is drawn as a map above the outline, by hierloom.  A researcher's page has none: three sites are not a tree.
+For a college's admin and the web team, the same tree is drawn as a map above the outline, by hierloom, behind one folded line.  A researcher's page has none: three sites are not a tree.
 
 **hierloom is not in this repository.**  The mock loads `vendor/hierloom.js` if a copy has been put there (the folder is ignored by git) and says "The map is not installed" if not.  The outline is complete without it, and it is what a keyboard and a screen reader walk.
 
-- **Where:** a full-width panel between the dials and the outline, which folds away.  A map needs width; the side column is too narrow for it.
-- **Three strips, not one per dial.**  *Worst reading* (fine, no reading, look at, needs someone), ranked, so a unit rolls up to its worst.  *On which dial*, one chip per dial that is not fine on some site.  *In view* (public, not yet public, on hold).  The outline's columns say exactly which dial stands where; the map answers where in the tree the trouble is.  Six strips of three chips each would be twenty chips over a small picture.
+- **Where:** a full-width panel between the dials and the outline, folded until asked for.  It is handed the tree the first time it is opened, because a folded widget has no size to draw in.
+- **Two strips.**  *Worst reading* (fine, no reading, look at, needs someone), ranked, so a unit rolls up to its worst.  *In view* (public, not yet public, on hold).  The outline's columns say exactly which dial stands where; the map answers where in the tree the trouble is.  A strip per dial was tried and was three rows of chips over a small picture.
 - **A site's label is its address without the institution's ending** (`selwick.chem`), never its title.  The title is the site's own words; it is in the side panel as "Its own title", marked as from the site.
 - **Size** is space used.  **On hold** is an alarm, so it survives every fold.
-- **Choosing a site opens its row** in the outline and moves there.  That is the only script the map needs from the page: a few lines, at the foot of `dash.js`.
+- **Choosing a site opens its row** in the outline, and the units above it, and moves there.  That is the only script the map needs from the page: a few lines, at the foot of `dash.js`.
 - **The page tells the map light or dark** with `theme=`.  Left alone it follows the reader's system, and would turn dark inside a light page.
 
 ## The data it wants
@@ -112,13 +125,15 @@ hierloom reads the same names for paper, ink, primary, error, warning, rules, fa
 ## For whoever builds the page
 
 - Everything is under `.rwh-dash`, so it can sit inside another page's frame.
-- Nothing opens or closes by script, the map aside.  The outline, a site's sheet, the invitation and the welcome's form are all `<details>`.  `dash.js` exists only to draw three people's pages from one file.
+- Nothing needs script to open or close, the map aside.  The outline, a site's folds, every information button, the invitation and the welcome's form are all `<details>`.  The script closes an information button when something else is pressed, and that is a courtesy.
+- **An information button is never put inside a `<p>`.**  A browser closes the paragraph in front of it and the layout breaks; the line it sits on is a `<div>`.
 - The dark page is asked for with `data-scheme="dark"`.  It does not follow the reader's system setting, because the page may sit inside a frame that is always light.
 - Below about 56rem the columns give way to the same readings in words on each row.
 
 ## Not checked
 
-- One browser, Chromium, at three widths.  No Firefox, no Safari.
+- One browser, Chromium, at two widths.  No Firefox, no Safari.
+- The redraw of 2026-12-08 was seen with five invented readers, light at both widths and dark at one.  The information buttons were pressed by a browser under test; nobody has used one on a phone in the hand, where the words open under the line and may sit below the fold of the screen.
 - The map was seen drawn, themed and folded, and its "open" was seen to open a row by sending the event by hand.  Nobody has clicked through it, filtered it or used its list view on this page.
 - No screen reader has read it, and nobody has walked it by keyboard.
 - Secondary text's contrast is by arithmetic (about 6 to 1 on Neutral's paper), not measured on the page.

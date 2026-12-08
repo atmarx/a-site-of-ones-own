@@ -77,6 +77,17 @@ class TheReaderIsWhoTheHostSays(unittest.TestCase):
         self.assertIn("const queue = ( D.viewer || 'whole' === me.kind ? D.site_requests : [] ) || [];", SCRIPT)
         self.assertIn("if ( 3 <= open.length ) {", SCRIPT)
 
+    def test_the_page_says_the_short_thing_and_folds_the_rest(self):
+        # Explanation is behind a button that opens with no script, and is never inside a paragraph.
+        self.assertIn("'<details class=\"info'", SCRIPT)
+        self.assertNotRegex(SCRIPT, r"<p[^>]*>[^<]*' \+ info\(")
+        # The map is folded until asked for, and a unit opens by itself only when something under it needs someone.
+        self.assertIn("'<details class=\"map\"><summary>", SCRIPT)
+        self.assertIn("( 0 === depth || needs ? ' open' : '' )", SCRIPT)
+        # A refusal is never folded out of sight: its site's fold opens, and the record's line counts it.
+        self.assertIn("fold( 'Who has access', site.people.length, who, who.includes( 'class=\"refused\"' ) )", SCRIPT)
+        self.assertIn("no + ' refused</span>'", SCRIPT)
+
     def test_the_adapter_hands_over_the_hosts_list_and_nothing_else(self):
         self.assertIn("const list = window.RWH_DESK || {};", ADAPT)
         self.assertIn("viewer: viewer,", ADAPT)

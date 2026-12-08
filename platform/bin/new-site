@@ -68,6 +68,7 @@ content_flags=''
 public=0
 owner=''
 owner_name=''
+contact_line=''
 under=''
 
 while (( $# > 0 )); do
@@ -391,6 +392,19 @@ fi
 if [[ -n "${owner}" ]]; then
   step='giving the owner an account'
   "${PLATFORM_DIR}/bin/site-sso" "${domain}" --grant "${owner}" --role editor ${owner_name:+--name "${owner_name}"} >/dev/null
+
+  # The contact form's plugin makes its first form with the site's admin
+  # address as the recipient, and on this platform that address is the hosting
+  # team's.  What a visitor writes to a group is the group's.  Only a form
+  # still as the plugin made it is changed, and the owner can change it again.
+  step='sending the contact form to the owner'
+  form_ids=$(wp post list --post_type=wpcf7_contact_form --post_status=any --format=ids 2>/dev/null || true)
+  for form_id in ${form_ids}; do
+    if [[ "$(wp post meta pluck "${form_id}" _mail recipient 2>/dev/null || true)" == '[_site_admin_email]' ]]; then
+      wp post meta patch update "${form_id}" _mail recipient "${owner}" --quiet
+      contact_line=$'\n'"  contact   the form's messages go to ${owner}"
+    fi
+  done
 fi
 
 place_in_tree
@@ -419,7 +433,7 @@ Site created.
   plugins   ${plugins:-none}
   indexed   $([[ ${public} -eq 1 ]] && echo yes || echo 'no (search engines asked to stay away)')
   sign-in   ${sign_in}
-  owner     ${owner:-nobody yet}
+  owner     ${owner:-nobody yet}${contact_line}
   disk      ${disk_limit}
   sits under ${placed}
 

@@ -6,6 +6,10 @@ Every entry answers the same four questions: what is in it, what to run on a hos
 
 ## After 0.2.0 — on main, not yet tagged
 
+The desk's door can be opened, the publications plugin takes one way in, and a site's PHP cannot start a program.  The first closes the fault 0.2.0 said to keep the door shut for.  The rest is what the week before other people's sites asked for: requests through an institution's own form, a host's own plugins, a second host, a page for once a year, and a build log that can show a picture.
+
+**What is in it**
+
 - **A host whose institution takes requests for a site on a form of its own can say so.**  `host-prepare --requests-at ADDRESS` shows everyone on the desk the way to that form in place of the desk's own, and a request posted to the desk anyway is refused.  `--asks-for-others ADDRESSES` names the people who work those tickets: they keep the form, are not held to three open requests, and can give the ticket's number, which is kept with the request.  The thirty a day holds for everyone.  Run `host-prepare` and `desk-refresh` after taking it; a host that sets neither is as it was.
 - **A log's entries are filed under categories, and a log in a repository can load itself.**  `import-posts` reads a `topics.json` beside the entries (the categories, a line about each, and each writer's own) and a `topics:` line in an entry's header, one name or several; a name the file lacks stops the load before anything changes.  It also writes the site's menu from that file: each topic that has entries, in the file's order, then the About page.  `posts-from-archive` fetches a repository's archive, takes the log's folder out of it and loads it when it has changed, for a timer.  Both run on one host; the timer's units there were made by hand, and `host-prepare` does not make them.
 - **One person can no longer crowd everyone else's requests off the desk.**  This is the fault 0.2.0's notes said to keep the desk's door shut for.  The host now reads a few requests from each person in a run and leaves other people's for the next run, where it used to read the first twenty and delete the rest.  More than a few from one person at once are removed unread, and that person is told so in the record.  The hourly limits on holds, invitations, takings-off and welcomes are counted from a tally kept by time in a file only root reads, not from the last hundred lines of the shown record, which refusals could age out.  Refusals reach the hosting team as one mail at most every ten minutes.  No one person holds more than twenty lines of the shown record.  The page makes a person wait three seconds between requests.  Tried on one host with 240 requests from one reader, 3 from three others and 25 from strangers: every other person's was read.  **What is still true of an open door:** "any" is as wide as your sign-in service, which for a federation is everyone the federation knows.
@@ -25,6 +29,45 @@ Every entry answers the same four questions: what is in it, what to run on a hos
 - **A site that gets a catalog plugin after it was made no longer leaves its owners outside.**  Some plugins keep their screens for Administrators; the catalog says which permission a site's owners need (`owners_need`), and until now only `new-site` gave it.  `site-enforce` gives it too, nightly, on any site where the plugin is switched on.  It gives only what the catalog names, to Editors, and `--check` only reports.
 - **A person's picture is one the site holds.**  On every site, the platform's rules now answer every request for a person's picture themselves: the file the hosting team gave that account with the new `site-portrait DOMAIN LOGIN FILE`, or nothing.  No site sends a visitor's browser to an outside avatar service any more, on its pages or in its dashboard, so the small pictures beside names in the dashboard are gone unless you give them.  A picture of 512 pixels a side or less is served as the very file that was given, because the smaller copies WordPress makes drop anything written inside a picture, such as a record of how it was made.  `import-posts` also keeps a writer's words about themselves (`writers/NAME.md`) as their account's biographical info.  Run `site-enforce --all` after taking it.
 - **The Twenty Twenty-Five example can be applied by command.**  `examples/twentytwentyfive-press/apply.php`, run with `wp eval-file` as the site's own account, writes the example's styles, settings and five templates where the Site Editor saves them.  It adds no code to the site.  Run on two sites on one host.
+
+**After taking it**
+
+The same three commands as any release:
+
+```bash
+sudo /opt/research-web-hosting/bin/host-prepare
+sudo /opt/research-web-hosting/bin/site-enforce --all
+sudo /opt/research-web-hosting/bin/launch-check
+```
+
+`site-enforce --all` will report two things on every WordPress site the first time, and fix both: the platform's rules file is out of date, and "the site's PHP could start programs on the host".  A site whose publications plugin had addresses saved to fetch on a schedule gets a third line saying how many were removed.
+
+**The desk's door may be opened now.**  `host-prepare --desk-open-to any`, or a list of address endings.  Read what `launch-check` says about how wide "any" is on your sign-in service before you choose it.
+
+**If a site runs a plugin that is not in the catalog on purpose,** name it in `/etc/research-web-hosting-kept.json` (copy `kept.example.json`).  Until you do, the nightly update ends as a failure over it, as it did before; the difference is that it no longer says the plugin was closed on WordPress.org when it was never there.
+
+**If anyone was using the publications plugin's Auto-publish screen or its lookup by DOI or PubMed number, tell them before you take this.**  Both are gone for everyone.  A BibTeX file, or entries pasted in, is the way in.
+
+**A plugin that starts a program will stop working,** with "call to undefined function" in the site's PHP log.  Nothing in the catalog does.  If you have added one that does, that is the line to look for.
+
+**Small pictures already on a site keep the copies WordPress made of them** until those are made again.  It matters only where a picture's own record of how it was made matters: `wp media regenerate`, as the site's account.
+
+**New settings, each off until you set it.**  `host-prepare --requests-at ADDRESS` and `--asks-for-others ADDRESSES`, for an institution whose requests for a site are made on a form of its own.
+
+**Not proven**
+
+- **The desk's door, over a real hour.**  The flood was re-run on the reference host and each person's requests were read whatever anyone else sent.  The limits that count across an hour were not watched for an hour, and the short wait between one person's requests was not tried in a browser.
+- **Requests through an institution's own form, with a real form.**  It was tried with a stand-in address: the link shown, a request posted anyway refused, and a named person filing for others.
+- **The fences on the publications plugin, against a release later than 9.0.13.**  They name its screen, its job and its fields as that release has them.  They were attacked by a reviewer who found no way through, on that release.
+- **The rule about checking certificates, against a plugin that asks for the check to be skipped for a good reason.**  None in the catalog does.  Sign-in through a sign-in service and WordPress's own scheduled work were both seen to pass.
+- **A site's PHP not starting programs:** mail sent from a site, which no host here does yet (`mail` is left on); The Events Calendar, searched and not run; a site that runs PHP and is not WordPress, which the check does not reach because none exists.
+- **The list of plugins a host keeps, over a night.**  It was read by a run started by hand, which went from seven sites needing a person to none.  The answer when WordPress.org cannot be reached is covered by tests only.
+- **A small picture with a camera's record, in a JPEG or a WebP.**  A PNG with one was seen to keep its copies and a plain one to get none.  The other two kinds are read by the same lines and were not tried.
+- **The menu's people, on a host that signs in with passwords, and a change of owner through it.**  On the reference host a proposer was added and removed through the menu and an owner's removal was refused.
+- **A log loaded from a public archive with pictures in it.**  Pictures reached two sites through the importer run from a folder; the archive's part is covered by tests.  A log with hundreds of pictures has not been tried: each is looked up on the site every load.
+- **An entry redated on a site in another time zone than its writers'.**  The site that found the fault keeps universal time.
+- **A second host, kept cold.**  The rebuild in the middle of it has been rehearsed twice.  Everything either side is on that page's own list: the change of name, a refresh in place, a front door moved, certificates from an authority coming back with a site.
+- **The page for once a year.**  Nobody has had a year.
 
 ## 0.2.0 — 8 December 2026
 

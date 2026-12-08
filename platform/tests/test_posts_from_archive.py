@@ -53,6 +53,23 @@ class TheArchive(unittest.TestCase):
         }), "blog")
         self.assertEqual(sorted(found), ["about.md", "entries/2026-08-09-first.md", "topics.json"])
 
+    def test_a_picture_is_taken_only_from_where_the_importer_looks_for_one(self):
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+        found = tool.taken(self.archive({
+            "log-main/blog/entries/2026-08-09-first.md": ENTRY,
+            "log-main/blog/entries/pictures/the-desk.png": png, "log-main/blog/entries/pictures/the-desk.webp": b"RIFF....WEBP",
+            "log-main/blog/entries/pictures/the-desk.jpg": b"x", "log-main/blog/entries/pictures/the-desk.svg": b"<svg/>",
+            "log-main/blog/entries/pictures/deeper/the-desk.png": png, "log-main/blog/pictures/the-desk.png": png,
+            "log-main/blog/entries/the-desk.png": png, "log-main/design/the-desk.png": png,
+        }, links=["log-main/blog/entries/pictures/a-link.png"]), "blog")
+        self.assertEqual(sorted(found), ["entries/2026-08-09-first.md", "entries/pictures/the-desk.png", "entries/pictures/the-desk.webp"])
+        self.assertEqual(found["entries/pictures/the-desk.png"], png, "as bytes, unchanged")
+
+    def test_a_picture_is_part_of_what_the_digest_follows(self):
+        one = tool.taken(self.archive({"log-main/blog/entries/2026-08-09-first.md": ENTRY, "log-main/blog/entries/pictures/a.png": b"\x89PNG1"}), "blog")
+        two = tool.taken(self.archive({"log-main/blog/entries/2026-08-09-first.md": ENTRY, "log-main/blog/entries/pictures/a.png": b"\x89PNG2"}), "blog")
+        self.assertNotEqual(tool.digest(one), tool.digest(two), "a retaken screenshot is a change to load")
+
     def test_a_link_and_a_name_that_climbs_are_left_out(self):
         found = tool.taken(self.archive({"log-main/blog/entries/2026-08-09-first.md": ENTRY, "log-main/blog/../../etc/x.md": b"x",
                                          "log-main/blog/entries/../../../up.md": b"x"}, links=["log-main/blog/entries/2026-08-10-link.md"]), "blog")

@@ -31,6 +31,15 @@ class TheRule(unittest.TestCase):
 
     BLOCK = RULES[RULES.index("A person's picture is one this site holds."):RULES.index("Publications come in as a file a person here chose.")]
 
+    def test_a_small_picture_has_no_smaller_copies_made_so_anything_that_asks_gets_it_as_given(self):
+        """Found on a site: a plugin asked for a size of its own and was handed a redrawn copy with the maker's record gone."""
+        copies = self.BLOCK[self.BLOCK.index("A small picture has no smaller copies made of it."):]
+        self.assertIn("'intermediate_image_sizes_advanced'", copies)
+        self.assertIn("$wide > 0 && $high > 0 && $wide <= 512 && $high <= 512", copies, "a picture whose size is not known keeps its copies")
+        self.assertIn("return array();", copies)
+        self.assertIn("return $sizes;", copies, "a larger picture gets its copies as before")
+        self.assertIn("PHP_INT_MAX", copies)
+
     def test_every_way_a_picture_is_asked_for_is_answered_here(self):
         for kind in ("WP_User", "WP_Post", "WP_Comment", "is_numeric( $who )", "is_email( $who )"):
             self.assertIn(kind, self.BLOCK)

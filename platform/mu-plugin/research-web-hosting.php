@@ -1393,6 +1393,38 @@ add_filter(
 );
 
 /*
+ * A small picture has no smaller copies made of it.
+ *
+ * WordPress makes copies of every uploaded picture at a few sizes and hands
+ * out whichever fits.  The copies are redrawn, and redrawing drops whatever
+ * the picture's maker wrote inside it: who made it, and, for a generated
+ * picture, the record that says it was generated.  The rule above keeps
+ * that record for the picture beside a person's name.  A plugin that asks
+ * WordPress for a size of its own would still be handed a redrawn copy.
+ *
+ * So a picture no larger than 512 pixels on either side is left as the one
+ * file.  Whatever asks for it, at whatever size, gets the file as it was
+ * given, and the browser draws it smaller.  A file that small costs a
+ * reader nothing to speak of.  Larger pictures get their copies as before.
+ *
+ * This is decided when a picture is added.  One added earlier keeps its
+ * copies until they are made again (`wp media regenerate`).
+ */
+add_filter(
+	'intermediate_image_sizes_advanced',
+	function ( $sizes, $shape ) {
+		$wide = is_array( $shape ) && isset( $shape['width'] ) ? (int) $shape['width'] : 0;
+		$high = is_array( $shape ) && isset( $shape['height'] ) ? (int) $shape['height'] : 0;
+		if ( $wide > 0 && $high > 0 && $wide <= 512 && $high <= 512 ) {
+			return array();
+		}
+		return $sizes;
+	},
+	PHP_INT_MAX,
+	2
+);
+
+/*
  * Publications come in as a file a person here chose.
  *
  * The catalog's publications plugin (teachPress) can bring records in three

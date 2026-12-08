@@ -57,7 +57,7 @@ None of these can be read from the repository.
 2. **The contact form.**  Submit a test and look at what is stored with the message: it should be the name, address and words typed, and no network address or browser name.  Then check the host has been told your retention number with `host-prepare --messages-kept`; until it is, nothing is ever removed and the notice must not print a number.
 3. **The page-view counter.**  If you run one: its retention, and who has an account on it.
 4. **Your sign-in mode.**  The notice describes campus sign-in.  If a site still uses local passwords, say that instead.
-5. **Embeds.**  Look at your sites for videos, maps and surveys from other providers.
+5. **Embeds.**  Look at your sites for videos, maps and surveys from other providers.  Check the publications plugin's settings for outside citation badges too.
 6. **Where your signals go.**  The platform writes them to the host's system log under a fixed name.  Whether your security office sees them depends on whether you pointed a log shipper at that name.  Say which in the notice.
 7. **How long backups really last.**  Read `BACKUP_RETENTION_DAYS` on the host; 0 keeps everything.  Final copies of removed sites are not pruned at all, so decide who deletes them and when.
 

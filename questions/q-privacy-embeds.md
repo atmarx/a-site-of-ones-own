@@ -13,7 +13,7 @@ updated: 2026-12-05
 ---
 
 ## The question
-Nothing in the platform stops an owner embedding a video, map or survey from another provider, and the faculty guide does not mention it.  Each embed can collect information about visitors that the privacy notice cannot describe.  The options run from forbid, through allow-and-disclose, to allow freely.
+Nothing in the platform stops an owner embedding a video, map or survey from another provider, and the faculty guide does not mention it.  Each embed can collect information about visitors that the privacy notice cannot describe.  The publications plugin has settings for outside citation badges (Altmetric, Dimensions, PlumX), off by default, which do the same when switched on.  The options run from forbid, through allow-and-disclose, to allow freely.
 
 ## In plain language
 A YouTube video on a lab page can tell YouTube who watched it.  Should the service allow that, require a note on the page, or refuse it?

@@ -64,8 +64,8 @@ On a host with a desk, the new page and the new lists arrive together the next t
 **Not proven**
 
 - A photograph of 20 MB or more going through the editor and being resized.  The limit was read back through the web server on one site; whether PHP's memory is enough to make the smaller sizes of a very large picture has not been tried.
-- A list of units larger than one institution's 29, a list in JSON on a host, and a host whose Python cannot read YAML.  The last two are covered by tests only.
-- `--site-limit unlimited`, and a limit given to a site on a host built from nothing.  The limit was set and read back on the reference host, whose control panel already had the same number.
+- A list of units larger than one institution's 29, a list in JSON on a host, and a host whose Python cannot read YAML.  The last two are covered by tests only.  A host built from the bring-your-own-VM template could read YAML as it came.
+- `--site-limit unlimited`.  A numbered limit has been given and read back on the reference host and on a host built from nothing.
 - A dial filled by a real checking tool.  The readings on the reference host were written by hand in the shape a tool would leave.
 - The desk's cut, with a security finding in the night's report.  That its words reach no file the desk can read is covered by tests; on the reference host the only line the night produced was a disk limit, which everyone concerned is meant to see.
 - The desk's backup line in a browser, and from a record the nightly job wrote unattended.  It was read from a real record left by runs started by hand on a rebuilt host, and at later clock times to see it turn late and then missing.
@@ -130,7 +130,7 @@ With no real sites on it yet, rebuilding such a host from the current template i
 
 **Not proven**
 
-- The Azure template has not been deployed since its bootstrap changed.  The bring-your-own-VM template has, on four empty machines.
+- The Azure template has not been deployed since its bootstrap changed.  The bring-your-own-VM template has, on five empty machines, the last of them at the head of `main` with everything above in place: bootstrap, verification, first sites, units, limits.  Its backups had not yet run.
 - Restic backups beyond one rehearsal host: a whole host rebuilt from them, Azure Blob as the place they are kept, pruning over months, and the recovery sheet in a person's hands.  One site was deleted and brought back from its repository, identical.
 - Campus sign-in against a real campus identity provider.  Everything so far is against a stand-in.
 - Certificates held on the host, with public names, on the new tooling.

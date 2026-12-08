@@ -12,7 +12,7 @@ Build those before the first research group arrives.  Everything a group's site 
 
 ## Before you start
 
-- The host passed its template's verification, and you have set the panel's password and second factor.  One line of that verification fails until backups are pointed somewhere; that is expected here and is on the list in section 6.
+- The host passed its template's verification, and you have set the panel's password and second factor.  One line of that verification fails until backups are pointed somewhere; that is expected here and is on the list in section 7.
 - Three names reach the host: one for the guide, one for the main site, one for the directory.  With certificates held on the host, each name must resolve publicly before its site is created, because that is when the certificate is requested.
 - You know four things: who holds the certificates ([host or front door](certificates-and-front-doors.md)), which networks your editors work from, your campus's own outbound addresses, and the hosting team's email address.
 
@@ -46,16 +46,18 @@ Updating the tooling later is the same six commands, followed by `host-prepare` 
 sudo /opt/research-web-hosting/bin/host-prepare --tls host \
      --support-email webhosting@example.edu \
      --admin-networks 192.0.2.0/24,198.51.100.0/24 \
-     --never-ban 192.0.2.10
+     --never-ban 192.0.2.10 \
+     --site-limit 2G
 ```
 
 - **`--tls`** is `host` when this machine holds the certificates, `edge` with `--front-door ADDRESS` when a proxy in front of it does.
 - **`--support-email`** is where each site's support account sends its notices.
 - **`--admin-networks`** limits the sign-in page and the dashboard, on every site, to the networks you list.  Include the one you are sitting on.  Leave it off and they are reachable from anywhere.
 - **`--never-ban`** lists addresses that are never shut out for failed sign-ins.  A whole building can arrive from one address.
+- **`--site-limit`** is how much disk a new site may use, in megabytes or with a `G`.  Choose your own number; `launch-check` holds the host "not ready" until there is one, because a rebuilt host would otherwise give sites whatever the control panel starts with.
 - **`--os-updates on`** makes the host patch itself nightly and restart in a weekly window.  Add it unless something outside the host already does this, such as a cloud provider's update service.
 
-It remembers what it was told; later runs need no options.  Read what it prints.  It names the things that will be silent until you set them up, and section 6 is that list.
+It remembers what it was told; later runs need no options.  Read what it prints.  It names the things that will be silent until you set them up, and section 7 is that list.
 
 ## 3. The guide
 
@@ -111,7 +113,27 @@ Put the hosting team's own sites under `exclude` in that file: the guide and the
 
 Nothing is typed into the directory.  It lists a site once that site has been launched, and it is rebuilt every hour and whenever a site is created, renamed or removed.  On a new host it is correctly empty.
 
-## 6. Look, and then wait a night
+## 6. Your units, before the first research group's site
+
+Until now a site's unit has been whatever its account name says, and nothing checks it.  That is fine for three sites of your own.  It is not fine once research groups arrive: `chme_alpha` would quietly become a unit called `chme` that nobody looks after.  So tell the host what your units are.
+
+If your institution keeps a list of its units, read it in, dry first:
+
+```bash
+sudo /opt/research-web-hosting/bin/site-tree --load units.yaml --dry-run
+sudo /opt/research-web-hosting/bin/site-tree --load units.yaml
+```
+
+`/opt/research-web-hosting/units.example.yaml` shows the shape.  With no list to hand, make the nodes one at a time; the [runbook](runbook.md) has both ways.
+
+Two things follow at once, and both are meant.
+
+- **The main site needs a place.**  Its account, `research_main`, names a unit that is not one of yours, and `launch-check` will say so.  It is the hosting team's own, so put it at the top: `sudo site-tree --place research.example.edu --under top`.
+- **From here on, `new-site` refuses a unit it does not know**, before it makes anything.  A site of your own with no unit in its account name, as the guide and the directory have, now needs `--under top` to say that is where it belongs.  `sites` asks which unit when it has to.
+
+`sudo site-tree` shows the tree with every site in its place.
+
+## 7. Look, and then wait a night
 
 ```bash
 sudo sites                                                   # "See what is here"
@@ -143,5 +165,7 @@ Then the first group's site is "Add a site" again, with starter pages this time.
 Every tool on this page has been run on the reference host, and that host carries exactly this arrangement: the guide as the canary, a directory that is a static site, and the rest added one at a time.  A second host has been rebuilt from backups with the same tooling.  Not every line here has been typed exactly as written, with these options together.
 
 The page has been followed once from top to bottom on an empty host, by the one who wrote it, with a front door holding the certificates.  Every step ran as printed.  It turned up two things, both since put right: a freshly installed host called itself "degraded" over a unit the panel's installer had already deleted, and the hosting team's own sites showed up in the directory as if they were research groups.  That host was then restarted and came back with all three sites answering.  It was then destroyed, made again, and taken through the template's bootstrap and this page a second time with the fixes in place: ten minutes from starting the bootstrap to three sites answering, about six of them the bootstrap.
+
+It was followed a third time on an empty host after the tree of units, the disk limit and the upload limit were added, from the template and this page as they stood: about five minutes for the bootstrap, and under five more from the tooling to three sites answering.  The units were read in from the example list, the main site was placed at the top, a research group's site was made through `sites` with its starter pages, and a mistyped unit and a site with no unit were each refused with nothing made.  Every new site had its disk limit and its upload limit from the start.  Backups on that host had not yet run when this was written.
 
 It has not been followed with certificates held on the host, where each site's name must be public before the site is made.  And it has not been followed by someone who did not write the tools.  That person should expect to find a step that is less plain than it looked, and should say so.

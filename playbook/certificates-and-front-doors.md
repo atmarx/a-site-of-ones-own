@@ -19,7 +19,9 @@ Neither is the "real" design with the other as a compromise.  A public cloud VM 
 
 This is the arrangement the [host specification](../templates/azure/host-specification.md) describes.  Each site gets an explicit DNS record, and `new-site` asks Let's Encrypt for a certificate over HTTP-01 as its last step.  If the request fails — almost always because the name does not reach the host yet — the site is still created, with a self-signed certificate, and the command prints the one line to run once DNS is right.
 
-One honest gap: requesting certificates by hand this way is how the Azure deployment was run, but `new-site` doing it for you has not yet been exercised on a host that can reach Let's Encrypt.  The first time you use it, watch it.
+`new-site` doing this has been seen on a host built from these pages: three sites, each trusted when asked for with certificate checking on, and one renewed by hand afterwards.  A renewal the control panel makes by itself, weeks later, has not been waited for.
+
+**After a restore, run `site-enforce`.**  The control panel's restore brings back a site's certificate and key and leaves out the certificates that stand above them.  The site answers, and a browser that checks properly refuses it; some browsers fetch the missing one themselves, so it can look fine from your own desk.  `site-enforce` finds this on any site and puts it right, nightly and whenever you run it.  To test a site the way a strict client sees it: `curl -sS -o /dev/null https://SITE/` from another machine, which fails if anything is missing.
 
 What you are accepting: the host holds a private key for every site and an account with the certificate authority.  For a host whose whole job is serving those sites, that is ordinary.  If your security office would rather certificates lived on a device they already manage, that is the other arrangement.
 

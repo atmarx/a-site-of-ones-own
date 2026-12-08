@@ -110,6 +110,29 @@ enforce_site() {
     fi
   fi
 
+  # --- the certificate is served with the certificates that stand above it
+  # A certificate from an authority is signed by an intermediate, and the web
+  # server has to hand that out too.  The control panel keeps it when it gets
+  # a certificate and loses it when it restores a site from a backup, and a
+  # browser that checks properly then refuses the site.  site-certificate
+  # looks, and fetches and checks what is missing.  A certificate that signed
+  # itself, as every site's has behind a front door, has nothing above it.
+  local own_certificate served_certificate certificate_said certificate_status=0
+  own_certificate=$(sed -n 's/^ *SSL cert file: //p' <<< "${details}" | head -n 1)
+  served_certificate=$(sed -n 's/^ *SSL cert and CA file: //p' <<< "${details}" | head -n 1)
+  if [[ -n "${own_certificate}" ]]; then
+    local -a certificate_look=("${PLATFORM_DIR}/bin/site-certificate" "${domain}" --own "${own_certificate}")
+    [[ -n "${served_certificate}" ]] && certificate_look+=(--served "${served_certificate}")
+    (( check_only )) && certificate_look+=(--check)
+    certificate_said=$("${certificate_look[@]}" 2>&1) || certificate_status=$?
+    if (( certificate_status == 3 )); then
+      report "${certificate_said}"
+    elif (( certificate_status != 0 )); then
+      [[ -n "${certificate_said}" ]] || certificate_said='the certificate of this site could not be looked at'
+      problem "${certificate_said}"
+    fi
+  fi
+
   # A site that is not WordPress (the directory, for one, or a group's folder
   # of plain files) carries the short set of rules for such sites and stops
   # here.  Those rules are what let it be closed, and what stop a script left

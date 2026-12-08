@@ -23,7 +23,7 @@ The third row is the real reason to do it.  A backup nobody has restored is a ho
 
 **Certificates depend on who holds them.**  See [Certificates: who holds them](certificates-and-front-doors.md).
 
-- *The host holds them:* each site's certificate and key are kept in the site's own home, which is what the backup carries, so they should come back with the site and the second host can serve at once.  That has been seen for the host's self-signed certificates and not yet for ones from a certificate authority.  The second host cannot renew them until the names point at it.  Refresh it more often than certificates run out and this never bites.
+- *The host holds them:* each site's certificate and key are in its backup, so they come back with the site.  The certificates above the site's own do not: the control panel's restore leaves them out, and a browser that checks properly then refuses the site.  `site-enforce --all`, which the rebuild ends with, fetches them, checks them against the site's certificate and puts them back; it needs nothing from the authority, so it works before any name points at the second host.  Seen once, for one site and one authority.  The second host cannot renew a certificate until the names point at it.  Refresh it more often than certificates run out and this never bites.
 - *A front door holds them:* nothing on the hosts changes.  Point the front door at the second host.  If the same front door can reach both, there is no DNS change at all.
 
 **Sign-in needs nothing.**  Each site's credential for the sign-in service is in its own settings file and comes back with the site.  The names do not change, so the sign-in service sees the same sites.

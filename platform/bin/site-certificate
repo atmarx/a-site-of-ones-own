@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+"""A site's certificate is served with the certificates that stand above it.
+
+    sudo site-certificate DOMAIN            look, and put right
+    sudo site-certificate DOMAIN --check    look only
+
+A certificate from a certificate authority is not signed by anything a
+browser already trusts.  It is signed by an intermediate, which is signed by
+another or by a root.  The web server has to hand out the intermediates
+with the site's own certificate, or a browser that checks properly refuses
+the site.  Some browsers go and find a missing one themselves, which is how
+this goes unnoticed: it works on the machine of whoever is testing.
+
+The control panel keeps them when it gets a certificate.  It loses them when
+it restores a site from a backup: the backup holds them, the restored site
+is served without them, and nothing says so.  That was found on a host built
+to try certificates from an authority, by asking for a restored site with
+checking on.  So this looks, and site-enforce runs it for every site each
+night and after a restore.
+
+What it reads is only what the control panel keeps for the site under
+/etc/ssl/virtualmin, which is root's.  site-enforce has already asked the
+control panel where that is and says so with --own and --served; a file
+named that way is held to the same folder.  A certificate kept anywhere else,
+such as in the site's own home, is left alone and said to be.
+
+A certificate that signed itself has nothing above it and is in order as it
+is.  That is every site on a host whose certificates are held by a front
+door.
+
+Putting it right needs no backup and no request to the authority, so it
+works on a host that no name points at yet.  Each certificate names the
+address where the one above it is published.  This fetches that, checks
+with openssl that it really did sign the one below, and goes up again, a few
+steps at most, stopping at a root: a browser has the root or it does not.
+What is fetched is trusted because of that check and not because of where it
+came from.  The control panel then installs them, by its own command.
+
+Exit status: 0 in order, or not this tool's to read; 3 it was being served
+without them (put right, or would be); 1 it could not be put right.
+"""
+
+import argparse
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+KEPT_UNDER = "/etc/ssl/virtualmin/"
+BLOCK = re.compile(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", re.S)
+ADDRESS = re.compile(r"^https?://[A-Za-z0-9.-]{1,253}(:\d{1,5})?(/[A-Za-z0-9._~/%-]{0,200})?$")
+STEPS_UP = 4
+LARGEST = 65536
+DOMAIN = re.compile(r"^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$")
+
+
+class Problem(Exception):
+    pass
+
+
+def split(text):
+    """The certificates in a file, in the order they are written."""
+    return BLOCK.findall(text or "")
+
+
+def openssl(arguments, given=None):
+    return subprocess.run(["openssl", *arguments], input=given, capture_output=True)
+
+
+def about(pem):
+    """(subject, issuer, the address its issuer is published at or '') for one certificate."""
+    asked = openssl(["x509", "-noout", "-subject", "-issuer", "-nameopt", "RFC2253"], pem.encode())
+    if asked.returncode != 0:
+        raise Problem("a certificate could not be read")
+    subject = issuer = ""
+    for line in asked.stdout.decode("utf-8", "replace").splitlines():
+        if line.startswith("subject="):
+            subject = line[8:].strip()
+        elif line.startswith("issuer="):
+            issuer = line[7:].strip()
+    named = openssl(["x509", "-noout", "-ext", "authorityInfoAccess"], pem.encode())
+    found = re.search(r"CA Issuers - URI:(\S+)", named.stdout.decode("utf-8", "replace")) if named.returncode == 0 else None
+    return subject, issuer, found.group(1) if found else ""
+
+
+def signed_itself(pem):
+    subject, issuer, _ = about(pem)
+    return bool(subject) and subject == issuer
+
+
+def as_pem(data):
+    """What was fetched, as one certificate in text; '' if it is not a certificate.  Authorities publish them in binary."""
+    if not data or len(data) > LARGEST:
+        return ""
+    if b"-----BEGIN CERTIFICATE-----" in data:
+        found = split(data.decode("ascii", "replace"))
+        return found[0] if found else ""
+    turned = openssl(["x509", "-inform", "DER", "-outform", "PEM"], data)
+    found = split(turned.stdout.decode("ascii", "replace")) if turned.returncode == 0 else []
+    return found[0] if found else ""
+
+
+def stands_above(above, below):
+    """Did the first really sign the second?  openssl says, from the signature and nothing else."""
+    folder = tempfile.mkdtemp(prefix="site-certificate-")
+    upper, lower = os.path.join(folder, "above.pem"), os.path.join(folder, "below.pem")
+    try:
+        for path, text in ((upper, above), (lower, below)):
+            with open(path, "w", encoding="ascii") as handle:
+                handle.write(text + "\n")
+        # The date is not the question here: an expired certificate still has the same one above it.
+        return openssl(["verify", "-no_check_time", "-partial_chain", "-CAfile", upper, lower]).returncode == 0
+    finally:
+        for path in (upper, lower):
+            if os.path.exists(path):
+                os.remove(path)
+        os.rmdir(folder)
+
+
+def fetch(address):
+    """The bytes published at an address, or None.  Plain web addresses only, small, and not followed far."""
+    asked = subprocess.run(
+        ["curl", "-fsS", "--max-time", "20", "--max-filesize", str(LARGEST), "--proto", "=http,https",
+         "--proto-redir", "=http,https", "--max-redirs", "2", "-A", "site-certificate", address], capture_output=True)
+    return asked.stdout if asked.returncode == 0 else None
+
+
+def above(leaf, fetch=fetch, steps=STEPS_UP):
+    """The certificates that stand above this one, nearest first, without the root.
+
+    Each is fetched from the address the one below names and is kept only if
+    it signed the one below.  Raises Problem if the way up breaks before a
+    root is reached and nothing was found, or if what is published at an
+    address did not sign what pointed to it.
+    """
+    chain, current = [], leaf
+    for _ in range(steps):
+        subject, issuer, address = about(current)
+        if subject and subject == issuer:
+            break
+        if not address:
+            break
+        if not ADDRESS.match(address):
+            raise Problem("a certificate names the one above it at an address this will not fetch: %s" % address[:120])
+        found = as_pem(fetch(address))
+        if not found:
+            raise Problem("nothing that is a certificate could be fetched from %s" % address)
+        if not stands_above(found, current):
+            raise Problem("what is published at %s did not sign the certificate that names it" % address)
+        if signed_itself(found):
+            break
+        chain.append(found)
+        current = found
+    return chain
+
+
+def served_whole(own_file_text, served_file_text):
+    """None if nothing stands above this certificate; True if the file the web server hands out holds more than the site's own; False if not."""
+    own = split(own_file_text)
+    if not own:
+        raise Problem("the site's certificate file holds no certificate")
+    if signed_itself(own[0]):
+        return None
+    return len(split(served_file_text)) >= 2
+
+
+def files_of(domain, run=subprocess.run):
+    """(the site's own certificate file, the file the web server is given) as the control panel records them."""
+    asked = run(["virtualmin", "list-domains", "--domain", domain, "--multiline"], capture_output=True, text=True)
+    if asked.returncode != 0:
+        raise Problem("the control panel has no site of that name")
+    own = served = ""
+    for line in asked.stdout.splitlines():
+        name, _, value = line.strip().partition(": ")
+        if name == "SSL cert file":
+            own = value.strip()
+        elif name == "SSL cert and CA file":
+            served = value.strip()
+    return own, served or own
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("domain")
+    parser.add_argument("--check", action="store_true", help="look only")
+    parser.add_argument("--own", metavar="FILE", help="the site's certificate file, if the caller has already asked the control panel")
+    parser.add_argument("--served", metavar="FILE", help="the file the web server is given, likewise")
+    arguments = parser.parse_args(argv)
+    domain = arguments.domain.strip().lower()
+    if os.geteuid() != 0:
+        print("Run this as root (sudo).", file=sys.stderr)
+        return 2
+    if not DOMAIN.match(domain):
+        print("Not a site's address: %s" % arguments.domain[:80], file=sys.stderr)
+        return 2
+    try:
+        if arguments.own:
+            own_file, served_file = arguments.own, arguments.served or arguments.own
+        else:
+            own_file, served_file = files_of(domain)
+        if not own_file:
+            print("the site has no certificate on this host")
+            return 0
+        for path in (own_file, served_file):
+            if not os.path.realpath(path).startswith(KEPT_UNDER):
+                print("its certificate is kept outside %s, where this does not read" % KEPT_UNDER.rstrip("/"))
+                return 0
+        with open(own_file, encoding="ascii", errors="replace") as handle:
+            own_text = handle.read()
+        with open(served_file, encoding="ascii", errors="replace") as handle:
+            served_text = handle.read()
+        whole = served_whole(own_text, served_text)
+        if whole is None:
+            print("its certificate signed itself; nothing stands above it")
+            return 0
+        if whole:
+            print("in order")
+            return 0
+        if arguments.check:
+            print("the site's certificate was being served without the certificates above it, as a restore leaves it")
+            return 3
+        chain = above(split(own_text)[0])
+        if not chain:
+            raise Problem("the certificate does not say where the one above it is published")
+        folder = tempfile.mkdtemp(prefix="site-certificate-")
+        path = os.path.join(folder, "above.pem")
+        try:
+            with open(path, "w", encoding="ascii") as handle:
+                handle.write("\n".join(chain) + "\n")
+            done = subprocess.run(["virtualmin", "install-cert", "--domain", domain, "--ca", path], capture_output=True, text=True)
+        finally:
+            if os.path.exists(path):
+                os.remove(path)
+            os.rmdir(folder)
+        if done.returncode != 0:
+            raise Problem("the control panel would not install them: %s" % (done.stderr or done.stdout).strip().splitlines()[-1][:160])
+        _, served_file = files_of(domain)
+        with open(served_file, encoding="ascii", errors="replace") as handle:
+            if len(split(handle.read())) < 2:
+                raise Problem("the control panel said it installed them and the web server's file still holds one certificate")
+        print("the site's certificate was being served without the %d certificate(s) above it, as a restore leaves it; "
+              "they were fetched, checked against it, and put back" % len(chain))
+        return 3
+    except (Problem, OSError) as problem:
+        print("the certificates above the site's own could not be put back: %s" % problem, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

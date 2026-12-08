@@ -11,7 +11,7 @@ SCRIPT = (HERE / "apply.php").read_text()
 class ApplyingTheExample(unittest.TestCase):
     def test_every_template_it_names_is_in_the_folder(self):
         named = re.findall(r"'([a-z-]+\.html)'", SCRIPT)
-        self.assertEqual(sorted(set(named)), ["archive.html", "footer.html", "header.html", "home.html", "single.html"])
+        self.assertEqual(sorted(set(named)), ["archive.html", "author.html", "footer.html", "header.html", "home.html", "single.html"])
         for name in named:
             self.assertTrue((HERE / name).read_text().strip(), name)
 

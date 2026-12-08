@@ -1,7 +1,7 @@
 <?php
 /*
  * Applies this example to the site it is run on: the styles, the settings and
- * the five templates the README lists.  Run as the site's own account:
+ * the six templates the README lists.  Run as the site's own account:
  *
  *     wp eval-file apply.php /path/to/this/folder
  *
@@ -29,6 +29,7 @@ $files = array(
 	array( 'wp_template', 'home', 'Blog Home', 'home.html', '' ),
 	array( 'wp_template', 'single', 'Single Posts', 'single.html', '' ),
 	array( 'wp_template', 'archive', 'All Archives', 'archive.html', '' ),
+	array( 'wp_template', 'author', 'Author Archives', 'author.html', '' ),
 	array( 'wp_template_part', 'header', 'Header', 'header.html', 'header' ),
 	array( 'wp_template_part', 'footer', 'Footer', 'footer.html', 'footer' ),
 );

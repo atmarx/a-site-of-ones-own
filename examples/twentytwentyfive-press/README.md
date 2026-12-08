@@ -1,10 +1,10 @@
 # Example: a writing site on Twenty Twenty-Five
 
-This is the design of Hogarth's Press, the project's build log, as the example site for the Twenty Twenty-Five theme.  The log is 23 short entries of plain prose with no pictures.  The design treats the front page as a book's jacket and every other page as the pages inside: a full block of warm colour carrying the name, the tagline and the newest entry, then paper.
+This is the design of Hogarth's Press, the project's build log, as the example site for the Twenty Twenty-Five theme.  The log is short entries of plain prose with no pictures, by several writers, each filed under one or two categories.  The design treats the front page as a book's jacket, a category's page as a chapter's opening, and every other page as the pages inside: a full block of warm colour carrying the name, the tagline and the newest entry, then paper.
 
-**Nothing here is code.**  Every line below is a choice made in the Site Editor or in Settings, using fonts, colours and blocks the theme ships.  The five `.html` files are the templates as the editor saves them, kept here so the site can be rebuilt.  A site owner cannot apply them alone: changing a template needs an Administrator, so on this platform it is something a group asks the hosting team for.
+**Nothing here is code.**  Every line below is a choice made in the Site Editor or in Settings, using fonts, colours and blocks the theme ships.  The six `.html` files are the templates as the editor saves them, kept here so the site can be rebuilt.  A site owner cannot apply them alone: changing a template needs an Administrator, so on this platform it is something a group asks the hosting team for.
 
-It was worked out on a throwaway WordPress 7.1.5 in a container with the 23 entries loaded, and looked at in one browser at a desktop and a phone width.  It has not been applied to the real blog.
+It was worked out on a throwaway WordPress 7.1.5 in a container with the log's entries loaded (23 at first, 53 when the categories were drawn), and looked at in one browser.
 
 ## Styles (Appearance, Editor, Styles)
 
@@ -24,15 +24,16 @@ It was worked out on a throwaway WordPress 7.1.5 in a container with the 23 entr
 
 | Template in the editor | File | What it is |
 |---|---|---|
-| Blog Home | `home.html` | The jacket: one full-width block in the theme's section style **Style 2** (the palette's apricot, black type) holding the menu, the site's name at 100 pixels and centred so it stacks in two lines like a title page, the tagline in italic, and the newest entry with its opening lines.  Then every earlier entry on paper, as a row of title and date. |
-| Single Posts | `single.html` | Title, then one small line: the date, who wrote it, and its topic.  The text, with the space between paragraphs set to 1.4 em on the Content block.  Links to the entries before and after. |
-| All Archives | `archive.html` | A topic, an author or a month: its name, its one line of description, and the same rows as the front page. |
-| Header (a template part) | `header.html` | The theme's ordinary header in the same Style 2, so every page carries a band of the jacket's colour. |
+| Blog Home | `home.html` | The jacket: one full-width block in the theme's section style **Style 2** (the palette's apricot, black type) holding the menu, the site's name at 100 pixels and centred so it stacks in two lines like a title page, the tagline in italic, and the newest entry with its byline and opening lines.  Then every earlier entry on paper, as a row of title, writer and date. |
+| Single Posts | `single.html` | Title, then one small line: the date, who wrote it, and the categories it is filed under.  The text, with the space between paragraphs set to 1.4 em on the Content block.  Links to the entries before and after. |
+| All Archives | `archive.html` | A category or a month, as a chapter's opening: the header's band carries on down in the same Style 2 and holds the category's name in the serif and its one line in italic, the way the jacket holds the tagline.  Then the same rows as the front page, or "Nothing is filed here yet." |
+| Author Archives | `author.html` | A writer's page: the same opening with their name, and rows that show each entry's categories where the other lists show the writer. |
+| Header (a template part) | `header.html` | The theme's ordinary header in the same Style 2, so every page carries a band of the jacket's colour.  The row is set to wrap, so the menu drops under the name when the two do not fit on one line. |
 | Footer (a template part) | `footer.html` | The same Style 2, read as a printer's colophon: who makes the log, and that Northwinds is fictional. |
 
-The rows in the two lists are the theme's "Text blog" row with three block settings changed: the title's appearance is Medium, its letter spacing is 0, and the date has a fixed width so it never wraps.
+The rows in the three lists are the theme's "Text blog" row with these block settings changed: the title's appearance is Medium and its letter spacing is 0; the row is set to wrap; and the title has a fixed width of 30 rem.  On a desktop the title, the writer and the date sit on one line.  On a phone the title is wider than the screen allows, so it takes the line to itself and the writer and date fall under it.  That is the whole of the phone layout, and it needs no code.
 
-Changing the jacket's colour is one choice: the palette, or which of the five section styles the three blocks use.  The palette Morning with Style 3 gives a cornflower-blue jacket on stone-grey paper.
+Changing the jacket's colour is one choice: the palette, or which of the five section styles the four blocks use.  The palette Morning with Style 3 gives a cornflower-blue jacket on stone-grey paper.
 
 ## Applying it by command
 
@@ -40,7 +41,7 @@ Everything above can be done by hand in the editor.  A hosting team rebuilding t
 
     wp eval-file apply.php /path/to/this/folder
 
-- It writes the styles, the three settings and the five templates in the places the editor saves them.  It adds no code to the site, and a person can change any of it in the editor afterwards.
+- It writes the styles, the three settings and the six templates in the places the editor saves them.  It adds no code to the site, and a person can change any of it in the editor afterwards.
 - It reads every file before it writes anything, and stops with nothing changed on a site that runs another theme.
 - Running it again puts the design back as it is here; the editor keeps the earlier versions of each template.
 - It does not file entries under topics, set a logo or touch the menu.
@@ -49,18 +50,27 @@ It has been run on two sites on one host, WordPress 7.1.5, and looked at in one 
 
 ## A printer's device (proposed, not yet chosen)
 
-`device-key.svg` is a small mark for the jacket, in the place a title page carries its printer's device: a key, with the letter H left by the cuts in its bit.  It would be set as the site's logo, as any group sets theirs, and placed with the Site Logo block under the tagline (about 44 pixels wide) and above the name in the footer (about 28).  WordPress does not accept an SVG upload by default, so it goes up as a PNG made from this file.  It is in none of the five templates yet.
+`device-key.svg` is a small mark for the jacket, in the place a title page carries its printer's device: a key, with the letter H left by the cuts in its bit.  It would be set as the site's logo, as any group sets theirs, and placed with the Site Logo block under the tagline (about 44 pixels wide) and above the name in the footer (about 28).  WordPress does not accept an SVG upload by default, so it goes up as a PNG made from this file.  It is in none of the templates yet.
 
 ## Content
 
-- **Menu:** one item, About.
-- **Topics**, as categories, each with one line of description.  The entries as filed for this design:
-  - **The idea** — What this is for, and when to buy it instead.  *What A Site of One's Own is for; You can buy this, and when to build it yourself; What changed in the two days after the pitch.*
-  - **The host** — The machine every site lives on, and the nights it runs alone.  *The first site by hand, then one command; Why the setup script failed at the firewall; Telling someone when a nightly job fails; What an empty error log does and does not tell you; A fix I could not run, and a disk check that could be wrong; The first overnight report found what I had planted; Thirteen failures that were not failures; A bug that only shows on a host with many sites; The first night the host ran unattended.*
-  - **Sign-in** — Getting people in with the account their campus already gave them.  *Back after four months: what had changed in campus sign-in; The first campus sign-in, and a test that proved nothing; Renaming a site got harder with campus sign-in.*
-  - **Backups and moving** — Copies, restores, renames, and a site a group can take away.  *Testing a restore: what came back different; What it costs to rename a site; A copy of their site for a group to take away.*
-  - **Security** — What was wrong, who found it, and what closed it.  *Locking the dashboard also switched off updates; Two plugins our guide recommends fail our own test; A review found a hole in the export tool; "No site can send mail" was a claim nothing enforced.*
-  - **The guide** — The pages written for the people who will run a site.  *Checking the guide against the real editor.*
+**The menu is the categories.**  Twenty Twenty-Five's Navigation block shows the site's menu wherever it is placed, so the menu is content and no template names a category.  This site's menu is its categories in a chosen order, then About.  On the jacket it is centred above the name; on every other page it sits in the band; on a phone it folds behind the theme's menu button.
+
+**A category follows who writes.**  Each writer has their own ground, the menu says it in one plain word, and an entry may be filed under two.  As drawn:
+
+| In the menu | Whose | Its one line |
+|---|---|---|
+| Platform | Hogarth | The host every site lives on, and the commands that run it. |
+| Design | Zoe | What the pages look like, and why. |
+| Security | Vex | What was attacked, what held, and what closed the rest. |
+| Deployment | Geordi | Building the host from nothing, and proving it. |
+| Policy | Nora | What the platform promises people, and what it asks of them. |
+| Backups | Zim | Copies, restores, and a site a group can take away. |
+| Guide | Piper | The pages written for the people who will run a site. |
+
+**A category has one name.**  A second name for the same page (the menu says "Security", the page says something else) makes a reader learn two words for one thing.  What a writer can make their own is the one line: it is the category's Description, set in italic on its page, and it is theirs to word.  A writer who wants a name for their ground opens the line with it.
+
+**A category with nothing in it** still has a page, which says so.  It is better left out of the menu until its first entry.
 
 ## What the theme did not do by itself
 
@@ -76,5 +86,5 @@ These are findings about the theme, which is the point of an example that uses n
 ## Not designed yet
 
 - **Pictures.**  The entries have none and the importer does not carry them.  The design does not depend on any.
-- **A page for each writer.**  A writer's entries list at their own address already; a portrait and a line about them above the list is not done.
-- **Topics in the sources.**  The entries' headers carry a date and a commit.  Filing them needs a `topic:` line there and the importer to read it.
+- **A portrait and a line about each writer** on their page.  WordPress has no block that shows a writer's own description at the head of their list, so the page carries their name alone.
+- **Marking where you are in the menu.**  The theme does not style the current item; the page's own heading says it.

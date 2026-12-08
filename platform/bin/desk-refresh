@@ -135,6 +135,7 @@ LOOKING = "The hosting team is looking at something on this site."
 AT_THE_HOST = "The night found %d thing(s) here that are told in full only at the host.  Run last-night there."
 UNREADABLE = "the tree of units cannot be read, so nothing can be asked for until the hosting team has put it right"
 REMEMBERED = STATE / "desk-accounts.json"
+TALLY = STATE / "desk-tally.json"
 BACKUP_RECORD = STATE / "backup-status.json"
 # A night's backup is late once the last good one is this old: a day, and
 # six hours for a run that started late or took long.
@@ -181,7 +182,12 @@ EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 HOLDS_PER_HOUR = 5
 REQUEST_LIMIT = 4096
 REQUESTS_PER_RUN = 20
+PER_ASKER_PER_RUN = 3
+SCANNED_PER_RUN = 2000
 RESULTS_KEPT = 100
+RESULTS_PER_ASKER = 20
+TALLY_KEPT = 500
+REFUSALS_TOLD_EVERY = 600
 STALE_AFTER = 3300
 
 
@@ -257,7 +263,9 @@ TAKINGS_OFF_PER_HOUR = 40
 ACCESS_ACTIONS = ("invite", "take-off")
 WELCOMES_PER_HOUR = 10
 # What became of these is shown to whoever asked and to the hosting team, not to everyone who can see a site.
-PERSONAL_ACTIONS = ACCESS_ACTIONS + ("welcome", "site", "reply")
+PERSONAL_ACTIONS = ACCESS_ACTIONS + ("welcome", "site", "reply", "many")
+# What the host does only so many times an hour, whoever asks.
+LIMITED_ACTIONS = ("hold", "invite", "take-off", "welcome")
 NOT_TAKEN = "The site did not take the change, so nothing was changed.  The hosting team has been told."
 
 
@@ -445,44 +453,126 @@ def said_of_access(ran):
     return clean(" ".join(kept))[:300]
 
 
+def read_request(path, owner_uid):
+    """One file from the requests folder: ("ours", what it says), ("broken", None), or ("not ours", None)."""
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        return "not ours", None
+    try:
+        status = os.fstat(descriptor)
+        if not stat.S_ISREG(status.st_mode) or status.st_uid != owner_uid or status.st_size > REQUEST_LIMIT:
+            return "not ours", None
+        try:
+            return "ours", json.loads(os.read(descriptor, REQUEST_LIMIT).decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            return "broken", None
+    except OSError:
+        return "not ours", None
+    finally:
+        os.close(descriptor)
+
+
 def collect(directory, owner_uid):
-    """Read and delete everything in the requests folder.  Returns the readable requests, oldest first.
+    """Take what is in the requests folder.  Returns (the requests to act on, oldest first; {who: how many of theirs were removed unread}).
 
     The folder is writable by the desk site, so nothing in it is trusted: only
     plain files owned by the desk's own account are read, never through a
-    link, and never more than a few kilobytes.  Everything is removed, read
-    or not.
+    link, and never more than a few kilobytes.
+
+    One person cannot take the run from everyone else.  Each asker has a few
+    read in a run, oldest first.  More than that from one asker is that
+    asker's own crowd: it is removed unread and counted, so that they can be
+    told, and it costs nobody else their place.  When the run is full, what
+    is left from askers who have not had their few stays in the folder, and
+    the next run, which starts at once, takes it.  Anything that is not a
+    request of the desk's own is removed.
     """
-    found = []
+    found, crowded, had = [], {}, {}
     try:
-        entries = sorted(os.scandir(directory), key=lambda entry: entry.name)
+        entries = sorted(os.scandir(directory), key=lambda entry: entry.name)[:SCANNED_PER_RUN]
     except OSError:
-        return found
+        return found, crowded
     for entry in entries:
         path = os.path.join(directory, entry.name)
         try:
             if entry.is_dir(follow_symlinks=False):
                 shutil.rmtree(path, ignore_errors=True)
                 continue
-            if len(found) < REQUESTS_PER_RUN:
-                descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-                try:
-                    status = os.fstat(descriptor)
-                    if stat.S_ISREG(status.st_mode) and status.st_uid == owner_uid and status.st_size <= REQUEST_LIMIT:
-                        try:
-                            found.append(json.loads(os.read(descriptor, REQUEST_LIMIT).decode("utf-8")))
-                        except (ValueError, UnicodeDecodeError):
-                            found.append(None)
-                finally:
-                    os.close(descriptor)
         except OSError:
             pass
-        finally:
+        kind, said = read_request(path, owner_uid)
+        leave = False
+        if kind != "not ours":
+            who = said.get("by") if isinstance(said, dict) and isinstance(said.get("by"), str) else ""
+            who = clean(who).strip().lower()[:254]
+            if had.get(who, 0) >= PER_ASKER_PER_RUN:
+                crowded[who] = crowded.get(who, 0) + 1
+            elif len(found) >= REQUESTS_PER_RUN:
+                leave = True
+            else:
+                had[who] = had.get(who, 0) + 1
+                found.append(said if kind == "ours" else None)
+        if not leave:
             try:
                 os.unlink(path)
             except OSError:
                 pass
-    return found
+    return found, crowded
+
+
+def load_tally(now, path=None):
+    """What the hourly limits are counted from, and when the hosting team was last told of refusals.
+
+    Kept by time in a file only root reads and writes, and not worked out
+    from the record the desk shows: that record keeps a fixed number of
+    lines, so enough refused requests would age out the ones that count.
+    """
+    raw = load_json(path or TALLY, {})
+    raw = raw if isinstance(raw, dict) else {}
+    done = []
+    for one in raw.get("done", []) if isinstance(raw.get("done"), list) else []:
+        if not isinstance(one, dict) or one.get("action") not in LIMITED_ACTIONS:
+            continue
+        try:
+            at = datetime.datetime.strptime(one.get("at", ""), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+        except (ValueError, TypeError):
+            continue
+        if 0 <= (now - at).total_seconds() < 3600:
+            done.append({"at": one["at"], "action": one["action"], "outcome": "done"})
+    untold = raw.get("untold")
+    told = raw.get("told") if isinstance(raw.get("told"), str) else ""
+    return {"done": done[-TALLY_KEPT:], "untold": untold if isinstance(untold, int) and 0 <= untold < 10 ** 6 else 0, "told": told}
+
+
+def save_tally(tally, path=None):
+    target = str(path or TALLY)
+    os.makedirs(os.path.dirname(target), mode=0o700, exist_ok=True)
+    temporary = "%s.new" % target
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        json.dump(tally, handle, indent=1, sort_keys=True)
+    os.replace(temporary, target)
+
+
+def time_to_tell(tally, now):
+    """Whether the hosting team is told of refusals now: at most once in a while, however many there are."""
+    try:
+        told = datetime.datetime.strptime(tally.get("told") or "", "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+    except ValueError:
+        return True
+    return not 0 <= (now - told).total_seconds() < REFUSALS_TOLD_EVERY
+
+
+def kept_results(results):
+    """The record the desk shows: the newest lines, with no one asker holding more than a share of them."""
+    share, kept = {}, []
+    for result in reversed([one for one in results if isinstance(one, dict)]):
+        who = result.get("by") if isinstance(result.get("by"), str) else ""
+        if share.get(who, 0) < RESULTS_PER_ASKER:
+            share[who] = share.get(who, 0) + 1
+            kept.append(result)
+    return list(reversed(kept[:RESULTS_KEPT]))
 
 
 def with_holds(data, held):
@@ -1410,8 +1500,19 @@ def main():
 
     results_path = DESK_DIR / "results.json"
     results = load_json(results_path, {}).get("results", [])
-    asked = collect(str(requests), pwd.getpwnam(details["user"]).pw_uid)
-    if asked:
+    asked, crowded = collect(str(requests), pwd.getpwnam(details["user"]).pw_uid)
+    if asked or crowded:
+        started = datetime.datetime.now(datetime.timezone.utc)
+        # The hourly limits are counted from this, kept by time, and not from the record the desk shows.
+        tally = load_tally(started)
+        counted, refused = tally["done"], []
+        for who, more in sorted(crowded.items()):
+            # Removed unread, and said: a refusal nobody sees is a silence.
+            results.append({"at": started.strftime("%Y-%m-%dT%H:%M:%SZ"), "action": "many", "site": "", "by": who, "outcome": "refused",
+                            "detail": "%d more request(s) arrived together with the ones above and were not read.  "
+                                      "Send one at a time, and wait for this page to answer." % more})
+            refused.append("%s: %d request(s) removed unread, sent together with others" % (who or "nobody named", more))
+            print("removed unread: %d request(s) from %s, sent together with others" % (more, who or "nobody named"))
         names = subprocess.run(["virtualmin", "list-domains", "--no-alias", "--name-only"], capture_output=True, text=True)
         sites = {line.strip() for line in names.stdout.splitlines() if line.strip()}
         allowed = may_ask(accounts)
@@ -1464,15 +1565,15 @@ def main():
             if about_welcome:
                 # The tree as it is now: an earlier request in this run may have changed who is named.
                 tree_now, tree_wrong = site_tree.load()
-                command, refusal = (None, UNREADABLE) if tree_wrong else judge_welcome(request, tree_now, accounts, results, now)
+                command, refusal = (None, UNREADABLE) if tree_wrong else judge_welcome(request, tree_now, accounts, counted, now)
             elif about_access:
                 # Read afresh for each: the request before this one may have changed it.
                 access_now, access_wrong = read_access()
                 command, refusal = (None, "the record of who stands where cannot be read, so nothing can be asked for until "
                                           "the hosting team has put it right") if access_wrong \
-                    else judge_access(request, sites, desk, accounts, access_now, results, now)
+                    else judge_access(request, sites, desk, accounts, access_now, counted, now)
             else:
-                command, refusal = (None, UNREADABLE) if unread else judge(request, sites, desk, allowed, held, results, now, reach)
+                command, refusal = (None, UNREADABLE) if unread else judge(request, sites, desk, allowed, held, counted, now, reach)
             result = {"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "action": clean(shown.get("action"))[:20],
                       "site": clean(shown.get("site"))[:253], "by": clean(shown.get("by"))[:254]}
             if about_access:
@@ -1503,12 +1604,29 @@ def main():
             results.append(result)
             print("%s %s on %s, asked for by %s: %s" % (result["outcome"], result["action"] or "request",
                                                          result["site"] or "?", result["by"] or "?", result["detail"]))
+            if result["outcome"] == "done" and result["action"] in LIMITED_ACTIONS:
+                counted.append({"at": result["at"], "action": result["action"], "outcome": "done"})
+            if result["outcome"] != "done" and not for_the_host:
+                # Told together, below: one refusal each would be a way to fill the hosting team's mailbox.
+                refused.append("%s, %s of %s: %s" % (result["by"] or "nobody named", result["action"] or "a request",
+                                                     result["site"] or result.get("node") or "nothing named", result["detail"]))
+                continue
             tell("[%s] From the desk: %s of %s was %s" % (os.uname().nodename, result["action"] or "a request",
                                                            result["site"] or "an unnamed site", result["outcome"]),
                  "Asked for by %s through the desk at %s.\n\n%s\n\nReason given: %s\n%s" % (
                      result["by"] or "nobody named", desk, result["detail"], clean(shown.get("reason")) or "none",
                      "\nAt the host, the command said: %s\n" % for_the_host if for_the_host else ""))
-        write_for_desk(results_path, {"results": results[-RESULTS_KEPT:]}, details["group"])
+        finished = datetime.datetime.now(datetime.timezone.utc)
+        tally["untold"] += len(refused)
+        if refused and time_to_tell(tally, finished):
+            tell("[%s] From the desk: %d request(s) refused" % (os.uname().nodename, tally["untold"]),
+                 "Through the desk at %s, since %s.  The latest:\n\n%s\n\nEach is in the desk's record and in this unit's journal.  "
+                 "You are told of refusals at most once in %d minutes, however many there are.\n" % (
+                     desk, tally["told"] or "the first", "\n".join("  %s" % line for line in refused[-15:]), REFUSALS_TOLD_EVERY // 60))
+            tally["untold"], tally["told"] = 0, finished.strftime("%Y-%m-%dT%H:%M:%SZ")
+        tally["done"] = counted[-TALLY_KEPT:]
+        save_tally(tally)
+        write_for_desk(results_path, {"results": kept_results(results)}, details["group"])
         if tree_changed:
             fresh, wrong = site_tree.load()
             if not wrong:

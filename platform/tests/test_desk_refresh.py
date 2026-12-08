@@ -127,30 +127,140 @@ class ReadingWhatWasAsked(unittest.TestCase):
         self.put("3.json", "x" * (tool.REQUEST_LIMIT + 1))
         os.mkdir(os.path.join(self.folder, "a-folder"))
         self.put("a-folder/inside.json", "{}")
-        found = tool.collect(self.folder, self.me)
+        found, crowded = tool.collect(self.folder, self.me)
         self.assertEqual(os.listdir(self.folder), [])
-        self.assertEqual(found, [hold(), None], "the oversized file is dropped unread; the broken one is reported as unreadable")
+        self.assertEqual((found, crowded), ([hold(), None], {}), "the oversized file is dropped unread; the broken one is reported as unreadable")
 
     def test_a_link_is_never_followed(self):
         outside = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False)
         outside.write(json.dumps(hold(site="b.example.test")))
         outside.close()
         os.symlink(outside.name, os.path.join(self.folder, "link.json"))
-        self.assertEqual(tool.collect(self.folder, self.me), [])
+        self.assertEqual(tool.collect(self.folder, self.me), ([], {}))
         self.assertEqual(os.listdir(self.folder), [])
         self.assertTrue(os.path.exists(outside.name), "the file the link pointed at is untouched")
         os.unlink(outside.name)
 
     def test_a_file_from_any_other_account_is_ignored(self):
         self.put("1.json", json.dumps(hold()))
-        self.assertEqual(tool.collect(self.folder, self.me + 1), [])
+        self.assertEqual(tool.collect(self.folder, self.me + 1), ([], {}))
         self.assertEqual(os.listdir(self.folder), [])
 
-    def test_a_flood_is_cut_off_and_still_cleared(self):
+    def test_one_askers_flood_is_cut_to_a_few_counted_and_cleared(self):
         for number in range(tool.REQUESTS_PER_RUN + 15):
             self.put("%03d.json" % number, json.dumps(hold()))
-        self.assertEqual(len(tool.collect(self.folder, self.me)), tool.REQUESTS_PER_RUN)
+        found, crowded = tool.collect(self.folder, self.me)
+        self.assertEqual(len(found), tool.PER_ASKER_PER_RUN)
+        self.assertEqual(crowded, {hold()["by"].lower(): tool.REQUESTS_PER_RUN + 15 - tool.PER_ASKER_PER_RUN})
         self.assertEqual(os.listdir(self.folder), [])
+
+    def test_a_flood_from_one_person_does_not_cost_anyone_else_their_place(self):
+        # Found in review: 240 files from one reader and 3 from three others; 20 were read, none of them the three.
+        for number in range(240):
+            self.put("%04d.json" % number, json.dumps(dict(hold(), by="flood@example.test")))
+        for number, who in enumerate(("a@example.test", "b@example.test", "c@example.test")):
+            self.put("9%03d.json" % number, json.dumps(dict(hold(), by=who)))
+        found, crowded = tool.collect(self.folder, self.me)
+        self.assertEqual(sorted(one["by"] for one in found),
+                         ["a@example.test", "b@example.test", "c@example.test"] + ["flood@example.test"] * tool.PER_ASKER_PER_RUN)
+        self.assertEqual(crowded, {"flood@example.test": 240 - tool.PER_ASKER_PER_RUN})
+        self.assertEqual(os.listdir(self.folder), [])
+
+    def test_when_a_run_is_full_what_is_left_waits_for_the_next_and_is_not_removed(self):
+        for number in range(tool.REQUESTS_PER_RUN + 5):
+            self.put("%03d.json" % number, json.dumps(dict(hold(), by="p%d@example.test" % number)))
+        found, crowded = tool.collect(self.folder, self.me)
+        self.assertEqual((len(found), crowded, len(os.listdir(self.folder))), (tool.REQUESTS_PER_RUN, {}, 5))
+        found, _ = tool.collect(self.folder, self.me)
+        self.assertEqual([one["by"] for one in found], ["p%d@example.test" % number for number in range(tool.REQUESTS_PER_RUN, tool.REQUESTS_PER_RUN + 5)])
+        self.assertEqual(os.listdir(self.folder), [])
+
+    def test_who_asked_is_read_the_same_however_it_is_capitalised_and_broken_files_share_one_few(self):
+        for number in range(5):
+            self.put("%03d.json" % number, json.dumps(dict(hold(), by=("Lee@Example.Test", " lee@example.test ")[number % 2])))
+        for number in range(5):
+            self.put("b%03d.json" % number, "{not json")
+        found, crowded = tool.collect(self.folder, self.me)
+        self.assertEqual(len([one for one in found if one]), tool.PER_ASKER_PER_RUN)
+        self.assertEqual(found.count(None), tool.PER_ASKER_PER_RUN)
+        self.assertEqual(crowded, {"lee@example.test": 2, "": 2})
+
+
+class TheHourlyLimitsAreCountedByTime(unittest.TestCase):
+    """Found in review: the limits were counted from the last hundred lines of the record, and refused requests aged them out."""
+
+    def setUp(self):
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.path = os.path.join(holder.name, "state", "tally.json")
+
+    def at(self, minutes_ago):
+        return (NOW - datetime.timedelta(minutes=minutes_ago)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def test_what_was_done_in_the_hour_is_kept_and_older_is_dropped(self):
+        tool.save_tally({"done": [{"at": self.at(10), "action": "hold"}, {"at": self.at(70), "action": "hold"},
+                                  {"at": self.at(5), "action": "invite"}, {"at": self.at(5), "action": "site"},
+                                  {"at": "yesterday", "action": "hold"}, "nonsense"], "untold": 4, "told": self.at(3)}, self.path)
+        tally = tool.load_tally(NOW, self.path)
+        self.assertEqual([(one["action"], one["at"]) for one in tally["done"]], [("hold", self.at(10)), ("invite", self.at(5))])
+        self.assertEqual((tally["untold"], tally["told"]), (4, self.at(3)))
+        self.assertEqual(tool.holds_in_the_past_hour(tally["done"], NOW), 1)
+        self.assertEqual(oct(os.stat(self.path).st_mode & 0o777), "0o600")
+
+    def test_no_file_or_a_broken_one_counts_nothing_and_says_nothing_was_told(self):
+        self.assertEqual(tool.load_tally(NOW, self.path), {"done": [], "untold": 0, "told": ""})
+        os.makedirs(os.path.dirname(self.path))
+        with open(self.path, "w") as handle:
+            handle.write("[1, 2")
+        self.assertEqual(tool.load_tally(NOW, self.path), {"done": [], "untold": 0, "told": ""})
+
+    def test_a_hundred_refusals_do_not_bring_the_count_back_to_nothing(self):
+        done = [{"at": self.at(10), "action": "hold", "outcome": "done"}] * tool.HOLDS_PER_HOUR
+        record = done + [{"at": self.at(1), "action": "welcome", "outcome": "refused", "by": "p%d@example.test" % number} for number in range(150)]
+        self.assertEqual(tool.holds_in_the_past_hour(tool.kept_results(record), NOW), 0, "enough people refused, and the shown record has lost them")
+        tool.save_tally({"done": done, "untold": 0, "told": ""}, self.path)
+        self.assertEqual(tool.holds_in_the_past_hour(tool.load_tally(NOW, self.path)["done"], NOW), tool.HOLDS_PER_HOUR)
+
+    def test_the_run_counts_from_the_tally_and_never_from_the_shown_record(self):
+        source = (PLATFORM / "bin" / "desk-refresh").read_text(encoding="utf-8")
+        main = source[source.index("def main():"):]
+        for judged in ("judge_welcome(request, tree_now, accounts, counted, now)", "judge_access(request, sites, desk, accounts, access_now, counted, now)",
+                       "judge(request, sites, desk, allowed, held, counted, now, reach)"):
+            self.assertIn(judged, main)
+        self.assertNotIn("results, now", main)
+        self.assertIn('counted.append({"at": result["at"], "action": result["action"], "outcome": "done"})', main)
+        self.assertLess(main.index("save_tally(tally)"), main.index('write_for_desk(results_path, {"results": kept_results(results)}'))
+
+    def test_one_asker_cannot_fill_the_record_the_desk_shows(self):
+        record = [{"at": self.at(30), "by": "lee@example.test", "action": "invite", "outcome": "done"}] \
+            + [{"at": self.at(1), "by": "flood@example.test", "action": "welcome", "outcome": "refused"}] * 300
+        kept = tool.kept_results(record)
+        self.assertEqual(len(kept), tool.RESULTS_PER_ASKER + 1)
+        self.assertEqual(kept[0]["by"], "lee@example.test", "oldest first, as before")
+
+    def test_refusals_are_told_together_and_not_more_often_than_every_so_often(self):
+        self.assertTrue(tool.time_to_tell({"told": ""}, NOW))
+        self.assertFalse(tool.time_to_tell({"told": self.at(2)}, NOW))
+        self.assertTrue(tool.time_to_tell({"told": self.at(11)}, NOW))
+        self.assertTrue(tool.time_to_tell({"told": "nonsense"}, NOW))
+        source = (PLATFORM / "bin" / "desk-refresh").read_text(encoding="utf-8")
+        loop = source[source.index("        for request in asked:"):source.index("        finished = datetime.datetime.now(datetime.timezone.utc)")]
+        refused = loop[loop.index('if result["outcome"] != "done" and not for_the_host:'):]
+        self.assertLess(refused.index("continue"), refused.index("tell("), "a refusal is set aside before the line that tells of one request")
+
+    def test_requests_removed_unread_are_said_to_whoever_sent_them(self):
+        source = (PLATFORM / "bin" / "desk-refresh").read_text(encoding="utf-8")
+        self.assertIn('"action": "many"', source)
+        self.assertIn('"many"', source[source.index("PERSONAL_ACTIONS ="):source.index("LIMITED_ACTIONS =")])
+        self.assertIn("many: 'Several requests at once'", (PLATFORM / "desk" / "dash.js").read_text(encoding="utf-8"))
+
+    def test_the_page_makes_one_person_wait_a_moment_between_requests(self):
+        handler = PAGE[PAGE.index("'admin_post_research_web_hosting_desk_request'"):]
+        wait = handler[handler.index("One request at a time from one person."):handler.index("$site   = isset( $_POST['site'] )")]
+        self.assertIn("$back( 'soon' );", wait)
+        self.assertIn("get_current_user_id()", wait)
+        self.assertLess(handler.index("$back( 'soon' );"), handler.index("file_put_contents"), "nothing is written down for a request that came too soon")
+        self.assertIn("soon: 'Nothing was asked: that came a moment after your last request.", (PLATFORM / "desk" / "forms.js").read_text(encoding="utf-8"))
 
 
 class AfterARequest(unittest.TestCase):

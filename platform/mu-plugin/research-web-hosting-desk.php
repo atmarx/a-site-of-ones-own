@@ -345,6 +345,14 @@ add_action(
 			wp_safe_redirect( $dash ? add_query_arg( 'asked', $asked, home_url( '/' ) ) : research_web_hosting_desk_url( array( 'asked' => $asked ) ) );
 			exit;
 		};
+		// One request at a time from one person.  A second inside a few seconds is a slip or a loop, and is not
+		// written down.  This is the page's own word and no more: the host counts for itself what it will carry out.
+		$asker = get_current_user_id();
+		$last  = (int) get_user_meta( $asker, 'research_web_hosting_desk_asked', true );
+		if ( $last && time() - $last < 3 && time() >= $last ) {
+			$back( 'soon' );
+		}
+		update_user_meta( $asker, 'research_web_hosting_desk_asked', time() );
 		$site   = isset( $_POST['site'] ) ? strtolower( sanitize_text_field( wp_unslash( $_POST['site'] ) ) ) : '';
 		$reason = isset( $_POST['reason'] ) ? sanitize_text_field( wp_unslash( $_POST['reason'] ) ) : '';
 		$who    = isset( $_POST['who'] ) ? strtolower( sanitize_email( wp_unslash( $_POST['who'] ) ) ) : '';
@@ -683,6 +691,8 @@ function research_web_hosting_desk_page() {
 		echo '<div class="notice notice-success"><p>' . esc_html( 'Asked.  The host acts on requests within a minute or two and records what it did below.  Reload this page to see it.' ) . '</p></div>';
 	} elseif ( 'incomplete' === $asked ) {
 		echo '<div class="notice notice-error"><p>' . esc_html( 'Nothing was asked: a hold needs a reason, and the site has to be one on the list.' ) . '</p></div>';
+	} elseif ( 'soon' === $asked ) {
+		echo '<div class="notice notice-error"><p>' . esc_html( 'Nothing was asked: that came a moment after your last request.  Wait a few seconds and send it again.' ) . '</p></div>';
 	} elseif ( 'failed' === $asked ) {
 		echo '<div class="notice notice-error"><p>' . esc_html( 'The request could not be written down, so nothing was asked.  Tell the hosting team.' ) . '</p></div>';
 	}

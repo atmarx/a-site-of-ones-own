@@ -484,7 +484,7 @@
 		if ( ! asked.length ) {
 			return '';
 		}
-		const ASKED = { hold: 'A hold on ', release: 'Release of ', invite: 'An invitation to ', 'take-off': 'Taking someone off ', site: 'A new site', reply: 'An answer to the hosting team', welcome: 'A unit’s welcome' };
+		const ASKED = { hold: 'A hold on ', release: 'Release of ', invite: 'An invitation to ', 'take-off': 'Taking someone off ', site: 'A new site', reply: 'An answer to the hosting team', welcome: 'A unit’s welcome', many: 'Several requests at once' };
 		// Folded to a line that counts the refusals.  It opens by itself when the newest answer is a refusal
 		// that is said nowhere else: one about an invitation is already said on its site.
 		const no = asked.filter( ( r ) => 'done' !== r.outcome ).length;

@@ -120,6 +120,7 @@
 		yes: 'Asked.  The host acts on requests within a minute or two and records what it did under “What was asked here”.  Reload this page to see it.',
 		person: 'Sent.  It is on the hosting team’s list, and a person reads every one.  It appears under “Your requests” within a minute or two; reload this page to see it.  The answer comes on this page too.',
 		incomplete: 'Nothing was asked: something was missing from the request.',
+		soon: 'Nothing was asked: that came a moment after your last request.  Wait a few seconds and send it again.',
 		failed: 'The request could not be written down, so nothing was asked.  Tell the hosting team.',
 	};
 	if ( answers[ page.asked ] ) {

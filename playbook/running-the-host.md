@@ -93,7 +93,7 @@ Each lever below is one command.  For the person who does not have the commands 
 
 ## What sharing one machine means
 
-Many sites on one host is a deliberate trade, and the service offering explains [why eligibility is the control](service-offering.md).  What holds, tested: one site cannot read another's files, configuration or database, cannot pull another's code out of PHP's shared cache, and cannot get the web server to fetch another's files for it.  What does not: a compromised site can still run commands as its own account, see that other accounts exist, learn every site's name, and make outbound connections.  Getting from there to another site needs a second flaw, in the kernel or in something running as root.  That is what patching the host is for.
+Many sites on one host is a deliberate trade, and the service offering explains [why eligibility is the control](service-offering.md).  What holds, tested: one site cannot read another's files, configuration or database, cannot pull another's code out of PHP's shared cache, and cannot get the web server to fetch another's files for it.  What does not: a compromised site can still run whatever PHP it likes as its own account, see that other accounts exist, learn every site's name, and make outbound connections.  Getting from there to another site needs a second flaw, in the kernel or in something running as root.  That is what patching the host is for.
 
 Several of the control panel's defaults were changed to get here, and a restore puts some of them back, which is the other reason the nightly check exists:
 
@@ -103,6 +103,7 @@ Several of the control panel's defaults were changed to get here, and a restore 
 - each site's configuration file is readable by its owner only, not its group
 - the web server will not follow a link that leads outside a site's own files
 - only root may keep scheduled jobs; a site's account is refused
+- a site's PHP cannot start a program on the host: the functions that do are switched off in each site's pool, where the site cannot switch them back.  WordPress and everything in the catalog were searched and none needs them.  If you add a plugin that does, it will fail with "call to undefined function", and the answer is a different plugin.  This takes away the easy road from a web page to a program, not every road: code already running inside PHP has other, harder ways, which is why the list above is a list
 
 **The platform does not ship a web application firewall.**  What it has is a rate limit, a host-wide ban for repeated failed sign-ins, and the rules above.  If your security office wants more, it belongs [in front of the host](certificates-and-front-doors.md), and it should run in detection-only mode first: generic rule sets are known for rejecting ordinary editor saves.
 

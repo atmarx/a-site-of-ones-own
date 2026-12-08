@@ -289,6 +289,9 @@ pool_mode=$(virtualmin list-domains --domain "${domain}" --multiline | sed -n 's
 virtualmin modify-php-ini --domain "${domain}" --fpm-admin-value \
   --ini-name upload_max_filesize --ini-value "${UPLOAD_LIMIT_MB}M" \
   --ini-name post_max_size --ini-value "$((UPLOAD_LIMIT_MB + 8))M" >/dev/null || true
+# The site's PHP does not start programs on the host.  site-enforce says why, and puts it back if it goes.
+virtualmin modify-php-ini --domain "${domain}" --fpm-admin-value \
+  --ini-name disable_functions --ini-value 'exec,passthru,shell_exec,system,proc_open,popen,pcntl_exec' >/dev/null || true
 "${PLATFORM_DIR}/bin/nginx-site-include" "${domain}" >/dev/null
 
 step='installing WordPress'

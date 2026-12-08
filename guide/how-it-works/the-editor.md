@@ -71,4 +71,4 @@ Until you [launch](../launch-checklist.md), search engines are asked to stay awa
 
 ## The flag
 
-At the bottom right of the editor sits a small round button with a tick: the accessibility checker, and the tick means it has found nothing.  When it finds something, the tick becomes a flag with a number, and it says how many alerts there are.  A picture with no description raises one, and the checker puts a **?** on the picture itself.  Click the flag to see what it found and where.  Clearing every flag before launch is on the [launch checklist](../launch-checklist.md).
+At the bottom right of the editor sits a small round button with a tick: the accessibility checker, and the tick means it has found nothing.  When it finds something, the tick becomes a flag with a number, and it says how many alerts there are.  A picture with no description raises one, and the checker puts a **?** on the picture itself.  Click the flag to see what it found and where.  The checker looks again only when the page is opened, so after a fix, save and reload the page: the flag goes back to a tick.  Clearing every flag before launch is on the [launch checklist](../launch-checklist.md).

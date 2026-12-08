@@ -20,7 +20,7 @@ def ready_host(**changes):
                      "STAGING": "", "ADMIN_NETWORKS": "192.0.2.0/24", "OS_UPDATES": "1",
                      "REBOOT_WINDOW": "Sun *-*-* 05:30:00", "DIRECTORY_SITE": "sites.example.test", "METRICS_FROM": "",
                      "MAIL_RELAY": "smtp.example.test:25", "MAIL_FROM": "web@example.test", "MAIL_DOMAINS": "example.test", "MESSAGES_KEPT_DAYS": "365",
-                     "SITE_LIMIT_MB": "2048", "DESK_SITE": "desk.example.test"},
+                     "SITE_LIMIT_MB": "2048", "DESK_SITE": "desk.example.test", "OWNERS_MAY_INVITE": "example.test"},
         "settings_missing": False, "failed_units": [], "hook": "ok", "report_age": 3600, "report_asks": False,
         "backup_configured": True, "backup_worked": True, "terms": "ok", "feed": True, "identity": True, "mail": True,
         "forms_unkept": [], "outbound_fenced": True,
@@ -307,6 +307,21 @@ old.example.test
     Username: hist_past
     Server block quota: Unlimited
 """
+
+
+class WhomAnOwnerMayInvite(unittest.TestCase):
+    """From a review: with no endings named, an owner at a public mail service could invite anyone at it."""
+
+    def test_no_endings_named_is_said_with_what_follows_from_it(self):
+        line = about(tool.judge(ready_host(settings={"OWNERS_MAY_INVITE": ""})), "may invite")[0]
+        self.assertEqual(line[0], tool.NOTE)
+        self.assertIn("public mail service", line[2])
+        self.assertIn("--owners-may-invite", line[2])
+
+    def test_the_endings_are_said_back(self):
+        line = about(tool.judge(ready_host(settings={"OWNERS_MAY_INVITE": "example.edu,partner.example.org"})), "may invite")[0]
+        self.assertEqual(line[0], tool.READY)
+        self.assertIn("example.edu, partner.example.org", line[1])
 
 
 class TheDiskLimit(unittest.TestCase):

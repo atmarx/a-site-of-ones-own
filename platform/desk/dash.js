@@ -368,9 +368,14 @@
 				+ ( a.note ? '<div><dt>Their note</dt><dd class="ask-note">' + esc( a.note ) + '</dd></div>' : '' ) + '</dl>'
 				+ '<p class="small">Answered at the host: <code>site-requests ' + esc( a.id ) + ' ' + ( 'approved' === a.status ? '--made ADDRESS' : '--approve' ) + '</code>, or <code>--question --say "…"</code>, or <code>--decline --say "…"</code>.</p>';
 		} else if ( 'waiting' === a.status ) {
-			then = '<p class="small">A person reads every request.  Expect an answer within ' + esc( SAYS.within ) + ', on this page.</p>';
+			// Waiting again after a question: show what the hosting team asked and what was said back, each as its own.
+			then = ( a.reply ? '<p class="small">The hosting team asked: “' + esc( a.answer ) + '”  You answered, ' + esc( a.replied ) + ': “' + esc( a.reply ) + '”</p>' : '' )
+				+ '<p class="small">A person reads every request.  Expect an answer within ' + esc( SAYS.within ) + ', on this page.</p>';
 		} else if ( 'question' === a.status ) {
-			then = '<div class="pencil"><span class="tag">Not yet</span><span class="pencil-name">Answer here</span><span class="pencil-waits">This page cannot take your answer yet.  Tell the hosting team the way you usually reach them, and say it is about request ' + esc( a.id ) + '.</span></div>';
+			then = '<form class="ask-reply" data-ask="reply" data-request="' + esc( a.id ) + '" onsubmit="return false">'
+				+ '<label class="field"><span>Your answer</span><textarea name="text" rows="3" maxlength="600" required></textarea></label>'
+				+ '<p class="small">Up to 600 characters, in plain words.  It goes to the hosting team, and the request waits for them again.</p>'
+				+ '<button type="submit" class="button">Send the answer</button></form>';
 		} else if ( 'approved' === a.status ) {
 			then = '<p class="small">The hosting team is making it.  It appears under “Your sites” when it is ready.</p>';
 		} else if ( 'made' === a.status && a.site ) {
@@ -453,7 +458,7 @@
 		if ( ! asked.length ) {
 			return '';
 		}
-		const ASKED = { hold: 'A hold on ', release: 'Release of ', invite: 'An invitation to ', 'take-off': 'Taking someone off ' };
+		const ASKED = { hold: 'A hold on ', release: 'Release of ', invite: 'An invitation to ', 'take-off': 'Taking someone off ', site: 'A new site', reply: 'An answer to the hosting team', welcome: 'A unit’s welcome' };
 		return '<section class="asked"><h2>What was asked here, and what the host did</h2><table><thead><tr><th>When</th><th>Who</th><th>Asked for</th><th>Outcome</th></tr></thead><tbody>'
 			+ asked.map( ( r ) => '<tr><td>' + esc( r.at ) + '</td><td>' + esc( r.by ) + '</td><td>' + ( ASKED[ r.action ] || 'A request about ' ) + esc( r.site ) + '</td><td>' + ( 'done' === r.outcome ? 'Done' : '<strong>Refused</strong>' ) + ( r.detail ? ': ' + esc( r.detail ) : '' ) + '</td></tr>' ).join( '' )
 			+ '</tbody></table></section>';
@@ -487,7 +492,7 @@
 			+ '<div class="cols"><div class="main">'
 			+ ( 'researcher' === me.kind ? sites.map( card ).join( '' ) : '<div class="outline">' + columns + branch( root, 0 ) + '</div>' )
 			+ late + askForm() + results()
-			+ '<p class="small foot">What the host has to say comes from its nightly check of every site, last run ' + esc( D.night ) + '.  Rebuilding this host from its backups was last rehearsed on ' + esc( D.rehearsed ) + '.</p>'
+			+ '<p class="small foot">What the host has to say comes from its nightly check of every site, last run ' + esc( D.night ) + '.  ' + ( D.rehearsed ? 'Rebuilding this host from its backups was last rehearsed on ' + esc( D.rehearsed ) + '.' : 'Nobody has recorded a rehearsal of rebuilding this host from its backups.' ) + '</p>'
 			+ '</div><aside class="aside"><h2 class="vh">Also here</h2>' + aside() + '</aside></div></main>' );
 
 	const loom = document.querySelector( '.rwh-dash hier-loom' );

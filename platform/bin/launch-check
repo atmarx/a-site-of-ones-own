@@ -272,6 +272,16 @@ def judge(facts):
     if not settings.get("SUPPORT_EMAIL"):
         say(NOT_READY, "No support address is set", "host-prepare --support-email; every site's support account uses it")
 
+    # Whom a site's owner may invite.  Said either way: it decides who can be given an account without the hosting team.
+    endings = settings.get("OWNERS_MAY_INVITE") or ""
+    if endings:
+        say(READY, "A site's owner may invite only addresses ending in %s" % endings.replace(",", ", "),
+            "the hosting team, at the host, may let in anyone: site-access")
+    else:
+        say(NOTE, "Nobody has said which addresses a site's owner may invite",
+            "so each owner may invite addresses ending as their own does.  An owner whose address is at a public mail "
+            "service could then invite anyone at that service.  host-prepare --owners-may-invite example.edu")
+
     limit = settings.get("SITE_LIMIT_MB")
     if not limit:
         say(NOT_READY, "No disk limit is set for new sites",

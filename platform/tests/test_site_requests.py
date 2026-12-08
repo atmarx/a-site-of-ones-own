@@ -87,6 +87,53 @@ class Answering(unittest.TestCase):
                 site_requests.answer(data, identifier, status, "x", NOW)
 
 
+class AnsweringAQuestion(unittest.TestCase):
+    def asked_a_question(self):
+        data, made = asked()
+        site_requests.answer(data, "R1", "question", "Which generator will you use?", NOW)
+        return data, made
+
+    def test_the_asker_answers_and_it_waits_for_a_person_again(self):
+        data, made = self.asked_a_question()
+        said = site_requests.reply(data, "R1", SAM, "  Zensical,\n as you <b>suggest</b>. ", "2026-12-08T10:00:00Z")
+        self.assertIn("waiting for the hosting team again", said)
+        self.assertEqual((made["status"], made["reply"], made["replied"]), ("waiting", "Zensical, as you <b>suggest</b>.", "2026-12-08T10:00:00Z"))
+        self.assertEqual(made["answer"], "Which generator will you use?", "the question stays beside its answer")
+
+    def test_so_does_whoever_the_site_will_belong_to_and_nobody_else(self):
+        data, _ = self.asked_a_question()
+        with self.assertRaises(site_requests.Refused):
+            site_requests.reply(data, "R1", LEE, "Me too.", NOW)
+        site_requests.reply(data, "R1", PAT, "Zensical.", NOW)
+
+    def test_only_while_a_question_is_open(self):
+        data, _ = asked()
+        with self.assertRaises(site_requests.Refused):
+            site_requests.reply(data, "R1", SAM, "Hello?", NOW)
+        site_requests.answer(data, "R1", "declined", "No.", NOW)
+        with self.assertRaises(site_requests.Refused):
+            site_requests.reply(data, "R1", SAM, "Please?", NOW)
+
+    def test_an_answer_is_words_of_a_bounded_length_about_a_request_that_is_there(self):
+        data, _ = self.asked_a_question()
+        for identifier, say in (("R1", ""), ("R1", "   "), ("R1", "x" * 601), ("R9", "Hello."), ("--all", "Hello."), (None, "Hello."), ("R1", None)):
+            with self.assertRaises(site_requests.Refused, msg=(identifier, say)):
+                site_requests.reply(data, identifier, SAM, say, NOW)
+
+    def test_a_new_question_does_not_carry_the_answer_to_the_last(self):
+        data, made = self.asked_a_question()
+        site_requests.reply(data, "R1", SAM, "Zensical.", NOW)
+        site_requests.answer(data, "R1", "question", "And who will keep it up?", NOW)
+        self.assertEqual((made["reply"], made["replied"], made["status"]), ("", "", "question"))
+
+    def test_it_is_kept_in_the_file(self):
+        data, _ = self.asked_a_question()
+        site_requests.reply(data, "R1", SAM, "Zensical.", "2026-12-08T10:00:00Z")
+        import json
+        again, dropped = site_requests.tidy(json.loads(json.dumps(data)))
+        self.assertEqual((again["requests"][0]["reply"], again["requests"][0]["replied"], dropped), ("Zensical.", "2026-12-08T10:00:00Z", []))
+
+
 class WhoIsShownWhat(unittest.TestCase):
     def test_the_asker_and_the_person_it_will_belong_to_see_it_and_nobody_else(self):
         data, _ = asked()

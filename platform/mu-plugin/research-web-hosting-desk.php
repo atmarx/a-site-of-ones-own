@@ -192,13 +192,14 @@ add_action(
 	function () {
 		check_admin_referer( 'research_web_hosting_desk_request' );
 		$what = isset( $_POST['what'] ) ? sanitize_key( wp_unslash( $_POST['what'] ) ) : 'hold';
-		$what = in_array( $what, array( 'hold', 'release', 'invite', 'take-off', 'welcome', 'site' ), true ) ? $what : 'hold';
+		$what = in_array( $what, array( 'hold', 'release', 'invite', 'take-off', 'welcome', 'site', 'reply' ), true ) ? $what : 'hold';
 		// Inviting someone to a site, or taking them off it, is the site's owner's to ask.  This page does not know
 		// who owns what and does not decide: it writes down who asked, and the host reads its own record.
 		$access  = in_array( $what, array( 'invite', 'take-off' ), true );
 		$welcome = 'welcome' === $what;
 		$wanted  = 'site' === $what;
-		if ( ! $access && ! $welcome && ! $wanted && ! research_web_hosting_desk_may_ask() ) {
+		$reply   = 'reply' === $what;
+		if ( ! $access && ! $welcome && ! $wanted && ! $reply && ! research_web_hosting_desk_may_ask() ) {
 			wp_die( esc_html( 'Your account here can look at the list but cannot ask for a hold.' ), '', array( 'response' => 403 ) );
 		}
 		$dash = isset( $_POST['from'] ) && 'dash' === $_POST['from'] && research_web_hosting_desk_has_dash();
@@ -230,7 +231,12 @@ add_action(
 		if ( $wanted && ( '' === $group || ! in_array( $kind, array( 'static', 'wordpress', 'unsure' ), true ) || strlen( $note ) > 2400 ) ) {
 			$back( 'incomplete' );
 		}
-		if ( $wanted ? false : ( $welcome ? ( '' === $node || strlen( $text ) > 2400 )
+		// An answer to the hosting team's question about a request.  The host checks whose request it is.
+		$about = isset( $_POST['request'] ) ? strtoupper( sanitize_key( wp_unslash( $_POST['request'] ) ) ) : '';
+		if ( $reply && ( '' === $about || '' === trim( $text ) || strlen( $text ) > 2400 ) ) {
+			$back( 'incomplete' );
+		}
+		if ( $wanted || $reply ? false : ( $welcome ? ( '' === $node || strlen( $text ) > 2400 )
 			: ( ! $known || ( 'hold' === $what && '' === $reason ) || ( $access && '' === $who )
 				|| ( 'invite' === $what && ! in_array( $level, array( 'approver', 'proposer' ), true ) ) ) ) ) {
 			$back( 'incomplete' );
@@ -259,6 +265,15 @@ add_action(
 				'at'     => gmdate( 'Y-m-d\TH:i:s\Z' ),
 			);
 		}
+		if ( $reply ) {
+			$request = array(
+				'action'  => 'reply',
+				'request' => $about,
+				'text'    => $text,
+				'by'      => wp_get_current_user()->user_email,
+				'at'      => gmdate( 'Y-m-d\TH:i:s\Z' ),
+			);
+		}
 		if ( $welcome ) {
 			$request = array(
 				'action' => 'welcome',
@@ -270,7 +285,8 @@ add_action(
 		}
 		$file    = RESEARCH_WEB_HOSTING_DESK_DIR . '/requests/' . gmdate( 'Ymd\THis' ) . '-' . wp_generate_password( 12, false ) . '.json';
 		$written = false !== @file_put_contents( $file, wp_json_encode( $request ) ); // phpcs:ignore
-		$back( $written ? 'yes' : 'failed' );
+		// Something a person will read is answered in days, not minutes, and the page says so.
+		$back( $written ? ( $wanted || $reply ? 'person' : 'yes' ) : 'failed' );
 	}
 );
 

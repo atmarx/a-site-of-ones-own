@@ -1460,12 +1460,16 @@ class ThePageAsksAndDoesNotDecide(unittest.TestCase):
     def test_every_request_is_checked_for_having_come_from_this_site(self):
         self.assertLess(self.HANDLER.index("check_admin_referer( 'research_web_hosting_desk_request' );"), self.HANDLER.index("$_POST['what']"))
 
-    def test_only_six_things_can_be_asked(self):
-        self.assertIn("in_array( $what, array( 'hold', 'release', 'invite', 'take-off', 'welcome', 'site' ), true ) ? $what : 'hold';", self.HANDLER)
+    def test_only_seven_things_can_be_asked(self):
+        self.assertIn("in_array( $what, array( 'hold', 'release', 'invite', 'take-off', 'welcome', 'site', 'reply' ), true ) ? $what : 'hold';", self.HANDLER)
+
+    def test_what_a_person_will_read_is_not_promised_in_minutes(self):
+        self.assertIn("$back( $written ? ( $wanted || $reply ? 'person' : 'yes' ) : 'failed' );", self.HANDLER)
+        self.assertIn("person: 'Sent.  It is on the hosting team", self.FORMS)
 
 
     def test_a_hold_still_takes_an_editor_of_the_desk(self):
-        self.assertIn("if ( ! $access && ! $welcome && ! $wanted && ! research_web_hosting_desk_may_ask() ) {", self.HANDLER)
+        self.assertIn("if ( ! $access && ! $welcome && ! $wanted && ! $reply && ! research_web_hosting_desk_may_ask() ) {", self.HANDLER)
 
     def test_who_asked_is_whoever_is_signed_in_and_never_a_field(self):
         self.assertIn("'by'     => wp_get_current_user()->user_email,", self.HANDLER)
@@ -1527,6 +1531,19 @@ class AskingForANewSite(unittest.TestCase):
         mine, waiting = tool.asks_of("pat@example.test", True, READERS, self.path)
         self.assertEqual((mine, [one["id"] for one in waiting]), ([], ["R1", "R2", "R3"]))
         self.assertEqual(waiting[0]["by"], LEAD)
+
+    def test_a_question_is_answered_from_the_page_by_whoever_asked(self):
+        self.take()
+        with tool.site_requests.changing(self.path) as data:
+            tool.site_requests.answer(data, "R1", "question", "Which generator?", "2026-12-08T09:00:00Z")
+        reply = {"action": "reply", "request": "r1", "text": "Zensical.", "by": LEAD}
+        self.assertIn("Only whoever asked", tool.take_site_reply(dict(reply, by=HELPER), READERS, NOW, self.path)[1])
+        self.assertEqual(tool.take_site_reply(dict(reply, by="ghost@example.test"), READERS, NOW, self.path)[0], None)
+        answered, refusal = tool.take_site_reply(reply, READERS, NOW, self.path)
+        self.assertEqual((refusal, answered["status"], answered["reply"]), ("", "waiting", "Zensical."))
+        mine, waiting = tool.asks_of(LEAD, True, READERS, self.path)
+        self.assertEqual((mine[0]["reply"], mine[0]["answer"], waiting[0]["reply"]), ("Zensical.", "Which generator?", "Zensical."))
+        self.assertIn("no question waiting", tool.take_site_reply(reply, READERS, NOW, self.path)[1])
 
     def test_a_list_that_cannot_be_read_shows_nobody_anything(self):
         Path(self.path).write_text("{ not json", encoding="utf-8")

@@ -139,7 +139,7 @@ sudo site-requests R12 --decline --say "This service is for research groups."
 
 Reading it is the gate.  Check what your institution wants checked before a site exists: that the person named as responsible knows they have been named, and that the unit's web office knows.  Then make the site the usual way ("Add a site", with its owner), and come back and say `--made`.
 
-What you say is shown to the person who asked and to the person the site will belong to, on their own page of the desk.  A question and a no need words they can act on.
+What you say is shown to the person who asked and to the person the site will belong to, on their own page of the desk.  A question and a no need words they can act on.  A question can be answered on that page; you are told when it is, the request is waiting again, and `site-requests R12` shows their answer under yours, as their words.
 
 A person may have three requests open at a time, and the host takes thirty a day.
 

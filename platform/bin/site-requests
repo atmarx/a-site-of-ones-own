@@ -75,6 +75,8 @@ def in_full(one):
         lines.append("  they wrote    %s" % one["note"])
     if one["answer"]:
         lines.append("  you answered  %s  (%s)" % (one["answer"], one["answered"][:10]))
+    if one.get("reply"):
+        lines.append("  they replied  %s  (%s)" % (one["reply"], one["replied"][:10]))
     if one["site"]:
         lines.append("  the site      %s" % one["site"])
     return lines

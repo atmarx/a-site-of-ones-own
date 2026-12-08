@@ -12,7 +12,8 @@ stands on their own page of the desk.
         {"id": "R1", "at": "2026-12-08T09:00:00Z", "by": "sam@example.edu",
          "kind": "static", "name": "Coastal Sediments Group", "unit": "geo",
          "owner": "pat@example.edu", "helper": "", "note": "",
-         "status": "waiting", "answer": "", "answered": "", "site": ""}
+         "status": "waiting", "answer": "", "answered": "", "site": "",
+         "reply": "", "replied": ""}
       ]
     }
 
@@ -37,6 +38,7 @@ STATUSES = (WAITING, QUESTION, APPROVED, MADE, DECLINED)
 OPEN = (WAITING, QUESTION, APPROVED)
 STATUS_WORDS = {WAITING: "Waiting", QUESTION: "We have a question", APPROVED: "Approved", MADE: "Made", DECLINED: "Declined"}
 NAME_LIMIT, UNIT_LIMIT, NOTE_LIMIT, ANSWER_LIMIT = 120, 80, 600, 600
+REPLY_LIMIT = 600
 OPEN_PER_PERSON = 3
 PER_DAY = 30
 KEPT = 500
@@ -80,9 +82,11 @@ def _one(raw):
         return None
     site = raw.get("site") if isinstance(raw.get("site"), str) and site_access.DOMAIN.match(raw.get("site")) else ""
     answered = raw.get("answered") if isinstance(raw.get("answered"), str) and MOMENT.match(raw.get("answered")) else ""
+    replied = raw.get("replied") if isinstance(raw.get("replied"), str) and MOMENT.match(raw.get("replied")) else ""
     return {"id": raw["id"], "at": raw["at"], "by": by, "kind": raw["kind"], "name": name, "unit": plain(raw.get("unit"), UNIT_LIMIT),
             "owner": owner, "helper": helper, "note": plain(raw.get("note"), NOTE_LIMIT), "status": raw["status"],
-            "answer": plain(raw.get("answer"), ANSWER_LIMIT), "answered": answered, "site": site}
+            "answer": plain(raw.get("answer"), ANSWER_LIMIT), "answered": answered, "site": site,
+            "reply": plain(raw.get("reply"), REPLY_LIMIT), "replied": replied}
 
 
 def tidy(raw):
@@ -171,7 +175,8 @@ def ask(data, by, kind, name, unit, owner, helper, note, now):
     if len([one for one in data["requests"] if one["at"][:10] == now[:10]]) >= PER_DAY:
         raise Refused("%d sites have been asked for today, which is as many as the hosting team reads in a day.  Ask again tomorrow." % PER_DAY)
     made = {"id": "R%d" % data["next"], "at": now, "by": who, "kind": kind, "name": name, "unit": plain(unit, UNIT_LIMIT),
-            "owner": whose, "helper": helping, "note": plain(note, NOTE_LIMIT), "status": WAITING, "answer": "", "answered": "", "site": ""}
+            "owner": whose, "helper": helping, "note": plain(note, NOTE_LIMIT), "status": WAITING, "answer": "", "answered": "", "site": "",
+            "reply": "", "replied": ""}
     data["next"] += 1
     data["requests"].append(made)
     # The oldest answered ones go first when the file is full; one still open is never dropped.
@@ -204,9 +209,33 @@ def answer(data, identifier, status, say, now, site=""):
         if not isinstance(site, str) or not site_access.DOMAIN.match(site):
             raise Refused("Say which site was made for it: its address.")
         one["site"] = site
+    if status == QUESTION:
+        # A new question; what was said to the last one is in the log, and no longer the answer to this.
+        one["reply"], one["replied"] = "", ""
     one["status"], one["answer"], one["answered"] = status, say, now
     return "%s (%s, asked for by %s) is now: %s%s" % (one["id"], one["name"], one["by"], STATUS_WORDS[status].lower(),
                                                       ", at %s" % site if status == MADE else "")
+
+
+def reply(data, identifier, by, say, now):
+    """The asker's answer to a question from the hosting team.  The request goes back to waiting for a person.
+
+    Only while a question is open, and only from whoever asked or whoever
+    the site will belong to.  Returns a sentence saying what changed.
+    """
+    one = find(data, identifier if isinstance(identifier, str) and ID.match(identifier) else "")
+    who = site_access.person(by)
+    if who is None or who not in (one["by"], one["owner"]):
+        raise Refused("Only whoever asked for %s, or whoever the site will belong to, answers a question about it." % one["id"])
+    if one["status"] != QUESTION:
+        raise Refused("%s has no question waiting for an answer." % one["id"])
+    if isinstance(say, str) and len(" ".join(say.split())) > REPLY_LIMIT:
+        raise Refused("An answer is up to %d characters." % REPLY_LIMIT)
+    say = plain(say, REPLY_LIMIT)
+    if not say:
+        raise Refused("An answer is words.")
+    one["reply"], one["replied"], one["status"] = say, now, WAITING
+    return "%s (%s): %s answered the question; it is waiting for the hosting team again" % (one["id"], one["name"], who)
 
 
 def of(data, address):

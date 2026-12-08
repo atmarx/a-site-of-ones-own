@@ -255,7 +255,7 @@ TAKINGS_OFF_PER_HOUR = 40
 ACCESS_ACTIONS = ("invite", "take-off")
 WELCOMES_PER_HOUR = 10
 # What became of these is shown to whoever asked and to the hosting team, not to everyone who can see a site.
-PERSONAL_ACTIONS = ACCESS_ACTIONS + ("welcome", "site")
+PERSONAL_ACTIONS = ACCESS_ACTIONS + ("welcome", "site", "reply")
 NOT_TAKEN = "The site did not take the change, so nothing was changed.  The hosting team has been told."
 
 
@@ -372,6 +372,26 @@ def take_site_request(request, tree, accounts, now, path=None):
     return made, ""
 
 
+def take_site_reply(request, accounts, now, path=None):
+    """Write down an answer to the hosting team's question about a request.  Returns (the request, "") or (None, why not)."""
+    if not isinstance(request, dict) or request.get("action") != "reply":
+        return None, "the request could not be read"
+    by = request.get("by")
+    by = by.strip().lower() if isinstance(by, str) else ""
+    if not EMAIL.match(by) or by not in accounts:
+        return None, "nobody with that address may ask for this"
+    identifier = request.get("request")
+    identifier = identifier.strip().upper() if isinstance(identifier, str) else ""
+    try:
+        with site_requests.changing(path or site_requests.REQUESTS_FILE) as data:
+            site_requests.reply(data, identifier, by, request.get("text"), now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+            return dict(site_requests.find(data, identifier)), ""
+    except site_requests.Refused as refusal:
+        return None, str(refusal)
+    except site_requests.Unreadable:
+        return None, "the hosting team's list of requests cannot be read, so nothing can be answered until they have put it right"
+
+
 def asks_of(address, on_top, accounts, path=None):
     """The requests for sites one person is shown: their own; and for the hosting team, everything still open."""
     try:
@@ -382,6 +402,7 @@ def asks_of(address, on_top, accounts, path=None):
     def shown(one, with_addresses):
         entry = {"id": one["id"], "on": one["at"][:10], "kind": one["kind"], "name": one["name"], "unit": one["unit"],
                  "status": one["status"], "answer": one["answer"], "answered": one["answered"][:10], "site": one["site"],
+                 "reply": one.get("reply", ""), "replied": one.get("replied", "")[:10],
                  "for": named(one["owner"], accounts), "asked_by": named(one["by"], accounts)}
         if with_addresses:
             entry.update(by=one["by"], owner=one["owner"], helper=one["helper"], note=one["note"])
@@ -1312,6 +1333,18 @@ def main():
             about_access = shown.get("action") in ACCESS_ACTIONS
             about_welcome = shown.get("action") == "welcome"
             about_site = shown.get("action") == "site"
+            if shown.get("action") == "reply":
+                answered, refusal = take_site_reply(request, accounts, now)
+                results.append({"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "action": "reply", "site": "", "by": clean(shown.get("by"))[:254],
+                                "outcome": "done" if answered else "refused",
+                                "detail": ("Your answer about request %s is with the hosting team." % answered["id"]) if answered else refusal})
+                print("%s an answer about a request for a site, from %s: %s" % (results[-1]["outcome"], results[-1]["by"] or "?", results[-1]["detail"]))
+                if answered:
+                    tell("[%s] A question about a request for a site was answered: %s" % (os.uname().nodename, answered["id"]),
+                         "Answered through the desk at %s.\n\nThe group: %s\nYou asked: %s\n\n"
+                         "Read the answer at the host, where it is shown as their words: site-requests %s\n" % (
+                             desk, answered["name"], answered["answer"], answered["id"]))
+                continue
             if about_site:
                 asked_for, refusal = take_site_request(request, tree, accounts, now)
                 results.append({"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "action": "site", "site": "", "by": clean(shown.get("by"))[:254],

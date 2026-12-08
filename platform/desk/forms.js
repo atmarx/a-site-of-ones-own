@@ -8,7 +8,8 @@
  * "What was asked here".  Nothing is fetched and nothing is sent anywhere else.
  *
  * Connected: inviting someone to a site, taking someone off it, a unit's
- * welcome, asking for a new site, asking for a hold and for its release.  A form that is not
+ * welcome, asking for a new site, answering a question about that request,
+ * asking for a hold and for its release.  A form that is not
  * connected says so when pressed, beside its button.
  */
 ( function () {
@@ -64,6 +65,15 @@
 				send( { what: 'site', kind: value( 'kind' ), group: value( 'group' ), unit: value( 'unit' ), owner: value( 'owner' ), helper: value( 'helper' ), note: value( 'note' ) } );
 				return;
 			}
+			if ( 'reply' === form.dataset.ask ) {
+				const words = form.querySelector( 'textarea[name="text"]' );
+				if ( ! words || ! words.value.trim() ) {
+					note( button, 'Write your answer first.' );
+					return;
+				}
+				send( { what: 'reply', request: form.dataset.request, text: words.value } );
+				return;
+			}
 			if ( 'welcome' === form.dataset.ask ) {
 				const words = form.querySelector( 'textarea[name="text"]' );
 				send( { what: 'welcome', node: form.dataset.node, text: words ? words.value : '' } );
@@ -107,6 +117,7 @@
 
 	const answers = {
 		yes: 'Asked.  The host acts on requests within a minute or two and records what it did under “What was asked here”.  Reload this page to see it.',
+		person: 'Sent.  It is on the hosting team’s list, and a person reads every one.  It appears under “Your requests” within a minute or two; reload this page to see it.  The answer comes on this page too.',
 		incomplete: 'Nothing was asked: something was missing from the request.',
 		failed: 'The request could not be written down, so nothing was asked.  Tell the hosting team.',
 	};

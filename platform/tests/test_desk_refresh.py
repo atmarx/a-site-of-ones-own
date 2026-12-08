@@ -1403,7 +1403,10 @@ class WhatBecameOfARequest(unittest.TestCase):
 
     def test_the_page_shows_a_refusal_with_its_reason_to_whoever_asked(self):
         script = (PLATFORM / "desk" / "dash.js").read_text(encoding="utf-8")
-        self.assertIn("if ( D.viewer ? ! D.results.length : 'whole' !== me.kind ) {", script)
+        # On a host the list is already cut for the reader, and the page shows whatever is in it.
+        self.assertIn("const asked = D.viewer || 'whole' === me.kind ? D.results : D.results.filter( ( r ) => r.by === me.name );", script)
+        self.assertIn("if ( ! asked.length ) {", script)
+        self.assertIn("+ asked.map( ( r ) => '<tr><td>'", script)
         self.assertIn("invite: 'An invitation to '", script)
         self.assertIn("( r.detail ? ': ' + esc( r.detail ) : '' )", script)
 

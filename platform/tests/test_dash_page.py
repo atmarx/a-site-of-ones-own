@@ -53,6 +53,16 @@ class TheReaderIsWhoTheHostSays(unittest.TestCase):
     def test_a_site_is_the_readers_own_on_the_hosts_word_and_not_by_a_name_matching(self):
         self.assertIn("const standing = ( site ) => site.yours || ( D.viewer ? undefined :", SCRIPT)
 
+    def test_someone_named_on_a_unit_is_shown_their_own_sites_first_wherever_they_are(self):
+        # The host gives such a person their sites outside the unit, marked `yours`; the outline draws only the unit.
+        self.assertIn("const mine = 'researcher' === me.kind ? [] : D.sites.filter( standing );", SCRIPT)
+        self.assertIn("const apart = mine.filter( ( s ) => ! sites.includes( s ) );", SCRIPT)
+        self.assertIn("+ yours() + welcome() + tiles() + map()", SCRIPT)
+
+    def test_a_refusal_is_said_where_it_was_asked_and_only_to_the_sites_faculty_member(self):
+        self.assertIn("if ( own && last && 'done' !== last.outcome ) {", SCRIPT)
+        self.assertIn("esc( last.detail || 'The host gave no reason.' )", SCRIPT)
+
     def test_the_adapter_hands_over_the_hosts_list_and_nothing_else(self):
         self.assertIn("const list = window.RWH_DESK || {};", ADAPT)
         self.assertIn("viewer: viewer,", ADAPT)

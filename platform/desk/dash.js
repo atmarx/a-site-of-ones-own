@@ -49,6 +49,12 @@
 	const sites = 'researcher' === me.kind
 		? D.sites.filter( standing )
 		: D.sites.filter( ( s ) => under( me.root ).includes( s.node ) );
+	// Someone named on a unit can also have a standing on a site of their own, in the unit or outside it.
+	// Those are drawn first, as theirs; the unit's count, dials, map and outline stay the unit's.
+	const mine = 'researcher' === me.kind ? [] : D.sites.filter( standing );
+	const apart = mine.filter( ( s ) => ! sites.includes( s ) );
+	// On a host the list of what was asked is already cut for the reader.  The mock cuts it here.
+	const asked = D.viewer || 'whole' === me.kind ? D.results : D.results.filter( ( r ) => r.by === me.name );
 
 	const reading = ( site, dial ) => site.readings[ dial.code ] || 'none';
 	function worst( list, dial ) {
@@ -110,6 +116,10 @@
 		let out = '<ul class="people">' + site.people.map( ( p ) => '<li><span class="person">' + esc( p.name ) + '</span>'
 			+ '<span class="standing">' + STANDING[ p.standing ] + ( p.since ? ', invited ' + esc( p.since ) : '' ) + '</span>'
 			+ ( own && 'faculty' !== p.standing ? '<button type="button" class="link" data-ask="take-off" data-site="' + esc( site.domain ) + '" data-who="' + esc( p.address || '' ) + '" data-name="' + esc( p.name ) + '">Remove</button>' : '' ) + '</li>' ).join( '' ) + '</ul>';
+		const last = asked.find( ( r ) => r.site === site.domain && ( 'invite' === r.action || 'take-off' === r.action ) );
+		if ( own && last && 'done' !== last.outcome ) {
+			out += '<p class="refused">' + mark( 'look', '' ) + '<span><strong>Refused, ' + esc( last.at ) + '.</strong>  ' + esc( last.detail || 'The host gave no reason.' ) + '</span></p>';
+		}
 		if ( own ) {
 			out += '<details class="invite"><summary>Invite someone to this site</summary><form data-ask="invite" data-site="' + esc( site.domain ) + '" onsubmit="return false">'
 				+ '<label class="field"><span>Their campus address</span><input type="email" name="who" required placeholder="' + esc( D.invite_hint || 'name@northwinds.example' ) + '"></label>'
@@ -118,7 +128,7 @@
 				+ '<label><input type="radio" name="level-' + esc( site.domain ) + '" value="approver"> <span><b>Approver</b> publishes, and decides on what proposers send.</span></label></fieldset>'
 				+ '<button type="submit" class="button">Invite</button>'
 				+ '<p class="small">They will find this site on their own page the next time they sign in.  No mail is sent.</p></form></details>';
-		} else if ( 'researcher' === me.kind ) {
+		} else if ( standing( site ) ) {
 			out += '<p class="small">Only a site’s faculty member invites people to it.</p>';
 		}
 		return out;
@@ -127,7 +137,7 @@
 	function sheet( site ) {
 		const own = 'faculty' === standing( site );
 		const later = [];
-		if ( 'researcher' === me.kind ) {
+		if ( standing( site ) ) {
 			later.push( lacking( 'ask', 'A copy to take away', 'The hosting team can make one today.  The button is not on this page yet.' ) );
 			if ( ! site.public ) {
 				later.push( lacking( 'ask', 'Launch this site', 'The hosting team launches a site when its checklist is done.  Ask them.' ) );
@@ -182,14 +192,23 @@
 	}
 
 	/* ---- the head: what the page has to say, then the dials ---- */
+	const wants = ( s ) => s.held || D.dials.some( ( d ) => 'needs' === reading( s, d ) );
 	function headline() {
-		const needs = sites.filter( ( s ) => s.held || D.dials.some( ( d ) => 'needs' === reading( s, d ) ) ).length;
-		const look = sites.filter( ( s ) => ! s.held && ! D.dials.some( ( d ) => 'needs' === reading( s, d ) ) && D.dials.some( ( d ) => 'look' === reading( s, d ) ) ).length;
+		const needs = sites.filter( wants ).length;
+		const look = sites.filter( ( s ) => ! wants( s ) && D.dials.some( ( d ) => 'look' === reading( s, d ) ) ).length;
+		const own = apart.filter( wants ).length;
 		const yours = 'researcher' === me.kind ? ' of yours' : '';
+		const looks = look ? plural( look, 'site' + yours + ' wants a look.', 'sites' + yours + ' want a look.' ) : '';
+		// The reader's own sites outside the unit are not in its count, so they are said apart.
+		const mineSaid = ! own ? '' : 1 === apart.length ? 'Your own site needs someone' : plural( own, 'of your own sites needs someone', 'of your own sites need someone' );
 		if ( needs ) {
-			return plural( needs, 'site' + yours + ' needs someone.', 'sites' + yours + ' need someone.' ) + ( look ? '  ' + plural( look, 'more wants a look.', 'more want a look.' ) : '' );
+			return plural( needs, 'site' + yours + ' needs someone.', 'sites' + yours + ' need someone.' ) + ( look ? '  ' + plural( look, 'more wants a look.', 'more want a look.' ) : '' )
+				+ ( own ? '  ' + mineSaid + ' too.' : '' );
 		}
-		return look ? 'Nothing needs you.  ' + plural( look, 'site' + yours + ' wants a look.', 'sites' + yours + ' want a look.' ) : 'All quiet.';
+		if ( own ) {
+			return mineSaid + '.  ' + ( looks || 'The rest is quiet.' );
+		}
+		return look ? 'Nothing needs you.  ' + looks : 'All quiet.';
 	}
 	function tiles() {
 		return '<ol class="dials">' + D.dials.map( ( dial ) => {
@@ -231,9 +250,24 @@
 	/* ---- a researcher's page: their sites, opened ---- */
 	const card = ( site ) => '<article class="card' + ( site.held ? ' site-held' : '' ) + '"><header class="card-head">'
 		+ '<div><h3 class="card-title">' + esc( site.title ) + '</h3><p class="site-where"><a href="#">' + esc( site.domain ) + '</a> ' + view( site ) + '</p>'
-		+ '<p class="card-standing">You are ' + ( 'faculty' === standing( site ) ? 'its faculty member' : 'an ' + STANDING[ standing( site ) ].toLowerCase() + ' here, invited by ' + esc( faculty( site ) ) ) + '.</p></div>'
+		+ '<p class="card-standing">You are ' + ( 'faculty' === standing( site ) ? 'its faculty member' : ( 'approver' === standing( site ) ? 'an approver' : 'a proposer' ) + ' here, invited by ' + esc( faculty( site ) ) ) + '.</p></div>'
 		+ '<div class="card-go"><a class="button" href="#">Open its dashboard</a><span class="small">On campus or the VPN.  You are already signed in.</span></div>'
 		+ '</header>' + sheet( site ) + '</article>';
+
+	/* ---- the reader's own sites, on a page that is a unit's: the same card, folded ---- */
+	const folded = ( site ) => card( site ).replace( '</header>', '</header><details class="card-more"><summary><span class="card-more-say">What the host has to say, and who has access</span>'
+		+ words( [ site ], false ) + '<span class="chev" aria-hidden="true"></span></summary>' ).replace( /<\/article>$/, '</details></article>' );
+	function yours() {
+		if ( ! mine.length ) {
+			return '';
+		}
+		const where = root ? root.name : 'the list below';
+		const said = ! apart.length ? ( 1 === mine.length ? 'It is' : 'They are' ) + ' also in the outline below.'
+			: apart.length === mine.length ? ( 1 === mine.length ? 'It is' : 'They are' ) + ' outside ' + where + ', so ' + ( 1 === mine.length ? 'it is' : 'they are' ) + ' not counted or listed below.'
+				: plural( apart.length, 'is', 'are' ) + ' outside ' + where + ', and not counted or listed below.';
+		return '<section class="yours"><h2>Your sites</h2><p class="small">' + plural( mine.length, 'site', 'sites' ) + ' you run or were invited to.  ' + esc( said ) + '</p>'
+			+ mine.map( folded ).join( '' ) + '</section>';
+	}
 
 	function aside() {
 		let out = pencil( 'not', 'From the hosting team', 'Notices to everyone: planned work, changes to the service.  Nothing stands in its way; it is not built.' )
@@ -297,12 +331,12 @@
 
 	function results() {
 		// On a host, whoever asked for something is shown what became of it: a refusal nobody sees is a silence.
-		if ( D.viewer ? ! D.results.length : 'whole' !== me.kind ) {
+		if ( ! asked.length ) {
 			return '';
 		}
 		const ASKED = { hold: 'A hold on ', release: 'Release of ', invite: 'An invitation to ', 'take-off': 'Taking someone off ' };
 		return '<section class="asked"><h2>What was asked here, and what the host did</h2><table><thead><tr><th>When</th><th>Who</th><th>Asked for</th><th>Outcome</th></tr></thead><tbody>'
-			+ D.results.map( ( r ) => '<tr><td>' + esc( r.at ) + '</td><td>' + esc( r.by ) + '</td><td>' + ( ASKED[ r.action ] || 'A request about ' ) + esc( r.site ) + '</td><td>' + ( 'done' === r.outcome ? 'Done' : '<strong>Refused</strong>' ) + ( r.detail ? ': ' + esc( r.detail ) : '' ) + '</td></tr>' ).join( '' )
+			+ asked.map( ( r ) => '<tr><td>' + esc( r.at ) + '</td><td>' + esc( r.by ) + '</td><td>' + ( ASKED[ r.action ] || 'A request about ' ) + esc( r.site ) + '</td><td>' + ( 'done' === r.outcome ? 'Done' : '<strong>Refused</strong>' ) + ( r.detail ? ': ' + esc( r.detail ) : '' ) + '</td></tr>' ).join( '' )
 			+ '</tbody></table></section>';
 	}
 
@@ -310,7 +344,7 @@
 	const title = { researcher: 'Your sites', college: root && root.name, whole: 'Sites you look after' }[ me.kind ];
 	const lede = {
 		researcher: plural( sites.length, 'site', 'sites' ) + ': the ones you run, and the ones you were invited to.',
-		college: plural( sites.length, 'site', 'sites' ) + ' under this college.  You are reading: nothing on a site can be changed from here.',
+		college: plural( sites.length, 'site', 'sites' ) + ' under ' + ( root ? root.name : 'this part of the tree' ) + '.  You are reading: nothing on a site can be changed from here' + ( mine.length ? ', except on your own, which come first.' : '.' ),
 		whole: plural( sites.length, 'site', 'sites' ) + ' at ' + D.host.institution + '.  You can ask for a site to be put on hold.',
 	}[ me.kind ];
 
@@ -322,7 +356,7 @@
 		+ '<main class="page"><div class="head"><h1>' + esc( title ) + '</h1>'
 		+ ( me.above ? '<p class="small above">Part of ' + esc( me.above.join( ' › ' ) ) + '</p>' : '' )
 		+ '<p class="say-big">' + headline() + '</p><p class="lede">' + esc( lede ) + '  This list was written by the host ' + esc( D.generated ) + ' ago.</p></div>'
-		+ welcome() + tiles() + map()
+		+ yours() + welcome() + tiles() + map()
 		+ '<div class="cols"><div class="main">'
 		+ ( 'researcher' === me.kind ? sites.map( card ).join( '' ) : '<div class="outline">' + columns + branch( root, 0 ) + '</div>' )
 		+ results()

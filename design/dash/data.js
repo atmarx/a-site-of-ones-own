@@ -204,7 +204,7 @@ window.DASH = {
 		{
 			domain: 'digital-scholarship.lib.northwinds.example', title: 'Digital Scholarship Studio', node: 'lib', public: true,
 			changed: '2026-12-06', ago: '2 days ago', used_mb: 1980, quota_mb: 5120,
-			people: [{ name: 'Rosalind Achebe', standing: 'faculty' }],
+			people: [{ name: 'Rosalind Achebe', standing: 'faculty' }, { name: 'Marta Lindqvist', standing: 'approver', since: '2026-11-25' }],
 			readings: { security: 'fine', backups: 'fine', updates: 'fine', freshness: 'fine', links: 'fine', site: 'fine' },
 			notices: [{ dial: 'backups', level: 'info', text: 'Backed up 2026-12-08, 14 nights kept.' }],
 			old: [], theme: 'Twenty Twenty-Five', plugins: 7,
@@ -220,6 +220,8 @@ window.DASH = {
 	],
 
 	results: [
+		{ at: '2026-12-08 07:14', by: 'Ines Pallish', action: 'invite', site: 'solvation-school.chem.northwinds.example', outcome: 'refused', detail: 'someone@outside.example is not an address an owner can invite here: only addresses ending in @northwinds.example.  For someone elsewhere, ask the hosting team.' },
+		{ at: '2026-12-08 07:09', by: 'Ines Pallish', action: 'invite', site: 'pallish.chem.northwinds.example', outcome: 'done', detail: '' },
 		{ at: '2026-12-08 04:52', by: 'Devon Achterberg', action: 'hold', site: 'transom.mse.northwinds.example', outcome: 'done', detail: '' },
 		{ at: '2026-12-05 16:20', by: 'Devon Achterberg', action: 'release', site: 'exhibits.lib.northwinds.example', outcome: 'done', detail: '' },
 		{ at: '2026-12-05 09:11', by: 'Devon Achterberg', action: 'hold', site: 'exhibits.lib.northwinds.example', outcome: 'done', detail: '' },

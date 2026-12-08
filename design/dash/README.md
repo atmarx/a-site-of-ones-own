@@ -14,6 +14,10 @@ Open `index.html` in a browser, straight from the folder.  It asks the network f
 
 It is one page with a narrower or wider cut.  The head, the dials, a site's sheet and the side column are the same pieces in all three.
 
+**Someone can be two of these at once.**  A person named on a unit may also run a site, or have been invited to one, inside the unit or outside it.  Their page is still the unit's, and their own sites come first under "Your sites": the researcher's card, folded, with its door and their standing on it.  A site of theirs outside the unit is in that block and nowhere else: the unit's sentence, its dials, the map and the outline count only the unit, and the block says so.  If one of those outside sites needs someone, the sentence at the head says that apart ("Your own site needs someone too.").
+
+**A refusal is said where it was asked.**  The table at the foot is the whole record, but on a researcher's page it sits under every card.  So the newest answer about access to a site, when it is a refusal, is also shown in that site's "Who has access", above the invite button, to its faculty member.  It goes when a later request about that site is carried out.
+
 ## What holds it together
 
 Three things, none of which a theme changes.

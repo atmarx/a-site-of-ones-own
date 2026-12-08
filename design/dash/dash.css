@@ -232,6 +232,24 @@
 .rwh-dash .card-go { display: grid; gap: var(--d-xs); justify-items: start; align-content: start; max-width: 16rem; }
 .rwh-dash .card .sheet { padding: var(--d-md) var(--d-lg) var(--d-lg); }
 
+/* The reader's own sites on a page that is a unit's: the card, folded. */
+.rwh-dash .yours { max-width: 68rem; margin-bottom: var(--d-xl); }
+.rwh-dash .yours h2 { font: 700 var(--d-h2) / 1.25 var(--d-display); }
+.rwh-dash .yours > .small { margin: 2px 0 var(--d-md); }
+.rwh-dash .yours .card { margin-bottom: var(--d-md); }
+.rwh-dash .yours .card-title { font-size: var(--d-h2); }
+.rwh-dash .yours .card-head { padding: var(--d-md) var(--d-lg); }
+.rwh-dash .card-more > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--d-xs) var(--d-lg); padding: 0.6rem var(--d-lg); border-top: 1px solid var(--d-rule); cursor: pointer; list-style: none; font-size: var(--d-small); }
+.rwh-dash .card-more > summary::-webkit-details-marker { display: none; }
+.rwh-dash .card-more-say { color: var(--d-accent); font-weight: var(--d-label-weight); text-decoration: underline; text-underline-offset: 0.15em; }
+.rwh-dash .card-more .words { display: flex; flex-wrap: wrap; gap: 2px var(--d-md); font-weight: var(--d-label-weight); }
+.rwh-dash .card-more .chev { margin-left: auto; }
+.rwh-dash .word { display: inline-flex; align-items: center; gap: var(--d-xs); }
+.rwh-dash .word-fine { font-weight: 400; color: var(--d-ink-2); }
+
+/* A refusal is said where it was asked. */
+.rwh-dash .refused { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--d-sm); align-items: start; margin-top: var(--d-md); padding: var(--d-sm) var(--d-md); border: 1px solid var(--d-look); border-radius: var(--d-r); font-size: var(--d-small); overflow-wrap: anywhere; }
+
 /* What was asked here */
 .rwh-dash .asked { margin-top: var(--d-xl); }
 .rwh-dash .asked h2 { font: 700 calc(var(--d-h2) * 0.86) / 1.25 var(--d-display); margin-bottom: var(--d-sm); }
@@ -253,8 +271,6 @@
 	.rwh-dash .row .cell-name, .rwh-dash .row-unit .cell-name { grid-column: 1; }
 	.rwh-dash .row .strip { display: none; }
 	.rwh-dash .row .words { display: flex; flex-wrap: wrap; gap: 2px var(--d-md); grid-column: 1; grid-row: 2; font-size: var(--d-small); font-weight: var(--d-label-weight); }
-	.rwh-dash .word { display: inline-flex; align-items: center; gap: var(--d-xs); }
-	.rwh-dash .word-fine { font-weight: 400; color: var(--d-ink-2); }
 	.rwh-dash .asked th, .rwh-dash .asked td { padding: 0.4rem 0.5rem; }
 	.rwh-dash .row .cell-space { grid-column: 1; grid-row: 3; }
 	.rwh-dash .row .chev, .rwh-dash .row-unit .chev { grid-column: 2; grid-row: 1; }

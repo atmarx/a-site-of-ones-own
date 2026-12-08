@@ -404,5 +404,26 @@ class WhatItDoesNotLookAt(unittest.TestCase):
         self.assertIn('"--accept", self.domain, "--was", was', (PLATFORM / "bin" / "site-sso").read_text(encoding="utf-8"))
 
 
+class ASiteThatIsRemoved(unittest.TestCase):
+    """Found on the reference host: a site made again under a removed site's name read as "settings file changed"."""
+
+    def test_what_was_remembered_about_it_is_dropped_and_nothing_else(self):
+        with tempfile.TemporaryDirectory() as state:
+            tool.save_remembered({"gone.example.test": {"settings": "a" * 64}, "stays.example.test": {"settings": "b" * 64}}, state)
+            self.assertTrue(tool.forget("gone.example.test", state))
+            self.assertEqual(tool.load_remembered(state), {"stays.example.test": {"settings": "b" * 64}})
+            self.assertFalse(tool.forget("gone.example.test", state), "asked twice, there is nothing left to drop")
+            self.assertFalse(tool.forget("never.example.test", state))
+
+    def test_remove_site_asks_for_it(self):
+        script = (Path(tool.__file__).resolve().parent / "remove-site").read_text(encoding="utf-8")
+        self.assertIn('house-check" --forget "${domain}"', script)
+
+    def test_it_is_asked_before_the_sites_are_listed_because_the_site_may_be_gone(self):
+        source = Path(tool.__file__).read_text(encoding="utf-8")
+        run = source[source.index("def main():"):]
+        self.assertLess(run.index('"--forget"'), run.index("sites = wordpress_sites()"))
+
+
 if __name__ == "__main__":
     unittest.main()

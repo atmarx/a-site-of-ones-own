@@ -126,6 +126,9 @@ if [[ -f /etc/research-web-hosting-held.json ]] && jq -e --arg d "${domain}" '.s
 fi
 # Its place in the tree of units, if it was given one by hand.
 "${PLATFORM_DIR}/bin/site-tree" --removed "${domain}" >/dev/null 2>&1 || true
+# What the nightly look at its files remembered, so that a site made later
+# under the same name is not compared with this one's settings file.
+"${PLATFORM_DIR}/bin/house-check" --forget "${domain}" >/dev/null 2>&1 || true
 if [[ -f /etc/fail2ban/jail.d/research-web-hosting.conf ]]; then
   systemctl reload fail2ban >/dev/null 2>&1 || true
 fi

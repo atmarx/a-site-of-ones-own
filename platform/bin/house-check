@@ -390,6 +390,22 @@ def save_remembered(remembered, state=STATE_DIR):
     os.replace(partial, state / REMEMBERED)
 
 
+def forget(domain, state=STATE_DIR):
+    """Drop what is remembered about a site that is being removed.  True when there was something.
+
+    The nightly look forgets a site that has gone, but only at night.  A
+    site removed and made again under the same name before then would be
+    compared with the old site's settings file and reported as changed by
+    nobody the platform knows.
+    """
+    remembered = load_remembered(state)
+    if domain not in remembered:
+        return False
+    del remembered[domain]
+    save_remembered(remembered, state)
+    return True
+
+
 def records(domain, finding, now=None, make_id=None):
     """(the signal, the kept line) for one finding.  The signal says what and how many; the file names stay behind."""
     now = now or datetime.datetime.now(datetime.timezone.utc)
@@ -505,6 +521,13 @@ def main():
     if os.geteuid() != 0:
         print("Run this as root (sudo).", file=sys.stderr)
         return 2
+    if arguments[0] == "--forget":
+        # For remove-site.  The site may already be gone, so it is not looked up.
+        if len(arguments) != 2 or not re.match(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$", arguments[1]):
+            print("Usage: house-check --forget DOMAIN", file=sys.stderr)
+            return 2
+        forget(arguments[1])
+        return 0
     sites = wordpress_sites()
     if arguments[0] == "--accept":
         if len(arguments) != 4 or arguments[1] not in sites or arguments[2] != "--was" or not re.match(r"^[0-9a-f]{64}$", arguments[3]):

@@ -1,0 +1,238 @@
+/*
+ * Invented data for the mock.  Northwinds University does not exist, and
+ * neither does anyone or any site named here.
+ *
+ * The shape is the one the page would like the host to write.  It is the
+ * desk's list as it stands (generated, night, rehearsed, dials, nodes, sites,
+ * results) with five additions, each marked NEW.
+ */
+window.DASH = {
+	host: { name: 'Research web hosting', institution: 'Northwinds University' },
+	generated: '12 minutes',
+	night: '2026-12-08 03:10 UTC',
+	rehearsed: '2026-11-21',
+
+	// One entry per dial, in the order they are read everywhere on the page.
+	dials: [
+		{ code: 'security', name: 'Security' },
+		{ code: 'backups', name: 'Backups' },
+		{ code: 'updates', name: 'Updates' },
+		{ code: 'freshness', name: 'Content freshness' },
+		{ code: 'links', name: 'Broken links', from: 'the link checker' },
+		{ code: 'site', name: 'The site itself' },
+	],
+
+	nodes: [
+		{ code: 'nu', parent: '', name: 'Northwinds University' },
+		{ code: 'eng', parent: 'nu', name: 'College of Engineering' },
+		{ code: 'mse', parent: 'eng', name: 'Materials Science and Engineering' },
+		{ code: 'ece', parent: 'eng', name: 'Electrical and Computer Engineering' },
+		{
+			code: 'cas', parent: 'nu', name: 'College of Arts and Sciences',
+			// NEW: a unit's welcome, as plain text, with who wrote it and when.
+			welcome: {
+				text: 'These are the research sites of the College of Arts and Sciences.  Each belongs to the group that runs it.  If you are starting a group site, the college web office will help you choose what goes on it before you ask for one.',
+				by: 'Marta Lindqvist', on: '2026-12-02',
+			},
+		},
+		{ code: 'chem', parent: 'cas', name: 'Chemistry' },
+		{ code: 'bio', parent: 'cas', name: 'Biology' },
+		{ code: 'hist', parent: 'cas', name: 'History' },
+		{ code: 'lib', parent: 'nu', name: 'University Library' },
+	],
+
+	/*
+	 * Per site.
+	 * NEW  readings: one of fine, look, needs, or null for every dial.  null is
+	 *      "no reading", which the page must not draw as fine.  Today the list
+	 *      carries only notices, so a quiet dial and an unread one look alike.
+	 * NEW  used_mb, quota_mb: numbers, so the space can be drawn.
+	 * NEW  people[].standing: faculty, approver or proposer, from root's own
+	 *      record and never from the site's list of users.
+	 * NEW  old: the site's earlier names.   plugins, theme: what it runs.
+	 */
+	sites: [
+		{
+			domain: 'pallish.chem.northwinds.example', title: 'Pallish Group', node: 'chem', public: true,
+			changed: '2026-12-06', ago: '2 days ago', used_mb: 1240, quota_mb: 5120,
+			people: [
+				{ name: 'Ines Pallish', standing: 'faculty' },
+				{ name: 'Rafael Quist', standing: 'approver', since: '2026-11-18' },
+				{ name: 'Dara Mbeki', standing: 'proposer', since: '2026-12-01' },
+			],
+			readings: { security: 'fine', backups: 'fine', updates: 'fine', freshness: 'fine', links: 'look', site: 'fine' },
+			notices: [
+				{ dial: 'links', level: 'look', text: '3 broken link(s).', link: '#' },
+				{ dial: 'backups', level: 'info', text: 'Backed up 2026-12-08, 14 nights kept.' },
+				{ dial: 'updates', level: 'info', text: 'Updated last night: the People plugin.' },
+			],
+			old: ['pallishlab.northwinds.example'], theme: 'Twenty Twenty-Five', plugins: 6,
+		},
+		{
+			domain: 'solvation-school.chem.northwinds.example', title: 'Solvation Summer School', node: 'chem', public: true,
+			changed: '2026-08-19', ago: '4 months ago', used_mb: 4710, quota_mb: 5120,
+			people: [{ name: 'Ines Pallish', standing: 'faculty' }],
+			readings: { security: 'fine', backups: 'fine', updates: 'fine', freshness: 'fine', links: 'fine', site: 'look' },
+			notices: [
+				{ dial: 'site', level: 'look', text: 'It has used 4.6 GB of its 5 GB.  Uploads stop when it is full.' },
+				{ dial: 'backups', level: 'info', text: 'Backed up 2026-12-08, 14 nights kept.' },
+			],
+			old: [], theme: 'Twenty Twenty-Five', plugins: 4,
+		},
+		{
+			domain: 'seminars.chem.northwinds.example', title: 'Chemistry Seminar Series', node: 'chem', public: true,
+			changed: '2026-12-07', ago: 'yesterday', used_mb: 310, quota_mb: 2048,
+			people: [
+				{ name: 'Tobias Selwick', standing: 'faculty' },
+				{ name: 'Ines Pallish', standing: 'approver', since: '2026-10-03' },
+			],
+			readings: { security: 'fine', backups: 'fine', updates: 'fine', freshness: 'fine', links: 'fine', site: 'fine' },
+			notices: [{ dial: 'backups', level: 'info', text: 'Backed up 2026-12-08, 14 nights kept.' }],
+			old: [], theme: 'Twenty Twenty-Five', plugins: 5,
+		},
+		{
+			domain: 'selwick.chem.northwinds.example', title: 'Selwick Lab', node: 'chem', public: true,
+			changed: '2026-11-30', ago: '8 days ago', used_mb: 2210, quota_mb: 5120,
+			people: [{ name: 'Tobias Selwick', standing: 'faculty' }, { name: 'Yusuf Arden', standing: 'approver', since: '2026-09-12' }],
+			readings: { security: 'fine', backups: 'look', updates: 'fine', freshness: 'fine', links: 'fine', site: 'fine' },
+			notices: [{ dial: 'backups', level: 'look', text: 'Its backup is late: the last good one was 2026-12-06.  The hosting team has been told.' }],
+			old: [], theme: 'Twenty Twenty-Five', plugins: 7,
+		},
+		{
+			domain: 'crystallography.chem.northwinds.example', title: 'Crystallography Facility', node: 'chem', public: false,
+			changed: '', ago: '', used_mb: 96, quota_mb: 5120,
+			people: [{ name: 'Wen Castellano', standing: 'faculty' }],
+			readings: { security: 'fine', backups: 'fine', updates: 'fine', freshness: 'fine', links: null, site: 'fine' },
+			notices: [{ dial: 'backups', level: 'info', text: 'Made since the last backup ran.  It is in the next one.' }],
+			old: [], theme: 'Twenty Twenty-Five', plugins: 4,
+		},
+		{
+			domain: 'tanaka.bio.northwinds.example', title: 'Tanaka Lab', node: 'bio', public: true,
+			changed: '2026-12-03', ago: '5 days ago', used_mb: 1830, quota_mb: 5120,
+			people: [{ name: 'Jun Tanaka', standing: 'faculty' }, { name: 'Elodie Farr', standing: 'proposer', since: '2026-11-02' }],
+			readings: { security: 'fine', backups: 'fine', updates: 'fine', freshness: 'fine', links: 'fine', site: 'fine' },
+			notices: [{ dial: 'backups', level: 'info', text: 'Backed up 2026-12-08, 14 nights kept.' }],
+			old: [], theme: 'Twenty Twenty-Five', plugins: 5,
+		},
+		{
+			domain: 'wetland-station.bio.northwinds.example', title: 'Marrow Creek Wetland Station', node: 'bio', public: true,
+			changed: '2025-10-14', ago: '14 months ago', used_mb: 3920, quota_mb: 10240,
+			people: [{ name: 'Noor Haddad', standing: 'faculty' }],
+			readings: { security: 'fine', backups: 'fine', updates: 'fine', freshness: 'needs', links: 'needs', site: 'fine' },
+			notices: [
+				{ dial: 'freshness', level: 'needs', text: 'Nothing published on it has been edited for 420 days.  Ask its owners whether it is still in use.' },
+				{ dial: 'links', level: 'needs', text: '11 broken link(s), some on its front page.', link: '#' },
+			],
+			old: ['wetlands.northwinds.example'], theme: 'Twenty Twenty-Five', plugins: 9,
+		},
+		{
+			domain: 'genomics-core.bio.northwinds.example', title: 'Genomics Core', node: 'bio', public: true,
+			changed: '2026-11-21', ago: '17 days ago', used_mb: 640, quota_mb: 5120,
+			people: [{ name: 'Lucan Odhiambo', standing: 'faculty' }, { name: 'Sanne Verhoeven', standing: 'approver', since: '2026-08-30' }],
+			readings: { security: 'fine', backups: 'fine', updates: 'fine', freshness: 'fine', links: 'fine', site: 'fine' },
+			notices: [{ dial: 'backups', level: 'info', text: 'Backed up 2026-12-08, 14 nights kept.' }],
+			old: [], theme: 'Twenty Twenty-Five', plugins: 6,
+		},
+		{
+			domain: 'bramford.hist.northwinds.example', title: 'The Bramford Archive Project', node: 'hist', public: true,
+			changed: '2026-12-05', ago: '3 days ago', used_mb: 7410, quota_mb: 10240,
+			people: [{ name: 'Margit Bramford', standing: 'faculty' }, { name: 'Caleb Whitlock', standing: 'approver', since: '2026-07-01' }, { name: 'Anneke Roos', standing: 'proposer', since: '2026-11-25' }],
+			readings: { security: 'fine', backups: 'fine', updates: 'look', freshness: 'fine', links: 'fine', site: 'fine' },
+			notices: [{ dial: 'updates', level: 'look', text: "Last night's update failed for 1 thing(s).  The hosting team has been told why." }],
+			old: [], theme: 'Twenty Twenty-Five', plugins: 8,
+		},
+		{
+			domain: 'valley-voices.hist.northwinds.example', title: 'Oral Histories of the Valley', node: 'hist', public: true,
+			changed: '2026-06-02', ago: '6 months ago', used_mb: 5200, quota_mb: 10240,
+			people: [{ name: 'Caleb Whitlock', standing: 'faculty' }],
+			readings: { security: 'fine', backups: 'fine', updates: 'fine', freshness: 'look', links: 'look', site: 'fine' },
+			notices: [
+				{ dial: 'freshness', level: 'look', text: 'Nothing published on it has been edited for 189 days.  Is it still current?' },
+				{ dial: 'links', level: 'look', text: '2 broken link(s).', link: '#' },
+			],
+			old: [], theme: 'Twenty Twenty-Five', plugins: 5,
+		},
+		{
+			domain: 'research.cas.northwinds.example', title: 'Arts and Sciences Research Office', node: 'cas', public: true,
+			changed: '2026-12-07', ago: 'yesterday', used_mb: 880, quota_mb: 5120,
+			people: [{ name: 'Marta Lindqvist', standing: 'faculty' }],
+			readings: { security: 'fine', backups: 'fine', updates: 'fine', freshness: 'fine', links: 'fine', site: 'fine' },
+			notices: [{ dial: 'backups', level: 'info', text: 'Backed up 2026-12-08, 14 nights kept.' }],
+			old: [], theme: 'Twenty Twenty-Five', plugins: 6,
+		},
+		{
+			domain: 'transom.mse.northwinds.example', title: 'Transom Materials Lab', node: 'mse', public: true,
+			changed: '2026-12-01', ago: '7 days ago', used_mb: 2950, quota_mb: 5120,
+			people: [{ name: 'Owen Transom', standing: 'faculty' }, { name: 'Halima Brandt', standing: 'approver', since: '2026-10-20' }],
+			held: { reason: 'Files changed that the site did not change itself.  Held while the hosting team looks.', by: 'Devon Achterberg', via: 'desk' },
+			readings: { security: 'needs', backups: 'fine', updates: 'fine', freshness: 'fine', links: null, site: 'fine' },
+			notices: [{ dial: 'security', level: 'needs', text: 'The hosting team is looking at this site.' }],
+			old: [], theme: 'Twenty Twenty-Five', plugins: 7,
+		},
+		{
+			domain: 'raman-ceramics.mse.northwinds.example', title: 'Raman Ceramics Group', node: 'mse', public: true,
+			changed: '2026-11-12', ago: '26 days ago', used_mb: 1410, quota_mb: 5120,
+			people: [{ name: 'Priya Raman', standing: 'faculty' }],
+			readings: { security: 'fine', backups: 'fine', updates: 'fine', freshness: 'fine', links: 'fine', site: 'fine' },
+			notices: [{ dial: 'backups', level: 'info', text: 'Backed up 2026-12-08, 14 nights kept.' }],
+			old: [], theme: 'Twenty Twenty-Five', plugins: 5,
+		},
+		{
+			domain: 'okonkwo-photonics.ece.northwinds.example', title: 'Okonkwo Photonics', node: 'ece', public: true,
+			changed: '2026-12-04', ago: '4 days ago', used_mb: 3310, quota_mb: 5120,
+			people: [{ name: 'Adaeze Okonkwo', standing: 'faculty' }, { name: 'Stellan Yeo', standing: 'proposer', since: '2026-11-08' }],
+			readings: { security: 'fine', backups: 'fine', updates: 'fine', freshness: 'fine', links: 'fine', site: 'fine' },
+			notices: [{ dial: 'backups', level: 'info', text: 'Backed up 2026-12-08, 14 nights kept.' }],
+			old: [], theme: 'Twenty Twenty-Five', plugins: 6,
+		},
+		{
+			domain: 'embedded-teaching.ece.northwinds.example', title: 'Embedded Systems Teaching Lab', node: 'ece', public: false,
+			changed: '2026-12-07', ago: 'yesterday', used_mb: 220, quota_mb: 5120,
+			people: [{ name: 'Henrik Vasquez', standing: 'faculty' }],
+			readings: { security: 'fine', backups: 'fine', updates: 'fine', freshness: 'fine', links: null, site: 'look' },
+			notices: [{ dial: 'site', level: 'look', text: 'PHP stopped with a fatal error 3 time(s) in the past day.  The hosting team has been told.' }],
+			old: [], theme: 'Twenty Twenty-Five', plugins: 5,
+		},
+		{
+			domain: 'makerspace.eng.northwinds.example', title: 'Engineering Makerspace', node: 'eng', public: true,
+			changed: '2026-12-02', ago: '6 days ago', used_mb: 4100, quota_mb: 10240,
+			people: [{ name: 'Gideon Marsh', standing: 'faculty' }, { name: 'Ottilie Brandvold', standing: 'approver', since: '2026-09-01' }],
+			readings: { security: 'fine', backups: 'fine', updates: 'fine', freshness: 'fine', links: 'fine', site: 'fine' },
+			notices: [{ dial: 'backups', level: 'info', text: 'Backed up 2026-12-08, 14 nights kept.' }],
+			old: [], theme: 'Twenty Twenty-Five', plugins: 6,
+		},
+		{
+			domain: 'digital-scholarship.lib.northwinds.example', title: 'Digital Scholarship Studio', node: 'lib', public: true,
+			changed: '2026-12-06', ago: '2 days ago', used_mb: 1980, quota_mb: 5120,
+			people: [{ name: 'Rosalind Achebe', standing: 'faculty' }],
+			readings: { security: 'fine', backups: 'fine', updates: 'fine', freshness: 'fine', links: 'fine', site: 'fine' },
+			notices: [{ dial: 'backups', level: 'info', text: 'Backed up 2026-12-08, 14 nights kept.' }],
+			old: [], theme: 'Twenty Twenty-Five', plugins: 7,
+		},
+		{
+			domain: 'exhibits.lib.northwinds.example', title: 'Special Collections Exhibits', node: 'lib', public: true,
+			changed: '2026-10-28', ago: '6 weeks ago', used_mb: 8650, quota_mb: 10240,
+			people: [{ name: 'Rosalind Achebe', standing: 'faculty' }, { name: 'Piet Lambrecht', standing: 'approver', since: '2026-05-14' }],
+			readings: { security: 'fine', backups: 'fine', updates: 'fine', freshness: 'fine', links: 'look', site: 'fine' },
+			notices: [{ dial: 'links', level: 'look', text: '5 broken link(s).', link: '#' }],
+			old: [], theme: 'Twenty Twenty-Five', plugins: 8,
+		},
+	],
+
+	results: [
+		{ at: '2026-12-08 04:52', by: 'Devon Achterberg', action: 'hold', site: 'transom.mse.northwinds.example', outcome: 'done', detail: '' },
+		{ at: '2026-12-05 16:20', by: 'Devon Achterberg', action: 'release', site: 'exhibits.lib.northwinds.example', outcome: 'done', detail: '' },
+		{ at: '2026-12-05 09:11', by: 'Devon Achterberg', action: 'hold', site: 'exhibits.lib.northwinds.example', outcome: 'done', detail: '' },
+	],
+
+	/*
+	 * NEW  viewer: who the page was cut for, and what kind of cut it is.  In the
+	 * mock all three are here and a control picks one; on the host, root writes
+	 * one list per person and the page never sees another's.
+	 */
+	viewers: {
+		researcher: { name: 'Ines Pallish', kind: 'researcher' },
+		college: { name: 'Marta Lindqvist', kind: 'college', root: 'cas', above: ['Northwinds University'], may_welcome: true },
+		whole: { name: 'Devon Achterberg', kind: 'whole', root: 'nu', may_hold: true },
+	},
+};

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The dash: a mock with invented data</title>
+<link rel="stylesheet" id="theme" href="theme-neutral.css">
+<link rel="stylesheet" href="dash.css">
+<style>
+/* The mock's own frame.  Not part of the page, and not themed. */
+html, body { margin: 0; }
+.mock { font: 13px/1.4 system-ui, sans-serif; background: #111; color: #eee; padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center; }
+.mock b { font-weight: 600; }
+.mock a { color: #eee; padding: 2px 8px; border: 1px solid #666; border-radius: 3px; text-decoration: none; margin-left: 4px; }
+.mock a[aria-current] { background: #eee; color: #111; border-color: #eee; }
+.mock span.note { color: #bbb; }
+</style>
+</head>
+<body>
+<nav class="mock" aria-label="Mock controls, not part of the page">
+	<span><b>Mock.</b> <span class="note">Invented data.  Northwinds does not exist.</span></span>
+	<span>Who is looking <a data-k="who" data-v="researcher">a researcher</a><a data-k="who" data-v="college">a college's admin</a><a data-k="who" data-v="whole">the web team</a></span>
+	<span>Theme <a data-k="theme" data-v="neutral">Neutral</a><a data-k="theme" data-v="northwinds">Northwinds (invented)</a></span>
+	<span>Page <a data-k="scheme" data-v="light">light</a><a data-k="scheme" data-v="dark">dark</a></span>
+</nav>
+<div class="rwh-dash" id="dash"></div>
+<script>
+( function () {
+	const ask = new URLSearchParams( location.search );
+	const now = { who: ask.get( 'who' ) || 'whole', theme: ask.get( 'theme' ) || 'neutral', scheme: ask.get( 'scheme' ) || 'light' };
+	document.getElementById( 'theme' ).href = 'northwinds' === now.theme ? 'themes/northwinds.css' : 'theme-neutral.css';
+	document.getElementById( 'dash' ).dataset.scheme = now.scheme;
+	document.querySelectorAll( '.mock a' ).forEach( ( a ) => {
+		const next = new URLSearchParams( Object.assign( {}, now, { [ a.dataset.k ]: a.dataset.v } ) );
+		a.href = '?' + next;
+		if ( now[ a.dataset.k ] === a.dataset.v ) {
+			a.setAttribute( 'aria-current', 'true' );
+		}
+	} );
+}() );
+</script>
+<script src="data.js"></script>
+<script src="dash.js"></script>
+</body>
+</html>

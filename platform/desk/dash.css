@@ -250,6 +250,86 @@
 /* A refusal is said where it was asked. */
 .rwh-dash .refused { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--d-sm); align-items: start; margin-top: var(--d-md); padding: var(--d-sm) var(--d-md); border: 1px solid var(--d-look); border-radius: var(--d-r); font-size: var(--d-small); overflow-wrap: anywhere; }
 
+/* Asking for a site: the reader's requests, the hosting team's list, the form. */
+.rwh-dash .page-fresh { max-width: 68rem; }
+.rwh-dash .page-fresh .lede + .lede { margin-top: var(--d-sm); color: var(--d-ink); }
+.rwh-dash .asks-mine, .rwh-dash .asks-team { max-width: 68rem; margin-bottom: var(--d-xl); }
+.rwh-dash .asks-mine h2, .rwh-dash .asks-team h2, .rwh-dash .ask-site h2 { font: 700 var(--d-h2) / 1.25 var(--d-display); margin-bottom: var(--d-sm); }
+.rwh-dash .asks-team { background: var(--d-surface); border: 1px solid var(--d-rule); border-radius: var(--d-r-lg); }
+.rwh-dash .asks-team > summary { display: flex; align-items: center; gap: var(--d-md); padding: var(--d-md) var(--d-lg); cursor: pointer; list-style: none; }
+.rwh-dash .asks-team > summary::-webkit-details-marker { display: none; }
+.rwh-dash .asks-team-say { font: 700 var(--d-h2) / 1.25 var(--d-display); }
+.rwh-dash .asks-team .chev { margin-left: auto; }
+.rwh-dash .asks-team > .small { margin: 0 var(--d-lg) var(--d-md); }
+.rwh-dash .asks-team .ask-list { padding: 0 var(--d-lg) var(--d-lg); }
+.rwh-dash .asks-team .ask { background: var(--d-ground); }
+.rwh-dash .ask-list { display: grid; gap: var(--d-sm); }
+.rwh-dash .ask { background: var(--d-surface); border: 1px solid var(--d-rule); border-radius: var(--d-r); padding: var(--d-md) var(--d-lg); display: grid; gap: var(--d-xs); }
+.rwh-dash .ask-question { border-color: var(--d-look); }
+.rwh-dash .ask-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--d-sm); }
+.rwh-dash .ask-head .mark { align-self: center; }
+.rwh-dash .ask-status { font-weight: var(--d-label-weight); font-size: var(--d-label); }
+.rwh-dash .ask-question .ask-status { color: var(--d-look); }
+.rwh-dash .ask-status::after { content: ":"; }
+.rwh-dash .ask-name { font: 700 calc(var(--d-h2) * 0.86) / 1.25 var(--d-display); }
+.rwh-dash .ask-id { margin-left: auto; }
+.rwh-dash .ask-answer { margin-top: var(--d-xs); padding-left: var(--d-md); border-left: 3px solid var(--d-accent); max-width: 46rem; }
+.rwh-dash .ask-answer .small { display: block; }
+.rwh-dash .ask .pencil { margin-top: var(--d-xs); max-width: 46rem; }
+.rwh-dash .ask-facts { margin: var(--d-xs) 0; }
+.rwh-dash .ask-note { overflow-wrap: anywhere; }
+.rwh-dash .ask code { font-size: 0.92em; padding: 0 0.25em; background: var(--d-ground); border-radius: var(--d-r-sm); white-space: nowrap; }
+.rwh-dash .ask-earlier { margin-top: var(--d-sm); }
+.rwh-dash .ask-earlier > summary, .rwh-dash .ask-fold > summary { cursor: pointer; width: max-content; max-width: 100%; }
+.rwh-dash .ask-earlier > summary { color: var(--d-accent); text-decoration: underline; text-underline-offset: 0.15em; font-size: var(--d-small); margin-bottom: var(--d-sm); }
+.rwh-dash .ask-made, .rwh-dash .ask-declined { background: transparent; }
+
+.rwh-dash .ask-site { max-width: 68rem; margin-top: var(--d-xl); scroll-margin-top: var(--d-lg); }
+.rwh-dash .page-fresh .ask-site { margin-top: var(--d-lg); }
+.rwh-dash .ask-fold > summary { list-style: none; font: var(--d-label-weight) var(--d-label) / 1.3 var(--d-body); padding: 0.55rem 0.9rem; border: 1px solid var(--d-accent); border-radius: var(--d-r); color: var(--d-accent); }
+.rwh-dash .ask-fold > summary::-webkit-details-marker { display: none; }
+.rwh-dash .ask-fold[open] > summary { display: none; }
+.rwh-dash .ask-site form { display: grid; gap: var(--d-lg); }
+.rwh-dash .kinds { border: 0; margin: 0; padding: 0; min-width: 0; }
+.rwh-dash .kinds legend { padding: 0; font: 700 calc(var(--d-h2) * 0.86) / 1.25 var(--d-display); }
+.rwh-dash .kinds-say { margin: 2px 0 var(--d-md); max-width: 46rem; }
+/* The two kinds are one grid, so the same question sits on the same line in both. */
+.rwh-dash .kinds-two { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(6, auto); column-gap: var(--d-md); }
+.rwh-dash .kind { position: relative; background: var(--d-surface); border: 1px solid var(--d-rule); border-radius: var(--d-r-lg); padding: var(--d-md) var(--d-lg) var(--d-lg); }
+.rwh-dash .kinds-two .kind, .rwh-dash .kinds-two .kind-about { display: grid; grid-template-rows: subgrid; }
+.rwh-dash .kinds-two .kind { grid-row: span 6; row-gap: var(--d-sm); }
+.rwh-dash .kinds-two .kind-about { grid-row: span 5; }
+.rwh-dash .kind-head { display: flex; align-items: center; gap: var(--d-sm); }
+.rwh-dash .kind-head input { accent-color: var(--d-accent); width: 1.1rem; height: 1.1rem; margin: 0; flex: none; }
+.rwh-dash .kind-head label { font: 700 var(--d-h2) / 1.2 var(--d-display); cursor: pointer; }
+/* The whole panel chooses. */
+.rwh-dash .kind-head label::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.rwh-dash .kind:has(input:checked) { border-color: var(--d-accent); box-shadow: inset 0 0 0 1.5px var(--d-accent); }
+.rwh-dash .kind:has(input:focus-visible) { outline: 2px solid var(--d-accent); outline-offset: 2px; }
+.rwh-dash .kind-head input:focus-visible { outline: none; }
+.rwh-dash .kind-lead, .rwh-dash .kind-point { display: block; }
+.rwh-dash .kind-point { font-size: var(--d-small); line-height: 1.5; padding-top: var(--d-sm); border-top: 1px solid var(--d-rule); }
+.rwh-dash .kind-point b { display: block; font-weight: var(--d-label-weight); color: var(--d-ink-2); }
+.rwh-dash .kind-unsure { margin-top: var(--d-md); padding-bottom: var(--d-md); display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--d-xs) var(--d-lg); }
+.rwh-dash .kind-unsure .kind-head label { font-size: calc(var(--d-h2) * 0.86); }
+.rwh-dash .kind-unsure .kind-lead { font-size: var(--d-small); color: var(--d-ink-2); }
+.rwh-dash .kinds > .small { margin-top: var(--d-sm); }
+.rwh-dash .ask-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--d-lg) var(--d-md); align-items: start; }
+.rwh-dash .ask-fields .field { max-width: none; }
+.rwh-dash .field-wide { grid-column: 1 / -1; max-width: none; }
+.rwh-dash .field em { font-style: normal; font-weight: 400; color: var(--d-ink-2); }
+.rwh-dash .field em::before { content: "("; }
+.rwh-dash .field em::after { content: ")"; }
+.rwh-dash .field i { font-style: normal; }
+.rwh-dash input[type="text"], .rwh-dash select { font: inherit; color: inherit; background: var(--d-surface); border: 1px solid var(--d-pencil); border-radius: var(--d-r); padding: 0.5rem 0.65rem; width: 100%; }
+.rwh-dash .ask-send { display: flex; flex-wrap: wrap; align-items: center; gap: var(--d-sm) var(--d-lg); }
+.rwh-dash .ask-send .small { max-width: 40rem; flex: 1 1 20rem; }
+
+/* A piece beside the list that is live. */
+.rwh-dash .aside-live { display: grid; gap: 3px; align-content: start; padding: var(--d-md); background: var(--d-surface); border: 1px solid var(--d-rule); border-radius: var(--d-r); }
+.rwh-dash .aside-name { font-weight: var(--d-label-weight); }
+.rwh-dash .aside-live a { color: var(--d-accent); font-weight: var(--d-label-weight); margin-top: var(--d-xs); }
+
 /* What was asked here */
 .rwh-dash .asked { margin-top: var(--d-xl); }
 .rwh-dash .asked h2 { font: 700 calc(var(--d-h2) * 0.86) / 1.25 var(--d-display); margin-bottom: var(--d-sm); }
@@ -272,6 +352,11 @@
 	.rwh-dash .row .strip { display: none; }
 	.rwh-dash .row .words { display: flex; flex-wrap: wrap; gap: 2px var(--d-md); grid-column: 1; grid-row: 2; font-size: var(--d-small); font-weight: var(--d-label-weight); }
 	.rwh-dash .asked th, .rwh-dash .asked td { padding: 0.4rem 0.5rem; }
+	.rwh-dash .kinds-two { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: var(--d-md); }
+	.rwh-dash .kinds-two .kind, .rwh-dash .kinds-two .kind-about { grid-template-rows: none; grid-row: auto; row-gap: var(--d-sm); }
+	.rwh-dash .ask-fields { grid-template-columns: minmax(0, 1fr); }
+	.rwh-dash .ask { padding: var(--d-md); }
+	.rwh-dash .ask-id { margin-left: 0; }
 	.rwh-dash .row .cell-space { grid-column: 1; grid-row: 3; }
 	.rwh-dash .row .chev, .rwh-dash .row-unit .chev { grid-column: 2; grid-row: 1; }
 	.rwh-dash .unit-in { margin-left: 0.6rem; }

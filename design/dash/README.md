@@ -18,6 +18,21 @@ It is one page with a narrower or wider cut.  The head, the dials, a site's shee
 
 **A refusal is said where it was asked.**  The table at the foot is the whole record, but on a researcher's page it sits under every card.  So the newest answer about access to a site, when it is a refusal, is also shown in that site's "Who has access", above the invite button, to its faculty member.  It goes when a later request about that site is carried out.
 
+## Asking for a site
+
+The words are Piper's, in `welcome-and-request.md`.  What is drawn from them:
+
+- **Someone with no site** gets a page that is the welcome and the form and nothing else: no dials, no side column.  The head is still a sentence.  On a first visit it is the welcome's first line; after asking it says where the request stands ("The hosting team has a question for you.").
+- **The two kinds are described where they are chosen.**  The welcome's comparison and the form's first question were the same thing said twice, so they are one: two panels side by side, files first, the same four questions on the same lines in both, and the whole panel chooses.  "Not sure yet" is a third, slimmer choice under them.
+- **"Your requests"** is the reader's own, newest first.  Open ones come first on the page; answered ones sit folded beside the form.  A question from the hosting team shows a triangle, its words and its day.
+- **Three open requests close the form**, and the page says so in the form's place.
+- **The hosting team** gets the open requests as one folded line near the top ("3 requests for a new site are open, 1 not answered yet"), each with addresses, the note as the asker's own words, and the command that answers it.  Nothing is answered from the page.
+- **Everywhere else** the form waits behind "Ask for another site" under the list, and the box in the side column that used to be pencil is a link to it.
+
+**In pencil:** answering a question.  The host can ask one; the page cannot yet take the reply.
+
+**What the page reads that an institution may want to set:** `D.words` with `within` ("two working days"), `suggest` ("Zensical") and `also` ("MkDocs, Hugo and Jekyll").  Without it, those are the words.
+
 ## What holds it together
 
 Three things, none of which a theme changes.
@@ -30,7 +45,7 @@ Three things, none of which a theme changes.
 
 **Live:** the outline of units; per site, who runs it, last edited, space used against its limit, public or not, on hold or not; the dials and their counts; a site's backup line; the day a rebuild was last rehearsed; asking for a hold and for release; what was asked here and what the host did.  From the build order of 2026-12-08: a researcher's own sites, who has access (faculty member, approvers, proposers), the click through to a site's dashboard, the invitation form, and the college's welcome and its form.
 
-**"By asking"** (the host can do it today; the page has no button): a copy to take away, a launch, a new site, a site's earlier names, its plugins and theme.
+**"By asking"** (the host can do it today; the page has no button): a copy to take away, a launch, a site's earlier names, its plugins and theme.
 
 **"Not yet"**, each with what it waits on: notices from the hosting team; page views; back up, copy or check now; break glass; help from an assistant; the terms accepted and when; an Accessibility dial.
 

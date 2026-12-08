@@ -228,12 +228,36 @@ window.DASH = {
 	],
 
 	/*
+	 * Requests for a new site.  A reader's own are on their viewer entry here
+	 * (asks); on a host they are D.asks.  This is the hosting team's list:
+	 * everything still open, with addresses and the note.
+	 */
+	site_requests: [
+		{ id: 'R15', on: '2026-12-08', kind: 'static', name: 'Solvation Methods Handbook', unit: 'chem', status: 'waiting', answer: '', answered: '', site: '', for: 'Ines Pallish', asked_by: 'Ines Pallish',
+			by: 'ines.pallish@northwinds.example', owner: 'ines.pallish@northwinds.example', helper: 'dara.mbeki@northwinds.example', note: 'We keep the methods in a git repository already.  Would like it up before the January school.' },
+		{ id: 'R14', on: '2026-12-07', kind: 'unsure', name: 'Aldersey Soil Carbon Group', unit: 'Biology', status: 'question', answer: 'Do you already keep the group’s pages anywhere, such as a GitHub repository or a shared folder?  If so, a site built from files may be less work than it sounds.', answered: '2026-12-08', site: '', for: 'Corin Aldersey', asked_by: 'Corin Aldersey',
+			by: 'corin.aldersey@northwinds.example', owner: 'corin.aldersey@northwinds.example', helper: '', note: 'New group, three students starting in January.  Nobody here has made a website before.' },
+		{ id: 'R13', on: '2026-12-05', kind: 'wordpress', name: 'Valley Voices Oral History, second series', unit: 'hist', status: 'approved', answer: '', answered: '2026-12-06', site: '', for: 'Caleb Whitlock', asked_by: 'Anneke Roos',
+			by: 'anneke.roos@northwinds.example', owner: 'caleb.whitlock@northwinds.example', helper: 'anneke.roos@northwinds.example', note: '' },
+	],
+
+	/*
 	 * NEW  viewer: who the page was cut for, and what kind of cut it is.  In the
 	 * mock all three are here and a control picks one; on the host, root writes
 	 * one list per person and the page never sees another's.
 	 */
 	viewers: {
-		researcher: { name: 'Ines Pallish', kind: 'researcher' },
+		// Someone signing in for the first time, with no site and nothing asked.
+		fresh: { name: 'Corin Aldersey', kind: 'researcher' },
+		// The same person a day later: one request, and the hosting team has asked something.
+		asked: { name: 'Corin Aldersey', kind: 'researcher', asks: [
+			{ id: 'R14', on: '2026-12-07', kind: 'unsure', name: 'Aldersey Soil Carbon Group', unit: 'Biology', status: 'question', answer: 'Do you already keep the group’s pages anywhere, such as a GitHub repository or a shared folder?  If so, a site built from files may be less work than it sounds.', answered: '2026-12-08', site: '', for: 'Corin Aldersey', asked_by: 'Corin Aldersey' },
+		] },
+		researcher: { name: 'Ines Pallish', kind: 'researcher', asks: [
+			{ id: 'R15', on: '2026-12-08', kind: 'static', name: 'Solvation Methods Handbook', unit: 'chem', status: 'waiting', answer: '', answered: '', site: '', for: 'Ines Pallish', asked_by: 'Ines Pallish' },
+			{ id: 'R9', on: '2026-08-11', kind: 'wordpress', name: 'Solvation Summer School', unit: 'chem', status: 'made', answer: '', answered: '2026-08-13', site: 'solvation-school.chem.northwinds.example', for: 'Ines Pallish', asked_by: 'Rafael Quist' },
+			{ id: 'R6', on: '2026-06-02', kind: 'wordpress', name: 'Pallish Group Alumni', unit: 'chem', status: 'declined', answer: 'Alumni can have a page on the group’s own site.  A second site would be one more thing to keep true.', answered: '2026-06-03', site: '', for: 'Ines Pallish', asked_by: 'Ines Pallish' },
+		] },
 		college: { name: 'Marta Lindqvist', kind: 'college', root: 'cas', above: ['Northwinds University'], may_welcome: true },
 		whole: { name: 'Devon Achterberg', kind: 'whole', root: 'nu', may_hold: true },
 	},

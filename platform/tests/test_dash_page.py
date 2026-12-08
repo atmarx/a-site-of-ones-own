@@ -63,6 +63,20 @@ class TheReaderIsWhoTheHostSays(unittest.TestCase):
         self.assertIn("if ( own && last && 'done' !== last.outcome ) {", SCRIPT)
         self.assertIn("esc( last.detail || 'The host gave no reason.' )", SCRIPT)
 
+    def test_the_form_that_asks_for_a_site_carries_the_names_the_host_reads(self):
+        self.assertIn("'<form data-ask=\"site\" onsubmit=\"return false\">'", SCRIPT)
+        for field in ('name="kind" value="\' + value + \'"', 'name="kind" value="unsure"', 'name="group"', 'name="unit"', 'name="owner"', 'name="helper"', 'name="note"'):
+            self.assertIn(field, SCRIPT, field)
+        for kind in ("kind( 'static',", "kind( 'wordpress',"):
+            self.assertIn(kind, SCRIPT)
+        # Files first, as the words were written.
+        self.assertLess(SCRIPT.index("kind( 'static',"), SCRIPT.index("kind( 'wordpress',"))
+
+    def test_requests_are_the_readers_own_on_the_hosts_word_and_three_open_close_the_form(self):
+        self.assertIn("const asks = ( D.viewer ? D.asks : me.asks ) || [];", SCRIPT)
+        self.assertIn("const queue = ( D.viewer || 'whole' === me.kind ? D.site_requests : [] ) || [];", SCRIPT)
+        self.assertIn("if ( 3 <= open.length ) {", SCRIPT)
+
     def test_the_adapter_hands_over_the_hosts_list_and_nothing_else(self):
         self.assertIn("const list = window.RWH_DESK || {};", ADAPT)
         self.assertIn("viewer: viewer,", ADAPT)

@@ -24,6 +24,10 @@ control panel where that is and says so with --own and --served; a file
 named that way is held to the same folder.  A certificate kept anywhere else,
 such as in the site's own home, is left alone and said to be.
 
+What it can tell is a site's certificate served alone from one served with
+others.  A site served with some of the certificates above it and not all
+is counted as in order; a restore does not leave that, and a hand can.
+
 A certificate that signed itself has nothing above it and is in order as it
 is.  That is every site on a host whose certificates are held by a front
 door.

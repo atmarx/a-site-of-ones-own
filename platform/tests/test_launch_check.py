@@ -1,5 +1,6 @@
 """Whether a host is ready for somebody else's site (platform/bin/launch-check)."""
 
+import json
 import importlib.machinery
 import importlib.util
 import stat
@@ -213,6 +214,36 @@ class EachThingThatIsSilentByDefault(unittest.TestCase):
 
     def test_no_feed(self):
         self.not_ready("Known vulnerabilities are not checked", feed=False)
+
+    def test_plugins_the_host_keeps_are_named_with_the_hosts_own_reasons(self):
+        found = about(tool.judge(ready_host(kept_plugins=({"our-map": "The campus map, by our web office.", "a-trial": "On trial until March."}, 0))), "outside the catalog")
+        self.assertEqual(found[0][0], tool.NOTE)
+        self.assertIn("keeps 2 plugins", found[0][1])
+        self.assertIn("a-trial (On trial until March.); our-map (The campus map, by our web office.)", found[0][2])
+        self.assertIn("nobody has reviewed these", found[0][2])
+
+    def test_a_host_that_keeps_none_is_told_nothing_about_it(self):
+        for none in (({}, 0), None):
+            self.assertEqual(about(tool.judge(ready_host(kept_plugins=none)), "outside the catalog"), [])
+        self.assertEqual(about(tool.judge(ready_host()), "will not be read"), [])
+
+    def test_a_line_the_night_will_not_read_is_heard_about_before_the_night(self):
+        found = self.not_ready("will not be read", kept_plugins=({"our-map": "The campus map."}, 2))
+        self.assertIn("2 lines", found[1])
+        self.assertIn("kept.example.json", found[2])
+
+    def test_the_list_is_read_by_the_rule_the_nightly_report_uses(self):
+        kept, unread = tool.kept_plugins(json.dumps({"plugins": {
+            "our-map": " The campus map. ", "Bad Name": "x", "no-reason": "", "markup": "<b>why</b>", "long": "y" * 201, "number": 4}}))
+        self.assertEqual((kept, unread), ({"our-map": "The campus map."}, 5))
+        for broken in ("not json", "[]", '{"plugins": []}', "{}"):
+            self.assertEqual(tool.kept_plugins(broken), ({}, 1), broken)
+        self.assertEqual(tool.kept_plugins('{"plugins": {}}'), ({}, 0))
+        nightly = (PLATFORM / "bin" / "fleet-update").read_text(encoding="utf-8")
+        self.assertIn('PLAIN_NAME = re.compile(r"^[a-z0-9-]{1,64}$")', nightly)
+        self.assertIn('PLAIN_NAME = re.compile(r"^[a-z0-9-]{1,64}$")', SOURCE)
+        self.assertIn(r'and len(why) <= 200 and not re.search(r"[\x00-\x1f<>]", why)', nightly)
+        self.assertIn(r'and len(why) <= 200 and not re.search(r"[\x00-\x1f<>]", why)', SOURCE)
 
     def test_no_night_yet(self):
         self.not_ready("has not been through a night", report_age=None)

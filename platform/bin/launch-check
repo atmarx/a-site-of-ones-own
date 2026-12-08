@@ -38,6 +38,10 @@ NOTIFY = Path("/etc/research-web-hosting-notify")
 FEED = Path("/etc/research-web-hosting-vulnerability-feed.conf")
 TERMS = Path("/etc/research-web-hosting-terms.json")
 IDENTITY = Path("/etc/research-web-hosting-identity.conf")
+# Plugins this host runs outside the catalog on the hosting team's own say.
+# fleet-update reads it nightly, by the same rule as kept_plugins() below.
+KEPT = Path("/etc/research-web-hosting-kept.json")
+PLAIN_NAME = re.compile(r"^[a-z0-9-]{1,64}$")
 STATE = Path("/var/lib/research-web-hosting")
 REPORT = STATE / "fleet-report.txt"
 # Where PHP hands a message to be sent.  A minimal host has nothing there.
@@ -73,6 +77,29 @@ def terms_ok(text):
     if not re.sub(r"[^A-Za-z0-9._-]", "", read["version"]):
         return False
     return all(isinstance(read.get(key), str) and read[key].startswith("https://") for key in ("terms", "privacy"))
+
+
+def kept_plugins(text):
+    """({plugin: why} as the nightly report will read it, how many lines of the file it will not read).
+
+    A line that is not a plain name with a plain reason is passed over by the
+    nightly report, which then reports that plugin as if nobody had kept it
+    and ends the night as a failure.  Better to hear that here.  A file that
+    is not the right shape at all counts as one line not read.
+    """
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return {}, 1
+    listed = data.get("plugins") if isinstance(data, dict) else None
+    if not isinstance(listed, dict):
+        return {}, 1
+    kept = {}
+    for slug, why in listed.items():
+        if isinstance(slug, str) and PLAIN_NAME.match(slug) and isinstance(why, str) and why.strip() \
+                and len(why) <= 200 and not re.search(r"[\x00-\x1f<>]", why):
+            kept[slug] = why.strip()
+    return kept, len(listed) - len(kept)
 
 
 def forms_unkept(report):
@@ -260,6 +287,15 @@ def judge(facts):
         say(READY, "A key for the vulnerability feed is in place", "vulnerability-feed --status says whether it works")
     else:
         say(NOT_READY, "Known vulnerabilities are not checked", "the feed needs a key of your own; see vulnerability-feed --help")
+
+    kept_here, kept_unread = facts.get("kept_plugins") or ({}, 0)
+    if kept_unread:
+        say(NOT_READY, "The list of plugins this host keeps has %s that will not be read" % plural(kept_unread, "line", "lines"),
+            "each needs a plain name and a short reason; see kept.example.json.  Until then the night ends as a failure over that plugin")
+    if kept_here:
+        say(NOTE, "This host keeps %s outside the catalog" % plural(len(kept_here), "plugin", "plugins"),
+            "; ".join("%s (%s)" % (slug, why) for slug, why in sorted(kept_here.items())[:8])
+            + ".  The reasons are yours, from %s; nobody has reviewed these the way the catalog's were" % KEPT)
 
     canary = settings.get("CANARY")
     if canary and canary in facts["sites"]:
@@ -455,6 +491,10 @@ def gather():
     except OSError:
         facts["terms"] = "none"
     facts["feed"] = FEED.is_file()
+    try:
+        facts["kept_plugins"] = kept_plugins(KEPT.read_text(encoding="utf-8"))
+    except OSError:
+        facts["kept_plugins"] = ({}, 0)
     facts["mail"] = os.access(SENDMAIL, os.X_OK)
     rule = subprocess.run(["nft", "list", "table", "inet", "research_web_hosting_outbound"], capture_output=True, text=True)
     facts["outbound_fenced"] = rule.returncode == 0 and outbound_fenced(rule.stdout)

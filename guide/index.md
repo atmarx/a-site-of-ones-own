@@ -2,7 +2,7 @@
 
 This guide takes you from your first sign-in to the day your research group's website goes public, one step at a time.
 
-- **Building your site?**  Follow [your site, start to finish](#your-site-start-to-finish), below.
+- **Building your site?**  Follow the twelve steps under **Your site, start to finish**, below.
 - **Need to do one thing in the editor?**  [The editor, hands on](how-it-works/the-editor.md) has every move you will need.
 - **Nearly ready?**  Run the [launch checklist](launch-checklist.md).
 

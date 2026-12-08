@@ -56,6 +56,13 @@ set -Eeuo pipefail
 # The word "own" puts it back to that.  The hosting team, at the host, may let
 # in anyone whatever this says: see site-access.
 #
+# --map gives the desk its map: the path of a hierloom.js, the widget that
+# draws the tree of units as a picture.  It is not part of this repository and
+# is not fetched: you bring the file, this keeps a copy only root can write and
+# remembers its checksum, and the desk serves that copy and no other.  A copy
+# that stops matching its checksum is not served, and the outline stands
+# alone.  The word "none" takes the map away.
+#
 # --site-limit says how much disk a new site may use: megabytes, or a number
 # and a G, so "2048" and "2G" are the same.  Every site new-site makes is
 # given it, and it is remembered here, so a host rebuilt from these settings
@@ -149,6 +156,7 @@ ADMIN_NETWORKS=''
 SITE_LIMIT_MB=''
 UPLOAD_LIMIT_MB=''
 OWNERS_MAY_INVITE=''
+MAP_SHA256=''
 if [[ -f "${SETTINGS_FILE}" ]]; then
   # shellcheck source=/dev/null
   source "${SETTINGS_FILE}"
@@ -172,6 +180,8 @@ admin_networks=${ADMIN_NETWORKS}
 site_limit=${SITE_LIMIT_MB}
 upload_limit=${UPLOAD_LIMIT_MB:-25}
 owners_may_invite=${OWNERS_MAY_INVITE}
+map_sha=${MAP_SHA256}
+map_given=''
 reboot_window=${REBOOT_WINDOW:-Sun *-*-* 05:30:00}
 while (( $# > 0 )); do
   case "$1" in
@@ -203,6 +213,7 @@ while (( $# > 0 )); do
       shift 2 ;;
     --upload-limit) upload_limit=${2:?--upload-limit needs a number of megabytes}; shift 2 ;;
     --owners-may-invite) owners_may_invite=${2:?--owners-may-invite needs address endings with commas between, or the word own}; shift 2 ;;
+    --map) map_given=${2:?--map needs the path of a hierloom.js, or the word none}; shift 2 ;;
     --site-limit) site_limit=${2:?--site-limit needs megabytes, a number and a G, or the word unlimited}; shift 2 ;;
     --reboot-window) reboot_window=${2:?--reboot-window needs a time, such as "Sun *-*-* 05:30:00"}; shift 2 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
@@ -222,6 +233,30 @@ if [[ ! "${upload_limit}" =~ ^[0-9]{1,2}$ ]] || (( 10#${upload_limit} < 2 || 10#
   exit 2
 fi
 upload_limit=$(( 10#${upload_limit} ))
+# The desk's map.  Kept beside the other things only root writes.
+MAP_FILE=/usr/local/lib/research-web-hosting/hierloom.js
+if [[ "${map_given}" == none ]]; then
+  rm -f "${MAP_FILE}"
+  map_sha=''
+elif [[ -n "${map_given}" ]]; then
+  if [[ ! -f "${map_given}" || ! -r "${map_given}" ]]; then
+    echo "No file to read at ${map_given}." >&2
+    exit 2
+  fi
+  if (( $(stat -c %s "${map_given}") > 2097152 )); then
+    echo "${map_given} is larger than 2 MB, which no map is." >&2
+    exit 2
+  fi
+  # It is written into a page inside a script element, so it must not be able to end one.
+  if grep -qi '</script' "${map_given}"; then
+    echo "${map_given} contains the end of a script element, so it cannot be put on a page as it is." >&2
+    exit 2
+  fi
+  install -d -o root -g root -m 0755 "$(dirname "${MAP_FILE}")"
+  install -o root -g root -m 0644 "${map_given}" "${MAP_FILE}"
+  map_sha=$(sha256sum "${MAP_FILE}" | cut -d' ' -f1)
+fi
+
 # Whom a site's owner may invite: addresses ending in one of these.  "own" puts
 # it back to the owner's own ending, which is what an empty setting means.
 owners_may_invite=$(printf '%s' "${owners_may_invite}" | tr 'A-Z' 'a-z' | tr -d ' @')
@@ -983,6 +1018,7 @@ ADMIN_NETWORKS=${admin_networks}
 SITE_LIMIT_MB=${site_limit}
 UPLOAD_LIMIT_MB=${upload_limit}
 OWNERS_MAY_INVITE='${owners_may_invite}'
+MAP_SHA256=${map_sha}
 SETTINGS
 chmod 0644 "${SETTINGS_FILE}"
 echo "Certificates: ${tls_mode}-terminated."
@@ -994,6 +1030,9 @@ else
   echo 'NOTE: no disk limit is set for new sites, so each gets whatever the control panel starts with.  Set one: --site-limit 2G.'
 fi
 echo "Uploads: a file may be up to ${upload_limit} MB.  site-enforce --all gives that to every site."
+if [[ -n "${map_sha}" ]]; then
+  echo "The desk's map: installed, checksum ${map_sha:0:16}..."
+fi
 if [[ -n "${owners_may_invite}" ]]; then
   echo "Invitations: a site's owner may invite addresses ending in ${owners_may_invite//,/, }."
 else

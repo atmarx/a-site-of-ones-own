@@ -1009,6 +1009,54 @@ ASSETS = ("theme.css", "dash.css", "dash.js", "adapt.js", "forms.js")
 ASSET_SOURCE = TOOLS.parent / "desk"
 
 
+MAP_FILE = Path("/usr/local/lib/research-web-hosting/hierloom.js")
+MAP_NAME = "hierloom.js"
+MAP_LIMIT = 2 * 1024 * 1024
+
+
+def install_map(group, wanted_sha, directory=None, source=None, owner="root"):
+    """Put the desk's map on the page, if the host was given one and it is still the file it was given.
+
+    Returns None when all is as it should be (served, or no map on this
+    host), or a sentence for the hosting team.  The copy the page reads is
+    made here from a file only root writes, and only when that file's
+    checksum is the one host-prepare remembered: a map that does not match
+    is taken off the page, and the outline stands alone.
+    """
+    served = Path(directory or DESK_DIR) / "assets" / MAP_NAME
+    source = Path(source or MAP_FILE)
+
+    def take_off():
+        try:
+            served.unlink()
+        except OSError:
+            pass
+
+    if not wanted_sha:
+        take_off()
+        return None
+    try:
+        content = source.read_bytes() if source.stat().st_size <= MAP_LIMIT else None
+    except OSError:
+        take_off()
+        return "The desk's map is not on the page: %s cannot be read.  host-prepare --map FILE puts one there." % source
+    if content is None or hashlib.sha256(content).hexdigest() != wanted_sha:
+        take_off()
+        return ("The desk's map is not on the page: %s is not the file this host was given (its checksum differs).  "
+                "Find out why, then give the file again: host-prepare --map FILE." % source)
+    if b"</script" in content.lower():
+        take_off()
+        return "The desk's map is not on the page: the file contains the end of a script element."
+    if not served.parent.is_dir():
+        return None
+    temporary = served.parent / (MAP_NAME + ".new")
+    temporary.write_bytes(content)
+    shutil.chown(temporary, owner, group)
+    os.chmod(temporary, 0o640)
+    os.replace(temporary, served)
+    return None
+
+
 def install_assets(group, directory=None, source=None, owner="root"):
     """Put the dash's own files where the desk page can read them.  Root's to write and nobody else's.
 
@@ -1166,6 +1214,9 @@ def main():
         os.chmod(requests, 0o770)
         install_page(details)
         install_assets(details["group"])
+        map_problem = install_map(details["group"], setting(SETTINGS.read_text(encoding="utf-8"), "MAP_SHA256") if SETTINGS.exists() else "")
+        if map_problem:
+            print(map_problem, file=sys.stderr)
     except (OSError, RuntimeError) as error:
         print("Could not set the desk up: %s" % error, file=sys.stderr)
         return 1

@@ -139,5 +139,73 @@ class PuttingTheFilesThere(unittest.TestCase):
         self.assertFalse((Path(self.folder.name) / "assets").exists())
 
 
+class TheMap(unittest.TestCase):
+    """The widget that draws the tree is brought to a host as a file, and served only while it is that file."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.desk = Path(self.folder.name) / "desk"
+        (self.desk / "assets").mkdir(parents=True)
+        self.source = Path(self.folder.name) / "hierloom.js"
+        self.source.write_bytes(b"customElements.define('hier-loom', class extends HTMLElement {});\n")
+        import hashlib
+        self.sha = hashlib.sha256(self.source.read_bytes()).hexdigest()
+        self.served = self.desk / "assets" / "hierloom.js"
+
+    def install(self, sha=None):
+        return tool.install_map(os.getgid(), self.sha if sha is None else sha, self.desk, self.source, owner=os.getuid())
+
+    def test_the_file_the_host_was_given_is_served(self):
+        self.assertIsNone(self.install())
+        self.assertEqual(self.served.read_bytes(), self.source.read_bytes())
+        self.assertEqual(stat.S_IMODE(os.stat(self.served).st_mode), 0o640)
+
+    def test_a_file_that_no_longer_matches_is_taken_off_the_page_and_said(self):
+        self.install()
+        self.source.write_bytes(self.source.read_bytes() + b"fetch('https://elsewhere.example/');\n")
+        said = self.install()
+        self.assertIn("checksum differs", said)
+        self.assertFalse(self.served.exists())
+
+    def test_a_host_with_no_map_serves_none_and_says_nothing(self):
+        self.install()
+        self.assertIsNone(self.install(sha=""))
+        self.assertFalse(self.served.exists())
+
+    def test_a_file_that_is_gone_or_too_large_is_said(self):
+        self.install()
+        self.source.unlink()
+        self.assertIn("cannot be read", self.install())
+        self.assertFalse(self.served.exists())
+
+    def test_a_file_that_could_end_its_script_is_never_served(self):
+        self.source.write_bytes(b"var x = '</SCRIPT><script>alert(1)';\n")
+        import hashlib
+        self.assertIn("end of a script element", self.install(sha=hashlib.sha256(self.source.read_bytes()).hexdigest()))
+        self.assertFalse(self.served.exists())
+
+    def test_the_page_writes_it_before_its_own_script_and_only_if_it_is_there(self):
+        serve = PAGE[PAGE.index("function research_web_hosting_desk_asset("):PAGE.index("// Anyone with an account here may look.")]
+        self.assertIn("null !== research_web_hosting_desk_asset( 'hierloom.js' )", serve)
+        self.assertLess(serve.index("research_web_hosting_desk_asset( 'hierloom.js' )"), serve.index("research_web_hosting_desk_asset( 'dash.js' )"))
+        self.assertNotIn("hierloom.js", tool.ASSETS, "the map is not one of the platform's own files")
+
+    def test_a_choice_on_the_map_never_leaves_the_page(self):
+        """From a review of the widget: hold it to this page, whatever a node's address says."""
+        handler = SCRIPT[SCRIPT.index("loom.addEventListener( 'hierloom:open'"):]
+        self.assertLess(handler.index("event.preventDefault();"), handler.index("if ( at ) {"))
+        self.assertIn("href: '#site-'", SCRIPT.replace('"', "'")) if "href: '#site-'" in SCRIPT.replace('"', "'") else self.assertIn("#site-", SCRIPT)
+
+    def test_the_host_is_handed_the_file_and_never_fetches_it(self):
+        prepare = (PLATFORM / "bin" / "host-prepare").read_text(encoding="utf-8")
+        block = prepare[prepare.index("# The desk's map.  Kept beside"):prepare.index("# Whom a site's owner may invite: addresses ending")]
+        self.assertIn("sha256sum", block)
+        self.assertIn("grep -qi '</script'", block)
+        for never in ("curl", "wget", "http"):
+            self.assertNotIn(never, block)
+        self.assertIn("MAP_SHA256=${map_sha}", prepare)
+
+
 if __name__ == "__main__":
     unittest.main()

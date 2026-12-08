@@ -451,6 +451,8 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   Proven on the reference host with a hook that wrote to a file: an update run that needed a person and a check that could not repair a site each delivered a subject and a readable body.  Not proven: any real way of sending.
 
+- **The desk's map** — the tree of units drawn as a picture, on a unit's page and the whole, by hierloom, a widget that is not part of this repository.  `sudo host-prepare --map /path/to/hierloom.js` hands a host the file; nothing fetches it.  The host keeps a copy only root writes and remembers its checksum; `desk-refresh` puts it on the page only while the copy still has that checksum, and tells the hosting team when it does not.  `--map none` takes it away.  The outline below the map is always whole, and is what a keyboard and a screen reader walk.  The page gives the widget an address beginning with `#` for every site and cancels its own navigation, so a choice on the map opens a row on the same page and nothing else.  **A limit it brings:** the widget needs inline styles, so a desk that carries it cannot be given a strict content policy.  Seen on the reference host with the widget at checksum `93c02677…4e15`, which is the version that was read and run against hostile labels before it went on a desk.
+
 - **`bin/site-access`** and `bin/site_access.py` — who stands where on each site: the owner, approvers and proposers, in a record the hosting team keeps (`/etc/research-web-hosting-access.json`, root only, so it rides with the host's other settings in the nightly backup).
 
   ```

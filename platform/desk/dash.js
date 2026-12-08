@@ -370,9 +370,10 @@
 		loom.data = mapData();
 		// Choosing a site on the map opens its row in the outline.
 		loom.addEventListener( 'hierloom:open', ( event ) => {
+			// Never the widget's own navigation: a choice on the map only ever opens a row on this page.
+			event.preventDefault();
 			const at = document.getElementById( 'site-' + event.detail.id );
 			if ( at ) {
-				event.preventDefault();
 				at.open = true;
 				at.scrollIntoView( { block: 'center' } );
 				at.querySelector( 'summary' ).focus();

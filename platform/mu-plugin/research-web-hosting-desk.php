@@ -148,6 +148,9 @@ add_action(
 		}
 		echo '<div class="rwh-dash" id="dash" data-scheme="light"></div>'
 			. '<script>window.RWH_DESK=' . wp_json_encode( $data, $flags ) . ';window.RWH_PAGE=' . wp_json_encode( $page, $flags ) . ';</script>' // phpcs:ignore -- data, with every tag character escaped.
+			// The map, where the host was given one and it still matches its checksum.  Before the page's own
+			// script, which draws the tree as a picture if the widget is there and says so if it is not.
+			. ( null !== research_web_hosting_desk_asset( 'hierloom.js' ) ? '<script>' . research_web_hosting_desk_asset( 'hierloom.js' ) . '</script>' : '' )
 			. '<script>' . research_web_hosting_desk_asset( 'adapt.js' ) . '</script><script>' . research_web_hosting_desk_asset( 'dash.js' ) . '</script>'
 			. '<script>' . research_web_hosting_desk_asset( 'forms.js' ) . '</script></body></html>'; // phpcs:ignore -- the host's own files.
 		exit;

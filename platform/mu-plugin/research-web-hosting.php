@@ -1550,6 +1550,10 @@ add_filter(
 	3
 );
 
+// One option of the plugin's feeds is not offered on this host.  The feeds themselves are untouched.
+// PHP has already turned a dot, a space or an open bracket in the option's name into an underscore, so this is every spelling of it.
+unset( $_GET['use_bibtool'], $_REQUEST['use_bibtool'] ); // phpcs:ignore WordPress.Security.NonceVerification
+
 // The import screen offers what works here.  The two choices that would be refused are taken off it,
 // so nobody types a list of numbers to be told no.
 add_action(
@@ -1563,4 +1567,38 @@ add_action(
 			. 'document.querySelectorAll("#tp_import_file option[value=doi],#tp_import_file option[value=pmid]")'
 			. '.forEach(function(e){e.remove();});});</script>' . "\n";
 	}
+);
+
+/*
+ * PHP checks who it is talking to.
+ *
+ * A request from this site to another server is made over a connection
+ * whose certificate is checked.  Code that asks for the check to be skipped
+ * is not obeyed: the request is not made.  The one exception is a request
+ * to this site itself, which WordPress makes to run its own scheduled work
+ * and its own health checks, and which goes nowhere a certificate would
+ * protect.
+ *
+ * It applies to WordPress, every theme and every plugin alike, whoever is
+ * signed in and whatever asked.  A plugin that needs the check off to reach
+ * a server has a server that needs a proper certificate.
+ */
+add_filter(
+	'pre_http_request',
+	function ( $answer, $request, $address ) {
+		if ( ! is_array( $request ) || ! array_key_exists( 'sslverify', $request ) || $request['sslverify'] ) {
+			return $answer;
+		}
+		$host = strtolower( rtrim( (string) wp_parse_url( (string) $address, PHP_URL_HOST ), '.' ) );
+		$own  = array();
+		foreach ( array( home_url(), site_url() ) as $mine ) {
+			$own[] = strtolower( rtrim( (string) wp_parse_url( $mine, PHP_URL_HOST ), '.' ) );
+		}
+		if ( '' !== $host && in_array( $host, $own, true ) ) {
+			return $answer;
+		}
+		return new WP_Error( 'http_request_not_executed', 'This host does not make a request without checking who answers it.' );
+	},
+	PHP_INT_MAX,
+	3
 );

@@ -7,7 +7,8 @@ REPOSITORY = Path(__file__).resolve().parents[2]
 RULES = (REPOSITORY / "platform" / "mu-plugin" / "research-web-hosting.php").read_text(encoding="utf-8")
 ENFORCE = (REPOSITORY / "platform" / "bin" / "site-enforce").read_text(encoding="utf-8")
 GUIDE = (REPOSITORY / "guide" / "site-pages" / "publications.md").read_text(encoding="utf-8")
-BLOCK = RULES[RULES.index("Publications come in as a file a person here chose."):]
+BLOCK = RULES[RULES.index("Publications come in as a file a person here chose."):RULES.index("PHP checks who it is talking to.")]
+CHECKED = RULES[RULES.index("PHP checks who it is talking to."):]
 
 
 def piece(start, end=None):
@@ -118,6 +119,38 @@ class TheLookups(unittest.TestCase):
         self.assertNotIn("crossref", GUIDE.lower())
         self.assertNotIn("paste them into the **DOI** box", GUIDE)
         self.assertIn("choose the file or paste the entries into the box", GUIDE)
+
+
+class TheFeeds(unittest.TestCase):
+    def test_one_option_is_not_offered_and_the_feeds_are_untouched(self):
+        self.assertIn("unset( $_GET['use_bibtool'], $_REQUEST['use_bibtool'] );", BLOCK)
+        self.assertNotIn("add_feed", BLOCK)
+        self.assertNotIn("tp_pub_bibtex", BLOCK)
+
+    def test_it_is_done_as_the_file_loads_before_anything_can_read_it(self):
+        line = next(text for text in BLOCK.splitlines() if "use_bibtool" in text and "unset" in text)
+        self.assertFalse(line.startswith(("\t", " ")), "not inside a hook that might run too late")
+
+
+class WhoPhpIsTalkingTo(unittest.TestCase):
+    """A request that asks for the certificate check to be skipped is not made, unless it is to this site."""
+
+    def test_a_request_that_keeps_the_check_is_left_alone(self):
+        self.assertIn("! array_key_exists( 'sslverify', $request ) || $request['sslverify']", CHECKED)
+        first = CHECKED[CHECKED.index("function ( $answer, $request, $address )"):]
+        self.assertLess(first.index("return $answer;"), first.index("wp_parse_url"), "the common case leaves before any work")
+
+    def test_this_site_is_the_only_exception_and_is_compared_whole(self):
+        self.assertIn("array( home_url(), site_url() )", CHECKED)
+        self.assertIn("'' !== $host && in_array( $host, $own, true )", CHECKED, "an address with no host is not this site")
+        self.assertNotIn("localhost", CHECKED)
+        self.assertNotIn("127.0.0.1", CHECKED)
+
+    def test_it_is_refused_for_everyone_and_runs_last(self):
+        self.assertIn("return new WP_Error( 'http_request_not_executed'", CHECKED)
+        self.assertNotIn("current_user_can", CHECKED)
+        self.assertNotIn("doing_action", CHECKED, "it does not depend on what asked")
+        self.assertIn("PHP_INT_MAX,\n\t3\n);", CHECKED)
 
 
 class WhatIsLeftAlone(unittest.TestCase):

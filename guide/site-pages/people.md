@@ -19,8 +19,6 @@ Your People page starts as a draft holding a few bracketed notes.  The roster it
 
 From then on, saving a person puts them on the page straight away.  You do not need to save the page again for them.  The page itself still needs publishing once, like any other page, before visitors can see it.
 
-From then on, saving a person puts them on the page straight away.  You do not need to update the page afterwards.
-
 ## Before anyone appears: their agreement
 
 Nobody appears on your People page until you have recorded that they agreed to be listed.  At the foot of each person's form is a box, **They agreed to be listed here**, and under it you choose how they agreed: in person, by email, or in writing.  For anyone under 18, a parent or guardian has to agree.

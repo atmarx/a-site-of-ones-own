@@ -111,6 +111,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import site_access  # noqa: E402
+import site_publish  # noqa: E402
 import site_requests  # noqa: E402
 import site_tree  # noqa: E402  (beside this file)
 import tenant_files  # noqa: E402  (beside this file)
@@ -888,6 +889,29 @@ def megabytes(text):
     return int(round(float(found.group(1)) * SIZE_IN_MB[found.group(2)]))
 
 
+def with_publishing(data, path=None):
+    """The list, with how each fetched site's last fetch went.
+
+    The address itself stays at the host: it can carry a token.  The page is
+    given the server's name, when the site was last published and tried, and
+    the host's own sentence about the last try.
+    """
+    try:
+        record, _ = site_publish.load(path or site_publish.PUBLISH_FILE)
+    except site_publish.Unreadable:
+        return data
+    for site in data.get("sites", []):
+        entry = record["sites"].get(site.get("domain")) if isinstance(site, dict) else None
+        if entry:
+            try:
+                server = site_publish.address(entry["from"])[0]
+            except site_publish.Refused:
+                continue
+            site["publish"] = {"server": server, "published": entry["published"], "tried": entry["tried"],
+                               "said": clean(entry["said"])[:300], "ok": not entry["said"].startswith(("refused", "failed"))}
+    return data
+
+
 def with_numbers(data):
     """The list, with each site's space as numbers the page can draw.  "Unlimited" and the unknown are None."""
     for site in data.get("sites", []):
@@ -1460,7 +1484,7 @@ def main():
         pass
     data = with_dials(data, load_json(DIAL_SETTINGS, "unreadable") if DIAL_SETTINGS.exists() else None,
                       load_reading, datetime.datetime.now().timestamp())
-    data = with_readings(with_numbers(data))
+    data = with_publishing(with_readings(with_numbers(data)))
     save_whole(data)
     access, access_problem = read_access()
     files = pages(data, tree, accounts, unit_names(), results, moved, access, access_problem)

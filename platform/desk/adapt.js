@@ -61,6 +61,11 @@
 			used_mb: 'number' === typeof site.used_mb ? site.used_mb : null,
 			quota_mb: 'number' === typeof site.quota_mb ? site.quota_mb : null,
 			yours: text( site.yours ),
+			// A site built from files that the host fetches: the server it asks, and how the last try went.
+			publish: site.publish && 'object' === typeof site.publish ? {
+				server: text( site.publish.server ), published: text( site.publish.published ), tried: text( site.publish.tried ),
+				said: text( site.publish.said ), ok: false !== site.publish.ok,
+			} : null,
 			// The door to the site's own dashboard.  The address is the host's; from the dash, a site on the
 			// campus sign-in sends the reader straight on, already known.  A site that is files has no dashboard.
 			door: false !== site.wordpress && text( site.domain ) ? 'https://' + text( site.domain ) + '/wp-login.php' + ( 'campus' === site.sign_in ? '?from=dash' : '' ) : '',

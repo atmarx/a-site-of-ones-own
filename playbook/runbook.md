@@ -124,6 +124,27 @@ Everyone on record is given a reader's account on the desk, if the host has one,
 
 **Not yet:** choice 3 of `sites` (above) still adds and removes people on the site directly and does not write the record.  Until it does, use `site-access` for owners, approvers and proposers, and run `--check` if both have been used.
 
+## A site built from files: where its files come from
+
+A static site's group builds it somewhere of its own and leaves the finished site as one zip file at an https address.  The host fetches it.
+
+```bash
+sudo site-publish docs.unit.example.edu --from https://builds.example.edu/docs/site.zip   # name the address, fetch now
+sudo site-publish                                  # every such site: when it last published, how the last try went
+sudo site-publish docs.unit.example.edu            # fetch now
+sudo site-publish docs.unit.example.edu --stop     # stop fetching; the files stay
+```
+
+A timer fetches four times an hour.  When the archive has not changed, nothing is touched.
+
+**When a group says "my change is not showing".**  Run `sudo site-publish` and read the last line for their site.  It is a sentence: the server did not answer, the archive has no `index.html` at its top, the archive has a link in it, the site is at its disk limit.  Almost always the fix is theirs, in what their build leaves at the address.
+
+**What the address may be.**  https, a server with a name, reachable from the public internet.  An address on the campus network behind the host is refused on purpose: the host does not fetch from private addresses, its own included.  If a group's builds live only inside the campus network, that is the case for the other way in (a transfer-only key), which is not built.
+
+**An address with a token in it** is kept in a file only root reads and is never shown on the desk.  It is still a secret in a file; prefer an address that needs none.
+
+**The site as it was** is kept once, in `.previous-DATE` inside the site's folder, where nothing serves it.  To go back, the group publishes the older build again; there is no undo command.
+
 ## Requests for a new site
 
 People ask for a site from the desk: which kind, the group's name, where it sits, whose it will be.  Nothing is made when they ask.  The request waits for one of you, and you are told it arrived the way you are told about anything else (see "Who gets told").

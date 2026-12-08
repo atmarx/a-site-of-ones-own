@@ -1560,6 +1560,28 @@ class AskingForANewSite(unittest.TestCase):
         self.assertIn("It does not make it", command)
 
 
+class ASiteThatIsFetched(unittest.TestCase):
+    def test_the_page_is_given_the_server_and_the_outcome_and_never_the_address(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "publish.json")
+            Path(path).write_text(json.dumps({"sites": {"docs.example.test": {
+                "from": "https://builds.example.edu/job/7/site.zip?token=SECRET", "etag": "", "sha256": "",
+                "published": "2026-12-08T11:00:00Z", "tried": "2026-12-08T11:15:00Z", "said": "refused: The server at builds.example.edu answered 404."}}}),
+                encoding="utf-8")
+            data = tool.with_publishing({"sites": [{"domain": "docs.example.test"}, {"domain": "other.example.test"}]}, path)
+        first, second = data["sites"]
+        self.assertEqual(first["publish"], {"server": "builds.example.edu", "published": "2026-12-08T11:00:00Z", "tried": "2026-12-08T11:15:00Z",
+                                            "said": "refused: The server at builds.example.edu answered 404.", "ok": False})
+        self.assertNotIn("SECRET", json.dumps(data))
+        self.assertNotIn("publish", second)
+
+    def test_a_record_that_cannot_be_read_adds_nothing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "publish.json")
+            Path(path).write_text("{ nope", encoding="utf-8")
+            self.assertEqual(tool.with_publishing({"sites": [{"domain": "docs.example.test"}]}, path), {"sites": [{"domain": "docs.example.test"}]})
+
+
 class AUnitsWelcome(unittest.TestCase):
     def tree(self):
         tree = campus()

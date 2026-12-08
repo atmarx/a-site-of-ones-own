@@ -666,6 +666,34 @@ Type=oneshot
 ExecStart=${PLATFORM_DIR}/bin/refresh-directory
 Nice=15
 UNIT
+# Sites built from files that publish by being fetched: the host asks each
+# one's address whether its build has changed.  Four times an hour, so a
+# group sees its change soon after its build finishes; a build that has not
+# changed costs one small request.
+cat > /etc/systemd/system/research-web-hosting-publish.service <<UNIT
+[Unit]
+Description=Fetch the builds of sites that publish by being fetched
+After=network-online.target
+OnFailure=research-web-hosting-notify@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=${PLATFORM_DIR}/bin/site-publish --all
+Nice=15
+TimeoutStartSec=3h
+UNIT
+cat > /etc/systemd/system/research-web-hosting-publish.timer <<'UNIT'
+[Unit]
+Description=Four times an hour, fetch the builds of sites that publish by being fetched
+
+[Timer]
+OnCalendar=*:07/15
+RandomizedDelaySec=3m
+Persistent=false
+
+[Install]
+WantedBy=timers.target
+UNIT
 cat > /etc/systemd/system/research-web-hosting-directory.timer <<'UNIT'
 [Unit]
 Description=Hourly rebuild of the directory of sites
@@ -916,6 +944,7 @@ for job in security weekly after-boot; do
 done
 systemctl enable --now research-web-hosting-enforce.timer >/dev/null 2>&1
 systemctl enable --now research-web-hosting-update.timer >/dev/null 2>&1
+systemctl enable --now research-web-hosting-publish.timer >/dev/null 2>&1
 if [[ -n "${directory_site}" ]]; then
   systemctl enable --now research-web-hosting-directory.timer >/dev/null 2>&1
 else

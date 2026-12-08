@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+"""Publish a site built from files, by fetching its finished build.
+
+    sudo site-publish                                   which sites publish this way, and how the last try went
+    sudo site-publish DOMAIN --from https://.../site.zip   say where a site's build is left, and fetch it now
+    sudo site-publish DOMAIN                            fetch it now
+    sudo site-publish DOMAIN --stop                     stop fetching; the files stay as they are
+    sudo site-publish --all                             every such site, quietly (a timer runs this four times an hour)
+
+A group builds its site wherever it likes and leaves the result as ONE zip
+archive at an https address: the folder its generator builds (site, public,
+_site), zipped.  The host fetches that archive and puts its files in the
+site's folder.  Nothing is let in to the host for this.
+
+When the archive has not changed, nothing is touched.  When it has, the new
+files are unpacked beside the old ones and then put in their place, and the
+site as it was is kept once, in a folder nothing serves, until the next
+change.
+
+What is refused, each with a sentence saying so:
+  - an address that is not https, names a number instead of a server, or
+    resolves to anything but public addresses (the host itself, the campus
+    network behind it); the same is asked of every redirect
+  - an archive over 200 MB, or over 1 GB unpacked, or 20,000 files
+  - an archive with a link in it, or an entry that points outside its
+    folder, or no index.html at its top
+A refusal changes nothing on the site.
+
+Only a site with no WordPress in it publishes this way.
+
+The fetch and the unpacking run as the site's own account, not as root:
+the site's folder is the site's to write, and its disk limit applies.
+
+Exit status: 0 done or nothing new, 1 refused or failed, 2 it could not run.
+"""
+
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import pwd
+import socket
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_publish  # noqa: E402  (beside this file)
+
+LOG_DIR = Path("/var/log/research-web-hosting")
+LOG = LOG_DIR / "publish.log"
+CURL = "/usr/bin/curl"
+PYTHON = "/usr/bin/python3"
+MARK = "research-web-hosting-answer"
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def record(line, log=None):
+    log = Path(log) if log else LOG
+    log.parent.mkdir(mode=0o750, exist_ok=True)
+    descriptor = os.open(str(log), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    with os.fdopen(descriptor, "a", encoding="utf-8") as handle:
+        handle.write(json.dumps(dict(line, time=now()), sort_keys=True) + "\n")
+
+
+def details(domain):
+    """(account, web root, whether it is WordPress) of a site on this host, or raise Refused."""
+    listing = subprocess.run(["virtualmin", "list-domains", "--domain", domain, "--multiline"], capture_output=True, text=True)
+    user = root = None
+    for line in listing.stdout.splitlines():
+        key, _, value = line.strip().partition(": ")
+        if key == "Username":
+            user = user or value
+        elif key == "HTML directory":
+            root = root or value
+    if listing.returncode != 0 or not user or not root:
+        raise site_publish.Refused("There is no site %s on this host." % domain)
+    # Asked as the site's own account: root does not look inside a site's folder by path.
+    has_wordpress = subprocess.run(["runuser", "-u", user, "--", "test", "-e", os.path.join(root, "wp-config.php")]).returncode == 0
+    return user, root, has_wordpress
+
+
+def resolve(host):
+    try:
+        found = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+    except (socket.gaierror, UnicodeError):
+        raise site_publish.Refused("The server's name, %s, did not resolve." % host) from None
+    return site_publish.public([entry[4][0] for entry in found])
+
+
+def ask(url, user, domain, known_etag, out):
+    """One request, as the site's account, to the address that was checked.  Returns (status, etag, redirect, sha256, size)."""
+    host, _ = site_publish.address(url)
+    addresses = resolve(host)
+    there = addresses[0]
+    account = pwd.getpwnam(user)
+    command = [CURL, "-q", "--silent", "--show-error", "--proto", "=https", "--tlsv1.2", "--noproxy", "*",
+               "--max-redirs", "0", "--connect-timeout", "20", "--max-time", "600",
+               "--max-filesize", str(site_publish.ARCHIVE_LIMIT),
+               "--resolve", "%s:443:%s" % (host, "[%s]" % there if ":" in there else there),
+               # Says what is asking and nothing about whom for: a redirect can lead to a server the group never named.
+               "--user-agent", "research-web-hosting site-publish (Hogarth)",
+               "--output", "-", "--write-out", "%%{stderr}\n%s %%{http_code}\n%s %%header{etag}\n%s %%{redirect_url}\n" % (MARK, MARK, MARK)]
+    if known_etag:
+        command += ["--header", "If-None-Match: %s" % known_etag]
+    command += ["--", url]
+    running = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, cwd="/",
+                               user=account.pw_uid, group=account.pw_gid, extra_groups=[],
+                               env={"PATH": "/usr/bin:/bin", "HOME": "/nonexistent", "LC_ALL": "C"})
+    digest, size, too_large = hashlib.sha256(), 0, False
+    while True:
+        block = running.stdout.read(1024 * 1024)
+        if not block:
+            break
+        size += len(block)
+        if size > site_publish.ARCHIVE_LIMIT:
+            too_large = True
+            running.kill()
+            break
+        digest.update(block)
+        out.write(block)
+    said = running.stderr.read().decode("utf-8", "replace")
+    running.wait()
+    if too_large:
+        raise site_publish.Refused("The archive is larger than %d MB." % (site_publish.ARCHIVE_LIMIT // (1024 * 1024)))
+    answers = [line[len(MARK) + 1:].strip() for line in said.splitlines() if line.startswith(MARK)]
+    if running.returncode != 0 or len(answers) != 3 or not answers[0].isdigit():
+        # curl's own sentence names the server and the reason; it is for the hosting team's eyes and the log.
+        why = next((line.strip() for line in said.splitlines() if line.startswith("curl:")), "no answer")
+        raise site_publish.Refused("The server at %s could not be fetched from (%s)." % (host, why[:160]))
+    return int(answers[0]), site_publish.etag(answers[1]), answers[2], digest.hexdigest(), size
+
+
+def fetch(url, user, domain, known_etag, out):
+    """Follow up to a few redirects, each checked like the first.  Returns (status, etag, sha256, size)."""
+    for _ in range(site_publish.HOPS):
+        out.seek(0)
+        out.truncate()
+        status, tag, onward, sha, size = ask(url, user, domain, known_etag, out)
+        if status in (301, 302, 303, 307, 308) and onward:
+            url, known_etag = onward, ""
+            continue
+        return status, tag, sha, size
+    raise site_publish.Refused("The address redirects more than %d times." % (site_publish.HOPS - 1))
+
+
+def unpack(plan, archive, user, root):
+    """Hand the archive and the plan to a process running as the site's account, in the site's folder."""
+    account = pwd.getpwnam(user)
+    # Opened again for reading only: what was inspected is what is unpacked.
+    descriptor = os.open("/proc/self/fd/%d" % archive.fileno(), os.O_RDONLY)
+    try:
+        ran = subprocess.run([PYTHON, "-I", "-c", site_publish.UNPACK],
+                             input=json.dumps(dict(plan, descriptor=descriptor, root=root,
+                                                   stamp=datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ"))),
+                             capture_output=True, text=True, cwd="/", pass_fds=[descriptor],
+                             user=account.pw_uid, group=account.pw_gid, extra_groups=[],
+                             env={"PATH": "/usr/bin:/bin", "HOME": account.pw_dir, "LC_ALL": "C.UTF-8"})
+    finally:
+        os.close(descriptor)
+    if ran.returncode != 0:
+        why = (ran.stderr or "").strip().splitlines()
+        raise site_publish.Refused("Nothing was published: %s." % (why[-1][:200] if why else "the unpacking stopped"))
+
+
+def publish(domain, entry):
+    """Fetch and publish one site.  Changes entry in place.  Returns (whether anything was published, a sentence)."""
+    user, root, has_wordpress = details(domain)
+    if has_wordpress:
+        raise site_publish.Refused("%s has WordPress in it.  Only a site of files publishes this way." % domain)
+    with tempfile.TemporaryFile(dir="/var/tmp") as archive:
+        status, tag, sha, size = fetch(entry["from"], user, domain, entry.get("etag", ""), archive)
+        if status == 304 or (status == 200 and sha == entry.get("sha256")):
+            if tag:
+                entry["etag"] = tag
+            return False, "nothing new"
+        if status != 200:
+            # The address itself is not repeated: it can carry a token, and this sentence is shown on the desk.
+            raise site_publish.Refused("The server at %s answered %d." % (site_publish.address(entry["from"])[0], status))
+        archive.flush()
+        archive.seek(0)
+        plan = site_publish.inspect(archive)
+        unpack({"files": plan["files"]}, archive, user, root)
+    entry.update(etag=tag, sha256=sha, published=now())
+    return True, "published %d file(s), %.1f MB%s" % (
+        len(plan["files"]), plan["bytes"] / 1048576.0,
+        "; %d file(s) whose names begin with a dot were left out" % plan["left_out"] if plan["left_out"] else "")
+
+
+def one(domain, quiet=False):
+    """Publish one site from the address on record, and write down how it went.  Returns an exit status."""
+    with site_publish.changing() as data:
+        entry = data["sites"].get(domain)
+        if entry is None:
+            print("%s has no address to publish from.  site-publish %s --from https://.../site.zip" % (domain, domain), file=sys.stderr)
+            return 1
+        entry["tried"] = now()
+        try:
+            changed, said = publish(domain, entry)
+            status = 0
+        except site_publish.Refused as refusal:
+            changed, said, status = False, "refused: %s" % refusal, 1
+        except (OSError, subprocess.SubprocessError, KeyError) as problem:
+            changed, said, status = False, "failed: the host could not do it (%s)" % type(problem).__name__, 1
+        entry["said"] = said
+    if changed or status:
+        record({"site": domain, "said": said})
+    if status or not quiet or changed:
+        print("%s: %s" % (domain, said), file=sys.stderr if status else sys.stdout)
+    return status
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter,
+                                     epilog="\n\n".join(__doc__.split("\n\n")[1:]))
+    parser.add_argument("domain", nargs="?")
+    parser.add_argument("--from", dest="source", metavar="ADDRESS")
+    parser.add_argument("--stop", action="store_true")
+    parser.add_argument("--all", action="store_true")
+    parser.add_argument("--json", action="store_true")
+    # For remove-site and rename-site.
+    parser.add_argument("--removed", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--renamed", nargs=2, metavar=("OLD", "NEW"), help=argparse.SUPPRESS)
+    arguments = parser.parse_args(argv)
+
+    if os.geteuid() != 0:
+        print("Run this as root (sudo).", file=sys.stderr)
+        return 2
+    domain = (arguments.domain or "").strip().lower()
+    try:
+        if arguments.renamed:
+            with site_publish.changing() as data:
+                site_publish.renamed(data, arguments.renamed[0].strip().lower(), arguments.renamed[1].strip().lower())
+            return 0
+        if arguments.all:
+            # A group's archive being wrong is the group's to put right, and is said where they can see it.
+            # It is not this job failing: only the host being unable to do its part is.
+            data, _ = site_publish.load()
+            for name in sorted(data["sites"]):
+                one(name, quiet=True)
+            return 0
+        if not domain:
+            data, dropped = site_publish.load()
+            for sentence in dropped:
+                print("Left out as read: %s" % sentence, file=sys.stderr)
+            if arguments.json:
+                print(json.dumps(data["sites"], indent=2, sort_keys=True))
+                return 0
+            if not data["sites"]:
+                print("No site publishes by being fetched.  site-publish DOMAIN --from https://.../site.zip")
+                return 0
+            for name, entry in sorted(data["sites"].items()):
+                print("%s\n  from       %s\n  published  %s\n  last try   %s  %s" % (
+                    name, entry["from"], entry["published"] or "never", entry["tried"] or "never", entry["said"]))
+            return 0
+        if arguments.removed or arguments.stop:
+            with site_publish.changing() as data:
+                was = site_publish.forget(data, domain)
+            if arguments.stop:
+                print("%s is no longer fetched.  Its files stay as they are." % domain if was else "%s was not being fetched." % domain)
+                if was:
+                    record({"site": domain, "said": "stopped"})
+            return 0
+        if arguments.source:
+            _, _, has_wordpress = details(domain)
+            if has_wordpress:
+                raise site_publish.Refused("%s has WordPress in it.  Only a site of files publishes this way." % domain)
+            host, _ = site_publish.address(arguments.source)
+            resolve(host)
+            with site_publish.changing() as data:
+                said = site_publish.name_address(data, domain, arguments.source)
+            record({"site": domain, "said": said, "by": os.environ.get("SUDO_USER") or "root"})
+            print(said)
+        return one(domain)
+    except (site_publish.Refused, site_publish.Unreadable) as problem:
+        print(problem, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -365,13 +365,15 @@
 	function request( a, team ) {
 		const said = a.answer ? '<p class="ask-answer"><span class="small">The hosting team' + ( a.answered ? ', ' + esc( a.answered ) : '' ) + '</span>' + esc( a.answer ) + '</p>' : '';
 		const whose = ( a.for && a.asked_by && a.for !== a.asked_by ? '  For ' + esc( a.for ) + ', asked by ' + esc( a.asked_by ) + '.' : '' )
-			+ ( a.with ? '  ' + esc( a.with ) + ' is to manage it with them.' : '' );
+			+ ( a.with ? '  ' + esc( a.with ) + ' is to manage it with them.' : '' )
+			+ ( a.ref ? '  Reference ' + esc( a.ref ) + '.' : '' );
 		let then = '', more = '';
 		if ( team ) {
 			// The hosting team answers at the host; the page only shows what is waiting and what to type.
 			then = '<dl class="facts ask-facts"><div><dt>Whose it will be</dt><dd>' + esc( a.for || '' ) + ' <span class="small">' + esc( a.owner || '' ) + '</span></dd></div>'
 				+ '<div><dt>Asked by</dt><dd>' + esc( a.asked_by || '' ) + ' <span class="small">' + esc( a.by || '' ) + '</span></dd></div>'
 				+ ( a.helper ? '<div><dt>Day-to-day work</dt><dd>' + esc( a.helper ) + '</dd></div>' : '' )
+				+ ( a.ref ? '<div><dt>Reference</dt><dd>' + esc( a.ref ) + '</dd></div>' : '' )
 				+ ( a.note ? '<div><dt>Their note</dt><dd class="ask-note">' + esc( a.note ) + '</dd></div>' : '' ) + '</dl>'
 				+ '<p class="small">Answered at the host: <code>site-requests ' + esc( a.id ) + ' ' + ( 'approved' === a.status ? '--made ADDRESS' : '--approve' ) + '</code>, or <code>--question --say "…"</code>, or <code>--decline --say "…"</code>.</p>';
 		} else if ( 'waiting' === a.status ) {
@@ -426,7 +428,14 @@
 	const field = ( id, name, about, box, wide ) => '<div class="field' + ( wide ? ' field-wide' : '' ) + '"><div class="field-name"><label for="ask-' + id + '">' + name + '</label>' + info( 'this field', about ) + '</div>' + box + '</div>';
 	function askForm() {
 		const head = fresh && ! asks.length ? 'Ask for a site' : sites.length || mine.length ? 'Ask for another site' : 'Ask for a site';
-		if ( 3 <= open.length ) {
+		// Someone whose work is asking for other people (the hosting team, or whoever the host names) always has the form.
+		const forOthers = true === me.asks_for_others;
+		if ( D.ask_at && ! forOthers ) {
+			// The institution takes requests on a form of its own.  The address is the host's word, shown as an address.
+			return '<section class="ask-site" id="ask-for-a-site"><h2>' + head + '</h2><p>Here, a site is asked for through the service desk: <a href="' + esc( D.ask_at ) + '" rel="noopener">ask for a site</a>.</p>'
+				+ '<p class="small">A person reads every request.  When your site is made it appears on this page.</p></section>';
+		}
+		if ( 3 <= open.length && ! forOthers ) {
 			return '<section class="ask-site" id="ask-for-a-site"><h2>' + head + '</h2><p>You have three requests waiting.  The hosting team will answer those first, and then the form opens again.</p></section>';
 		}
 		const units = D.nodes.filter( ( n ) => 'researcher' !== me.kind && under( me.root ).includes( n.code ) );
@@ -460,6 +469,7 @@
 			+ field( 'helper', 'Someone to manage the site with them <em>optional</em>', 'One person who can act for them on this site: write, publish and approve.  Often the person filling in this form.  The hosting team checks with the site’s owner first, and that person is let in when the site is made.  The owner can add more people from this page afterwards.',
 				'<label class="check"><input type="checkbox" name="helper_me" value="1" onchange="this.form.querySelector(\'[name=helper]\').disabled = this.checked"> That is me: I will be setting the site up.</label>'
 				+ '<input type="email" name="helper" id="ask-helper" placeholder="' + hint + '">' )
+			+ ( forOthers ? field( 'ref', 'Ticket or reference <em>optional</em>', 'The number of the request this came from, if it came through a service desk.  It is kept with the request and shown beside it.', '<input type="text" name="ref" id="ask-ref" maxlength="40">' ) : '' )
 			+ field( 'note', 'Anything we should know <em>optional</em>', 'An old site you are replacing, a date you are working towards, or why you are not sure which kind to choose.  Up to 600 characters.', '<textarea name="note" id="ask-note" rows="3" maxlength="600"></textarea>', true )
 			+ '</div><div class="send ask-send"><button type="submit" class="button">Ask for the site</button><span class="small">A person on the hosting team reads every request.</span>'
 			+ info( 'what happens next', 'Nothing is made by asking.  The request appears on this page as Waiting, then Approved or We have a question.  When the site is made it appears under “Your sites”.' ) + '</div></form>';

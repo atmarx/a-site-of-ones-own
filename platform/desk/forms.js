@@ -63,7 +63,7 @@
 					return;
 				}
 				const me = form.querySelector( '[name="helper_me"]' );
-				send( { what: 'site', kind: value( 'kind' ), group: value( 'group' ), unit: value( 'unit' ), owner: value( 'owner' ), helper: me && me.checked ? '' : value( 'helper' ), helper_me: me && me.checked ? '1' : '', note: value( 'note' ) } );
+				send( { what: 'site', kind: value( 'kind' ), group: value( 'group' ), unit: value( 'unit' ), owner: value( 'owner' ), helper: me && me.checked ? '' : value( 'helper' ), helper_me: me && me.checked ? '1' : '', note: value( 'note' ), ref: value( 'ref' ) } );
 				return;
 			}
 			if ( 'reply' === form.dataset.ask ) {

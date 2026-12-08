@@ -86,6 +86,19 @@ function research_web_hosting_desk_words( $which, $otherwise ) {
 	return '' !== $said ? $said : $otherwise;
 }
 
+/*
+ * Where a site is asked for, on a host whose institution takes requests on a
+ * form of its own.  The host's, from the file only root writes; an https
+ * address or nothing.
+ */
+function research_web_hosting_desk_requests_at() {
+	$settings = research_web_hosting_desk_read( 'settings.json' );
+	$at       = is_array( $settings ) && isset( $settings['requests_at'] ) && is_string( $settings['requests_at'] ) ? trim( $settings['requests_at'] ) : '';
+	// An address and nothing else: https, as WordPress itself would keep it, with nothing that could end an attribute.
+	$plain = 0 === strpos( $at, 'https://' ) && strlen( $at ) <= 200 && false === strpbrk( $at, '"<> ' . chr( 39 ) . chr( 92 ) );
+	return $plain && esc_url_raw( $at, array( 'https' ) ) === $at ? $at : '';
+}
+
 function research_web_hosting_desk_open_to() {
 	$settings = research_web_hosting_desk_read( 'settings.json' );
 	$open     = is_array( $settings ) && isset( $settings['open_to'] ) && is_string( $settings['open_to'] ) ? strtolower( trim( $settings['open_to'] ) ) : '';
@@ -249,6 +262,7 @@ add_action(
 			'host'          => research_web_hosting_desk_words( 'service', get_bloginfo( 'name' ) ),
 			'institution'   => research_web_hosting_desk_words( 'institution', get_bloginfo( 'description' ) ),
 			'words'         => research_web_hosting_desk_words( 'words', array() ),
+			'ask_at'        => research_web_hosting_desk_requests_at(),
 			'generated_ago' => $made ? human_time_diff( $made, time() ) : '',
 			'sign_out'      => wp_logout_url( home_url( '/' ) ),
 			'list'          => research_web_hosting_desk_url(),
@@ -357,6 +371,8 @@ add_action(
 			$helper = strtolower( (string) wp_get_current_user()->user_email );
 		}
 		$note   = isset( $_POST['note'] ) ? sanitize_textarea_field( wp_unslash( $_POST['note'] ) ) : '';
+		// The number of the request this came from at the institution's own service desk, where there is one.
+		$ref    = isset( $_POST['ref'] ) ? substr( sanitize_text_field( wp_unslash( $_POST['ref'] ) ), 0, 40 ) : '';
 		if ( $wanted && ( '' === $group || ! in_array( $kind, array( 'static', 'wordpress', 'unsure' ), true ) || strlen( $note ) > 2400 ) ) {
 			$back( 'incomplete' );
 		}
@@ -390,6 +406,7 @@ add_action(
 				'owner'  => $owner,
 				'helper' => $helper,
 				'note'   => $note,
+				'ref'    => $ref,
 				'by'     => wp_get_current_user()->user_email,
 				'at'     => gmdate( 'Y-m-d\TH:i:s\Z' ),
 			);

@@ -1192,7 +1192,7 @@ class YourSites(unittest.TestCase):
         mine = self.page(self.pages(access=record_of_access()), LEAD)
         self.assertEqual([site["domain"] for site in mine["sites"]], ["volt.ece.example.test"])
         self.assertEqual(mine["sites"][0]["yours"], "faculty")
-        self.assertEqual(mine["viewer"], {"name": "Lee Lead", "kind": "researcher", "may_hold": False, "may_welcome": False})
+        self.assertEqual(mine["viewer"], {"name": "Lee Lead", "kind": "researcher", "may_hold": False, "asks_for_others": False, "may_welcome": False})
 
     def test_someone_invited_sees_the_site_and_their_level(self):
         files = self.pages(access=record_of_access())
@@ -1520,6 +1520,66 @@ class AskingForANewSite(unittest.TestCase):
         self.assertIsNone(self.take(owner="<!--@x.y")[0])
         self.assertFalse(os.path.exists(self.path))
 
+    def test_where_the_institution_has_a_form_of_its_own_only_those_who_ask_for_others_ask_here(self):
+        there = "https://help.example.edu/request/site"
+        asked = dict({"action": "site", "kind": "static", "name": "Coastal Sediments Group", "unit": "chem", "owner": HELPER,
+                      "helper": "", "note": "", "by": LEAD, "ref": "HELP-20417"})
+        made, refusal = tool.take_site_request(asked, campus(), READERS, NOW, self.path, elsewhere=there)
+        self.assertEqual((made, refusal), (None, "on this host a site is asked for through the institution's own form, not on this page"))
+        self.assertFalse(os.path.exists(self.path), "refused before anything is written")
+        made, refusal = tool.take_site_request(asked, campus(), READERS, NOW, self.path, for_others=True, elsewhere=there)
+        self.assertEqual((refusal, made["ref"], made["by"], made["owner"]), ("", "HELP-20417", LEAD, HELPER))
+        mine, _ = tool.asks_of(HELPER, False, READERS, self.path)
+        self.assertEqual(mine[0]["ref"], "HELP-20417", "whoever the site is for sees the reference it came from")
+
+    def test_someone_who_asks_for_others_is_not_stopped_at_three(self):
+        for number in range(5):
+            made, refusal = tool.take_site_request(
+                {"action": "site", "kind": "wordpress", "name": "Group %d" % number, "unit": "chem", "owner": HELPER, "helper": "", "note": "",
+                 "by": LEAD}, campus(), READERS, NOW, self.path, for_others=True)
+            self.assertEqual(refusal, "")
+        self.assertIn("requests waiting already", self.take()[1], "asking as themselves, the same person is")
+
+    def test_who_asks_for_others_and_where_are_read_from_the_hosts_settings(self):
+        text = "ASKS_FOR_OTHERS='desk@example.edu,Sam@Example.edu,not-an-address,<b>@x'\nREQUESTS_AT='https://help.example.edu/request/site?form=12'\n"
+        self.assertEqual(tool.asks_for_others(text), {"desk@example.edu", "sam@example.edu"})
+        self.assertEqual(tool.requests_at(text), "https://help.example.edu/request/site?form=12")
+        self.assertEqual(tool.desk_settings(text)["requests_at"], "https://help.example.edu/request/site?form=12")
+        for never in ("http://help.example.edu/x", "javascript:alert(1)", "https://help.example.edu/\"onmouseover=", "https://x/<script>",
+                      "https://localhost/form", "https://help.example.edu/" + "a" * 200, ""):
+            self.assertEqual(tool.requests_at("REQUESTS_AT='%s'\n" % never), "", never)
+        self.assertEqual((tool.asks_for_others(""), tool.requests_at("")), (set(), ""))
+
+    def test_a_page_says_whether_its_reader_asks_for_others(self):
+        files = tool.pages(whole_list(), tool.site_tree.empty(), READERS, access=record_of_access(), door="", others={HELPER})
+        said = {address: files[tool.person_file(address)]["viewer"]["asks_for_others"] for address in (LEAD, HELPER, DRAFTER)}
+        self.assertEqual(said, {LEAD: False, HELPER: True, DRAFTER: False})
+
+    def test_the_page_shows_the_way_and_keeps_the_form_for_those_who_ask_for_others(self):
+        dash = (PLATFORM / "desk" / "dash.js").read_text(encoding="utf-8")
+        ask = dash[dash.index("function askForm()"):dash.index("function results()")]
+        way = ask.index("if ( D.ask_at && ! forOthers )")
+        self.assertLess(way, ask.index("data-ask=\"site\""), "the way is shown in place of the form, not beside it")
+        self.assertIn("href=\"' + esc( D.ask_at ) + '\"", ask)
+        self.assertIn("if ( 3 <= open.length && ! forOthers )", ask)
+        self.assertIn("forOthers ? field( 'ref',", ask, "the ticket's number is asked only of someone who has one in hand")
+        adapt = (PLATFORM / "desk" / "adapt.js").read_text(encoding="utf-8")
+        self.assertIn("/^https:\\/\\/[a-z0-9.-]+", adapt, "the page takes only an https address as the way")
+        self.assertIn("asks_for_others: false", adapt)
+        self.assertIn("function research_web_hosting_desk_requests_at()", PAGE)
+        self.assertIn("'ref'    => $ref,", PAGE)
+        self.assertIn("ref: value( 'ref' )", (PLATFORM / "desk" / "forms.js").read_text(encoding="utf-8"))
+
+    def test_host_prepare_takes_addresses_and_an_https_address_and_nothing_else(self):
+        prepare = (PLATFORM / "bin" / "host-prepare").read_text(encoding="utf-8")
+        self.assertIn("ASKS_FOR_OTHERS='${asks_for_others}'", prepare)
+        self.assertIn("REQUESTS_AT='${requests_at}'", prepare)
+        self.assertIn('! "${asks_for_others}" =~ ^${one_address}(,${one_address})*$', prepare)
+        check = prepare[prepare.index('if [[ -n "${requests_at}" ]] && {'):prepare.index("desk_open_to=$(printf")]
+        self.assertIn("(( ${#requests_at} > 200 ))", check)
+        self.assertIn("=~ ^https://", check)
+        self.assertNotIn("'", check.split("=~ ^https://")[1].split("]]")[0], "nothing the pattern lets through can end the setting's quotes")
+
     def test_each_person_is_shown_their_own_and_the_hosting_team_what_is_open(self):
         self.take()
         self.take(by=HELPER, owner=LEAD, name="Another Group")
@@ -1699,7 +1759,8 @@ class TheDesksOwnWords(unittest.TestCase):
         self.assertEqual(len(told["words"]["also"]), 80)
 
     def test_a_host_that_says_nothing_tells_the_desk_nothing(self):
-        self.assertEqual(tool.desk_settings("DESK_SITE='desk.example.test'\n"), {"open_to": "", "service": "", "institution": "", "words": {}})
+        self.assertEqual(tool.desk_settings("DESK_SITE='desk.example.test'\n"),
+                         {"open_to": "", "service": "", "institution": "", "requests_at": "", "words": {}})
 
     def test_the_page_takes_them_from_the_file_only_root_writes_and_falls_back_to_its_own_title(self):
         self.assertIn("'host'          => research_web_hosting_desk_words( 'service', get_bloginfo( 'name' ) ),", PAGE)

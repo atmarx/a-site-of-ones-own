@@ -31,7 +31,7 @@
 	}
 
 	const roots = rows( list.roots );
-	const viewer = Object.assign( { name: '', kind: 'researcher', may_hold: false, may_welcome: false }, list.viewer && 'object' === typeof list.viewer ? list.viewer : {} );
+	const viewer = Object.assign( { name: '', kind: 'researcher', may_hold: false, may_welcome: false, asks_for_others: false }, list.viewer && 'object' === typeof list.viewer ? list.viewer : {} );
 	if ( ! viewer.root && roots.length ) {
 		viewer.root = text( roots[ 0 ].code );
 		viewer.above = Array.isArray( roots[ 0 ].above ) ? roots[ 0 ].above : [];
@@ -95,6 +95,8 @@
 			} );
 			return kept;
 		}() ),
+		// On a host whose institution takes requests on a form of its own: that form's address, the host's word.
+		ask_at: /^https:\/\/[a-z0-9.-]+(\/[A-Za-z0-9._~\/?&=%+-]*)?$/.test( text( page.ask_at ) ) ? text( page.ask_at ) : '',
 		// Requests for a new site: the reader's own, and for the hosting team everything still open.
 		asks: rows( list.asks ),
 		site_requests: rows( list.site_requests ),

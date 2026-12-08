@@ -72,6 +72,16 @@ set -Eeuo pipefail
 # files ("Zensical"; "MkDocs, Hugo and Jekyll").  Each is plain words, and an
 # empty value ("") goes back to the platform's own.
 #
+# --requests-at names the form on which your institution takes requests for
+# a site, where it has one of its own (a service desk, say): an https
+# address.  The desk then shows that way in place of its own form, and takes
+# a request only from the hosting team and from the people named with
+# --asks-for-others, whose work is asking on other people's behalf.  Those
+# people are addresses with commas between; each needs an account on the
+# desk, which site-sso gives.  They are not held to three open requests, and
+# their form has a place for the ticket's number.  "here" and "nobody" put
+# each back.
+#
 # --desk-open-to says who may sign in to the desk without the hosting team
 # having made them an account first.  "nobody" is the default: every account
 # on the desk is one you made, or one made for someone on record for a site.
@@ -174,6 +184,8 @@ ADMIN_NETWORKS=''
 SITE_LIMIT_MB=''
 UPLOAD_LIMIT_MB=''
 OWNERS_MAY_INVITE=''
+ASKS_FOR_OTHERS=''
+REQUESTS_AT=''
 DESK_OPEN_TO=''
 SERVICE_NAME=''
 INSTITUTION=''
@@ -204,6 +216,8 @@ admin_networks=${ADMIN_NETWORKS}
 site_limit=${SITE_LIMIT_MB}
 upload_limit=${UPLOAD_LIMIT_MB:-25}
 owners_may_invite=${OWNERS_MAY_INVITE}
+asks_for_others=${ASKS_FOR_OTHERS}
+requests_at=${REQUESTS_AT}
 desk_open_to=${DESK_OPEN_TO}
 service_name=${SERVICE_NAME}
 institution=${INSTITUTION}
@@ -248,6 +262,8 @@ while (( $# > 0 )); do
     --answer-within) answer_within=${2?--answer-within needs words such as "two working days"}; shift 2 ;;
     --suggested-generator) suggested_generator=${2?--suggested-generator needs a name}; shift 2 ;;
     --other-generators) other_generators=${2?--other-generators needs names, in quotes}; shift 2 ;;
+    --asks-for-others) asks_for_others=${2:?--asks-for-others needs addresses with commas between, or the word nobody}; shift 2 ;;
+    --requests-at) requests_at=${2:?--requests-at needs the https address of the form, or the word here}; shift 2 ;;
     --desk-open-to) desk_open_to=${2:?--desk-open-to needs the word any, address endings with commas between, or the word nobody}; shift 2 ;;
     --map) map_given=${2:?--map needs the path of a hierloom.js, or the word none}; shift 2 ;;
     --site-limit) site_limit=${2:?--site-limit needs megabytes, a number and a G, or the word unlimited}; shift 2 ;;
@@ -311,6 +327,22 @@ done
 # Who may sign in to the desk without the hosting team having made them an
 # account: nobody (the default), anyone the campus sign-in knows, or anyone
 # whose address ends in one of these.
+asks_for_others=$(printf '%s' "${asks_for_others}" | tr 'A-Z' 'a-z' | tr -d ' ')
+if [[ "${asks_for_others}" == nobody ]]; then
+  asks_for_others=''
+fi
+one_address='[a-z0-9][a-z0-9._+-]*@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+'
+if [[ -n "${asks_for_others}" && ! "${asks_for_others}" =~ ^${one_address}(,${one_address})*$ ]]; then
+  echo "Not who asks for sites on other people's behalf: ${asks_for_others}.  Say nobody, or addresses with commas between, as in desk@example.edu,sam@example.edu." >&2
+  exit 1
+fi
+if [[ "${requests_at}" == here ]]; then
+  requests_at=''
+fi
+if [[ -n "${requests_at}" ]] && { (( ${#requests_at} > 200 )) || [[ ! "${requests_at}" =~ ^https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(/[A-Za-z0-9._~/?\&=%+-]*)?$ ]]; }; then
+  echo "Not the address of a form: ${requests_at}.  Say here, or an https address of up to 200 characters, as in https://help.example.edu/request/site." >&2
+  exit 1
+fi
 desk_open_to=$(printf '%s' "${desk_open_to}" | tr 'A-Z' 'a-z' | tr -d ' @')
 if [[ "${desk_open_to}" == nobody ]]; then
   desk_open_to=''
@@ -1106,6 +1138,8 @@ ADMIN_NETWORKS=${admin_networks}
 SITE_LIMIT_MB=${site_limit}
 UPLOAD_LIMIT_MB=${upload_limit}
 OWNERS_MAY_INVITE='${owners_may_invite}'
+ASKS_FOR_OTHERS='${asks_for_others}'
+REQUESTS_AT='${requests_at}'
 DESK_OPEN_TO='${desk_open_to}'
 SERVICE_NAME='${service_name}'
 INSTITUTION='${institution}'
@@ -1126,6 +1160,12 @@ fi
 echo "Uploads: a file may be up to ${upload_limit} MB.  site-enforce --all gives that to every site."
 if [[ -n "${map_sha}" ]]; then
   echo "The desk's map: installed, checksum ${map_sha:0:16}..."
+fi
+if [[ -n "${requests_at}" ]]; then
+  echo "Asking for a site: the desk sends people to ${requests_at}."
+fi
+if [[ -n "${asks_for_others}" ]]; then
+  echo "Asking for a site for other people, on the desk: ${asks_for_others//,/, }.  Each needs an account there: site-sso DESK --grant EMAIL --role subscriber."
 fi
 if [[ "${desk_open_to}" == any ]]; then
   echo "The desk: anyone the campus sign-in knows may sign in, to ask for a site.  They are shown nothing but their own requests."

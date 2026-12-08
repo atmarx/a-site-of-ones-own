@@ -105,6 +105,8 @@ def in_full(one):
              "  asked for by  %s" % one["by"],
              "  will belong to %s%s" % (one["owner"], "" if one["owner"] != one["by"] else "  (the person asking)"),
              "  to manage it  %s" % ("%s  (let in as an approver if you say --made DOMAIN --with-helper)" % one["helper"] if one["helper"] else "nobody named")]
+    if one.get("ref"):
+        lines.append("  reference     %s  (their words: the request this came from, at your own service desk)" % one["ref"])
     if one["note"]:
         lines.append("  they wrote    %s" % one["note"])
     if one["status"] in site_requests.OPEN:

@@ -75,7 +75,7 @@ class TheReaderIsWhoTheHostSays(unittest.TestCase):
     def test_requests_are_the_readers_own_on_the_hosts_word_and_three_open_close_the_form(self):
         self.assertIn("const asks = ( D.viewer ? D.asks : me.asks ) || [];", SCRIPT)
         self.assertIn("const queue = ( D.viewer || 'whole' === me.kind ? D.site_requests : [] ) || [];", SCRIPT)
-        self.assertIn("if ( 3 <= open.length ) {", SCRIPT)
+        self.assertIn("if ( 3 <= open.length && ! forOthers ) {", SCRIPT)
 
     def test_the_page_says_the_short_thing_and_folds_the_rest(self):
         # Explanation is behind a button that opens with no script, and is never inside a paragraph.

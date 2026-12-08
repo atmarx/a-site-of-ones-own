@@ -13,9 +13,13 @@ stands on their own page of the desk.
          "kind": "static", "name": "Coastal Sediments Group", "unit": "geo",
          "owner": "pat@example.edu", "helper": "", "note": "",
          "status": "waiting", "answer": "", "answered": "", "site": "",
-         "reply": "", "replied": ""}
+         "reply": "", "replied": "", "ref": "HELP-20417"}
       ]
     }
+
+"ref" is whatever the institution's own service desk calls the request this
+came from, where it came from one: a ticket's number, kept as the asker's
+words.  Most requests have none.
 
 Kept where only root can read it: it names people.  Every word in it that a
 person typed is kept as plain text of a bounded length, and is shown to
@@ -39,6 +43,7 @@ OPEN = (WAITING, QUESTION, APPROVED)
 STATUS_WORDS = {WAITING: "Waiting", QUESTION: "We have a question", APPROVED: "Approved", MADE: "Made", DECLINED: "Declined"}
 NAME_LIMIT, UNIT_LIMIT, NOTE_LIMIT, ANSWER_LIMIT = 120, 80, 600, 600
 REPLY_LIMIT = 600
+REF_LIMIT = 40
 OPEN_PER_PERSON = 3
 PER_DAY = 30
 KEPT = 500
@@ -86,7 +91,7 @@ def _one(raw):
     return {"id": raw["id"], "at": raw["at"], "by": by, "kind": raw["kind"], "name": name, "unit": plain(raw.get("unit"), UNIT_LIMIT),
             "owner": owner, "helper": helper, "note": plain(raw.get("note"), NOTE_LIMIT), "status": raw["status"],
             "answer": plain(raw.get("answer"), ANSWER_LIMIT), "answered": answered, "site": site,
-            "reply": plain(raw.get("reply"), REPLY_LIMIT), "replied": replied}
+            "reply": plain(raw.get("reply"), REPLY_LIMIT), "replied": replied, "ref": plain(raw.get("ref"), REF_LIMIT)}
 
 
 def tidy(raw):
@@ -152,8 +157,13 @@ def changing(path=REQUESTS_FILE):
         os.close(descriptor)
 
 
-def ask(data, by, kind, name, unit, owner, helper, note, now):
-    """Write a request down.  now is "YYYY-MM-DDTHH:MM:SSZ".  Returns the request; raises Refused with why not."""
+def ask(data, by, kind, name, unit, owner, helper, note, now, ref="", for_others=False):
+    """Write a request down.  now is "YYYY-MM-DDTHH:MM:SSZ".  Returns the request; raises Refused with why not.
+
+    for_others is for someone whose work is asking on other people's behalf,
+    as the host names them: they are not held to a few open requests of
+    their own.  The count for the whole day holds for everyone.
+    """
     who = site_access.person(by)
     if who is None:
         raise Refused("A request comes from a person with an address.")
@@ -173,13 +183,13 @@ def ask(data, by, kind, name, unit, owner, helper, note, now):
     if helping == whose:
         # The owner is already everything a second person could be.
         helping = ""
-    if len([one for one in data["requests"] if one["by"] == who and one["status"] in OPEN]) >= OPEN_PER_PERSON:
+    if not for_others and len([one for one in data["requests"] if one["by"] == who and one["status"] in OPEN]) >= OPEN_PER_PERSON:
         raise Refused("You have %d requests waiting already.  The hosting team will answer those first." % OPEN_PER_PERSON)
     if len([one for one in data["requests"] if one["at"][:10] == now[:10]]) >= PER_DAY:
         raise Refused("%d sites have been asked for today, which is as many as the hosting team reads in a day.  Ask again tomorrow." % PER_DAY)
     made = {"id": "R%d" % data["next"], "at": now, "by": who, "kind": kind, "name": name, "unit": plain(unit, UNIT_LIMIT),
             "owner": whose, "helper": helping, "note": plain(note, NOTE_LIMIT), "status": WAITING, "answer": "", "answered": "", "site": "",
-            "reply": "", "replied": ""}
+            "reply": "", "replied": "", "ref": plain(ref, REF_LIMIT)}
     data["next"] += 1
     data["requests"].append(made)
     # The oldest answered ones go first when the file is full; one still open is never dropped.

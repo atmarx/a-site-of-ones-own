@@ -6,6 +6,7 @@ Every entry answers the same four questions: what is in it, what to run on a hos
 
 ## After 0.2.0 — on main, not yet tagged
 
+- **A host whose institution takes requests for a site on a form of its own can say so.**  `host-prepare --requests-at ADDRESS` shows everyone on the desk the way to that form in place of the desk's own, and a request posted to the desk anyway is refused.  `--asks-for-others ADDRESSES` names the people who work those tickets: they keep the form, are not held to three open requests, and can give the ticket's number, which is kept with the request.  The thirty a day holds for everyone.  Run `host-prepare` and `desk-refresh` after taking it; a host that sets neither is as it was.
 - **The Twenty Twenty-Five example can be applied by command.**  `examples/twentytwentyfive-press/apply.php`, run with `wp eval-file` as the site's own account, writes the example's styles, settings and five templates where the Site Editor saves them.  It adds no code to the site.  Run on two sites on one host.
 
 ## 0.2.0 — 8 December 2026

@@ -286,6 +286,18 @@ def judge(facts):
             say(READY, "Only people you have given an account may sign in to the desk",
                 "so someone with no site yet cannot ask for their first there.  host-prepare --desk-open-to any, or address endings")
 
+    # Where a site is asked for, on a host whose institution takes requests on a form of its own.
+    elsewhere = (settings.get("REQUESTS_AT") or "").strip()
+    others = [one for one in (settings.get("ASKS_FOR_OTHERS") or "").split(",") if one]
+    if settings.get("DESK_SITE") and (elsewhere or others):
+        who = "the hosting team%s" % (" and %s" % ", ".join(others) if others else "")
+        if elsewhere:
+            say(READY, "A site is asked for at %s, and the desk shows people the way" % elsewhere,
+                "On the desk itself, only %s may ask, for other people.  host-prepare --requests-at, --asks-for-others" % who)
+        else:
+            say(READY, "%s ask(s) for sites on other people's behalf, on the desk" % ", ".join(others),
+                "and are not held to three open requests.  Each needs an account there: site-sso DESK --grant EMAIL --role subscriber")
+
     # Whom a site's owner may invite.  Said either way: it decides who can be given an account without the hosting team.
     endings = settings.get("OWNERS_MAY_INVITE") or ""
     if endings:

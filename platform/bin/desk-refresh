@@ -346,12 +346,17 @@ def judge_welcome(request, tree, accounts, results, now):
     return [str(TOOLS / "site-tree"), "--welcome", code, "--text=%s" % site_tree.plain(text), "--by", by, "--from-desk"], ""
 
 
-def take_site_request(request, tree, accounts, now, path=None):
+def take_site_request(request, tree, accounts, now, path=None, for_others=False, elsewhere=""):
     """Write down a request for a new site.  Returns (the request, "") or (None, why it was refused).
 
     Nothing is made.  The request goes on the hosting team's list and waits
     for a person.  Who is asking is an address with an account on the desk;
     everything else in it is that person's words, kept plain and short.
+
+    elsewhere is the address of the institution's own form, on a host where
+    sites are asked for there.  On such a host only someone who asks for
+    others (for_others) may ask here; the page shows everyone else the way,
+    and this is what holds if a page is made to say otherwise.
     """
     if not isinstance(request, dict) or request.get("action") != "site":
         return None, "the request could not be read"
@@ -359,6 +364,8 @@ def take_site_request(request, tree, accounts, now, path=None):
     by = by.strip().lower() if isinstance(by, str) else ""
     if not EMAIL.match(by) or by not in accounts:
         return None, "nobody with that address may ask for this"
+    if elsewhere and not for_others:
+        return None, "on this host a site is asked for through the institution's own form, not on this page"
     unit = request.get("unit") if isinstance(request.get("unit"), str) else ""
     # A unit the tree knows is kept by its own name; anything else is the asker's words.
     if site_tree.CODE.match(unit) and unit in tree["nodes"]:
@@ -366,7 +373,8 @@ def take_site_request(request, tree, accounts, now, path=None):
     try:
         with site_requests.changing(path or site_requests.REQUESTS_FILE) as data:
             made = site_requests.ask(data, by, request.get("kind"), request.get("name"), unit, request.get("owner") or "",
-                                     request.get("helper") or "", request.get("note"), now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+                                     request.get("helper") or "", request.get("note"), now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                     ref=request.get("ref") or "", for_others=for_others)
     except site_requests.Refused as refusal:
         return None, str(refusal)
     except site_requests.Unreadable:
@@ -404,7 +412,7 @@ def asks_of(address, on_top, accounts, path=None):
     def shown(one, with_addresses):
         entry = {"id": one["id"], "on": one["at"][:10], "kind": one["kind"], "name": one["name"], "unit": one["unit"],
                  "status": one["status"], "answer": one["answer"], "answered": one["answered"][:10], "site": one["site"],
-                 "reply": one.get("reply", ""), "replied": one.get("replied", "")[:10],
+                 "reply": one.get("reply", ""), "replied": one.get("replied", "")[:10], "ref": one.get("ref", ""),
                  "for": named(one["owner"], accounts), "asked_by": named(one["by"], accounts),
                  # Whoever is to manage the site with its owner, by name.
                  "with": named(one["helper"], accounts) if one["helper"] else ""}
@@ -998,6 +1006,30 @@ def open_to(text=None):
     return value if value == "any" or re.fullmatch("%s(,%s)*" % (ending, ending), value) else ""
 
 
+def asks_for_others(text=None):
+    """The addresses the host names as asking for sites on other people's behalf, as a set."""
+    if text is None:
+        try:
+            text = SETTINGS.read_text(encoding="utf-8")
+        except OSError:
+            return set()
+    return {one for one in setting(text, "ASKS_FOR_OTHERS").strip().lower().split(",") if EMAIL.match(one)}
+
+
+REQUESTS_AT = re.compile(r"https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(/[A-Za-z0-9._~/?&=%+-]*)?")
+
+
+def requests_at(text=None):
+    """Where a site is asked for, on a host whose institution takes requests on a form of its own: an https address, or ""."""
+    if text is None:
+        try:
+            text = SETTINGS.read_text(encoding="utf-8")
+        except OSError:
+            return ""
+    value = setting(text, "REQUESTS_AT").strip()
+    return value if len(value) <= 200 and REQUESTS_AT.fullmatch(value) else ""
+
+
 def desk_settings(text=None):
     """What the desk's own site is told of the host's settings: who may come in, and the few words that are an institution's."""
     if text is None:
@@ -1010,10 +1042,10 @@ def desk_settings(text=None):
         return clean(setting(text, name))[:80]
     said = {"within": words("ANSWER_WITHIN"), "suggest": words("SUGGESTED_GENERATOR"), "also": words("OTHER_GENERATORS")}
     return {"open_to": open_to(text), "service": words("SERVICE_NAME"), "institution": words("INSTITUTION"),
-            "words": {key: value for key, value in said.items() if value}}
+            "requests_at": requests_at(text), "words": {key: value for key, value in said.items() if value}}
 
 
-def pages(whole, tree, accounts, names=None, results=(), moved=(), access=None, access_problem=None, door=None):
+def pages(whole, tree, accounts, names=None, results=(), moved=(), access=None, access_problem=None, door=None, others=None):
     """Every file the desk page may read, as {name: contents}.
 
     whole is the host's full list.  accounts is who has an account on the
@@ -1037,6 +1069,7 @@ def pages(whole, tree, accounts, names=None, results=(), moved=(), access=None, 
     recorded = bool(access and access.get("sites"))
     # A desk that anyone may sign in to never has one list for everyone, whoever is or is not named yet.
     door = open_to() if door is None else door
+    others = asks_for_others() if others is None else others
     if not by_tree and not recorded and not access_problem and not door:
         view = site_tree.view(tree, sites, None, names)
         view["sites"] = [shown(site, False) for site in view["sites"]]
@@ -1076,6 +1109,8 @@ def pages(whole, tree, accounts, names=None, results=(), moved=(), access=None, 
         document = dict(common, cut=True, **view)
         kind = "whole" if sees_all else ("college" if view["roots"] else "researcher")
         document["viewer"] = {"name": named(address, accounts), "kind": kind, "may_hold": address in askers,
+                              # Someone whose work is asking for sites on other people's behalf: the hosting team, and whoever the host names.
+                              "asks_for_others": address in top or address in others,
                               "may_welcome": bool(by_tree and site_tree.nodes_naming(tree, address) and address not in top)}
         if kind == "college":
             document["viewer"]["root"] = view["roots"][0]["code"]
@@ -1409,7 +1444,10 @@ def main():
                              desk, answered["name"], answered["answer"], answered["id"]))
                 continue
             if about_site:
-                asked_for, refusal = take_site_request(request, tree, accounts, now)
+                asking = clean(shown.get("by")).strip().lower()
+                asked_for, refusal = take_site_request(
+                    request, tree, accounts, now, elsewhere=requests_at(),
+                    for_others=asking in set(tree["staff"].get(site_tree.TOP, [])) or asking in asks_for_others())
                 results.append({"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "action": "site", "site": "", "by": clean(shown.get("by"))[:254],
                                 "outcome": "done" if asked_for else "refused",
                                 "detail": ("Request %s is waiting.  A person on the hosting team reads every request." % asked_for["id"])

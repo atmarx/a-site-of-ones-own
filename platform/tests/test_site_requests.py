@@ -51,6 +51,34 @@ class Asking(unittest.TestCase):
             asked(data)
         self.assertEqual(asked(data, by=LEE)[1]["by"], LEE)
 
+    def test_someone_who_asks_for_others_is_not_held_to_a_few_of_their_own(self):
+        data = site_requests.empty()
+        for _ in range(site_requests.OPEN_PER_PERSON + 4):
+            asked(data, for_others=True)
+        self.assertEqual(len(data["requests"]), site_requests.OPEN_PER_PERSON + 4)
+        with self.assertRaises(site_requests.Refused, msg="and the same person, asking as themselves, still is"):
+            asked(data)
+
+    def test_the_day_count_holds_for_someone_who_asks_for_others_too(self):
+        data = site_requests.empty()
+        for _ in range(site_requests.PER_DAY):
+            asked(data, for_others=True)
+        with self.assertRaises(site_requests.Refused):
+            asked(data, for_others=True)
+
+    def test_a_reference_is_the_askers_words_kept_plain_and_short(self):
+        _, made = asked(ref="  HELP-20417\x1b[31m <b> " + "9" * 80)
+        self.assertEqual(made["ref"][:21], "HELP-20417 [31m <b> 9")
+        self.assertEqual(len(made["ref"]), site_requests.REF_LIMIT)
+        self.assertEqual(asked()[1]["ref"], "", "most requests have none")
+
+    def test_a_request_written_before_there_were_references_still_reads(self):
+        data, made = asked()
+        old = dict(made)
+        del old["ref"]
+        kept, dropped = site_requests.tidy({"next": 2, "requests": [old]})
+        self.assertEqual((dropped, kept["requests"][0]["ref"]), ([], ""))
+
     def test_only_so_many_a_day_for_the_whole_host(self):
         data = site_requests.empty()
         for number in range(site_requests.PER_DAY):

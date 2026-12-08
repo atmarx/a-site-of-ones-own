@@ -170,6 +170,22 @@ What you say is shown to the person who asked and to the person the site will be
 
 A person may have three requests open at a time, and the host takes thirty a day.
 
+**Where your institution takes requests on a form of its own.**  Many do: a service desk with its own approvals, where a ticket is the request.  Then the desk here is not the front door, and you say so:
+
+```bash
+sudo host-prepare --requests-at https://help.example.edu/request/site
+sudo host-prepare --asks-for-others desk@example.edu,sam@example.edu
+sudo site-sso desk.example.edu --grant sam@example.edu --role subscriber     # each of them needs an account on the desk
+```
+
+- **`--requests-at`** is the address of that form.  Everyone who signs in to the desk is shown the way there in place of the form, and a request posted to the desk anyway is refused.
+- **`--asks-for-others`** names the people whose work is asking on other people's behalf: whoever works the tickets.  They keep the form.  They are not held to three open requests, and their form has a place for the ticket's number, which is kept with the request and shown to you and to the person the site is for.  The thirty a day holds for everyone.
+- The people named at the top of the tree of units, your own team, ask for others without being named.
+- Either works without the other.  With only `--asks-for-others`, everyone may still ask here and the people named are simply not stopped at three.
+- `--requests-at here` and `--asks-for-others nobody` put each back.
+
+Nothing else changes.  The person who works the ticket names the faculty or staff member the site will belong to and, if they like, the person who will do the day-to-day work; the request waits for you, and you read it as you read any other.  The ticket's number is that person's words, not something the host has checked against your service desk.
+
 **Who can ask, and who a site belongs to.**  Who asks does not matter: it is often a student asking for the person who leads the group.  Who the site will belong to does.  **A site is owned by a member of the faculty or staff.**  The host does not know who is one.  You check, before you make the site, and `site-requests R12` reminds you.
 
 **The desk's own words.**  Five things on the desk are your institution's to say, and are host settings:

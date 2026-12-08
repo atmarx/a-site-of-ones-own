@@ -48,7 +48,7 @@ class TheArchive(unittest.TestCase):
     def test_only_the_one_folders_markdown_and_json_are_taken(self):
         found = tool.taken(self.archive({
             "log-main/blog/entries/2026-08-09-first.md": ENTRY, "log-main/blog/about.md": b"# About\n", "log-main/blog/topics.json": b"{}",
-            "log-main/blog/entries/run.sh": b"#!/bin/sh\n", "log-main/blog/entries/.hidden.md": b"x", "log-main/blog/entries/a b.md": b"x",
+            "log-main/blog/README.md": b"# How this folder works\n", "log-main/blog/entries/run.sh": b"#!/bin/sh\n", "log-main/blog/entries/.hidden.md": b"x", "log-main/blog/entries/a b.md": b"x",
             "log-main/platform/bin/import-posts": b"not this", "log-main/README.md": b"nor this", "blog/entries/2026-01-01-top.md": b"nor this",
         }), "blog")
         self.assertEqual(sorted(found), ["about.md", "entries/2026-08-09-first.md", "topics.json"])

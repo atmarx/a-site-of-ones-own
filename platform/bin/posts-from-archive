@@ -68,6 +68,9 @@ def taken(archive, within):
             under = parts[2:]
             if not all(NAME.fullmatch(part) for part in under) or not under[-1].endswith((".md", ".json")):
                 continue
+            if under == ["README.md"]:
+                # The folder's own page about itself is not part of the log: a change to it loads nothing.
+                continue
             if (member.external_attr >> 16) & 0o170000 == 0o120000:
                 continue
             if member.file_size > FILE_LIMIT:

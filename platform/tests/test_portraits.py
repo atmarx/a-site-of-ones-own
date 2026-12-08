@@ -39,7 +39,7 @@ class TheRule(unittest.TestCase):
     def test_an_account_with_no_picture_is_answered_too_so_nothing_is_built_for_an_outside_service(self):
         self.assertIn("$args['url']          = $address ? $address : false;", self.BLOCK)
         self.assertNotIn("return $args;\n\t\t}", self.BLOCK.split("$picture =")[0], "no early way out that leaves the address unset")
-        self.assertNotIn("gravatar.com", self.BLOCK)
+        self.assertNotIn("http", self.BLOCK, "the rule itself names no address anywhere")
 
     def test_the_picture_is_the_one_the_hosting_team_named_and_is_a_picture(self):
         self.assertIn("get_user_meta( $user->ID, 'research_web_hosting_portrait', true )", self.BLOCK)

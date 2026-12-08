@@ -26,7 +26,13 @@ entry is filed under the ones its `topics` line names, one or more; an entry
 with no such line is filed under its writer's own, from "writers"; an entry
 with neither stays where the site has it.  A name topics.json does not have
 stops the import before anything is changed.  A log with no topics.json
-files nothing.  `author` is optional:
+files nothing.
+
+A `writers` folder may hold one file for each writer, `NAME.md`, named for
+their sign-in name: a paragraph or two about them, in plain words.  It is
+kept as that account's biographical info, which is what a writer's own page
+on the site shows.  A file for someone with no account is reported and
+skipped.  `author` is optional:
 the sign-in name, on the site, of whoever wrote the entry.  An entry with
 none is credited to --author.  A log with more than one writer gives each
 entry its own; a writer with no account on the site stops the import before
@@ -262,6 +268,49 @@ def file_under(site, topics, filed, dry_run=False):
     return moved
 
 
+BIO_LIMIT = 1500
+
+
+def read_writers(directory):
+    """What each writer says about themselves: {sign-in name: plain paragraphs}, from the writers folder."""
+    folder = Path(directory) / "writers"
+    found = {}
+    for path in sorted(folder.glob("*.md")) if folder.is_dir() else []:
+        login = path.name[:-3]
+        if not WRITER.match(login):
+            raise EntryError("writers/%s: name the file for the writer's sign-in name, in lower case" % path.name)
+        paragraphs = []
+        for block in re.split(r"\n\s*\n", path.read_text(encoding="utf-8")):
+            words = " ".join(block.split())
+            if words and not words.startswith("#"):
+                paragraphs.append(words)
+        text = "\n\n".join(paragraphs)
+        if not text:
+            continue
+        if len(text) > BIO_LIMIT or re.search(r"[\x00-\x09\x0b-\x1f<>]", text):
+            raise EntryError("writers/%s: plain words, with no markup, up to %d characters" % (path.name, BIO_LIMIT))
+        found[login] = text
+    return found
+
+
+def write_bios(site, bios, dry_run=False):
+    """Keep what each writer says about themselves as their account's biographical info.  Returns how many changed."""
+    changed = 0
+    for login, text in sorted(bios.items()):
+        try:
+            held = html.unescape(site.run("user", "get", login, "--field=description")).strip()
+        except pages.ImportFailure:
+            print("skipped  about %s: nobody on this site signs in under that name" % login)
+            continue
+        if " ".join(held.split()) == " ".join(text.split()):
+            continue
+        changed += 1
+        print("%swrote    about %s" % ("would be " if dry_run else "", login))
+        if not dry_run:
+            site.run("user", "update", login, "--description=%s" % text)
+    return changed
+
+
 def link(label, kind, of, number, address):
     """One item of a menu, as the editor saves it."""
     said = json.dumps({"label": label, "type": of, "id": int(number), "url": address, "kind": kind}, separators=(",", ":"), ensure_ascii=False)
@@ -389,6 +438,7 @@ def main():
     try:
         entries, resolve = read_entries(arguments.directory)
         topics, own = read_topics(arguments.directory)
+        bios = read_writers(arguments.directory)
     except EntryError as error:
         print(error, file=sys.stderr)
         return 1
@@ -416,6 +466,7 @@ def main():
             put(site, "page", "about", ["--post_title=%s" % title, "--post_name=about", *author],
                 markup, arguments, counts, "page  %s" % title, status)
         write_menu(site, topics, arguments.dry_run)
+        write_bios(site, bios, arguments.dry_run)
     except (pages.ImportFailure, md2blocks.ConversionError) as error:
         print("FAILED: %s" % error, file=sys.stderr)
         return 1

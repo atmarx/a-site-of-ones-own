@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Give one account on a site a picture of its own, from a file, or take it away.
+
+    sudo site-portrait DOMAIN LOGIN FILE
+    sudo site-portrait DOMAIN LOGIN --none
+    sudo site-portrait DOMAIN
+
+On this platform a person's picture is a file the site holds, never one
+fetched from an outside service (the platform's rules see to that).  This is
+how a picture gets there: the file is added to the site's media, as the
+site's own account, and the account is pointed at it.  The picture then
+shows wherever the site shows one for that person: beside their entries, on
+their own page, in the dashboard.
+
+The file is a JPEG, PNG or WebP of up to eight megabytes.  Make it square,
+480 pixels a side or more: it is shown square wherever it appears, and one
+that is not square is said to be, here, when you give it.  Giving an account a new
+picture removes its old one from the media.  --none takes the picture away.
+With a site alone, it lists who has one.
+
+Exit status: 0 done; 1 it could not be done; 2 it could not be run.
+"""
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_kind  # noqa: E402  (beside this file)
+
+WP = "/usr/local/bin/wp"
+KEY = "research_web_hosting_portrait"
+LIMIT = 8 * 1024 * 1024
+DOMAIN = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+LOGIN = re.compile(r"^[a-z0-9][a-z0-9._-]{0,59}$")
+KINDS = {".jpg": (b"\xff\xd8\xff",), ".jpeg": (b"\xff\xd8\xff",), ".png": (b"\x89PNG\r\n\x1a\n",), ".webp": (b"RIFF",)}
+
+
+def parse_details(listing):
+    """(account, web root) from `virtualmin list-domains --domain X --multiline`."""
+    user = root = None
+    for line in listing.splitlines():
+        key, _, value = line.strip().partition(": ")
+        if key == "Username":
+            user = user or value
+        elif key == "HTML directory":
+            root = root or value
+    return user, root
+
+
+def as_site(user, root, *arguments):
+    """Run WordPress's command line as the site's own account, never as root."""
+    return subprocess.run(["runuser", "-u", user, "--", WP, "--path=%s" % root, *arguments],
+                          capture_output=True, text=True, stdin=subprocess.DEVNULL)
+
+
+def a_picture(path):
+    """Why this file is not a picture this takes, or "" if it is one."""
+    suffix = os.path.splitext(path)[1].lower()
+    if suffix not in KINDS:
+        return "The picture is a .jpg, .png or .webp file."
+    try:
+        if not os.path.isfile(path) or os.path.islink(path):
+            return "There is no such file: %s" % path
+        if os.path.getsize(path) > LIMIT:
+            return "The picture is larger than eight megabytes."
+        with open(path, "rb") as handle:
+            start = handle.read(12)
+    except OSError as error:
+        return "The picture could not be read: %s" % error
+    if not start.startswith(KINDS[suffix]) or (suffix == ".webp" and start[8:12] != b"WEBP"):
+        return "That file is not the kind of picture its name says it is."
+    return ""
+
+
+def number(text):
+    text = (text or "").strip()
+    return int(text) if text.isdigit() and int(text) > 0 else 0
+
+
+def give(user, root, login, path, wp=as_site, say=print):
+    """Add the file to the site's media and point the account at it.  Returns 0 or 1."""
+    if not number(wp(user, root, "user", "get", login, "--field=ID").stdout):
+        say("Nobody on this site signs in as %s.  list-sites shows who does." % login)
+        return 1
+    before = number(wp(user, root, "user", "meta", "get", login, KEY).stdout)
+    with tempfile.TemporaryDirectory(prefix="site-portrait-") as holder:
+        # Somewhere the site's account can read it from, without root reading or writing anything in the site's folder.
+        os.chmod(holder, 0o755)
+        copy = os.path.join(holder, "portrait-%s%s" % (login, os.path.splitext(path)[1].lower()))
+        shutil.copyfile(path, copy)
+        os.chmod(copy, 0o644)
+        added = wp(user, root, "media", "import", copy, "--title=%s" % login, "--porcelain")
+    picture = number(added.stdout.strip().splitlines()[-1] if added.stdout.strip() else "")
+    if added.returncode != 0 or not picture:
+        said = (added.stderr or added.stdout or "").strip().splitlines()
+        say("The site did not take the picture: %s" % (said[-1][:200] if said else "wp exit %d" % added.returncode))
+        return 1
+    if wp(user, root, "user", "meta", "update", login, KEY, str(picture)).returncode != 0:
+        say("The picture is in the site's media (%d) and the account could not be pointed at it." % picture)
+        return 1
+    forget(user, root, before, wp)
+    say("%s has a picture on this site now." % login)
+    # It is drawn square wherever it is shown.  Say so if this one will be squashed, or is small.
+    size = re.search(r'"width":(\d+),"height":(\d+)', wp(user, root, "post", "meta", "get", str(picture), "_wp_attachment_metadata", "--format=json").stdout or "")
+    if size:
+        width, height = int(size.group(1)), int(size.group(2))
+        if abs(width - height) > max(width, height) * 0.02:
+            say("It is %d by %d, and a picture is shown square: this one will look squashed.  Crop it square and give it again." % (width, height))
+        elif width < 320:
+            say("It is %d pixels a side, which will look soft where it is shown large.  480 or more is better." % width)
+    return 0
+
+
+def forget(user, root, picture, wp=as_site):
+    """Remove an earlier picture from the media, if it is still a picture there."""
+    if picture and wp(user, root, "post", "get", str(picture), "--field=post_type").stdout.strip() == "attachment":
+        wp(user, root, "post", "delete", str(picture), "--force")
+
+
+def take(user, root, login, wp=as_site, say=print):
+    before = number(wp(user, root, "user", "meta", "get", login, KEY).stdout)
+    if not before:
+        say("%s has no picture on this site." % login)
+        return 0
+    if wp(user, root, "user", "meta", "delete", login, KEY).returncode != 0:
+        say("The picture could not be taken away.")
+        return 1
+    forget(user, root, before, wp)
+    say("%s has no picture on this site now." % login)
+    return 0
+
+
+def listed(user, root, wp=as_site, say=print):
+    found = wp(user, root, "user", "list", "--meta_key=%s" % KEY, "--field=user_login").stdout.split()
+    say("With a picture on this site: %s" % (", ".join(sorted(found)) if found else "nobody"))
+    return 0
+
+
+def main():
+    arguments = sys.argv[1:]
+    if not arguments or arguments[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0 if arguments else 2
+    if len(arguments) not in (1, 3) or arguments[0].startswith("-"):
+        print("Give a site, an account's sign-in name, and a picture's file or --none.  See --help.", file=sys.stderr)
+        return 2
+    domain = arguments[0].lower()
+    if not DOMAIN.match(domain):
+        print("That is not a site's address.", file=sys.stderr)
+        return 2
+    if len(arguments) == 3:
+        if not LOGIN.match(arguments[1]):
+            print("That is not a sign-in name.", file=sys.stderr)
+            return 2
+        if arguments[2] != "--none":
+            wrong = a_picture(arguments[2])
+            if wrong:
+                print(wrong, file=sys.stderr)
+                return 2
+    if os.geteuid() != 0:
+        print("Run this as root (sudo).", file=sys.stderr)
+        return 2
+    listing = subprocess.run(["virtualmin", "list-domains", "--domain", domain, "--multiline"], capture_output=True, text=True)
+    user, root = parse_details(listing.stdout) if listing.returncode == 0 else (None, None)
+    if not user or not root:
+        print("No site of that name is on this host.  list-sites shows the ones that are.", file=sys.stderr)
+        return 2
+    if site_kind.is_files(root) is not False:
+        print("That site is built from files: it has no accounts to give a picture to.", file=sys.stderr)
+        return 1
+    if len(arguments) == 1:
+        return listed(user, root)
+    if arguments[2] == "--none":
+        return take(user, root, arguments[1])
+    return give(user, root, arguments[1], arguments[2])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

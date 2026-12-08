@@ -22,6 +22,7 @@ It is being built in the open, one piece at a time.  What is here works and is t
   sudo -u SITEUSER platform/bin/import-pages /tmp/guide-build --path /home/SITEUSER/public_html --dry-run
   ```
 
+- **`bin/site-portrait`** — gives one account on a site a picture of its own, from a file, or takes it away.  The platform's rules show a person's picture only from the site's own media: as it comes, WordPress sends every visitor's browser to an outside avatar service with a digest of the person's address, and here it does not, on any site, for anyone.  An account with no picture has none.
 - **`bin/posts-from-archive`** — loads a log kept in a public repository onto a site: it fetches the repository's archive over https, takes the one folder `import-posts` reads out of it (markdown and JSON, plain names, bounded in size), and runs `import-posts` on that.  It keeps a digest of the folder, so a run that finds nothing new asks the site nothing and it can sit on a timer.  Run as the site's own account.  Whoever can push to the branch it is given can publish on that site.
 - **`bin/import-posts`** — the same idea for dated entries: a folder of markdown files named `YYYY-MM-DD-slug.md`, each with a short header giving the date of the work, becomes posts carrying those dates.  It is how the project's own [build log](../blog/README.md) is published, and how a group could keep its news as files if it wanted to.  `--drafts` loads new entries unpublished, for someone to read first.
 

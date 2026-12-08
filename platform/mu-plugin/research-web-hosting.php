@@ -1348,3 +1348,41 @@ add_filter(
 	PHP_INT_MAX,
 	4
 );
+
+/*
+ * A person's picture is one this site holds.
+ *
+ * As it comes, WordPress shows a picture beside a name by sending every
+ * visitor's browser to an outside service, with a digest of that person's
+ * address in the request.  Here a picture is a file in the site's own media,
+ * given to an account by the hosting team (site-portrait).  An account with
+ * none has no picture, and nothing is asked of anyone else, on the site's
+ * pages or in its dashboard.
+ */
+add_filter(
+	'pre_get_avatar_data',
+	function ( $args, $who ) {
+		$user = false;
+		if ( $who instanceof WP_User ) {
+			$user = $who;
+		} elseif ( $who instanceof WP_Post ) {
+			$user = get_user_by( 'id', (int) $who->post_author );
+		} elseif ( $who instanceof WP_Comment ) {
+			$user = $who->user_id ? get_user_by( 'id', (int) $who->user_id ) : false;
+		} elseif ( is_numeric( $who ) ) {
+			$user = get_user_by( 'id', absint( $who ) );
+		} elseif ( is_string( $who ) && is_email( $who ) ) {
+			$user = get_user_by( 'email', $who );
+		}
+		$picture = $user ? (int) get_user_meta( $user->ID, 'research_web_hosting_portrait', true ) : 0;
+		$address = $picture && wp_attachment_is_image( $picture )
+			? wp_get_attachment_image_url( $picture, array( (int) $args['width'], (int) $args['height'] ) )
+			: false;
+		// A value here, even false, is the answer: WordPress goes no further and builds no outside address.
+		$args['url']          = $address ? $address : false;
+		$args['found_avatar'] = (bool) $address;
+		return $args;
+	},
+	PHP_INT_MAX,
+	2
+);

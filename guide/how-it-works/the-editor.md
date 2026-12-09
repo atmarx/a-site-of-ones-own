@@ -56,7 +56,7 @@ Click a block and its toolbar appears above it.
 
 The buttons at the top right change with the page's state.
 
-- **A draft** shows **Save draft** and **Publish**.  **Save draft** keeps your work and keeps the page private.
+- **A draft** shows **Save draft** and **Publish**.  **Save draft** keeps your work and keeps the page private.  Where it says **Saved** instead, there is nothing new to save: either you have not changed anything yet, or WordPress saved the draft for you, which it does about a minute after you stop typing.
 - **Publish** asks "Are you ready to publish?"  Click **Publish** again to confirm.  The page is now public, and it appears in your site's menu on its own.
 - **A published page** shows a single **Save** button.  Changes you save go live at once, so use the preview first if you are unsure.
 

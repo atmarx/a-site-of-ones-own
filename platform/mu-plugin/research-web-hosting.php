@@ -1032,6 +1032,52 @@ add_filter(
 	2
 );
 
+
+/*
+ * An account with no role is nobody here.
+ *
+ * Taking a person off a site takes their role away.  If they wrote anything
+ * the account is kept, so what they wrote keeps its author; and the account
+ * can still be matched at the campus sign-in.  Found on a real site: someone
+ * taken off signed in an hour and a half later and held a session.  It could
+ * do nothing WordPress itself guards, but it was "signed in", and a plugin
+ * that asks only that would have answered it.
+ *
+ * So such an account is never the current user, however it came by its
+ * cookie; and a sign-in as one ends there, with a sentence, and no session.
+ */
+add_filter(
+	'determine_current_user',
+	function ( $user_id ) {
+		if ( ! $user_id ) {
+			return $user_id;
+		}
+		$user = get_userdata( (int) $user_id );
+		return ( $user && empty( $user->roles ) ) ? 0 : $user_id;
+	},
+	PHP_INT_MAX
+);
+add_action(
+	'wp_login',
+	function ( $login, $user = null ) {
+		$user = ( $user instanceof WP_User ) ? $user : get_user_by( 'login', $login );
+		if ( ! ( $user instanceof WP_User ) || ! empty( $user->roles ) ) {
+			return;
+		}
+		$sessions = WP_Session_Tokens::get_instance( $user->ID );
+		$sessions->destroy_all();
+		wp_clear_auth_cookie();
+		research_web_hosting_signal( 'signin_refused_no_role', array(), research_web_hosting_signal_people( $user->ID ) );
+		wp_die(
+			'<p>You have signed in, but you have no place on this site.</p><p>If you used to, the site&#8217;s owner has taken you off it.  They are the one to ask.</p>',
+			'No place on this site',
+			array( 'response' => 403 )
+		);
+	},
+	1,
+	2
+);
+
 /*
  * The way back.  On a host with a desk, a person comes to this dashboard from
  * the page that lists their sites, and WordPress offers no way back to it.

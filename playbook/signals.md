@@ -11,7 +11,7 @@ research-web-hosting: signal {"event": "role_set", "id": "0123456789abcdef", "or
 ```
 
 - It is written under the name `research-web-hosting`, to the `local5` facility, at Notice.
-- **`event`** is one of the sixteen below, and nothing else ever appears there.
+- **`event`** is one of the seventeen below, and nothing else ever appears there.
 - **`site`** is the site's address.  The host works it out from which account wrote the line; a site cannot write a line in another site's name.  Two events are about the whole host and carry no site.
 - **`origin`** says who acted, and it does most of the work of telling ordinary from alarming:
 
@@ -107,6 +107,13 @@ There is a gentler lever, a hold without `--closed`, where visitors get a holdin
 - **Ordinary:** never, for a research group.  Sixty messages in an hour is a script.
 - **Look when:** it repeats hour after hour on one site, or appears on several sites at once.
 - **First move:** nothing urgent; the limit is doing its job and the site is otherwise unaffected.  Tell the site's owners that their kept messages for that hour are probably junk.  If it goes on for a day, the hosting team can take the form off the page.
+
+### Someone taken off a site tried to sign in: `signin_refused_no_role`
+
+- **Means:** a person with an account on the site and no role on it signed in at the campus sign-in and was turned away at the site, with no session.  Such an account is one whose owner was taken off the site after writing something there; the account is kept so that what they wrote keeps its author.
+- **Ordinary:** once, from someone who had not heard they were taken off.
+- **Look when:** it repeats from one person, or one person does it on several sites.
+- **First move:** none for the host; they got nothing.  If it repeats, tell the site's owner who is trying.
 
 ### Scripts among the uploads: `scripts_in_uploads`
 

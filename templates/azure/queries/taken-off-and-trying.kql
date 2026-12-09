@@ -1,0 +1,12 @@
+// Someone with an account on a site and no role on it signed in and was
+// turned away.  Once is a person who had not heard they were taken off.
+// The same site day after day, or several sites in a day, is worth telling
+// the site's owner about.
+Syslog
+| where Facility == "local5" and ProcessName == "research-web-hosting"
+| where SyslogMessage startswith "signal "
+| extend s = parse_json(substring(SyslogMessage, 7))
+| extend Event = tostring(s.event), Origin = tostring(s.origin), Site = tostring(s.site), Id = tostring(s.id)
+| where Event == "signin_refused_no_role"
+| summarize Tries = count(), First = min(TimeGenerated), Last = max(TimeGenerated) by Computer, Site, bin(TimeGenerated, 1d)
+| order by Tries desc

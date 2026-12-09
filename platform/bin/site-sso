@@ -458,6 +458,18 @@ def password_link(site, email):
     print("Nobody on the hosting team sees the password.  For another link: --password-link %s" % email)
 
 
+# How many things of any kind an account is the author of: pages, posts, drafts, revisions, pictures, comments.
+# Counted in the database, since "any" in WordPress's own listing leaves revisions out.  Not counted: the empty
+# "auto-draft" WordPress makes for whoever opens the dashboard, which nobody wrote.  Seen on the first try: an
+# Editor who had only looked at their profile was kept for having written one.
+WROTE_ANYTHING = """
+global $wpdb;
+$id = (int) getenv( 'RWH_ACCOUNT' );
+echo (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_author = %d AND post_status <> 'auto-draft'", $id ) )
+	+ (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->comments} WHERE user_id = %d", $id ) );
+"""
+
+
 def revoke(site, email, must_exist=False):
     """Take away what a person can do on a site.
 
@@ -476,10 +488,19 @@ def revoke(site, email, must_exist=False):
         print("%s has no account on %s." % (email, site.domain))
         return
     refuse_support(site, existing)
-    # The account is kept, with no role, so what the person wrote keeps its author.
-    site.wp("user", "set-role", existing.split()[0], "")
-    site.wp("user", "session", "destroy", existing.split()[0], "--all", check=False)
-    print("%s can no longer do anything on %s.  Their pages and posts are untouched." % (email, site.domain))
+    number = existing.split()[0]
+    site.wp("user", "set-role", number, "")
+    site.wp("user", "session", "destroy", number, "--all", check=False)
+    # An account that wrote nothing is removed: there is nothing for it to be the author of, and an account left
+    # behind is a name in the site's lists that its owner did not put there and cannot explain.  One that wrote
+    # something is kept, with no role, so what it wrote keeps its author; the site's rules treat it as nobody.
+    wrote = site.wp("eval", WROTE_ANYTHING, environment={"RWH_ACCOUNT": number}, check=False).strip()
+    if wrote == "0":
+        site.wp("user", "delete", number, "--yes", check=False)
+        if not site.account(email):
+            print("%s can no longer do anything on %s.  They had written nothing there, so their account is gone too." % (email, site.domain))
+            return
+    print("%s can no longer do anything on %s, and cannot sign in to it.  Their pages and posts are untouched and keep their name." % (email, site.domain))
 
 
 def relink(site, email):

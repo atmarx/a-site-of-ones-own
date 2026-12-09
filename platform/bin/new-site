@@ -360,6 +360,9 @@ if [[ "${theme_pin}" =~ ^[0-9]+(\.[0-9]+){0,3}$ ]]; then
 else
   wp theme install "${theme}" --activate --quiet
 fi
+# What the catalog says this theme gets wrong as it comes is put right now, as site-theme does when a site
+# is switched to it.  A site that cannot have it done is still a site; the command says so when run again.
+"${PLATFORM_DIR}/bin/site-theme" "${domain}" "${theme}" >/dev/null 2>&1 || true
 # Spare themes go, except the catalog's default: it is what a site falls back
 # to if the hosting team ever has to switch its theme off.
 default_theme=$(jq -r '.themes[] | select(.default) | .slug' "${CATALOG}")

@@ -62,10 +62,109 @@ def parse_details(listing):
     return user, root
 
 
-def as_site(user, root, *arguments):
+def as_site(user, root, *arguments, environment=None):
     """Run WordPress's command line as the site's own account, never as root."""
     return subprocess.run(["runuser", "-u", user, "--", WP, "--path=%s" % root, *arguments],
-                          capture_output=True, text=True, stdin=subprocess.DEVNULL)
+                          capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                          env=dict(os.environ, **environment) if environment else None)
+
+
+# Some themes arrive with a template that is wrong for a research group: a stranger's sales page where the
+# site's news should be, or pages drawn with no title.  In each case the theme ships a plain template that is
+# right, under another name.  The catalog holds the pair, and this gives the one the words of the other: what a
+# person would do in the Site Editor, saved where the editor saves it, with the theme's label on it.  Without
+# the label, WordPress never finds the record again.
+#
+# A template somebody has since changed by hand is left alone.  Only one this put there is put back.
+LAY_TEMPLATES = r"""
+$pairs = json_decode( (string) getenv( 'RWH_TEMPLATES' ), true );
+$theme = get_stylesheet();
+$mark  = '_research_web_hosting_template';
+$said  = array();
+foreach ( is_array( $pairs ) ? $pairs : array() as $to => $from ) {
+	if ( ! is_string( $to ) || ! is_string( $from ) || ! preg_match( '/^[a-z0-9-]{1,64}$/', $to ) || ! preg_match( '/^[a-z0-9-]{1,64}$/', $from ) ) {
+		continue;
+	}
+	$source = get_block_template( $theme . '//' . $from, 'wp_template' );
+	if ( ! $source || 'theme' !== $source->source || '' === trim( (string) $source->content ) ) {
+		$said[] = "missing $to $from";
+		continue;
+	}
+	$there = get_posts(
+		array(
+			'post_type'      => 'wp_template',
+			'name'           => $to,
+			'post_status'    => array( 'publish', 'draft', 'auto-draft' ),
+			'posts_per_page' => 1,
+			'no_found_rows'  => true,
+			'tax_query'      => array( array( 'taxonomy' => 'wp_theme', 'field' => 'name', 'terms' => $theme ) ),
+		)
+	);
+	if ( $there && $from !== get_post_meta( $there[0]->ID, $mark, true ) ) {
+		$said[] = "kept $to $from";
+		continue;
+	}
+	if ( $there && $there[0]->post_content === $source->content ) {
+		$said[] = "same $to $from";
+		continue;
+	}
+	$types = get_default_block_template_types();
+	$post  = array(
+		'post_type'    => 'wp_template',
+		'post_name'    => $to,
+		'post_title'   => isset( $types[ $to ]['title'] ) ? $types[ $to ]['title'] : ucfirst( $to ),
+		'post_status'  => 'publish',
+		'post_content' => wp_slash( $source->content ),
+	);
+	if ( $there ) {
+		$post['ID'] = $there[0]->ID;
+		$id         = wp_update_post( $post, true );
+	} else {
+		$id = wp_insert_post( $post, true );
+	}
+	if ( is_wp_error( $id ) || ! $id ) {
+		$said[] = "failed $to $from";
+		continue;
+	}
+	wp_set_object_terms( $id, $theme, 'wp_theme' );
+	update_post_meta( $id, $mark, $from );
+	$said[] = "laid $to $from";
+}
+wp_cache_flush();
+echo implode( "\n", $said ), "\n";
+"""
+NAME = re.compile(r"\A[a-z0-9-]{1,64}\Z")
+
+
+def template_pairs(entry):
+    """The catalog's pairs for one theme, {template: the theme's own template whose words it takes}; only plain names."""
+    pairs = entry.get("templates") if isinstance(entry, dict) else None
+    return {to: source for to, source in (pairs.items() if isinstance(pairs, dict) else ())
+            if isinstance(to, str) and isinstance(source, str) and NAME.match(to) and NAME.match(source)}
+
+
+def lay_templates(user, root, entry, wp=as_site, say=print):
+    """Put right what the catalog says this theme gets wrong as it comes.  Returns whether all of it is in place."""
+    pairs = template_pairs(entry)
+    if not pairs:
+        return True
+    done = wp(user, root, "eval", LAY_TEMPLATES, environment={"RWH_TEMPLATES": json.dumps(pairs)})
+    answers = {}
+    for line in (done.stdout or "").splitlines():
+        parts = line.split()
+        if len(parts) == 3 and parts[0] in ("laid", "same", "kept", "missing", "failed") and pairs.get(parts[1]) == parts[2]:
+            answers[parts[1]] = parts[0]
+    well = True
+    for to, source in sorted(pairs.items()):
+        how = answers.get(to) if done.returncode == 0 else None
+        if how == "laid":
+            say("Its \"%s\" template now has the words of the theme's own \"%s\": as the theme comes, that one is wrong for a group's site." % (to, source))
+        elif how == "kept":
+            say("Its \"%s\" template has been changed by hand since, and was left as it is." % to)
+        elif how != "same":
+            well = False
+            say("Its \"%s\" template could not be given the words of \"%s\".  The site works; that page is as the theme comes.  Run this again, or tell whoever keeps the catalog." % (to, source))
+    return well
 
 
 def catalog_themes(catalog):
@@ -122,7 +221,8 @@ def switch(domain, user, root, wanted, catalog, off=None, wp=as_site, say=print)
         return 1, None
     if was == wanted:
         say("%s is already on %s." % (domain, themes[wanted]["name"]))
-        return 0, None
+        # A site put on it before the catalog knew what it gets wrong is put right by asking again.
+        return (0 if lay_templates(user, root, themes[wanted], wp, say) else 1), None
 
     if wp(user, root, "theme", "is-installed", wanted).returncode != 0:
         # One the catalog holds at a version that has been read goes on at that version, never at the newest.
@@ -130,6 +230,11 @@ def switch(domain, user, root, wanted, catalog, off=None, wp=as_site, say=print)
         install = ["theme", "install", wanted] + (["--version=%s" % pin] if isinstance(pin, str) and VERSION.match(pin) else [])
         if themes[wanted].get("standing") == "reviewed" and len(install) == 3:
             say("The catalog holds %s at a version that has been read, and does not say which.  Nothing was changed." % themes[wanted]["name"])
+            return 1, None
+        read = themes[wanted].get("read") if isinstance(themes[wanted].get("read"), dict) else {}
+        if pin and read.get("version") != pin:
+            # "Read" without who, when and of what is a word.  The version held has to be the version read.
+            say("The catalog holds %s at %s and does not say that version has been read.  Nothing was changed." % (themes[wanted]["name"], pin))
             return 1, None
         done = wp(user, root, *install)
         if done.returncode != 0:
@@ -150,6 +255,7 @@ def switch(domain, user, root, wanted, catalog, off=None, wp=as_site, say=print)
         if gone.returncode != 0:
             kept = "  The theme it was on, %s, could not be removed and is still there, unused; the nightly report will say so." % was
     say("%s is now on %s.  It was on %s.%s" % (domain, themes[wanted]["name"], themes.get(was, {}).get("name", was), kept))
+    lay_templates(user, root, themes[wanted], wp, say)
     say("Its pages and their words are as they were.  The header, footer and menu are the new theme's own: look at the site.")
     return 0, {"site": domain, "to": wanted, "from": was}
 

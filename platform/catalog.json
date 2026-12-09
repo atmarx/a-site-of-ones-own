@@ -38,7 +38,11 @@
       "standing": "supported",
       "default": false,
       "version_checked": "1.6",
-      "last_release": "2026-08-19"
+      "last_release": "2026-08-19",
+      "templates": {
+        "home": "index"
+      },
+      "templates_why": "As the theme comes, the page that lists a site's posts is a sample of someone else's site.  The theme's own plain list of posts is used for it."
     },
     {
       "slug": "twentytwentythree",
@@ -47,7 +51,11 @@
       "standing": "supported",
       "default": false,
       "version_checked": "1.7",
-      "last_release": "2026-08-19"
+      "last_release": "2026-08-19",
+      "templates": {
+        "home": "index"
+      },
+      "templates_why": "As the theme comes, the page that lists a site's posts is a sample of someone else's site.  The theme's own plain list of posts is used for it."
     },
     {
       "slug": "extendable",
@@ -56,7 +64,11 @@
       "standing": "supported",
       "default": false,
       "version_checked": "2.2.3",
-      "last_release": "2026-12-03"
+      "last_release": "2026-12-03",
+      "templates": {
+        "page": "page-with-title"
+      },
+      "templates_why": "As the theme comes, a page is drawn without its title.  The theme's own page template that shows one is used."
     },
     {
       "slug": "ollie",
@@ -67,7 +79,14 @@
       "version_checked": "1.6.6",
       "last_release": "2026-11-04",
       "pin": "1.6.6",
-      "concern": "One person has written nearly all of it.  It is small enough to read whole, so each release is read here before the fleet takes it; if the reading stops, or a year passes with no release, it goes to watch."
+      "concern": "One person has written nearly all of it.  It is small enough to read whole, so each release is read here before the fleet takes it; if the reading stops, or a year passes with no release, it goes to watch.",
+      "read": {
+        "version": "1.6.6",
+        "on": "2026-12-09",
+        "by": "the project's security reviewer",
+        "sha256": "227b879c1c8c1541b7ce029d698239d731723061b4b2879fc2af883a9116c235",
+        "of": "the release as the public theme directory serves it"
+      }
     },
     {
       "slug": "kadence",

@@ -152,9 +152,8 @@ def panel(kind, title, lines, resolve):
     label = title or _PANEL_DEFAULT_TITLE[kind]
     # A heading, not a bold paragraph: it is one, and the accessibility
     # checker rightly flags a bold paragraph standing in for a heading.
-    inner = block("heading", '<h3 class="wp-block-heading has-large-font-size" style="font-weight:600">%s</h3>'
-                  % inline(label, resolve),
-                  {"level": 3, "style": {"typography": {"fontWeight": "600"}}, "fontSize": "large"})
+    inner = block("heading", '<h3 class="wp-block-heading" style="font-size:1.25rem">%s</h3>' % inline(label, resolve),
+                  {"level": 3, "style": {"typography": {"fontSize": "1.25rem"}}})
     items = []
     for line in lines + [None]:
         bullet = _BULLET.match(line) if line is not None else None
@@ -203,21 +202,24 @@ def card(text, number, resolve, fail):
     if number is not None:
         inner += block("paragraph", '<p class="has-accent-4-color has-text-color has-small-font-size">Step %d</p>' % number,
                        {"textColor": "accent-4", "fontSize": "small"})
-    inner += block("heading", '<h3 class="wp-block-heading has-large-font-size" style="font-weight:600">%s</h3>'
-                   % head_html, {"level": 3, "style": {"typography": {"fontWeight": "600"}}, "fontSize": "large"})
+    inner += block("heading", '<h3 class="wp-block-heading" style="font-size:1.25rem">%s</h3>' % head_html,
+                   {"level": 3, "style": {"typography": {"fontSize": "1.25rem"}}})
     if match.group("body").strip():
         inner += block("paragraph", '<p class="has-medium-font-size">%s</p>' % inline(match.group("body").strip(), resolve),
                        {"fontSize": "medium"})
+    # The card as the guide's design draws it (examples/twentytwentyfive-guide):
+    # the theme's section Style 1, a 3-pixel violet rule above, a 1.25 rem heading.
     return group(
         inner,
-        {"style": {"border": {"width": "1px", "radius": "12px"},
+        {"className": "is-style-section-1",
+         "style": {"border": {"top": {"color": "var:preset|color|accent-3", "width": "3px"}},
                    "spacing": {"padding": {"top": "var:preset|spacing|30", "bottom": "var:preset|spacing|30",
                                            "left": "var:preset|spacing|30", "right": "var:preset|spacing|30"}}},
-         "borderColor": "accent-6", "layout": {"type": "flex", "orientation": "vertical"}},
-        "has-border-color has-accent-6-border-color",
-        "border-width:1px;border-radius:12px;padding-top:var(--wp--preset--spacing--30);"
-        "padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--30);"
-        "padding-left:var(--wp--preset--spacing--30)",
+         "layout": {"type": "flex", "orientation": "vertical"}},
+        "is-style-section-1",
+        "border-top-color:var(--wp--preset--color--accent-3);border-top-width:3px;"
+        "padding-top:var(--wp--preset--spacing--30);padding-right:var(--wp--preset--spacing--30);"
+        "padding-bottom:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--30)",
     )
 
 

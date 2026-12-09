@@ -114,7 +114,7 @@ class BlockTests(unittest.TestCase):
         _, markup, _ = self.convert("# T\n\n> [!TIP]\n> Save often.\n")
         self.assertIn('<!-- wp:group {"style":{"border":{"left":', markup)
         self.assertIn('class="wp-block-group has-accent-5-background-color has-background"', markup)
-        self.assertIn('style="font-weight:600">Tip</h3>', markup)
+        self.assertIn('<h3 class="wp-block-heading" style="font-size:1.25rem">Tip</h3>', markup)
         self.assertIn("<p>Save often.</p>", markup)
         self.assertNotIn("wp:quote", markup)
 
@@ -134,8 +134,9 @@ class BlockTests(unittest.TestCase):
             "# T\n\n> [!CARDS]\n> - **[Research](https://example.org/r)**  What you study.\n> - **People**  Who.\n")
         self.assertIn('<!-- wp:group {"layout":{"type":"grid","minimumColumnWidth":"16rem"}} -->', markup)
         self.assertIn('<div class="wp-block-group alignwide">', markup)
-        self.assertEqual(markup.count("has-accent-6-border-color"), 2)
-        self.assertIn('style="font-weight:600"><a href="https://example.org/r">Research</a></h3>', markup)
+        self.assertEqual(markup.count('class="wp-block-group is-style-section-1"'), 2)
+        self.assertIn("border-top-width:3px", markup)
+        self.assertIn('style="font-size:1.25rem"><a href="https://example.org/r">Research</a></h3>', markup)
         self.assertIn('<p class="has-medium-font-size">What you study.</p>', markup)
         self.assertNotIn("Step 1", markup)
 

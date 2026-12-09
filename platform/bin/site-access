@@ -56,6 +56,7 @@ import argparse
 import datetime
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -132,6 +133,11 @@ def people_on(domain, run=subprocess.run):
         address = site_access.person(one.get("email"))
         if address:
             found[address] = one.get("role") or ""
+        elif one.get("role"):
+            # An account with a role and no address that could be anyone's.  Nobody can make one from the
+            # dashboard; a site that has been broken into can, in its own database.  It is named, not skipped.
+            login = re.sub(r"[^A-Za-z0-9._-]", "", str(one.get("login") or ""))[:60] or "with no name"
+            found["the account %s, which has no usable address," % login] = one.get("role")
     return found
 
 

@@ -238,6 +238,26 @@ class WhoIsReallyOnASite(unittest.TestCase):
     def test_a_site_that_cannot_be_asked_is_not_an_empty_site(self):
         self.assertIsNone(command.people_on(LAB, Host()))
 
+    def test_an_account_with_a_role_and_no_usable_address_is_named_and_not_skipped(self):
+        """From review: such an account was left out of the comparison.  A broken-into site can make one in its own database."""
+        import types
+        listing = {"domain": LAB, "people": [
+            {"login": "pat", "email": PAT, "role": "editor"},
+            {"login": "ghost<b>", "email": "", "role": "administrator"},
+            {"login": "odd", "email": "not an address", "role": "editor"},
+            {"login": "reader", "email": "", "role": ""}]}
+        run = lambda *a, **k: types.SimpleNamespace(returncode=0, stdout=json.dumps(listing), stderr="")
+        found = command.people_on(LAB, run)
+        self.assertEqual(found[PAT], "editor")
+        self.assertEqual(found["the account ghostb, which has no usable address,"], "administrator")
+        self.assertEqual(found["the account odd, which has no usable address,"], "editor")
+        self.assertEqual(len(found), 3, "an account with no role and no address is nobody")
+        access = site_access.empty()
+        site_access.name_owner(access, LAB, PAT)
+        differs = command.compare(access, LAB, found)
+        self.assertIn("the account ghostb, which has no usable address, is administrator on the site and is not in the record", differs)
+        self.assertEqual(len(differs), 2)
+
     def test_a_removed_sites_people_lose_the_desk_if_it_was_their_only_site(self):
         source = (PLATFORM / "bin" / "site-access").read_text(encoding="utf-8")
         removed = source[source.index("if arguments.removed or arguments.renamed:"):source.index("if asked:")]

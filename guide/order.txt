@@ -1,0 +1,21 @@
+# The order the guide's pages are made in, and so the order menus list them.
+# The front page used to set this by the order it linked to them; the steps
+# now live on Start Here, so the order is written down.  Pages not named here
+# follow, by name.
+start-here.md
+how-it-works/index.md
+site-pages/index.md
+launch-checklist.md
+publish-a-site-built-from-files.md
+how-it-works/getting-started.md
+how-it-works/the-editor.md
+site-pages/research.md
+site-pages/publications.md
+site-pages/contact.md
+site-pages/people.md
+site-pages/principal-investigator.md
+site-pages/join-us.md
+site-pages/equipment.md
+site-pages/homepage.md
+site-pages/news.md
+not-built-yet.md

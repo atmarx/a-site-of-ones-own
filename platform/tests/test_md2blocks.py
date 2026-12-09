@@ -270,6 +270,33 @@ class OrderTests(unittest.TestCase):
         })
         self.assertEqual([page["path"] for page in manifest], ["", "b", "a"])
 
+    def test_a_section_comes_before_its_own_pages_when_nothing_links_to_them(self):
+        # Ranked by name alone, "lab/index.md" falls after "lab/about.md".
+        manifest = self.build({
+            "index.md": "# Home\n\nHi.\n",
+            "lab/about.md": "# About\n\nA.\n",
+            "lab/index.md": "# Lab\n\nL.\n",
+            "lab/people.md": "# People\n\nP.\n",
+        })
+        self.assertEqual([page["path"] for page in manifest], ["", "lab", "lab/about", "lab/people"])
+        self.assertEqual([page["order"] for page in manifest], [0, 1, 2, 3])
+
+    def test_a_section_comes_before_a_page_of_its_own_the_front_page_links_first(self):
+        manifest = self.build({
+            "index.md": "# Home\n\n[people](lab/people.md)\n",
+            "lab/index.md": "# Lab\n\nL.\n",
+            "lab/people.md": "# People\n\nP.\n",
+            "zebra.md": "# Zebra\n\nZ.\n",
+        })
+        self.assertEqual([page["path"] for page in manifest], ["", "lab", "lab/people", "zebra"])
+
+    def test_no_page_of_the_guide_comes_before_the_page_it_sits_under(self):
+        with tempfile.TemporaryDirectory() as directory:
+            seen = set()
+            for page in md2blocks.build(REPOSITORY / "guide", directory):
+                self.assertTrue(page["parent"] is None or page["parent"] in seen, page["path"])
+                seen.add(page["path"])
+
     def test_order_file_naming_a_missing_page_stops_the_build(self):
         with self.assertRaises(md2blocks.ConversionError):
             self.build({"index.md": "# Home\n\nHi.\n", "order.txt": "gone.md\n"})

@@ -534,13 +534,26 @@ def build(source, output):
             entry["_markup"] = list_block(links, False, lambda target: target) + "\n"
             rank[entry["path"]] = min(rank.get(child["path"], len(rank)) for child in children)
 
-    manifest = []
-    for entry in sorted(entries.values(), key=lambda e: (rank.get(e["path"], len(rank)), e["path"])):
+    manifest, written = [], set()
+
+    def write(entry):
+        # A page never comes before the page it sits under, however the two
+        # were ranked: the importer makes each page under its parent, so the
+        # parent has to exist first.  A section the front page does not link
+        # to is ranked by name, and "index" falls among its own pages.
+        if entry["path"] in written:
+            return
+        if entry["parent"] is not None:
+            write(entries[entry["parent"]])
+        written.add(entry["path"])
         destination = output / entry["markup"]
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(entry.pop("_markup"), encoding="utf-8")
         entry["order"] = len(manifest)
         manifest.append(entry)
+
+    for entry in sorted(entries.values(), key=lambda e: (rank.get(e["path"], len(rank)), e["path"])):
+        write(entry)
 
     (output / "manifest.json").write_text(json.dumps({"pages": manifest}, indent=2) + "\n", encoding="utf-8")
     return manifest

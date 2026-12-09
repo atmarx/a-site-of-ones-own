@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make a take-away copy of one site, for the people it belongs to.
 
-    sudo site-export DOMAIN [--out DIRECTORY]
+    sudo site-export DOMAIN [--by EMAIL] [--out DIRECTORY]
 
 A site's owners are Editors, and WordPress only lets Administrators export.
 So the people who wrote a site cannot take its content with them from the
@@ -31,6 +31,24 @@ in its first line.  A page that could not be drawn is named, and is still in
 content.xml.
 
 For a static site it holds READ-ME-FIRST.txt and site/, the files as served.
+
+Either kind also holds ro-crate-metadata.json, which says the same to a
+program that READ-ME-FIRST.txt says to a person: which site this is a copy
+of, when it was made, by what, for whom, and what each part is.  That makes
+the zip an RO-Crate, a form libraries and archives already read.  It states
+no licence, because nobody with the standing to set one has (see crate.py).
+
+Nothing in the zip is compressed.  The pictures that make up most of a copy
+are compressed already, a file that is only stored costs the host nothing to
+write, and any computer opens it the same way.
+
+--by EMAIL says who the copy is for, when a person asked for it.  The
+hosting team's record of who stands where must name them as this site's
+owner, or nothing is made: a copy holds drafts and private pages, and it is
+the owner the site belongs to.  They are then written into the copy as the
+one who asked.  Without --by it is the hosting team's own act, and the copy
+says that instead.  Every copy made is written down, one line each, where
+only root can read it.
 
 What is left out, and said so in the read-me: scripts found among the files,
 links to files elsewhere, accounts and passwords, the settings file, and
@@ -77,12 +95,20 @@ from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import crate  # noqa: E402  (beside this file)
+import site_access  # noqa: E402  (beside this file)
 import site_kind  # noqa: E402  (beside this file)
 import plain_pages  # noqa: E402  (beside this file)
 import tenant_files  # noqa: E402  (beside this file)
 
 WP = "/usr/local/bin/wp"
 OUT_DIR = Path("/var/lib/research-web-hosting/exports")
+LOG = Path("/var/log/research-web-hosting/copies.log")
+# Nothing in a copy is compressed (see the top of this file).
+KEPT = zipfile.ZIP_STORED
+# The most WordPress may write as its export of one site.  It writes into a
+# file of root's, on root's disk, and how much is the site's to decide.
+CONTENT_LIMIT = 1024 * 1024 * 1024
 DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
 # Kinds of content WordPress would export like pages and that are not the
 # owners' to carry away: messages visitors sent through the contact form, the
@@ -184,7 +210,7 @@ def add_tree(archive, tree, relative, prefix, leave_out, names=None):
             facts = os.fstat(descriptor)
             entry = zipfile.ZipInfo("%s/%s" % (prefix, inside),
                                     date_time=datetime.datetime.fromtimestamp(facts.st_mtime).timetuple()[:6])
-            entry.compress_type = zipfile.ZIP_DEFLATED
+            entry.compress_type = KEPT
             entry.external_attr = 0o644 << 16
             with archive.open(entry, "w", force_zip64=True) as target:
                 while True:
@@ -294,6 +320,15 @@ def read_me(domain, kind, when, counts, skipped, plugins=()):
             "Copy the contents of site/ to any place that serves web pages.  A",
             "static site needs nothing else.",
         ]
+    lines += [
+        "",
+        "ONE MORE FILE",
+        "",
+        "ro-crate-metadata.json says to a program what this page says to you:",
+        "which site this is a copy of, when it was made and by what.  You do not",
+        "need it.  A library or an archive that is given this copy will.  It states",
+        "no licence: nobody with the standing to set one for this site has.",
+    ]
     lines += ["", "WHAT IS NOT HERE, AND WHY", ""]
     if kind == "wordpress":
         lines += [
@@ -362,6 +397,11 @@ def held_back_found(wxr_path):
         for line in handle:
             found += sum(line.count(marker) for marker in markers)
     return found
+
+
+def limit_content():
+    """Run in WordPress's own process before it exports: it may not write more than this to the file it is given."""
+    resource.setrlimit(resource.RLIMIT_FSIZE, (CONTENT_LIMIT, CONTENT_LIMIT))
 
 
 def as_site(user, root, *arguments, **options):
@@ -534,7 +574,7 @@ def in_the_copy(domain, uploads, pages):
 
 def put(archive, name, text, now):
     entry = zipfile.ZipInfo(name, date_time=now.timetuple()[:6])
-    entry.compress_type = zipfile.ZIP_DEFLATED
+    entry.compress_type = KEPT
     entry.external_attr = 0o644 << 16
     archive.writestr(entry, text.encode("utf-8"))
 
@@ -617,33 +657,87 @@ def add_pages(archive, user, root, domain, out_dir, uploads, now, run=subprocess
 
 
 def site_text(user, root, domain):
-    """(the lines of site.txt, [plugin names]).  Asked of the site, so treated as text and nothing more."""
+    """(the lines of site.txt, [plugin names], the site's title).  Asked of the site, so treated as text and nothing more."""
     def said(*arguments):
         result = as_site(user, root, *arguments, capture_output=True, text=True)
         return html.unescape(result.stdout.strip()) if result.returncode == 0 else ""
-    lines = ["Address:    https://%s" % domain, "Title:      %s" % said("option", "get", "blogname")[:200],
+    title = said("option", "get", "blogname")[:200]
+    lines = ["Address:    https://%s" % domain, "Title:      %s" % title,
              "Tagline:    %s" % said("option", "get", "blogdescription")[:300], "WordPress:  %s" % said("core", "version")[:40], ""]
     themes = said("theme", "list", "--status=active", "--fields=name,version", "--format=csv").splitlines()[1:]
     lines += ["Theme:      %s" % theme.replace(",", " ")[:120] for theme in themes] + [""]
     plugins = said("plugin", "list", "--status=active", "--fields=name,version", "--format=csv").splitlines()[1:]
     lines += ["Plugin:     %s" % plugin.replace(",", " ")[:120] for plugin in plugins]
-    return lines, [plugin.split(",")[0][:80] for plugin in plugins]
+    return lines, [plugin.split(",")[0][:80] for plugin in plugins], title
 
 
-def export(domain, user, home, root, out_dir, now=None):
-    """home is the account's home folder: the one place its owner cannot swap for a link."""
+def parts_of(archive, kind, counts):
+    """What the copy holds at its top, for ro-crate-metadata.json: (name, what it is, media type, size).
+
+    Read back from the zip itself, so a part is only described if it is there.
+    """
+    names = archive.namelist()
+
+    def size(name):
+        return archive.getinfo(name).file_size if name in names else None
+
+    def holds(folder):
+        return any(name.startswith(folder) for name in names)
+
+    parts = [("READ-ME-FIRST.txt", "What is in this copy, what is not, and how to use it somewhere else.  For a person.",
+              "text/plain", size("READ-ME-FIRST.txt"))]
+    if kind == "wordpress":
+        if holds("pages/"):
+            parts.append(("pages/", "Every page and post as a file a person can read, once as HTML and once as Markdown, "
+                          "with index.html listing them all.  Pages and posts: %d." % counts.get("pages", 0), None, None))
+        parts.append(("content.xml", "Every page, post, menu and comment, drafts and private ones included, in WordPress's "
+                      "own export format (WXR).  Items: %d." % counts.get("items", 0), "application/xml", size("content.xml")))
+        if holds("uploads/"):
+            parts.append(("uploads/", "Every picture and document that was uploaded.  Files: %d." % counts.get("files", 0), None, None))
+        parts.append(("site.txt", "The site's title, address, theme and plugins, to rebuild from.", "text/plain", size("site.txt")))
+    elif holds("site/"):
+        parts.append(("site/", "The site's files as they were served.  Files: %d." % counts.get("files", 0), None, None))
+    return parts
+
+
+def name_folders(archive, folders=("pages/", "uploads/", "site/")):
+    """Give each folder at the top of the copy an entry of its own in the zip.
+
+    A zip holds files and needs no entry for a folder.  ro-crate-metadata.json
+    describes these folders, though, and a program checking it looks for
+    each thing described.
+    """
+    names = archive.namelist()
+    for folder in folders:
+        if folder not in names and any(name.startswith(folder) for name in names):
+            entry = zipfile.ZipInfo(folder)
+            entry.external_attr = (0o40755 << 16) | 0x10
+            archive.writestr(entry, b"")
+
+
+def utc_now():
+    return datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+
+
+def export(domain, user, home, root, out_dir, now=None, asked_by=None, owner=None, version=""):
+    """home is the account's home folder: the one place its owner cannot swap for a link.
+
+    asked_by and owner are addresses, for ro-crate-metadata.json: the person
+    the copy is for, and the owner the hosting team's record names.
+    """
     # One clock for every date in the copy: a page's "last changed" is asked of
     # the site in the same one, so no page reads as changed after it was copied.
-    now = now or datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+    given = now is not None
+    now = now or utc_now()
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     os.chmod(out_dir, 0o700)
     target = out_dir / ("%s-%s.zip" % (domain, now.strftime("%Y-%m-%d")))
     partial = out_dir / (target.name + ".partial")
-    counts, plugins = {}, []
+    counts, plugins, title = {}, [], ""
     descriptor = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
-        with os.fdopen(descriptor, "wb") as handle, zipfile.ZipFile(handle, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as archive, \
+        with os.fdopen(descriptor, "wb") as handle, zipfile.ZipFile(handle, "w", KEPT, allowZip64=True) as archive, \
                 tenant_files.Tree(home, root) as tree:
             if tree.fd is None:
                 raise Problem("This site's folder is not an ordinary folder inside its account's home (%s).  "
@@ -654,8 +748,14 @@ def export(domain, user, home, root, out_dir, now=None):
                 with tempfile.NamedTemporaryFile(dir=out_dir, prefix=".content-", suffix=".xml") as wxr:
                     held_back = kinds_held_back(user, root)
                     leave_out = ["--post_type__not_in=%s" % ",".join(held_back)] if held_back else []
-                    done = as_site(user, root, "export", "--stdout", *leave_out, stdout=wxr, stderr=subprocess.PIPE, text=False)
+                    done = as_site(user, root, "export", "--stdout", *leave_out, stdout=wxr, stderr=subprocess.PIPE, text=False,
+                                   preexec_fn=limit_content)
                     wxr.flush()
+                    # A file that reached the limit is one that was stopped there, whatever WordPress said of it.
+                    if os.fstat(wxr.fileno()).st_size >= CONTENT_LIMIT:
+                        raise Problem("WordPress's export of this site is larger than %d MB, which is more than this takes.  "
+                                      "Nothing was written.  A site's words are rarely a hundredth of that: look at what "
+                                      "the site holds before trying again." % (CONTENT_LIMIT // (1024 * 1024)))
                     with open(wxr.name, "rb") as check:
                         head = check.read(64)
                     if done.returncode != 0 or not head.lstrip().startswith(b"<?xml"):
@@ -672,11 +772,16 @@ def export(domain, user, home, root, out_dir, now=None):
                 uploads = set()
                 counts["files"], skipped = add_tree(archive, tree, "wp-content/uploads", "uploads", SCRIPT, uploads)
                 counts.update(add_pages(archive, user, root, domain, out_dir, uploads, now))
-                lines, plugins = site_text(user, root, domain)
+                lines, plugins, title = site_text(user, root, domain)
                 archive.writestr("site.txt", "\n".join(lines) + "\n")
             else:
                 counts["files"], skipped = add_tree(archive, tree, "", "site", LEFT_OUT_OF_A_STATIC_SITE)
             archive.writestr("READ-ME-FIRST.txt", read_me(domain, kind, now.strftime("%Y-%m-%d"), counts, skipped, plugins))
+            name_folders(archive)
+            # Last, because it says what the rest is, and how big.
+            described = crate.describe(domain, kind, now, now if given else utc_now(), parts_of(archive, kind, counts),
+                                       "site-export", version, title, asked_by, owner)
+            archive.writestr(crate.METADATA_FILE, crate.written(described))
         os.replace(partial, target)
     except BaseException:
         try:
@@ -687,9 +792,59 @@ def export(domain, user, home, root, out_dir, now=None):
     return target, kind, counts, skipped
 
 
+def platform_version():
+    """Which copy of the platform this host runs, if it can be told."""
+    here = Path(__file__).resolve().parents[1]
+    try:
+        seen = subprocess.run(["git", "-C", str(here), "describe", "--tags", "--always"],
+                              capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return seen.stdout.strip() if seen.returncode == 0 else ""
+
+
+def whose(domain, by, load=site_access.load):
+    """(the person the copy is for, the site's owner on record, a word of warning).  Raises Problem to refuse.
+
+    by is what --by was given, or nothing.  The owner is who the hosting
+    team's record names, or None.  Someone asking must be that owner.
+    """
+    asked = None
+    if by:
+        asked = site_access.person(by)
+        if asked is None:
+            raise Problem("--by takes a person's address, and that is not one.")
+    try:
+        record, dropped = load()
+    except site_access.Unreadable as problem:
+        if asked:
+            raise Problem(str(problem).replace("Nothing was changed.", "No copy was made.")) from None
+        return None, None, ("The record of who stands where could not be read, so the copy does not say whose the site "
+                            "is.  site-access --check says more.")
+    owner = site_access.owner_of(record, domain)
+    if asked and asked != owner:
+        raise Problem("%s is not on record as the owner of %s, so no copy was made for them.  A copy holds drafts and "
+                      "private pages, and it is the owner the site belongs to.  site-access %s shows who stands where.  "
+                      "To make one on the hosting team's own say, leave --by off." % (asked, domain, domain))
+    return asked, owner, ""
+
+
+def write_down(domain, by, target, size, log=None):
+    """One line per copy made, kept where only root can read it: the lines name people."""
+    log = Path(log) if log else LOG
+    log.parent.mkdir(mode=0o750, exist_ok=True)
+    line = json.dumps({"time": utc_now().strftime("%Y-%m-%dT%H:%M:%SZ"), "by": by or "the hosting team, at the host",
+                       "ran": os.environ.get("SUDO_USER") or "root", "site": domain,
+                       "change": "a take-away copy was made", "file": target.name, "bytes": size}, sort_keys=True)
+    descriptor = os.open(str(log), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    with os.fdopen(descriptor, "a", encoding="utf-8") as handle:
+        handle.write(line + "\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("domain")
+    parser.add_argument("--by", default="", metavar="EMAIL", help="the person the copy is for, when one asked: the site's owner")
     parser.add_argument("--out", default=str(OUT_DIR))
     arguments = parser.parse_args()
     domain = arguments.domain.lower()
@@ -710,12 +865,19 @@ def main():
         print("That site's account does not exist on this host.", file=sys.stderr)
         return 2
     try:
-        target, kind, counts, skipped = export(domain, user, home, root, arguments.out)
+        asked, owner, warning = whose(domain, arguments.by.strip())
+        target, kind, counts, skipped = export(domain, user, home, root, arguments.out, asked_by=asked, owner=owner,
+                                               version=platform_version())
     except Problem as problem:
         print(str(problem), file=sys.stderr)
         return 1
     size = target.stat().st_size
-    print("Made a take-away copy of %s." % domain)
+    write_down(domain, asked, target, size)
+    print("Made a take-away copy of %s%s." % (domain, ", for %s" % asked if asked else ""))
+    if warning:
+        print("  " + warning)
+    elif not owner:
+        print("  Nobody is on record as this site's owner, so the copy does not say whose it is.")
     if kind == "wordpress":
         print("  Pages, posts and other items: %d.  Uploaded files: %d." % (counts["items"], counts["files"]))
         if counts.get("pages"):

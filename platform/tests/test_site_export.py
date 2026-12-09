@@ -7,6 +7,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -198,8 +199,132 @@ class TheWholeCopy(unittest.TestCase):
             self.assertEqual(oct(target.stat().st_mode & 0o777), "0o600")
             self.assertEqual(oct(out.stat().st_mode & 0o777), "0o700")
             with zipfile.ZipFile(target) as archive:
-                self.assertEqual(sorted(archive.namelist()), ["READ-ME-FIRST.txt", "site/css/site.css", "site/index.html"])
+                self.assertEqual(sorted(archive.namelist()), ["READ-ME-FIRST.txt", "ro-crate-metadata.json", "site/", "site/css/site.css", "site/index.html"])
             self.assertEqual([path.name for path in out.iterdir()], [target.name])
+
+    def static_copy(self, **more):
+        with tempfile.TemporaryDirectory() as folder:
+            root, out = Path(folder) / "public_html", Path(folder) / "exports"
+            root.mkdir()
+            (root / "index.html").write_text("<h1>Docs</h1>" * 400)
+            target = tool.export("docs.example.test", "nobody", folder, str(root), out, datetime.datetime(2026, 12, 5, 9, 30), **more)[0]
+            with zipfile.ZipFile(target) as archive:
+                return {info.filename: (info.compress_type, info.file_size, info.compress_size) for info in archive.infolist()}, \
+                    json.loads(archive.read("ro-crate-metadata.json")), archive.read("READ-ME-FIRST.txt").decode("utf-8")
+
+    def test_nothing_in_a_copy_is_compressed(self):
+        entries = self.static_copy()[0]
+        for name, (how, size, kept) in entries.items():
+            self.assertEqual((name, how, kept), (name, zipfile.ZIP_STORED, size))
+        self.assertNotIn("ZIP_DEFLATED", SOURCE)
+
+    def test_the_copy_says_to_a_program_what_it_is(self):
+        entries, described, read_me = self.static_copy(version="0.2.3-4-gabc1234")
+        things = {thing["@id"]: thing for thing in described["@graph"]}
+        self.assertEqual(things["ro-crate-metadata.json"]["conformsTo"], {"@id": "https://w3id.org/ro/crate/1.2"})
+        self.assertEqual(things["./"]["about"], {"@id": "https://docs.example.test/"})
+        self.assertEqual(things["./"]["datePublished"], "2026-12-05")
+        self.assertEqual(things["./"]["hasPart"], [{"@id": "READ-ME-FIRST.txt"}, {"@id": "site/"}])
+        # What it says of a part is read back from the zip, not assumed.
+        self.assertEqual(things["READ-ME-FIRST.txt"]["contentSize"], str(entries["READ-ME-FIRST.txt"][1]))
+        self.assertEqual(things["#tool"]["version"], "0.2.3-4-gabc1234")
+        self.assertEqual(things["#copy-made"]["startTime"], "2026-12-05T09:30:00+00:00")
+        # Made on the hosting team's own say, and the site is nobody's on record: neither is made up.
+        self.assertEqual(things["#copy-made"]["agent"], {"@id": "#hosting-team"})
+        self.assertNotIn("wasAttributedTo", things["https://docs.example.test/"])
+        self.assertIn("ro-crate-metadata.json", read_me)
+        self.assertIn("no licence", read_me)
+
+    def test_who_asked_and_whose_the_site_is_go_into_the_copy_when_they_are_known(self):
+        described = self.static_copy(asked_by="pi@example.test", owner="pi@example.test")[1]
+        things = {thing["@id"]: thing for thing in described["@graph"]}
+        self.assertEqual(things["#copy-made"]["agent"], {"@id": "mailto:pi@example.test"})
+        self.assertEqual(things["https://docs.example.test/"]["wasAttributedTo"], {"@id": "mailto:pi@example.test"})
+
+    def test_a_part_is_described_only_if_it_is_in_the_zip(self):
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr("READ-ME-FIRST.txt", "x")
+            archive.writestr("content.xml", "<?xml")
+            archive.writestr("site.txt", "y")
+            self.assertEqual([part[0] for part in tool.parts_of(archive, "wordpress", {"items": 3})],
+                             ["READ-ME-FIRST.txt", "content.xml", "site.txt"])
+            archive.writestr("uploads/2026/a.jpg", "z")
+            archive.writestr("pages/index.html", "z")
+            parts = tool.parts_of(archive, "wordpress", {"items": 3, "files": 1, "pages": 1})
+            self.assertEqual([part[0] for part in parts], ["READ-ME-FIRST.txt", "pages/", "content.xml", "uploads/", "site.txt"])
+            self.assertEqual([part[3] for part in parts], [1, None, 5, None, 1])
+            self.assertEqual([part[0] for part in tool.parts_of(archive, "static", {})], ["READ-ME-FIRST.txt"])
+
+    def test_a_folder_the_copy_describes_has_an_entry_of_its_own_and_an_empty_one_is_not_invented(self):
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr("uploads/2026/a.jpg", "z")
+            archive.writestr("content.xml", "<?xml")
+            tool.name_folders(archive)
+            tool.name_folders(archive)                                  # and only one
+            self.assertEqual(archive.namelist(), ["uploads/2026/a.jpg", "content.xml", "uploads/"])
+            self.assertTrue(archive.getinfo("uploads/").is_dir())
+            self.assertEqual([part[0] for part in tool.parts_of(archive, "wordpress", {})],
+                             ["READ-ME-FIRST.txt", "content.xml", "uploads/", "site.txt"])
+
+    def test_wordpress_may_only_write_so_much_as_its_export(self):
+        self.assertIn("preexec_fn=limit_content)", SOURCE)
+        self.assertLess(SOURCE.index("st_size >= CONTENT_LIMIT"), SOURCE.index('startswith(b"<?xml")'))
+        # The limit as the kernel keeps it: the file stops at the limit exactly, which is how it is recognised.
+        with tempfile.NamedTemporaryFile() as handle, mock.patch.object(tool, "CONTENT_LIMIT", 4096):
+            subprocess.run([sys.executable, "-c", "import sys\nwhile True: sys.stdout.buffer.write(b'x' * 1000); sys.stdout.buffer.flush()"],
+                           stdout=handle, stderr=subprocess.DEVNULL, preexec_fn=tool.limit_content, timeout=60)
+            self.assertEqual(os.fstat(handle.fileno()).st_size, 4096)
+
+
+class WhoACopyIsFor(unittest.TestCase):
+    RECORD = {"sites": {"docs.example.test": {"pi@example.test": "owner", "postdoc@example.test": "approver"},
+                        "other.example.test": {"else@example.test": "owner"}}}
+
+    def whose(self, domain, by, record=None):
+        return tool.whose(domain, by, load=lambda: (record if record is not None else self.RECORD, []))
+
+    def test_without_a_name_it_is_the_hosting_teams_and_the_owner_on_record_is_still_found(self):
+        self.assertEqual(self.whose("docs.example.test", ""), (None, "pi@example.test", ""))
+        self.assertEqual(self.whose("unknown.example.test", ""), (None, None, ""))
+
+    def test_the_owner_may_be_named_however_they_typed_it(self):
+        self.assertEqual(self.whose("docs.example.test", " PI@Example.Test"), ("pi@example.test", "pi@example.test", ""))
+
+    def test_nobody_but_the_owner_on_record_is_made_a_copy(self):
+        for by in ("postdoc@example.test", "else@example.test", "stranger@example.test"):
+            with self.assertRaises(tool.Problem) as refused:
+                self.whose("docs.example.test", by)
+            self.assertIn("not on record as the owner", str(refused.exception))
+        with self.assertRaises(tool.Problem):
+            self.whose("unknown.example.test", "pi@example.test")       # a site not on record has no owner to be
+        with self.assertRaises(tool.Problem):
+            self.whose("docs.example.test", "not an address")
+
+    def test_a_record_that_cannot_be_read_stops_a_copy_for_a_person_and_not_the_hosting_teams_own(self):
+        def broken():
+            raise tool.site_access.Unreadable("The record is there and cannot be read.  Nothing was changed.")
+        asked, owner, warning = tool.whose("docs.example.test", "", load=broken)
+        self.assertEqual((asked, owner), (None, None))
+        self.assertIn("does not say whose", warning)
+        with self.assertRaises(tool.Problem) as refused:
+            tool.whose("docs.example.test", "pi@example.test", load=broken)
+        self.assertIn("No copy was made", str(refused.exception))
+
+    def test_the_refusal_comes_before_anything_is_read_from_the_site(self):
+        self.assertLess(SOURCE.index("asked, owner, warning = whose("), SOURCE.index("target, kind, counts, skipped = export("))
+
+    def test_every_copy_made_is_written_down_where_only_root_reads(self):
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "log" / "copies.log"
+            tool.write_down("docs.example.test", "pi@example.test", Path("/x/docs.example.test-2026-12-05.zip"), 1234, log)
+            tool.write_down("docs.example.test", None, Path("/x/docs.example.test-2026-12-06.zip"), 99, log)
+            first, second = [json.loads(line) for line in log.read_text().splitlines()]
+            self.assertEqual((first["by"], first["site"], first["file"], first["bytes"]),
+                             ("pi@example.test", "docs.example.test", "docs.example.test-2026-12-05.zip", 1234))
+            self.assertEqual(second["by"], "the hosting team, at the host")
+            self.assertEqual(oct(log.stat().st_mode & 0o777), "0o600")
 
     def test_details_are_read_from_virtualmin(self):
         listing = "lab.example.test\n    Username: chem_alpha\n    HTML directory: /home/chem_alpha/public_html\n"

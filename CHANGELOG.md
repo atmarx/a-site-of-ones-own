@@ -9,14 +9,25 @@ Every entry answers the same four questions: what is in it, what to run on a hos
 **What is in it**
 
 - **A video and its captions kept on a site of files can be shown on another site's page.**  The guide's walkthroughs are kept once, on a site of files, and shown on WordPress pages elsewhere.  Seen in a browser first: the video played and its captions were refused, because a browser will not read captions from another site's address unless that site allows it and the page asks in the way that lets it.  Now a site of files says that other pages may read its `.mp4`, `.webm` and `.vtt` files, and those only; and names a captions file as one, where the web server's own list handed it out as a download.  And a site adds the one attribute the browser needs to a Video block that carries the class `captions-kept-elsewhere`, since WordPress's block has nowhere to write it.  Only a block so marked: the attribute makes a browser refuse the video too when the other site does not answer for it.
+- **A take-away copy is an RO-Crate.**  `site-export` adds `ro-crate-metadata.json` to the zip: which site it is a copy of, when it was made, by which tool, for whom, and what each part is, in a form libraries and archives already read ([RO-Crate 1.2](https://w3id.org/ro/crate/1.2)).  Whose the site was is the owner on the record of who stands where, as it read that day.  It states no licence, no rights holder and no publisher, and has no way to be given one: those are an office's to say.
+- **Nothing in a take-away copy is compressed.**  Files are stored.  Most of a copy is pictures, which are compressed already; storing costs the host nothing and opens the same everywhere.  A copy of a site that is mostly text is larger than it was.
+- **`site-export --by EMAIL` makes a copy for a person, and only for the site's owner.**  The record of who stands where must name them as the owner, or nothing is made and nothing is read from the site.  Without `--by` the copy is the hosting team's own act, as before, and now says so inside.
+- **Every copy made is written down,** one line in `/var/log/research-web-hosting/copies.log`, root only.
+- **WordPress may write at most 1 GB as its export of one site.**  It writes into a file on root's disk, and how much was the site's to decide.
 
 **After taking it**
 
 `sudo /opt/research-web-hosting/bin/host-prepare`, then `sudo /opt/research-web-hosting/bin/site-enforce --all`.
 
+**Take-away copies:** nothing to run; the next `site-export` makes the new kind of copy.  If your privacy notice lists what the host keeps about people, `copies.log` is one more: the address of anyone a copy was made for, and the account that ran the tool.  Nothing removes its lines.
+
 **Not proven**
 
 - Captions on another site's page, beyond one video in one browser: on the reference host a Video block on a WordPress site played a video kept on a site of files and loaded its five captions.  The converter does not yet write such a block; that one was written by hand.  Not seen: another browser, and a video too large to send in one piece.
+- A copy of a site of real size.  The largest made this way held five uploads.
+- The 1 GB limit met by a real site; the test meets it with a stand-in.
+- Anything reading the crate but the RO-Crate project's validator.  That validator marks three things as required that a copy does not have: a licence, left out on purpose; and an address and a version for the tool, which the platform cannot yet give (it does not publish where it lives, and a host installed from the playbook cannot say which version it runs).
+- A copy asked for from the desk.  `--by` is typed by the hosting team; nothing files such a request yet.
 
 ## 0.2.3 — 9 December 2026
 

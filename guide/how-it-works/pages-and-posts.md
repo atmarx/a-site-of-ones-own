@@ -20,6 +20,6 @@ If it will still be true a year from now, it is a page.  If it is an announcemen
 
 ## Where they show up
 
-Pages live in your site's menu, the navigation visitors see at the top of every page.  When you add a page, tell us (or your site's administrator) if it should appear in the menu — not every page needs to.
+Pages live in your site's menu, the navigation visitors see at the top of every page, and every page you publish joins it.  **To change the order,** open a page, and at the top of the side panel click **⋮** beside the page's name, then **Order…**.  Give it a number: lower numbers come first, so number your pages 1, 2, 3 in the order you want.  You can do the same from the list of **Pages**, under **Quick Edit**.  To keep a page out of the menu, ask us.
 
 Posts take care of themselves.  You never add a post to a menu; it simply appears on the news page and, eventually, scrolls down into history as newer posts arrive.  That is exactly what news is supposed to do.

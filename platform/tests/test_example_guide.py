@@ -104,6 +104,15 @@ class ApplyingTheGuidesDesign(unittest.TestCase):
         lin = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
         self.assertGreaterEqual(1.05 / (0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) + 0.05), 4.5)
 
+    def test_the_header_has_a_place_for_the_sites_logo_and_the_folder_holds_none(self):
+        header = (HERE / "header.html").read_text()
+        self.assertEqual(header.count('<!-- wp:site-logo {"width":52,"shouldSyncIcon":false} /-->'), 1)
+        self.assertLess(header.index("wp:site-logo"), header.index("wp:site-title"))
+        # The logo is a setting of the site's: the script neither sets nor clears it, and no picture ships here.
+        for word in ("site_logo", "custom_logo", "set_theme_mod"):
+            self.assertNotIn(word, SCRIPT, word)
+        self.assertEqual([p.name for p in HERE.iterdir() if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".svg", ".webp", ".gif")], [])
+
     def test_a_section_the_site_does_not_have_leaves_no_fold_and_no_list(self):
         looked_up = SCRIPT[SCRIPT.index("$number = function ( $path ) {"):SCRIPT.index("// The site's account is nobody signed in")]
         self.assertIn("'publish' === $page->post_status", looked_up)

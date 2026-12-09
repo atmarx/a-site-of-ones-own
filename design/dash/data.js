@@ -79,6 +79,31 @@ window.DASH = {
 			],
 			old: [], theme: 'Twenty Twenty-Five', plugins: 4,
 		},
+		// NEW  wordpress: false marks a site built from files.  It has no dashboard; its next version is sent from its card.
+		{
+			domain: 'bench-notes.chem.northwinds.example', title: 'Pallish Group Bench Notes', node: 'chem', public: true, wordpress: false,
+			changed: '', ago: '', used_mb: 38, quota_mb: 1024,
+			people: [
+				{ name: 'Ines Pallish', standing: 'faculty' },
+				{ name: 'Rafael Quist', standing: 'approver', since: '2026-12-02' },
+			],
+			readings: { security: 'fine', backups: 'fine', updates: 'fine', links: 'fine', site: 'fine' },
+			notices: [{ dial: 'backups', level: 'info', text: 'Backed up 2026-12-08, 14 nights kept.' }],
+			old: [],
+		},
+		// NEW  publish: a site of files the host fetches.  The server it asks, and how the last try went.
+		{
+			domain: 'methods.chem.northwinds.example', title: 'Solvation Methods, Third Edition', node: 'chem', public: true, wordpress: false,
+			changed: '', ago: '', used_mb: 212, quota_mb: 1024,
+			publish: { server: 'builds.northwinds.example', published: '2026-12-04T15:00:00Z', tried: '2026-12-08T07:45:00Z', said: 'The server answered 404.', ok: false },
+			people: [
+				{ name: 'Tobias Arkwright', standing: 'faculty' },
+				{ name: 'Ines Pallish', standing: 'approver', since: '2026-10-09' },
+			],
+			readings: { security: 'fine', backups: 'fine', updates: 'fine', links: 'fine', site: 'fine' },
+			notices: [],
+			old: [],
+		},
 		{
 			domain: 'seminars.chem.northwinds.example', title: 'Chemistry Seminar Series', node: 'chem', public: true,
 			changed: '2026-12-07', ago: 'yesterday', used_mb: 310, quota_mb: 2048,
@@ -220,6 +245,8 @@ window.DASH = {
 	],
 
 	results: [
+		{ at: '2026-12-08 09:40', by: 'Ines Pallish', action: 'publish', site: 'bench-notes.chem.northwinds.example', outcome: 'refused', detail: 'The archive has a PHP file in it.  A site of files runs nothing here, so the host will not write one.' },
+		{ at: '2026-12-06 15:02', by: 'Ines Pallish', action: 'publish', site: 'bench-notes.chem.northwinds.example', outcome: 'done', detail: '' },
 		{ at: '2026-12-08 07:14', by: 'Ines Pallish', action: 'invite', site: 'solvation-school.chem.northwinds.example', outcome: 'refused', detail: 'someone@outside.example is not an address an owner can invite here: only addresses ending in @northwinds.example.  For someone elsewhere, ask the hosting team.' },
 		{ at: '2026-12-08 07:09', by: 'Ines Pallish', action: 'invite', site: 'pallish.chem.northwinds.example', outcome: 'done', detail: '' },
 		{ at: '2026-12-08 04:52', by: 'Devon Achterberg', action: 'hold', site: 'transom.mse.northwinds.example', outcome: 'done', detail: '' },

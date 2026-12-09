@@ -255,6 +255,16 @@
 .rwh-dash .card-go { display: flex; align-items: center; gap: var(--d-xs); max-width: 16rem; }
 .rwh-dash .card .sheet { padding: var(--d-md) var(--d-lg) var(--d-sm); }
 
+/* A site of files.  Where the door would be, what the site is; under the head, the next version. */
+.rwh-dash .card-kind { align-items: start; }
+.rwh-dash .card-kind-name { display: block; font: var(--d-label-weight) var(--d-label) / 1.3 var(--d-body); }
+.rwh-dash .card-publish { flex-basis: 100%; min-width: 0; }
+.rwh-dash .card-publish .invite { margin-top: 0; }
+.rwh-dash .card-publish .refused { margin: 0 0 var(--d-sm); }
+.rwh-dash .publish-note, .rwh-dash .one-level { margin: 0; }
+.rwh-dash input[type="file"] { font: inherit; font-size: var(--d-small); color: inherit; max-width: 100%; }
+.rwh-dash input[type="file"]::file-selector-button { font: var(--d-label-weight) var(--d-label) / 1.3 var(--d-body); padding: 0.45rem 0.8rem; margin-right: var(--d-sm); border: 1px solid var(--d-accent); border-radius: var(--d-r); background: transparent; color: var(--d-accent); cursor: pointer; }
+
 /* The reader's own sites on a page that is a unit's: the card, folded. */
 .rwh-dash .yours { margin-bottom: var(--d-lg); }
 .rwh-dash .yours h2 { font: 700 var(--d-h2) / 1.25 var(--d-display); }

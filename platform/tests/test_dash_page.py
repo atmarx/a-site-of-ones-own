@@ -257,7 +257,10 @@ class TheDoorToASitesDashboard(unittest.TestCase):
         self.assertLess(self.RULES.index("if ( defined( 'RESEARCH_WEB_HOSTING_SSO' ) && RESEARCH_WEB_HOSTING_SSO ) {"), self.RULES.index("	 * Coming from the dash."))
 
     def test_a_site_that_is_files_has_no_door(self):
-        self.assertIn("D.viewer && ! site.door ?", SCRIPT)
+        # The host says a site is files; the adapter then gives it no door, and the card draws what it is in the door's place.
+        self.assertIn("door: false !== site.wordpress && text( site.domain ) ?", ADAPT)
+        self.assertIn("( files( site ) ? '<div class=\"card-go card-kind\">", SCRIPT)
+        self.assertNotIn("Open its dashboard", SCRIPT[SCRIPT.index("( files( site ) ? '<div class=\"card-go card-kind\">"):SCRIPT.index(": '<div class=\"card-go\"><a class=\"button\"")])
 
 
 if __name__ == "__main__":

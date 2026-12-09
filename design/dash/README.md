@@ -8,7 +8,7 @@ Open `index.html` in a browser, straight from the folder.  It asks the network f
 
 | Who | What they see | What they may do here |
 |---|---|---|
-| A researcher | Their own sites and the ones they were invited to, each one opened | Open a site's dashboard.  Invite someone to a site that is theirs, as proposer or approver, and remove them |
+| A researcher | Their own sites and the ones they were invited to, each one opened | Open a site's dashboard, or publish a new version of a site built from files.  Invite someone to a site that is theirs, as proposer or approver, and remove them |
 | A college's admin | Every site under the college, as an outline | Read.  Write the college's welcome, shown above the list |
 | The web team | Every site, as an outline | Ask for a hold, and for the release of one they asked for |
 
@@ -26,6 +26,10 @@ The operator's word, 2026-12-08, on the first drawing: *"holy moley - the desk l
 - **The map is folded**, one press away, with one row of filters.  The first thing on the page is the sentence and the rows.
 - **What was asked here** is one line that counts the refusals.  It opens by itself when the newest answer is a refusal said nowhere else on the page.
 - **Pencil is at the foot.**  Every piece the page does not carry yet is one dashed chip there, in two rows: what the hosting team already does by asking, and what waits on something.  What each waits on is behind its button.  They used to sit beside the list and inside every site, where they were most of the words on the page.
+
+**A site built from files has no door, so its card says what it is where the door would be:** "Built from files", and one line on what is there now.  Under the head, in the card's own width, is one button, "Publish a new version".  It opens to a file field, the one sentence a person needs before they press ("It replaces everything on the site now."), and the button; how to make the zip and what the host refuses are behind the *i*.  A refusal is said on the card in the host's own sentence, and opens the form.  A site the host fetches is offered no form: its line names the server, and a fetch that published nothing is said in the same place.  Nobody is a proposer on such a site, so inviting someone there offers one level and says so.  The mock has one of each, both Ines Pallish's.
+
+- **The line on what is there now is only as good as what the page is told.**  For a fetched site that is the host's record.  For one sent from the card, the page knows only what its reader sent, so it says "You last published on" and nothing about anyone else.
 
 **Someone can be two of these at once.**  A person named on a unit may also run a site, or have been invited to one, inside the unit or outside it.  Their page is still the unit's, and their own sites come first under "Your sites": the researcher's card, folded, with its door and their standing on it.  A site of theirs outside the unit is in that block and nowhere else: the unit's sentence, its dials, the map and the outline count only the unit, and the block says so.  If one of those outside sites needs someone, the sentence at the head says that apart ("Your own site needs someone too.").
 

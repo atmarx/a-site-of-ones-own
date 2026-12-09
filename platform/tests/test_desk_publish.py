@@ -248,9 +248,32 @@ class ThePage(unittest.TestCase):
 class TheForm(unittest.TestCase):
     FORM = DASH[DASH.index("const publish = ( site ) => {"):DASH.index("/* ---- a researcher's page: their sites, each a card ---- */")]
 
-    def test_it_is_offered_to_the_owner_and_an_approver_on_a_site_with_no_dashboard(self):
+    def test_it_is_offered_to_the_owner_and_an_approver_on_a_site_the_host_says_is_files(self):
         self.assertIn("[ 'faculty', 'approver' ].includes( standing( site ) )", self.FORM)
-        self.assertIn("This site is a folder of files.  It has no dashboard to open.</span>' + publish( site ) + '</div>'", DASH)
+        # Which kind a site is comes from the host's own word, not from whether the page was given a door.
+        self.assertIn("const files = ( site ) => false === site.wordpress;", DASH)
+        self.assertIn("( files( site ) ? '<div class=\"card-go card-kind\">", DASH)
+        self.assertIn("It has no dashboard to open.", DASH)
+        self.assertIn("true ) + '</div>' + publish( site )", DASH)
+
+    def test_a_site_the_host_fetches_is_not_offered_the_form(self):
+        fetched = self.FORM[self.FORM.index("if ( site.publish ) {\n\t\t\t// Fetched"):self.FORM.index("if ( ! [ 'faculty', 'approver' ]")]
+        self.assertNotIn("<form", fetched)
+        self.assertIn("return site.publish.ok ? ''", fetched)
+
+    def test_what_it_replaces_is_said_before_the_button(self):
+        self.assertLess(self.FORM.index("It replaces everything on the site now."), self.FORM.index('<button type="submit" class="button">Publish it</button>'))
+        self.assertLess(self.FORM.index("It replaces everything on the site now."), self.FORM.index("info( 'publishing a new version',"))
+
+    def test_a_refusal_is_said_on_the_card_and_opens_the_form(self):
+        self.assertIn("<strong>Not published, ' + esc( day( last.at ) ) + '.</strong>", self.FORM)
+        self.assertIn("'<details class=\"invite publish\"' + ( no ? ' open' : '' )", self.FORM)
+        self.assertIn("const inPlace = [ 'invite', 'take-off', 'publish' ];", DASH)
+
+    def test_nobody_is_offered_as_a_proposer_on_a_site_of_files(self):
+        offer = DASH[DASH.index("( files( site ) ? '<p class=\"small one-level\">"):DASH.index("'<fieldset class=\"levels\">")]
+        self.assertIn('value="approver" checked hidden>', offer)
+        self.assertNotIn("proposer\"", offer)
 
     def test_it_is_a_plain_form_that_sends_a_file(self):
         self.assertIn('method="post" enctype="multipart/form-data"', self.FORM)

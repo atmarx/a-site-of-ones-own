@@ -137,9 +137,11 @@
 		if ( own ) {
 			out += '<details class="invite"><summary>Invite someone to this site</summary><form data-ask="invite" data-site="' + esc( site.domain ) + '" onsubmit="return false">'
 				+ '<label class="field"><span>Their campus address</span><input type="email" name="who" required placeholder="' + esc( D.invite_hint || 'name@northwinds.example' ) + '"></label>'
-				+ '<fieldset class="levels"><legend>What they may do</legend>'
+				// A site of files has one level to give.  The choice is still a radio, made already, so the form is sent as any other.
+				+ ( files( site ) ? '<p class="small one-level"><input type="radio" name="level-' + esc( site.domain ) + '" value="approver" checked hidden><b>They will be an approver:</b> they can publish a new version here.  A site built from files has no proposers.</p>'
+					: '<fieldset class="levels"><legend>What they may do</legend>'
 				+ '<label><input type="radio" name="level-' + esc( site.domain ) + '" value="proposer" checked> <span><b>Proposer</b> drafts and suggests changes.  Nothing they write is published until you or an approver says so.</span></label>'
-				+ '<label><input type="radio" name="level-' + esc( site.domain ) + '" value="approver"> <span><b>Approver</b> publishes, and decides on what proposers send.</span></label></fieldset>'
+				+ '<label><input type="radio" name="level-' + esc( site.domain ) + '" value="approver"> <span><b>Approver</b> publishes, and decides on what proposers send.</span></label></fieldset>' )
 				+ '<div class="send"><button type="submit" class="button">Invite</button>'
 				+ info( 'inviting someone', 'They will find this site on their own page the next time they sign in.  No mail is sent.' ) + '</div></form></details>';
 		} else if ( standing( site ) ) {
@@ -157,7 +159,8 @@
 		}
 
 		const facts = '<dl class="facts">'
-			+ '<div><dt>Last edited</dt><dd>' + ( site.changed ? esc( site.changed ) + ' <span class="small">' + esc( site.ago ) + '</span>' : 'Nothing published yet' ) + '</dd></div>'
+			+ ( files( site ) ? ( version( site ) ? '<div><dt>Published</dt><dd>' + version( site ) + '</dd></div>' : '' )
+				: '<div><dt>Last edited</dt><dd>' + ( site.changed ? esc( site.changed ) + ' <span class="small">' + esc( site.ago ) + '</span>' : 'Nothing published yet' ) + '</dd></div>' )
 			+ '<div><dt>Space used</dt><dd>' + space( site ) + '</dd></div>'
 			+ '<div><dt>In view</dt><dd>' + view( site ) + '</dd></div></dl>';
 		const who = people( site );
@@ -176,7 +179,8 @@
 	const row = ( site ) => '<details id="site-' + esc( site.domain ) + '" class="site' + ( site.held ? ' site-held' : '' ) + '"><summary class="row">'
 		+ '<span class="cell-name"><span class="site-title">' + esc( site.title ) + ( site.held || ! site.public ? ' ' + view( site ) : '' ) + '</span><span class="site-where">' + esc( site.domain ) + '</span></span>'
 		+ '<span class="cell-who">' + esc( faculty( site ) ) + '</span>'
-		+ '<span class="cell-edited">' + ( site.changed ? esc( site.ago ) : 'Not yet' ) + '</span>'
+		// A site of files is published, not edited: the column says which kind it is, never "Not yet".
+		+ '<span class="cell-edited">' + ( site.changed ? esc( site.ago ) : ( files( site ) ? 'Files' : 'Not yet' ) ) + '</span>'
 		+ strip( [ site ], false ) + words( [ site ], false ) + '<span class="cell-space">' + space( site ) + '</span>'
 		+ '<span class="chev" aria-hidden="true"></span></summary>' + sheet( site ) + '</details>';
 
@@ -266,27 +270,57 @@
 	}
 
 	/* ---- a site of files: its owner or an approver sends the next version, as one archive ---- */
+	// The host says which kind a site is.  A site of files has no dashboard to open, and nobody on it is a proposer.
+	const files = ( site ) => false === site.wordpress;
+	const day = ( when ) => String( when || '' ).slice( 0, 10 );
+	// The reader's newest ask to publish here; with "done", the newest the host carried out.
+	const sent = ( site, done ) => asked.find( ( r ) => r.site === site.domain && 'publish' === r.action && ( ! done || 'done' === r.outcome ) );
+	// What is on the site now, in a line.  For a site the host fetches, that is the host's own record.  For one sent
+	// from here the page knows only what its reader sent, and says no more than that.
+	const version = ( site ) => {
+		if ( site.publish ) {
+			return 'Fetched from ' + esc( site.publish.server ) + '.  ' + ( site.publish.published ? 'Last published ' + esc( day( site.publish.published ) ) + '.' : 'Nothing published yet.' );
+		}
+		const last = sent( site, true );
+		return last ? 'You last published on ' + esc( day( last.at ) ) + '.' : '';
+	};
 	// A plain form and no script: a file cannot be handed to the page's other requests, which are built and sent by forms.js.
 	const publish = ( site ) => {
 		const page = window.RWH_PAGE || {};
-		if ( ! D.viewer || ! page.post || ! page.nonce || ! [ 'faculty', 'approver' ].includes( standing( site ) ) ) {
+		if ( site.publish ) {
+			// Fetched: there is nothing to send from here.  A try that went wrong is said, in the host's own sentence.
+			return site.publish.ok ? '' : '<div class="card-publish"><p class="refused">' + mark( 'look', '' ) + '<span><strong>The last fetch published nothing'
+				+ ( site.publish.tried ? ', ' + esc( day( site.publish.tried ) ) : '' ) + '.</strong>  ' + esc( site.publish.said || 'The host gave no reason.' ) + '</span></p></div>';
+		}
+		if ( ! [ 'faculty', 'approver' ].includes( standing( site ) ) || ( D.viewer && ( ! page.post || ! page.nonce ) ) ) {
 			return '';
 		}
-		return '<details class="publish"><summary>Publish a new version</summary><form method="post" enctype="multipart/form-data" action="' + esc( String( page.post ) ) + '">'
-			+ '<input type="hidden" name="action" value="research_web_hosting_desk_request"><input type="hidden" name="_wpnonce" value="' + esc( String( page.nonce ) ) + '">'
-			+ '<input type="hidden" name="from" value="dash"><input type="hidden" name="what" value="publish"><input type="hidden" name="site" value="' + esc( site.domain ) + '">'
-			+ '<label class="field"><span>Your site, as one zip</span><input type="file" name="archive" accept=".zip,application/zip" required></label>'
+		// A refusal is said here, where it was asked, and opens the form: a refusal nobody sees is a silence.
+		const last = sent( site );
+		const no = last && 'done' !== last.outcome;
+		return '<div class="card-publish">'
+			+ ( no ? '<p class="refused">' + mark( 'look', '' ) + '<span><strong>Not published, ' + esc( day( last.at ) ) + '.</strong>  ' + esc( last.detail || 'The host gave no reason.' ) + '  The site is as it was.</span></p>' : '' )
+			+ '<details class="invite publish"' + ( no ? ' open' : '' ) + '><summary>Publish a new version</summary>'
+			// The mock draws the form and sends nothing.
+			+ '<form method="post" enctype="multipart/form-data"' + ( D.viewer ? ' action="' + esc( String( page.post ) ) + '">'
+				+ '<input type="hidden" name="action" value="research_web_hosting_desk_request"><input type="hidden" name="_wpnonce" value="' + esc( String( page.nonce ) ) + '">'
+				+ '<input type="hidden" name="from" value="dash"><input type="hidden" name="what" value="publish"><input type="hidden" name="site" value="' + esc( site.domain ) + '">'
+				: ' onsubmit="return false">' )
+			+ '<label class="field"><span>Your site, as one zip file</span><input type="file" name="archive" accept=".zip,application/zip" required></label>'
+			+ '<p class="small publish-note">It replaces everything on the site now.</p>'
 			+ '<div class="send"><button type="submit" class="button">Publish it</button>'
-			+ info( 'publishing a new version', 'Zip the folder your pages are in, with index.html at its top.  It replaces what is on the site now.  No PHP and no links: this site is files and runs nothing.  What became of it is shown under “What was asked here” within a minute or two.' )
-			+ '</div></form></details>';
+			+ info( 'publishing a new version', 'Zip the folder your finished pages are in, with index.html at its top: that is the front page.  The host refuses an archive that holds PHP, or a shortcut to another file (a symbolic link): this site is files and runs nothing.  If the zip is too large for this page, the hosting team can publish it for you.  What became of it is said on this card, and under “What was asked here”, within a minute or two.' )
+			+ '</div></form></details></div>';
 	};
 
 	/* ---- a researcher's page: their sites, each a card ---- */
-	const card = ( site ) => '<article class="card' + ( site.held ? ' site-held' : '' ) + '"><header class="card-head">'
+	const card = ( site ) => '<article class="card' + ( site.held ? ' site-held' : '' ) + ( files( site ) ? ' card-files' : '' ) + '"><header class="card-head">'
 		+ '<div><h3 class="card-title">' + esc( site.title ) + '</h3><div class="site-where"><a href="#">' + esc( site.domain ) + '</a> ' + view( site ) + '</div>'
 		+ '<div class="small card-standing">You are ' + ( 'faculty' === standing( site ) ? 'its faculty member' : ( 'approver' === standing( site ) ? 'an approver' : 'a proposer' ) + ' here, invited by ' + esc( faculty( site ) ) ) + '.</div></div>'
-		// On a host the door is the site's own sign-in, which knows a reader who came from here.  A site that is files has none.
-		+ ( D.viewer && ! site.door ? '<div class="card-go"><span class="small">This site is a folder of files.  It has no dashboard to open.</span>' + publish( site ) + '</div>'
+		// On a host the door is the site's own sign-in, which knows a reader who came from here.  A site that is files has
+		// none: where the door would be, the card says what the site is, and the next version is sent from under it.
+		+ ( files( site ) ? '<div class="card-go card-kind"><div><span class="card-kind-name">Built from files</span><span class="small">' + version( site ) + '</span></div>'
+				+ info( 'a site built from files', 'This site is a folder of finished pages.  It has no dashboard to open.  Publishing a new version replaces the folder.', true ) + '</div>' + publish( site )
 			: '<div class="card-go"><a class="button" href="' + esc( D.viewer ? site.door : '#' ) + '">Open its dashboard</a>' + info( 'opening its dashboard', esc( site.door_note || 'On campus or the VPN.  You are already signed in.' ), true ) + '</div>' )
 		+ '</header>' + sheet( site ) + '</article>';
 
@@ -500,11 +534,11 @@
 		if ( ! asked.length ) {
 			return '';
 		}
-		const ASKED = { hold: 'A hold on ', release: 'Release of ', invite: 'An invitation to ', 'take-off': 'Taking someone off ', site: 'A new site', reply: 'An answer to the hosting team', welcome: 'A unit’s welcome', many: 'Several requests at once' };
+		const ASKED = { hold: 'A hold on ', release: 'Release of ', invite: 'An invitation to ', 'take-off': 'Taking someone off ', publish: 'A new version of ', site: 'A new site', reply: 'An answer to the hosting team', welcome: 'A unit’s welcome', many: 'Several requests at once' };
 		// Folded to a line that counts the refusals.  It opens by itself when the newest answer is a refusal
-		// that is said nowhere else: one about an invitation is already said on its site.
+		// that is said nowhere else: one about an invitation or a new version is already said on its site.
 		const no = asked.filter( ( r ) => 'done' !== r.outcome ).length;
-		const inPlace = [ 'invite', 'take-off' ];
+		const inPlace = [ 'invite', 'take-off', 'publish' ];
 		return '<details class="asked"' + ( 'done' !== asked[ 0 ].outcome && ! inPlace.includes( asked[ 0 ].action ) ? ' open' : '' ) + '><summary><span class="fold-name">What was asked here</span><span class="fold-n">' + asked.length + '</span>'
 			+ ( no ? '<span class="asked-no">' + mark( 'look', '' ) + no + ' refused</span>' : '' ) + '<span class="chev" aria-hidden="true"></span></summary>'
 			+ '<table><thead><tr><th>When</th><th>Who</th><th>Asked for</th><th>Outcome</th></tr></thead><tbody>'

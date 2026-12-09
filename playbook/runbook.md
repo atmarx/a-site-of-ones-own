@@ -146,6 +146,14 @@ sudo host-prepare --timezone America/New_York
 
 A new site is given it.  A site that has never been given a zone gets it at the next nightly rules check, or now with `sudo site-enforce --all`; a site somebody has set is left alone.  Without it a site is on UTC, and a post written in the evening is dated tomorrow.  A site's own people cannot change this.
 
+**One kind of site stays on UTC: one whose posts are loaded from files** (`import-posts`), if those files give their times in UTC, as this project's own build log does.  The importer hands WordPress the time as written, so on another zone a post dated this evening would be in the future and WordPress would hold it back.  Set that site to UTC by hand once, as its own account, and the rule leaves it alone:
+
+```bash
+sudo -u SITEUSER wp --path=/home/SITEUSER/public_html option update timezone_string UTC
+```
+
+This is a known gap in the importer, not a feature.
+
 ## A group asks for a different theme
 
 A site's owners cannot change its theme; the guide tells them to pick one from the catalog and ask.  When they do:

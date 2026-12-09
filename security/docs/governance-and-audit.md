@@ -1,6 +1,6 @@
 # GOV · Asking and deciding
 
-**State** built · **Checked against** `0823d8e` · 8 December 2026
+**State** built · **Checked against** `77aeb4b` · 9 December 2026
 
 ## Objective
 
@@ -27,6 +27,7 @@ The roles themselves are set out in [Who may decide what](authority.md).
 | GOV-17 | **The desk's door is shut until the host opens it,** to named address endings or to anyone the sign-in service knows.  A newcomer gets a reader's account and may ask for a first site.  Who asks is not checked.  Whose the site will be is, by a person, at the request |
 | GOV-18 | **Saying a requested site is made lets in nobody but its owner,** unless the hosting team says so in the same command, and it is refused when the site named belongs, on record, to someone other than the person the request names |
 | GOV-19 | **The record is compared with the sites every night.**  A difference is reported as a failure and never put right by the job, because either side could be the wrong one.  Taking someone off a site fails, and leaves the record as it was, when no account on the site answers to the address on record |
+| GOV-20 | **An institution's design changes colours and nothing else, and only colours that can be read.**  The host reads the file and writes the stylesheet itself.  A value that is not a plain colour, a name the host keeps for its own warnings, or a pair of colours too faint to read is left out and reported, without echoing what was written.  Each colour is measured everywhere the pages use it, as a background and as link words |
 
 **GOV-3's rules for a hold or its release.**
 
@@ -67,6 +68,7 @@ An institution can add its own lines to the desk, such as an accessibility check
 | A plugin folder named as a sentence telling the reader to sign in somewhere else | P-4 | Run, same harness, through the nightly report's own functions and the desk's | The name is not printed; the row says a folder with a name that is not a plain one was found |
 | A reading whose count is a sentence, a huge number, a negative number, or not a number | P-7 | Run, same harness | No word from the reading reached the desk |
 | An owner releasing their own hold, or launching their own site | P-2 | Read | Neither is offered on any dashboard, and the tools that do those things run only at the host |
+| A design file with styles hidden in a colour, a name that breaks out of a comment, the host's own warning colour, and a brand colour that is white on a white page | P-7 | Run, by the attacking agent, in a scratch harness against the host's reader | Nothing but plain colours reached the stylesheet.  Before the fix in F-32, the white one was taken, and every link on the desk was white on white |
 
 ## Limits
 

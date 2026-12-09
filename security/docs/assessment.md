@@ -1,6 +1,6 @@
 # How it was assessed
 
-**Checked against** `045690c` · 9 December 2026
+**Checked against** `77aeb4b` · 9 December 2026
 
 ## Who
 
@@ -23,10 +23,10 @@ The platform is built by AI agents working for one person, who directs the work,
 | | |
 |---|---|
 | **Period** | 4 to 9 December 2026 |
-| **Commit described** | `045690c`, release 0.2.4.  Each page also says which commit it was last checked against; the findings page says what each earlier release lacks |
+| **Commit described** | `77aeb4b`, which release 0.2.5 is cut from.  Each page also says which commit it was last checked against; the findings page says what each earlier release lacks |
 | **Hosts** | One reference host with thirteen sites.  Rehearsal hosts built and thrown away, one rebuilt from nothing from its backups, and one built to hold its own certificates from a real authority.  Every site on all of them belongs to the platform |
-| **Stand-ins** | A development sign-in service.  A test mail relay.  A counting service run for the purpose, and a false one.  A log collector run for the purpose.  A hostile build server and a hostile certificate authority, each the attacking agent's own, in containers with no network |
-| **Automated tests** | 1,976 in 70 files; all passed at `045690c` on 9 December 2026, one skipped |
+| **Stand-ins** | A development sign-in service.  A test mail relay.  A counting service run for the purpose, and a false one.  A log collector run for the purpose.  A stand-in for the public plugin directory offering a stranger's plugin under a kept plugin's name.  A hostile build server and a hostile certificate authority, each the attacking agent's own, in containers with no network |
+| **Automated tests** | 2,084 in 74 files; all passed at `77aeb4b` on 9 December 2026, one skipped |
 
 ## What the words in the test tables mean
 
@@ -67,3 +67,4 @@ The platform is built by AI agents working for one person, who directs the work,
 | 9 Dec 2026 | `2b88c7a` | RUL-13: a theme one person keeps is held at a version that has been read.  The first reading, and a table of how far each thing in the catalog has been read, on the dependencies page |
 | 9 Dec 2026 | `c897ad9` | F-31: a person taken off a site could still sign in.  SIGN-11, and SIGN-5 rewritten |
 | 9 Dec 2026 | `045690c` | Release 0.2.4.  RUL-14, RUL-15; WATCH-6 looks in session files.  The record's own pages stop fetching fonts from elsewhere |
+| 9 Dec 2026 | `77aeb4b` | For release 0.2.5.  RUL-16: a plugin the host keeps from its own file; GOV-20: an institution's design.  Findings F-32 to F-34, all closed.  RUL-L12 rewritten, RUL-L14 added |

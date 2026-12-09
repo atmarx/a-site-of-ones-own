@@ -1,6 +1,6 @@
 # WATCH · Monitoring and logs
 
-**State** built · **Checked against** `045690c` · 9 December 2026
+**State** built · **Checked against** `77aeb4b` · 9 December 2026
 
 ## Objective
 
@@ -15,7 +15,7 @@ The hosting team learns what it needs to keep a site safe, and nothing about wha
 | WATCH-3 | **Each value has to have the shape that value has.**  Nothing with a space or an "@" passes, so nothing shaped like a person's name or address gets into a signal.  A site does not say which site it is ([ROOT-6](root-and-a-sites-files.md)) |
 | WATCH-4 | **Where a change came from is recorded:** the host's command line, a dashboard, the nightly look, or the sign-in limit.  Site owners are Editors and cannot change roles, so a role change that came through a dashboard is either the hosting team doing something unusual, or somebody who should not be there |
 | WATCH-5 | **A test fails if code is added that would record what a person wrote, edited or read** |
-| WATCH-6 | **The host also looks for itself.**  Once a night it reads each site's files, asking the site nothing, for things that should never be there: a script among the uploads; one of WordPress's own files changed or added to; a plugin's files changed or added to; a link where a folder should be; a settings file that is not as it was yesterday; and PHP code in a session file, where nothing ordinary puts any.  A session's name is never written down whole: it is the key to that visitor's session |
+| WATCH-6 | **The host also looks for itself.**  Once a night it reads each site's files, asking the site nothing, for things that should never be there: a script among the uploads; one of WordPress's own files changed or added to; a plugin's files changed or added to, or, for one the host keeps from its own file, changed, missing or added against that file ([RUL-16](platform-rules.md)); a link where a folder should be; a settings file that is not as it was yesterday; and PHP code in a session file, where nothing ordinary puts any.  A session's name is never written down whole: it is the key to that visitor's session |
 | WATCH-7 | **Whether the watching happened is itself reported.**  Each nightly job records when it last ran and when it last worked.  From those two numbers a monitoring system can tell a job that failed from a job that silently stopped running |
 | WATCH-8 | **The platform sends none of this anywhere.**  It records it under one name.  Whether an institution points a log shipper at that name, and who then sees it, is decided on the institution's side of the line.  A site's own raw lines and the web server's record of visitors' addresses are not under that name |
 | WATCH-9 | **The host's own figures are not served without the firewall that guards them,** and do not list the host's services |

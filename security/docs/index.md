@@ -20,7 +20,7 @@ hide:
 
 <div class="sooo-hero__meta">
   <span>state <b>draft, not yet read by a person</b></span>
-  <span>checked against <b>release 0.2.4 (045690c)</b></span>
+  <span>checked against <b>77aeb4b, for release 0.2.5</b></span>
   <span>period <b>4–9 December 2026</b></span>
   <span>assessed by <b>AI agents working for the operator</b></span>
 </div>

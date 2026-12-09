@@ -1,6 +1,6 @@
 # RUL · Rules a site cannot switch off
 
-**State** built · **Checked against** `045690c` · 9 December 2026
+**State** built · **Checked against** `77aeb4b` · 9 December 2026
 
 ## Objective
 
@@ -25,6 +25,7 @@ The people who run a site are Editors.  What code the site runs, which ways in e
 | RUL-13 | **A theme one person keeps is held at a version that has been read.**  The catalog lets such a theme in on a condition: it names one version, every site using it is at that version, and the nightly update leaves it there whatever its maker releases.  A new release is read before the catalog's version is moved, and the fleet then takes exactly that release.  A security release is read the day it appears | The nightly update; its report says `held` when a release is waiting to be read |
 | RUL-14 | **PHP keeps no note of an upload in progress.**  PHP can write a running note about a file being uploaded into the visitor's session file, taking its words from the request itself; that puts a stranger's words in a file on the host, where a second fault could run them.  WordPress never uses the note.  It is switched off in each site's PHP pool, where the site cannot switch it back on | Set when a site is made; checked and put back nightly, as RUL-8 is |
 | RUL-15 | **The host applies the operating system's security updates every night, and PHP's service follows them.**  Nothing but security fixes is applied at night, and the host does not restart then.  When the night's updates replaced PHP, PHP's own service is restarted, because its packages do not do that themselves and every site would otherwise go on running the PHP that was replaced.  Once a week, in a window, sources that never mark their security fixes are updated in full and the host restarts if anything needs it; anything else waiting is counted and left for a person | Run by the host's own timer; what is waiting and when the last update ran are reported |
+| RUL-16 | **A plugin the host keeps from a file of its own is the host's alone.**  The file is root's, and root reads it without unpacking it or following a link to it.  Every new site gets the plugin from that file.  The nightly update never asks the public plugin directory for a plugin of that name, whatever is published there under it: the name may be free there, and anyone may take it.  The nightly look compares each site's copy with the file, entry by entry, whatever version the copy states, and reports a file changed, missing or added.  Only the hosting team's own command puts the file's copy back | The readiness check and the host's tool print the file's SHA-256, to be compared with the one the release was posted with |
 
 ## Tests
 
@@ -44,6 +45,8 @@ The people who run a site are Editors.  What code the site runs, which ways in e
 | RUL-14: a site's own page asks PHP whether the note is on; then the site's own code tries to switch it on | P-3 | Run, by the builder, on the reference host | Off, and still off |
 | RUL-14: every pool on the reference host after the nightly check had put things back | The hosting team | Run, by the builder | Fifteen of fifteen had it |
 | RUL-15: PHP's packages, read for whether they restart their own service when updated | The hosting team | Read, by the builder, on the reference host | They do not, which is why the host does |
+| RUL-16: a stand-in for the public directory offers a stranger's plugin under the kept plugin's name, at a higher version; then the night's update step, and the old one | P-7 | Run, by the attacking agent, in a throwaway site with no network | Skipped by the night's step; taken by the old one, so the offer was real |
+| RUL-16: a site's copy with a file changed, one missing and one added; a top-level file added with a plugin header stating another version; the copy's own version line changed; a folder swapped for a link | P-4 | Run, by the attacking agent, in a scratch harness against the real package; then by the builder on a scratch site of the reference host | Every change named.  Before the fix in F-34, the two that stated another version turned the comparison off |
 
 ## Limits
 
@@ -58,8 +61,9 @@ The people who run a site are Editors.  What code the site runs, which ways in e
 - **RUL-L9.  RUL-9 has not met a plugin that asks for the check to be skipped for a good reason.**
 - **RUL-L10.  A reading is not a proof, and most of the catalog has not had one.**  RUL-13 covers one theme.  The rest of the catalog is there on the standing of whoever maintains it, by the bar in the playbook, and [the dependencies page](dependencies.md#how-far-the-catalog-has-been-read) says how far each has been read.  The reader is an AI agent working for the same person as the builder.
 - **RUL-L11.  RUL-13 has had its first reading and no second.**  No release has yet been compared with the one before it, and the pin has not yet been moved.
-- **RUL-L12.  RUL-15's restart has not yet followed a real PHP update.**  None has arrived since it was built.  If the restart fails, the night's log says so in one sentence; the night is not counted as failed, so nobody is told, and the sites would be without PHP until somebody looks.
+- **RUL-L12.  RUL-15's restart has not yet followed a real PHP update.**  None has arrived since it was built.  If the restart fails, the night ends as failed and says whether PHP is still running on the old one or not running at all ([F-33](findings.md)).
 - **RUL-L13.  RUL-14 closes one way of putting a stranger's words in a session file.**  A site's own code that stores what a visitor typed in a session still can; what stops those words being run is that nothing on the platform runs a session file.
+- **RUL-L14.  RUL-16's file is only as good as what was put in it.**  The checksum printed is compared with the posted one by a person, once, when the file is put in place.  And a plugin from the catalog is still compared with what the public directory published for the version its copy states: a copy that states a version nobody published checksums for is noted as not compared, and the night does not count that as found.  Holding each catalog plugin at a read version, being drafted, makes that version the one compared with.
 
 ## Where to look
 

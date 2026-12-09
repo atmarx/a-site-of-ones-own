@@ -3,7 +3,7 @@
 > [!LEAD]
 > Every visitor to a research group's site arrives with a question.
 
-Each of your pages answers one.  Write them in the order under [Your site, start to finish](../index.md).  Read this page first, though: it is your whole site on one screen.
+Each of your pages answers one.  Write them in the order under [Your site, start to finish](../start-here.md).  Read this page first, though: it is your whole site on one screen.
 
 ## The questions your visitors bring
 

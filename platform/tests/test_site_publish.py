@@ -3,6 +3,7 @@
 import importlib.machinery
 import importlib.util
 import io
+import hashlib
 import json
 import os
 import stat
@@ -381,7 +382,7 @@ class TheCommand(unittest.TestCase):
         self.assertIn('os.chdir(plan["root"])', site_publish.UNPACK)
 
     def test_a_site_with_wordpress_in_it_does_not_publish_this_way(self):
-        self.assertEqual(self.SOURCE.count("Only a site of files publishes this way."), 2)
+        self.assertEqual(self.SOURCE.count("Only a site of files publishes this way."), 3, "naming an address, fetching, and a file given at the host")
 
     def test_a_groups_bad_archive_is_not_the_timers_failure(self):
         every = self.SOURCE[self.SOURCE.index("        if arguments.all:"):self.SOURCE.index("        if not domain:")]
@@ -466,6 +467,75 @@ class TheCommand(unittest.TestCase):
         ask = self.SOURCE[self.SOURCE.index("def ask("):self.SOURCE.index("def fetch(")]
         self.assertIn('lines = said.split("\\n")', ask, "a line ends at a newline and nowhere else")
         self.assertNotIn("splitlines", ask)
+
+
+class AnArchiveAPersonSent(unittest.TestCase):
+    """The hosting team publishes for a group that has nowhere to leave an archive: site-publish DOMAIN --from-file SITE.zip."""
+
+    SOURCE = (PLATFORM / "bin" / "site-publish").read_text(encoding="utf-8")
+    GIVEN = SOURCE[SOURCE.index("def given("):SOURCE.index("def one(")]
+
+    def setUp(self):
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.folder = Path(holder.name)
+
+    def taken(self, path, limit=None):
+        out = io.BytesIO()
+        return command.take(str(path), out, limit), out.getvalue()
+
+    def test_an_ordinary_file_is_copied_whole_and_its_digest_said(self):
+        zipped = archive({"index.html": b"<h1>Hello</h1>"}).getvalue()
+        (self.folder / "site.zip").write_bytes(zipped)
+        sha, copied = self.taken(self.folder / "site.zip")
+        self.assertEqual(copied, zipped)
+        self.assertEqual(sha, hashlib.sha256(zipped).hexdigest())
+
+    def test_a_link_is_not_followed(self):
+        """The path is one a person typed, perhaps into a folder somebody else can write."""
+        (self.folder / "real.zip").write_bytes(b"x")
+        os.symlink(self.folder / "real.zip", self.folder / "link.zip")
+        with self.assertRaises(site_publish.Refused):
+            self.taken(self.folder / "link.zip")
+
+    def test_a_folder_a_missing_file_and_a_pipe_are_refused_without_waiting(self):
+        os.mkfifo(self.folder / "pipe")
+        for name in ("pipe", "nothing-here.zip", "."):
+            with self.subTest(name), self.assertRaises(site_publish.Refused):
+                self.taken(self.folder / name)
+
+    def test_no_more_than_the_largest_archive_is_read(self):
+        (self.folder / "big.zip").write_bytes(b"x" * 5000)
+        with self.assertRaises(site_publish.Refused) as refused:
+            self.taken(self.folder / "big.zip", limit=4096)
+        self.assertIn("larger than", str(refused.exception))
+        self.assertEqual(self.taken(self.folder / "big.zip", limit=5000)[1], b"x" * 5000)
+
+    def test_it_meets_the_same_refusals_as_a_fetched_one_before_anything_is_unpacked(self):
+        self.assertLess(self.GIVEN.index("sha = take(path, archive)"), self.GIVEN.index("plan = site_publish.inspect(archive)"))
+        self.assertLess(self.GIVEN.index("plan = site_publish.inspect(archive)"), self.GIVEN.index('unpack({"files": plan["files"]}, archive, user, root)'))
+        self.assertIn('with tempfile.TemporaryFile(dir="/var/tmp") as archive:', self.GIVEN, "copied to a place only root holds: what is looked at is what is unpacked")
+
+    def test_a_site_that_is_fetched_is_refused_since_the_next_fetch_would_undo_it(self):
+        self.assertIn('if domain in data["sites"]:', self.GIVEN)
+        self.assertIn("--stop", self.GIVEN)
+        self.assertLess(self.GIVEN.index('if domain in data["sites"]:'), self.GIVEN.index("take(path, archive)"))
+
+    def test_a_site_with_wordpress_in_it_is_refused_first(self):
+        self.assertLess(self.GIVEN.index("if has_wordpress:"), self.GIVEN.index('data, _ = site_publish.load()'))
+
+    def test_nothing_is_remembered_and_the_log_has_the_digest_and_not_the_path(self):
+        self.assertNotIn("site_publish.changing()", self.GIVEN)
+        self.assertNotIn("name_address", self.GIVEN)
+        self.assertIn('record({"site": domain, "said": said, "sha256": sha, "by": os.environ.get("SUDO_USER") or "root"})', self.GIVEN)
+        self.assertNotIn("path", self.GIVEN.split("record(")[1].split("\n")[0])
+
+    def test_one_at_a_time_for_any_one_site_with_the_lock_a_fetch_holds(self):
+        self.assertIn('RUN_DIR / (domain + ".lock")', self.GIVEN)
+        self.assertIn("fcntl.LOCK_EX | fcntl.LOCK_NB", self.GIVEN)
+
+    def test_an_address_and_a_file_together_are_refused(self):
+        self.assertIn("One or the other: an address to fetch from, or a file given here.", self.SOURCE)
 
 
 if __name__ == "__main__":

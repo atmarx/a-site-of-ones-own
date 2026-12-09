@@ -157,6 +157,14 @@ A timer fetches four times an hour.  When the archive has not changed, nothing i
 
 **What a refusal looks like.**  The sentence kept for the site, and shown to its group, is one of the host's own: "The archive contains a link."  The particulars, such as which entry or what the other server said, are printed after it in square brackets when you run the command, and are in `/var/log/research-web-hosting/publish.log`.  They are kept from the desk on purpose: they are somebody else's words.
 
+**When a group has nowhere to leave an archive,** or is not ready to: they send you the zip, and you publish it.
+
+```bash
+sudo site-publish docs.unit.example.edu --from-file /home/you/site.zip
+```
+
+It is the same kind of archive and meets the same refusals: the folder their generator builds, zipped, with `index.html` at its top, no PHP, no links.  A folder of pages written by hand is that too, if its front page is called `index.html`.  It is published once and nothing is remembered; the next version is another zip and another run.  The log keeps the archive's checksum and who ran it.  A site that is fetched from an address is refused until you `--stop` it, since the next fetch would put the fetched files back.  Nobody but the hosting team is let in to the host for this, or for anything: there is no SFTP for a site's people.
+
 **The site as it was** is kept once, in `.previous-DATE` inside the site's folder, where nothing serves it.  To go back, the group publishes the older build again; there is no undo command.
 
 ## Requests for a new site

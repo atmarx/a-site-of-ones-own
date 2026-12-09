@@ -6,6 +6,7 @@
     sudo site-publish DOMAIN --from -                   the same, asking for the address: use this when it carries a token
     sudo site-publish DOMAIN                            fetch it now
     sudo site-publish DOMAIN --stop                     stop fetching; the files stay as they are
+    sudo site-publish DOMAIN --from-file SITE.zip       publish one archive a person sent you, once
     sudo site-publish --all                             every such site, quietly (a timer runs this four times an hour)
 
 A group builds its site wherever it likes and leaves the result as ONE zip
@@ -37,6 +38,16 @@ An address is never put on a command line the host runs, since every
 account on the host can read those.  If yours carries a token, give it with
 --from - so that it is not on your own command line either.
 
+--from-file is for a group that has no place to leave an archive, or is
+not ready to: someone sends the hosting team a zip, and one of you runs
+this.  The archive is the same kind and meets the same refusals as a
+fetched one; the only thing that differs is how it reached the host.  It is
+copied first to a place only root holds, so what is looked at is what is
+unpacked, whatever becomes of the file you named.  Nothing is remembered:
+the next archive is another run.  A site that is fetched from an address is
+refused, because the next fetch would put the fetched files back; --stop
+first.
+
 Only a site with no WordPress in it publishes this way.
 
 The fetch and the unpacking run as the site's own account, not as root:
@@ -55,6 +66,7 @@ import os
 import pwd
 import re
 import socket
+import stat
 import subprocess
 import sys
 import tempfile
@@ -249,6 +261,70 @@ def publish(domain, entry):
         "; %d file(s) whose names begin with a dot were left out" % plan["left_out"] if plan["left_out"] else "")
 
 
+def take(path, out, limit=None):
+    """Copy the file at path into out, which only root holds, and return its digest.
+
+    The path is one a person typed.  A link is not followed and only an
+    ordinary file is read, so the name cannot be made to mean a device or a
+    file somewhere else; and no more than the largest archive allowed is
+    read, however large the file turns out to be.
+    """
+    limit = site_publish.ARCHIVE_LIMIT if limit is None else limit
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    except OSError:
+        raise site_publish.Refused("There is no file to read at that path, or it is a link.", "") from None
+    if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+        os.close(descriptor)
+        raise site_publish.Refused("That is not a file.", "")
+    digest, copied = hashlib.sha256(), 0
+    with os.fdopen(descriptor, "rb") as source:
+        while True:
+            piece = source.read(1048576)
+            if not piece:
+                break
+            copied += len(piece)
+            if copied > limit:
+                raise site_publish.Refused("The archive is larger than %d MB." % (limit // 1048576), "")
+            digest.update(piece)
+            out.write(piece)
+    return digest.hexdigest()
+
+
+def given(domain, path):
+    """Publish one archive that a person sent, once.  Returns an exit status."""
+    user, root, has_wordpress = details(domain)
+    if has_wordpress:
+        raise site_publish.Refused("This site has WordPress in it.  Only a site of files publishes this way.", domain)
+    data, _ = site_publish.load()
+    if domain in data["sites"]:
+        raise site_publish.Refused("This site is fetched from an address, and the next fetch would put the fetched files back.  "
+                                   "Stop that first: site-publish %s --stop" % domain, "")
+    RUN_DIR.mkdir(mode=0o700, exist_ok=True)
+    held = os.open(str(RUN_DIR / (domain + ".lock")), os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        try:
+            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            print("%s is being published right now.  Try again in a minute." % domain, file=sys.stderr)
+            return 1
+        with tempfile.TemporaryFile(dir="/var/tmp") as archive:
+            sha = take(path, archive)
+            archive.flush()
+            archive.seek(0)
+            plan = site_publish.inspect(archive)
+            unpack({"files": plan["files"]}, archive, user, root)
+    finally:
+        os.close(held)
+    said = "published %d file(s), %.1f MB, from a file given at the host%s" % (
+        len(plan["files"]), plan["bytes"] / 1048576.0,
+        "; %d file(s) whose names begin with a dot were left out" % plan["left_out"] if plan["left_out"] else "")
+    # The log has the archive's digest and who ran it, not the path: a path can say whose machine it came from.
+    record({"site": domain, "said": said, "sha256": sha, "by": os.environ.get("SUDO_USER") or "root"})
+    print("%s: %s" % (domain, said))
+    return 0
+
+
 def one(domain, quiet=False):
     """Publish one site from the address on record, and write down how it went.  Returns an exit status.
 
@@ -299,6 +375,7 @@ def main(argv=None):
     parser.add_argument("domain", nargs="?")
     parser.add_argument("--from", dest="source", metavar="ADDRESS")
     parser.add_argument("--stop", action="store_true")
+    parser.add_argument("--from-file", dest="given", metavar="ARCHIVE")
     parser.add_argument("--all", action="store_true")
     parser.add_argument("--json", action="store_true")
     # For site-enforce: is this site one the host publishes by fetching?  Exit 0 if so.
@@ -328,7 +405,7 @@ def main(argv=None):
                 one(name, quiet=True)
             return 0
         if not domain:
-            if arguments.source or arguments.stop:
+            if arguments.source or arguments.stop or arguments.given:
                 print("Which site?  site-publish DOMAIN --from ADDRESS", file=sys.stderr)
                 return 2
             data, dropped = site_publish.load()
@@ -353,6 +430,11 @@ def main(argv=None):
                 if was:
                     record({"site": domain, "said": "stopped"})
             return 0
+        if arguments.given:
+            if arguments.source:
+                print("One or the other: an address to fetch from, or a file given here.", file=sys.stderr)
+                return 2
+            return given(domain, arguments.given)
         if arguments.source:
             source = arguments.source
             if source == "-":

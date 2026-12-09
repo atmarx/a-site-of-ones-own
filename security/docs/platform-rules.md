@@ -1,6 +1,6 @@
 # RUL · Rules a site cannot switch off
 
-**State** built · **Checked against** `acb6fa8` · 8 December 2026
+**State** built · **Checked against** `2b88c7a` · 9 December 2026
 
 ## Objective
 
@@ -22,6 +22,7 @@ The people who run a site are Editors.  What code the site runs, which ways in e
 | RUL-10 | **Publications come in as a file a person chose.**  The catalog's publications plugin can also fetch addresses on a schedule and look records up at outside services.  Both are off for everyone, the hosting team included, each shut in more than one place: the job's handler, its schedule, its saved addresses, its screen, its REST route, the lookup requests, and any request from PHP to the lookup services | RUL-1; the nightly check empties saved addresses and says how many |
 | RUL-11 | **A person's picture is one the site holds.**  The rules answer every request for a person's picture themselves: a file the hosting team gave that account, or nothing.  No visitor's browser is sent to an outside avatar service ([what leaves the host](what-leaves-the-host.md)) | RUL-1 |
 | RUL-12 | **A plugin kept outside the catalog is kept on purpose, in writing.**  One root-owned file names each with a reason.  The nightly report lists them as kept, and still reports one that is withdrawn, switched off or unused | The readiness check reads the file and says if a line cannot be used |
+| RUL-13 | **A theme one person keeps is held at a version that has been read.**  The catalog lets such a theme in on a condition: it names one version, every site using it is at that version, and the nightly update leaves it there whatever its maker releases.  A new release is read before the catalog's version is moved, and the fleet then takes exactly that release.  A security release is read the day it appears | The nightly update; its report says `held` when a release is waiting to be read |
 
 ## Tests
 
@@ -37,6 +38,7 @@ The people who run a site are Editors.  What code the site runs, which ways in e
 | RUL-8: a page served by the site's own PHP asks whether each of the seven functions exists; then sign-in, the editor, an upload and publishing | P-3; P-2 | Run, by the builder, on the reference host | All seven gone; the rest worked, with nothing in the PHP log |
 | RUL-10: the screen asked for sixteen ways as two accounts; its REST route; the job scheduled, and its handler put back by hand and run; thirteen shapes of a lookup request | P-2 with the plugin's own permission; the hosting team | Run, by the attacking agent, in a throwaway site with the rules loaded | Every one refused; nothing stored; no request left |
 | RUL-9: a request to another server with the check off, with it on, and to the site itself | P-3 | Run, by the builder, on the reference host | Refused; made; made |
+| RUL-13: the one theme with that standing, at its held version, read as the public theme directory serves it | The reader | Read, by the attacking agent, 9 December 2026.  Unpacked and never run | Every line of its PHP outside the patterns.  Every file searched for eight things a theme should not do; none found.  [What the catalog has had read](dependencies.md#how-far-the-catalog-has-been-read) has the detail |
 
 ## Limits
 
@@ -49,6 +51,8 @@ The people who run a site are Editors.  What code the site runs, which ways in e
 - **RUL-L7.  RUL-8 removes the easy road from a web page to a program, not every road.**  Sending mail is left on, because WordPress sends with it.  The command line the host runs as each site's account is a different PHP and keeps the functions.  The attacking agent has not yet tried to get round it.
 - **RUL-L8.  RUL-10 was made against one release of that plugin.**  A later release could add a way in the fences do not cover.
 - **RUL-L9.  RUL-9 has not met a plugin that asks for the check to be skipped for a good reason.**
+- **RUL-L10.  A reading is not a proof, and most of the catalog has not had one.**  RUL-13 covers one theme.  The rest of the catalog is there on the standing of whoever maintains it, by the bar in the playbook, and [the dependencies page](dependencies.md#how-far-the-catalog-has-been-read) says how far each has been read.  The reader is an AI agent working for the same person as the builder.
+- **RUL-L11.  RUL-13 has had its first reading and no second.**  No release has yet been compared with the one before it, and the pin has not yet been moved.
 
 ## Where to look
 

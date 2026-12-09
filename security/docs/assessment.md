@@ -1,6 +1,6 @@
 # How it was assessed
 
-**Checked against** `0823d8e` · 8 December 2026
+**Checked against** `2b88c7a` · 9 December 2026
 
 ## Who
 
@@ -22,11 +22,11 @@ The platform is built by AI agents working for one person, who directs the work,
 
 | | |
 |---|---|
-| **Period** | 4 to 8 December 2026 |
-| **Commit described** | `0823d8e` on the main branch.  The latest release, 0.2.2, is `11a5733`; the findings page says what that release lacks |
+| **Period** | 4 to 9 December 2026 |
+| **Commit described** | `2b88c7a` on the main branch.  The latest release is 0.2.3; the findings page says what each release lacks |
 | **Hosts** | One reference host with thirteen sites.  Rehearsal hosts built and thrown away, one rebuilt from nothing from its backups, and one built to hold its own certificates from a real authority.  Every site on all of them belongs to the platform |
 | **Stand-ins** | A development sign-in service.  A test mail relay.  A counting service run for the purpose, and a false one.  A log collector run for the purpose.  A hostile build server and a hostile certificate authority, each the attacking agent's own, in containers with no network |
-| **Automated tests** | 1,690 in 59 files; all passed at `0823d8e` on 8 December 2026, one skipped |
+| **Automated tests** | 1,881 in 66 files; all passed at `2b88c7a` on 9 December 2026, one skipped |
 
 ## What the words in the test tables mean
 
@@ -41,7 +41,7 @@ The platform is built by AI agents working for one person, who directs the work,
 - No test from outside the project.
 - No scan by a commercial or open tool.  Every test was written for the control it tests.
 - No test under load.
-- No test over more than five days: nothing about pruning, renewal, expiry or drift over months.
+- No test over more than six days: nothing about pruning, renewal, expiry or drift over months.
 - No exercise in which a person who did not build the platform had to respond to an alert.
 
 ## How this record is kept
@@ -64,3 +64,4 @@ The platform is built by AI agents working for one person, who directs the work,
 | 7 Dec 2026 | `91a0a92` | Recast as a record: numbered controls, test tables, numbered limits, and five registers.  Narrative moved to the build log.  Brought forward for the desk and the tree of units, the dials, the disk limit, the host rebuilt from backups, and the collector drill.  Findings F-12 to F-18 added |
 | 8 Dec 2026 | `acb6fa8` | Brought forward across releases 0.2.0, 0.2.1 and 0.2.2: who stands where on a site, the proposer, invitations from the desk, the open door and its limits (GOV-14 to GOV-18); a site's PHP starting no programs, checking certificates, publications by file, pictures the site holds, plugins kept on purpose (RUL-8 to RUL-12); sites of files fetched by the host (ROOT-10, ROOT-11); the certificate repair after a restore (NAME-9); a fetch that writes nothing (BAK-10).  Findings F-20 to F-30 added, F-30 open |
 | 8 Dec 2026 | `0823d8e` | F-30 closed, and how.  SIGN-10 and GOV-19 added.  Laid out again after a read by an agent with no part in the security work: a shorter front page, the limits first in the menu, a legend above every table of tests |
+| 9 Dec 2026 | `2b88c7a` | RUL-13: a theme one person keeps is held at a version that has been read.  The first reading, and a table of how far each thing in the catalog has been read, on the dependencies page |

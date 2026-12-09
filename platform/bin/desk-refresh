@@ -113,6 +113,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import site_kind  # noqa: E402  (beside this file)
 import site_access  # noqa: E402
+import design_tokens  # noqa: E402
 import site_publish  # noqa: E402
 import site_requests  # noqa: E402
 import site_tree  # noqa: E402  (beside this file)
@@ -1505,7 +1506,10 @@ def install_map(group, wanted_sha, directory=None, source=None, owner="root"):
     return None
 
 
-def install_assets(group, directory=None, source=None, owner="root"):
+DESIGN_NAME = "design.css"
+
+
+def install_assets(group, directory=None, source=None, owner="root", design_file=None):
     """Put the dash's own files where the desk page can read them.  Root's to write and nobody else's.
 
     All four or none: a page with a script and no stylesheet is worse than
@@ -1526,6 +1530,21 @@ def install_assets(group, directory=None, source=None, owner="root"):
         shutil.chown(temporary, owner, group)
         os.chmod(temporary, 0o640)
         os.replace(temporary, directory / name)
+    # The institution's own colours, if the host has kept a design: the desk's variables set again, after its own.
+    # Made here from what root kept, never from the institution's file.
+    worn = directory / DESIGN_NAME
+    design = design_tokens.load(design_file)
+    if design and (design["colors"] or design["dark"]):
+        temporary = directory / (DESIGN_NAME + ".new")
+        temporary.write_text(design_tokens.css(design), encoding="utf-8")
+        shutil.chown(temporary, owner, group)
+        os.chmod(temporary, 0o640)
+        os.replace(temporary, worn)
+    else:
+        try:
+            worn.unlink()
+        except FileNotFoundError:
+            pass
     return sorted(wanted)
 
 

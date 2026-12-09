@@ -63,6 +63,13 @@ set -Eeuo pipefail
 # that stops matching its checksum is not served, and the outline stands
 # alone.  The word "none" takes the map away.
 #
+# --design gives the host its institution's DESIGN.md, the file a brand office
+# keeps, from the overlay.  The host reads it once and keeps only what passes:
+# the design's name and its brand colours, each in the shape of a colour and
+# each pair readable.  The desk wears what was kept.  `none` goes back to the
+# platform's own.  design-read does the reading and says what it kept; a file
+# it cannot read stops this before anything else is changed.
+#
 # --refusal-page gives the host its own page for someone who asks for a
 # sign-in page or a dashboard from outside --admin-networks: the path of one
 # HTML file, with its style inside it.  This keeps a copy only root can write
@@ -248,6 +255,7 @@ other_generators=${OTHER_GENERATORS}
 map_sha=${MAP_SHA256}
 map_given=''
 refusal_page_given=''
+design_given=''
 reboot_window=${REBOOT_WINDOW:-Sun *-*-* 05:30:00}
 while (( $# > 0 )); do
   case "$1" in
@@ -290,6 +298,7 @@ while (( $# > 0 )); do
     --desk-open-to) desk_open_to=${2:?--desk-open-to needs the word any, address endings with commas between, or the word nobody}; shift 2 ;;
     --map) map_given=${2:?--map needs the path of a hierloom.js, or the word none}; shift 2 ;;
     --refusal-page) refusal_page_given=${2:?--refusal-page needs the path of an HTML file, or the word none}; shift 2 ;;
+    --design) design_given=${2:?--design needs the path of a DESIGN.md, or the word none}; shift 2 ;;
     --site-limit) site_limit=${2:?--site-limit needs megabytes, a number and a G, or the word unlimited}; shift 2 ;;
     --reboot-window) reboot_window=${2:?--reboot-window needs a time, such as "Sun *-*-* 05:30:00"}; shift 2 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
@@ -312,6 +321,15 @@ upload_limit=$(( 10#${upload_limit} ))
 # The host's own page for someone refused from outside the named networks.
 # Kept where only root writes; put where the web server looks further down,
 # with the platform's own page when the host has none.
+if [[ -n "${design_given}" ]]; then
+  # Read before anything else is touched: a design that cannot be read changes nothing on the host.
+  if [[ "${design_given}" != none && ( ! -f "${design_given}" || -L "${design_given}" ) ]]; then
+    echo "No DESIGN.md to read at ${design_given}." >&2
+    exit 1
+  fi
+  "$(dirname "$(readlink -f "$0")")/design-read" "${design_given}" || exit 1
+fi
+
 if [[ "${refusal_page_given}" == none ]]; then
   rm -f "${REFUSAL_PAGE}"
 elif [[ -n "${refusal_page_given}" ]]; then

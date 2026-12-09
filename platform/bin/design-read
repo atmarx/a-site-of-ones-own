@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Take an institution's DESIGN.md for this host, or say which design the host wears.
+
+    sudo design-read                  which design the host wears, and from which file
+    sudo design-read DESIGN.md        read it, say what was kept and what was not, and keep the result
+    sudo design-read DESIGN.md --check    the same, keeping nothing
+    sudo design-read none             go back to the platform's own design
+
+An institution keeps its brand in a DESIGN.md, in its overlay.  This reads
+the file once and keeps only what passes: the design's name and its brand
+colours, each in the shape of a colour and each pair readable.  What it
+kept is written whole to one file that only root writes, and the desk wears
+it from its next refresh.  design_tokens.py, beside this, says what is
+taken, what never is, and why.
+
+`host-prepare --design FILE` runs this, so a pipeline that prepares the host
+gives it the design too.
+
+Exit status: 0 done; 1 the file could not be read as a DESIGN.md, and
+nothing was changed; 2 it could not be run.
+"""
+
+import json
+import os
+import stat
+import sys
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import design_tokens  # noqa: E402  (beside this file)
+
+
+def taken(path):
+    """The file's bytes: an ordinary file, and no more of it than a DESIGN.md could be."""
+    descriptor = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+    try:
+        status = os.fstat(descriptor)
+        if not stat.S_ISREG(status.st_mode):
+            raise OSError("not an ordinary file")
+        if status.st_size > design_tokens.LARGEST:
+            raise OSError("larger than a DESIGN.md is")
+        return os.read(descriptor, design_tokens.LARGEST + 1)[:design_tokens.LARGEST]
+    finally:
+        os.close(descriptor)
+
+
+def keep(design, path=None):
+    """Write what was kept, whole, where only root writes."""
+    path = Path(path or design_tokens.DESIGN_FILE)
+    temporary = path.with_name(path.name + ".new")
+    descriptor = os.open(str(temporary), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        handle.write(json.dumps(design, indent=2, sort_keys=True) + "\n")
+    os.chmod(str(temporary), 0o644)
+    os.replace(str(temporary), str(path))
+
+
+def wearing(design):
+    if not design:
+        return "This host wears the platform's own design."
+    source = design.get("source", {})
+    colours = len(design.get("colors", {})) + len(design.get("dark", {}))
+    return "This host wears %s: %d colour(s) of its own, from %s%s." % (
+        ("the design \"%s\"" % design["name"]) if design.get("name") else "an institution's design",
+        colours, source.get("file", "a file not named"),
+        (" (sha256 %s…)" % source["sha256"][:12]) if source.get("sha256") else "")
+
+
+def main(argv=None, out=None):
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if arguments and arguments[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    check = "--check" in arguments
+    rest = [argument for argument in arguments if argument != "--check"]
+    if len(rest) > 1 or any(argument.startswith("-") for argument in rest):
+        print("Give one DESIGN.md, or `none`, or nothing.  See --help.", file=sys.stderr)
+        return 2
+    if not rest:
+        print(wearing(design_tokens.load(out)))
+        return 0
+    if os.geteuid() != 0 and out is None and not check:
+        print("Run this as root (sudo).", file=sys.stderr)
+        return 2
+    if rest[0] == "none":
+        try:
+            os.unlink(str(out or design_tokens.DESIGN_FILE))
+        except FileNotFoundError:
+            pass
+        print("This host wears the platform's own design.  The desk shows it from its next refresh.")
+        return 0
+    try:
+        raw = taken(rest[0])
+        design, dropped = design_tokens.read(raw.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, design_tokens.Unreadable) as problem:
+        print("That could not be read as a DESIGN.md, so nothing was changed: %s." % problem, file=sys.stderr)
+        return 1
+    name = os.path.basename(rest[0])
+    design["source"] = {"sha256": design_tokens.print_of(raw)}
+    if all(character.isalnum() or character in "._-" for character in name) and len(name) <= 80:
+        design["source"]["file"] = name
+    kept = ["%s %s" % (key, value) for key, value in sorted(design["colors"].items())]
+    kept += ["dark %s %s" % (key, value) for key, value in sorted(design["dark"].items())]
+    print("Kept: %s." % ("; ".join(kept) if kept else "no colours"))
+    for line in dropped:
+        print("Not kept: %s." % line)
+    print("Not read at all: type, spacing, corners and components.  The desk keeps its own.")
+    if not kept:
+        print("Nothing in it could be kept, so nothing was changed.", file=sys.stderr)
+        return 1
+    if check:
+        print("Looked at only.  Nothing was changed.")
+        return 0
+    keep(design, out)
+    print(wearing(design_tokens.load(out)))
+    print("The desk shows it from its next refresh, a minute or two.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

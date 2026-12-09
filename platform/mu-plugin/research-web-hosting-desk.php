@@ -278,7 +278,7 @@ add_action(
 		header( 'Referrer-Policy: same-origin' );
 		echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
 			. '<meta name="robots" content="noindex, nofollow"><title>' . esc_html( research_web_hosting_desk_words( 'service', get_bloginfo( 'name' ) ) ) . '</title>'
-			. '<style>html,body{margin:0}' . research_web_hosting_desk_asset( 'theme.css' ) . research_web_hosting_desk_asset( 'dash.css' ) . '</style></head><body>'; // phpcs:ignore -- the host's own files.
+			. '<style>html,body{margin:0}' . research_web_hosting_desk_asset( 'theme.css' ) . (string) research_web_hosting_desk_asset( 'design.css' ) . research_web_hosting_desk_asset( 'dash.css' ) . '</style></head><body>'; // phpcs:ignore -- the host's own files.
 		if ( ! $data ) {
 			echo '<main style="font:1rem/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem"><h1>' . esc_html( research_web_hosting_desk_words( 'service', get_bloginfo( 'name' ) ) ) . '</h1><p>'
 				. esc_html( 'The host has not written your list of sites yet.  It does so within the hour.' ) . '</p><p><a href="' . esc_url( $page['sign_out'] ) . '">' . esc_html( 'Sign out' ) . '</a></p></main></body></html>';

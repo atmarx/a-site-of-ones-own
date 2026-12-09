@@ -278,6 +278,45 @@ class TheWholeCopy(unittest.TestCase):
             self.assertEqual(os.fstat(handle.fileno()).st_size, 4096)
 
 
+class WhereTheToolLives(unittest.TestCase):
+    def said(self, text):
+        with tempfile.NamedTemporaryFile("w", suffix=".conf") as handle:
+            handle.write(text)
+            handle.flush()
+            return tool.platform_at(handle.name)
+
+    def test_it_is_what_the_institution_set_and_nothing_when_it_set_nothing(self):
+        self.assertEqual(self.said("REQUESTS_AT=''\nPLATFORM_AT='https://research.example.edu/web-hosting'\n"),
+                         "https://research.example.edu/web-hosting")
+        self.assertEqual(self.said("PLATFORM_AT=''\n"), "")
+        self.assertEqual(self.said("REQUESTS_AT='https://help.example.edu/'\n"), "")
+        self.assertEqual(tool.platform_at("/nonexistent/settings"), "")
+
+    def test_a_settings_file_edited_by_hand_is_believed_only_in_the_shape_expected(self):
+        for never in ("http://example.edu/", "https://example.edu/<script>", "https://x:y@example.edu/", "ftp://example.edu/",
+                      "https://example.edu/" + "a" * 200, "https://localhost/"):
+            self.assertEqual(self.said("PLATFORM_AT='%s'\n" % never), "", never)
+
+    def test_host_prepare_takes_an_https_address_and_writes_it_where_this_reads(self):
+        prepare = (PLATFORM / "bin" / "host-prepare").read_text(encoding="utf-8")
+        self.assertIn("PLATFORM_AT='${platform_at}'", prepare)
+        self.assertIn("platform_at=${PLATFORM_AT}", prepare)                # kept from one run to the next
+        check = prepare[prepare.index('if [[ -n "${platform_at}" ]] && {'):prepare.index("desk_open_to=$(printf")]
+        self.assertIn("(( ${#platform_at} > 200 ))", check)
+        self.assertIn("=~ ^https://", check)
+        self.assertIn("tool_at=platform_at()", SOURCE)
+
+    def test_a_copy_carries_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, out = Path(folder) / "public_html", Path(folder) / "exports"
+            root.mkdir()
+            (root / "index.html").write_text("<h1>Docs</h1>")
+            target = tool.export("docs.example.test", "nobody", folder, str(root), out, tool_at="https://research.example.edu/web-hosting")[0]
+            with zipfile.ZipFile(target) as archive:
+                things = {thing["@id"]: thing for thing in json.loads(archive.read("ro-crate-metadata.json"))["@graph"]}
+            self.assertEqual(things["#tool"]["url"], "https://research.example.edu/web-hosting")
+
+
 class WhoACopyIsFor(unittest.TestCase):
     RECORD = {"sites": {"docs.example.test": {"pi@example.test": "owner", "postdoc@example.test": "approver"},
                         "other.example.test": {"else@example.test": "owner"}}}

@@ -104,6 +104,16 @@ class WhoMadeIt(unittest.TestCase):
         self.assertEqual(found["./"]["mentions"], {"@id": "#copy-made"})
         self.assertNotIn("version", things(describe(version=""))["#tool"])
 
+    def test_the_tool_has_an_address_only_where_the_institution_gave_one(self):
+        self.assertNotIn("url", things(describe())["#tool"])
+        self.assertEqual(things(describe(tool_at="https://research.example.edu/web-hosting"))["#tool"]["url"],
+                         "https://research.example.edu/web-hosting")
+        self.assertNotIn("github", Path(crate.__file__).read_text(encoding="utf-8").lower())      # and has none of its own
+        for wrong in ("http://research.example.edu/", "https://user:pw@example.edu/", "https://example.edu/a b",
+                      "javascript:alert(1)", "https://example.edu/" + "a" * 200, 7):
+            with self.assertRaises(ValueError, msg=str(wrong)):
+                describe(tool_at=wrong)
+
     def test_with_nobody_asking_it_is_the_hosting_teams_own_act(self):
         found = things(describe())
         self.assertEqual(found["#copy-made"]["agent"], {"@id": "#hosting-team"})
@@ -141,7 +151,8 @@ class WhoseItIs(unittest.TestCase):
                 self.assertNotIn(word, thing, thing["@id"])
         accepted = set(inspect.signature(crate.describe).parameters)
         self.assertEqual(accepted & set(crate.NEVER_WRITTEN), set())
-        self.assertEqual(accepted, {"domain", "kind", "started", "ended", "parts", "tool", "version", "title", "asked_by", "owner"})
+        self.assertEqual(accepted, {"domain", "kind", "started", "ended", "parts", "tool", "version", "title", "asked_by", "owner",
+                                    "tool_at"})
         self.assertIn("No licence is stated", things(described)["./"]["description"])
 
 

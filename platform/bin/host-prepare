@@ -91,6 +91,14 @@ set -Eeuo pipefail
 # their form has a place for the ticket's number.  "here" and "nobody" put
 # each back.
 #
+# --platform-at names where your institution's copy of this platform can be
+# read about: an https address of your own choosing, such as the page for
+# your hosting service or your own public copy of the source.  It is written
+# into every take-away copy as the address of the tool that made it, for a
+# library or an archive reading the copy years on.  Nothing is written
+# there until you say: the platform does not point anyone at an address you
+# did not choose.  "none" takes it out again.
+#
 # --desk-open-to says who may sign in to the desk without the hosting team
 # having made them an account first.  "nobody" is the default: every account
 # on the desk is one you made, or one made for someone on record for a site.
@@ -197,6 +205,7 @@ UPLOAD_LIMIT_MB=''
 OWNERS_MAY_INVITE=''
 ASKS_FOR_OTHERS=''
 REQUESTS_AT=''
+PLATFORM_AT=''
 DESK_OPEN_TO=''
 SERVICE_NAME=''
 INSTITUTION=''
@@ -229,6 +238,7 @@ upload_limit=${UPLOAD_LIMIT_MB:-25}
 owners_may_invite=${OWNERS_MAY_INVITE}
 asks_for_others=${ASKS_FOR_OTHERS}
 requests_at=${REQUESTS_AT}
+platform_at=${PLATFORM_AT}
 desk_open_to=${DESK_OPEN_TO}
 service_name=${SERVICE_NAME}
 institution=${INSTITUTION}
@@ -276,6 +286,7 @@ while (( $# > 0 )); do
     --other-generators) other_generators=${2?--other-generators needs names, in quotes}; shift 2 ;;
     --asks-for-others) asks_for_others=${2:?--asks-for-others needs addresses with commas between, or the word nobody}; shift 2 ;;
     --requests-at) requests_at=${2:?--requests-at needs the https address of the form, or the word here}; shift 2 ;;
+    --platform-at) platform_at=${2:?--platform-at needs an https address, or the word none}; shift 2 ;;
     --desk-open-to) desk_open_to=${2:?--desk-open-to needs the word any, address endings with commas between, or the word nobody}; shift 2 ;;
     --map) map_given=${2:?--map needs the path of a hierloom.js, or the word none}; shift 2 ;;
     --refusal-page) refusal_page_given=${2:?--refusal-page needs the path of an HTML file, or the word none}; shift 2 ;;
@@ -381,6 +392,13 @@ if [[ "${requests_at}" == here ]]; then
 fi
 if [[ -n "${requests_at}" ]] && { (( ${#requests_at} > 200 )) || [[ ! "${requests_at}" =~ ^https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(/[A-Za-z0-9._~/?\&=%+-]*)?$ ]]; }; then
   echo "Not the address of a form: ${requests_at}.  Say here, or an https address of up to 200 characters, as in https://help.example.edu/request/site." >&2
+  exit 1
+fi
+if [[ "${platform_at}" == none ]]; then
+  platform_at=''
+fi
+if [[ -n "${platform_at}" ]] && { (( ${#platform_at} > 200 )) || [[ ! "${platform_at}" =~ ^https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(/[A-Za-z0-9._~/?\&=%+-]*)?$ ]]; }; then
+  echo "Not an address for the platform: ${platform_at}.  Say none, or an https address of up to 200 characters, as in https://research.example.edu/web-hosting." >&2
   exit 1
 fi
 desk_open_to=$(printf '%s' "${desk_open_to}" | tr 'A-Z' 'a-z' | tr -d ' @')
@@ -1189,6 +1207,7 @@ UPLOAD_LIMIT_MB=${upload_limit}
 OWNERS_MAY_INVITE='${owners_may_invite}'
 ASKS_FOR_OTHERS='${asks_for_others}'
 REQUESTS_AT='${requests_at}'
+PLATFORM_AT='${platform_at}'
 DESK_OPEN_TO='${desk_open_to}'
 SERVICE_NAME='${service_name}'
 INSTITUTION='${institution}'
@@ -1212,6 +1231,9 @@ if [[ -n "${map_sha}" ]]; then
 fi
 if [[ -n "${requests_at}" ]]; then
   echo "Asking for a site: the desk sends people to ${requests_at}."
+fi
+if [[ -n "${platform_at}" ]]; then
+  echo "Take-away copies: each names ${platform_at} as where the tool that made it can be read about."
 fi
 if [[ -n "${asks_for_others}" ]]; then
   echo "Asking for a site for other people, on the desk: ${asks_for_others//,/, }.  Each needs an account there: site-sso DESK --grant EMAIL --role subscriber."

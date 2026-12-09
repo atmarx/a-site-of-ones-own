@@ -50,6 +50,10 @@ one who asked.  Without --by it is the hosting team's own act, and the copy
 says that instead.  Every copy made is written down, one line each, where
 only root can read it.
 
+The copy names an address for the tool that made it only on a host that was
+given one (host-prepare --platform-at): where the institution running it
+says its copy of the platform can be read about.
+
 What is left out, and said so in the read-me: scripts found among the files,
 links to files elsewhere, accounts and passwords, the settings file, and
 anything a plugin keeps in tables of its own instead of as pages.
@@ -104,6 +108,7 @@ import tenant_files  # noqa: E402  (beside this file)
 WP = "/usr/local/bin/wp"
 OUT_DIR = Path("/var/lib/research-web-hosting/exports")
 LOG = Path("/var/log/research-web-hosting/copies.log")
+SETTINGS = Path("/etc/research-web-hosting-platform.conf")
 # Nothing in a copy is compressed (see the top of this file).
 KEPT = zipfile.ZIP_STORED
 # The most WordPress may write as its export of one site.  It writes into a
@@ -719,11 +724,12 @@ def utc_now():
     return datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
 
 
-def export(domain, user, home, root, out_dir, now=None, asked_by=None, owner=None, version=""):
+def export(domain, user, home, root, out_dir, now=None, asked_by=None, owner=None, version="", tool_at=""):
     """home is the account's home folder: the one place its owner cannot swap for a link.
 
     asked_by and owner are addresses, for ro-crate-metadata.json: the person
-    the copy is for, and the owner the hosting team's record names.
+    the copy is for, and the owner the hosting team's record names.  tool_at
+    is where the institution says its copy of the platform can be read about.
     """
     # One clock for every date in the copy: a page's "last changed" is asked of
     # the site in the same one, so no page reads as changed after it was copied.
@@ -780,7 +786,7 @@ def export(domain, user, home, root, out_dir, now=None, asked_by=None, owner=Non
             name_folders(archive)
             # Last, because it says what the rest is, and how big.
             described = crate.describe(domain, kind, now, now if given else utc_now(), parts_of(archive, kind, counts),
-                                       "site-export", version, title, asked_by, owner)
+                                       "site-export", version, title, asked_by, owner, tool_at)
             archive.writestr(crate.METADATA_FILE, crate.written(described))
         os.replace(partial, target)
     except BaseException:
@@ -801,6 +807,23 @@ def platform_version():
     except (OSError, subprocess.SubprocessError):
         return ""
     return seen.stdout.strip() if seen.returncode == 0 else ""
+
+
+def platform_at(path=None):
+    """Where the institution says its copy of the platform can be read about, or "" if it has not said.
+
+    Whatever the settings file holds is believed only in the shape
+    host-prepare would have written: an https address and nothing else.
+    """
+    try:
+        lines = Path(path or SETTINGS).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return ""
+    for line in lines:
+        if line.startswith("PLATFORM_AT="):
+            value = line.partition("=")[2].strip().strip("'\"")
+            return value if len(value) <= 200 and crate._WHERE.match(value) else ""
+    return ""
 
 
 def whose(domain, by, load=site_access.load):
@@ -867,7 +890,7 @@ def main():
     try:
         asked, owner, warning = whose(domain, arguments.by.strip())
         target, kind, counts, skipped = export(domain, user, home, root, arguments.out, asked_by=asked, owner=owner,
-                                               version=platform_version())
+                                               version=platform_version(), tool_at=platform_at())
     except Problem as problem:
         print(str(problem), file=sys.stderr)
         return 1

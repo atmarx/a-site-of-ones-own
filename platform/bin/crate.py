@@ -16,6 +16,11 @@ Three kinds of statement, and who may make each:
   What the platform saw.  Times, sizes, the tool and its version, the address
   of the site, who asked.  Worked out here and nowhere else.
 
+  What the institution running the host has said.  One thing so far: an
+  address where its copy of the platform can be read about.  Written as the
+  tool's address if the host was given one, and left out if not.  The
+  platform has no address of its own to fall back on, on purpose.
+
   What the site says of itself.  Its title.  Carried as the site's own word,
   as text and nothing more.
 
@@ -51,6 +56,7 @@ TOOL = "#tool"
 NEVER_WRITTEN = ("license", "copyrightHolder", "publisher", "author", "creator", "accountablePerson")
 _ADDRESS = re.compile(r"\A[a-z0-9][a-z0-9._+-]{0,63}@[a-z0-9.-]{1,253}\Z")
 _DOMAIN = re.compile(r"\A[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?\Z")
+_WHERE = re.compile(r"\Ahttps://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(/[A-Za-z0-9._~/?&=%+-]*)?\Z")
 _PART = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._-]{0,80}/?\Z")
 
 
@@ -66,7 +72,7 @@ def _person(address):
     return {"@id": "mailto:" + address, "@type": "Person", "name": address, "email": address}
 
 
-def describe(domain, kind, started, ended, parts, tool, version="", title="", asked_by=None, owner=None):
+def describe(domain, kind, started, ended, parts, tool, version="", title="", asked_by=None, owner=None, tool_at=""):
     """The whole of ro-crate-metadata.json, as something json can write.
 
     domain     the site's address
@@ -79,6 +85,8 @@ def describe(domain, kind, started, ended, parts, tool, version="", title="", as
     title      what the site calls itself
     asked_by   the address of the person the copy was made for, when one asked
     owner      the address the hosting team's record names as the site's owner
+    tool_at    where the institution says its copy of the platform can be read
+               about: an https address, or nothing
 
     Raises ValueError for anything not in the shape it expects, so that a
     copy is refused sooner than described wrongly.
@@ -135,6 +143,10 @@ def describe(domain, kind, started, ended, parts, tool, version="", title="", as
                 "description": "The tool on the host that makes a take-away copy of one site."}
     if plain(version, 80):
         software["version"] = plain(version, 80)
+    if tool_at:
+        if not isinstance(tool_at, str) or len(tool_at) > 200 or not _WHERE.match(tool_at):
+            raise ValueError("not an address for the platform")
+        software["url"] = tool_at
 
     root = {"@id": "./", "@type": "Dataset",
             "name": "A copy of %s, made %s" % (domain, day),

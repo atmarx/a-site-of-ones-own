@@ -59,7 +59,7 @@ Take the photos with a phone or camera and upload them through the person's form
 
 ## Alumni: the section that recruits for you
 
-When someone leaves, do not delete them.  Use **To alumni** on their toolbar.  It asks where they went ("Now a data scientist at...", "Now an assistant professor at...") and keeps what they were.  Prospective students read the alumni list closely, and what it tells them is *people who train here go on to good things*.  It is the cheapest recruiting you will ever do, and it costs one line per person per career.
+When someone leaves, do not delete them.  Use **To alumni** on their toolbar.  It asks where they went and the year they left, and keeps what they were.  Type only the place, such as "data scientist at Fenwick Analytics": the page adds "now" and the year itself, so typing them too prints them twice.  Check the line before you save; once it is saved, the only way to change it is **Bring back**, then **To alumni** again.  Alumni are listed without photos.  Prospective students read the alumni list closely, and what it tells them is *people who train here go on to good things*.  It is the cheapest recruiting you will ever do, and it costs one line per person per career.
 
 ## When someone asks to be taken off
 

@@ -29,7 +29,7 @@ You do not need these before you start.  Read each one when you meet the thing i
 > - **[Pictures](images-and-media.md)**  Sizes, descriptions, and the library every picture goes into.
 > - **[Accessibility](accessibility.md)**  The flag at the bottom of the editor, and what it asks of you.
 > - **[Writing for visitors](writing-for-the-web.md)**  Plain words, short paragraphs, and the smart outsider you are writing for.
-> - **[Themes](themes.md)**  How your site looks, and the six we offer.
+> - **[Themes](themes.md)**  How your site looks, and the seven we offer.
 > - **[Plugins](plugins.md)**  The working parts on every site, and why there are so few.
 > - **[People and roles](users-and-roles.md)**  Who can sign in to your site, and what each of them can do.
 

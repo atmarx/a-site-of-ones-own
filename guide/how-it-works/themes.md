@@ -8,20 +8,21 @@ This is the most reassuring thing about WordPress: your pages, posts, and images
 
 ## The themes we offer
 
-There are six to choose from.  Your site starts on the first.  To try another, tell us which one and we will switch it for you.  It takes a minute, and so does switching back:
+There are seven to choose from.  Your site starts on the first.  To try another, tell us which one and we will switch it for you.  It takes a minute, and so does switching back:
 
 - **Twenty Twenty-Five**: made and kept up by WordPress itself.  Clean, simple, and hard to get wrong.  If you never think about themes at all, this is what you have, and it is a perfectly good choice.
-- **Twenty Twenty-Four**: also made by WordPress.  Serif headings over plain text, with layouts for a team and for news built in.  The closest of the six to a research group's site as it comes.
+- **Twenty Twenty-Four**: also made by WordPress.  Serif headings over plain text, with layouts for a team and for news built in.  The closest of the seven to a research group's site as it comes.
+- **Ipsum**: the newest made by WordPress, with serif type and layouts for a biography and a list of events.
 - **Twenty Twenty-Three**: also made by WordPress.  Spare and led by its type, with ten colour and font schemes to choose from.
 - **Extendable**: more than forty ready-made styles, from quiet to bold, if you want a look that is less like anyone else's.
 - **Ollie**: about seventy ready-made layouts, among them a team page, job openings, and several ways to lay out news.
 - **Kadence**: especially flexible control over headers, fonts and colours, for a group that knows what it wants.
 
-Any of the six will make a handsome research group site.  If you cannot decide, keep the default and spend the time on your photographs instead.  It will do more good.
+Any of the seven will make a handsome research group site.  If you cannot decide, keep the default and spend the time on your photographs instead.  It will do more good.
 
-## Why only six?
+## Why only seven?
 
-Every theme we offer is one we have committed to keep working for years.  Themes are software: they receive updates, and when a theme's developer loses interest or goes out of business, sites built on it eventually break.  Three of the six are made by WordPress itself and will be kept up for as long as WordPress is.  The others come from established teams, or are small enough that we read every update ourselves before your site gets it.  All six are updated centrally on every site we host.
+Every theme we offer is one we have committed to keep working for years.  Themes are software: they receive updates, and when a theme's developer loses interest or goes out of business, sites built on it eventually break.  Four of the seven are made by WordPress itself and will be kept up for as long as WordPress is.  The others come from established teams, or are small enough that we read every update ourselves before your site gets it.  All seven are updated centrally on every site we host.
 
 We also check one more thing: that a theme never tries to sell you anything while you work.  Some popular free themes exist to advertise a paid edition, and put upgrade offers in the editor itself.  We have turned down themes for that alone.
 

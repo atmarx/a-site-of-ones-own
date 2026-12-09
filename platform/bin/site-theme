@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""Say which theme a site is on, or switch it to another from the catalog.
+
+    sudo site-theme DOMAIN
+    sudo site-theme DOMAIN THEME
+
+A site's owners cannot change its theme.  They are Editors, and nobody
+installs code from a dashboard here.  The guide tells them to pick one from
+the catalog and ask; this is what the hosting team runs when they do.
+
+THEME is a theme's short name as the catalog has it (`site-theme DOMAIN`
+lists them).  Only a catalog theme can be given.  One the catalog holds at a
+version that has been read is installed at that version.  One switched off
+for the whole host is refused.
+
+What changes: how the site looks, and its header, footer and menu, which are
+the theme's own.  What does not: the pages, the posts, the pictures and every
+word in them.  Anything the group changed in the old theme's header or footer
+is kept with that theme, and comes back if the site returns to it.
+
+The theme the site was on is removed, unless it is the catalog's default.
+Code that is not in use still answers requests for its own files, so a site
+keeps the theme it uses and the default it would fall back to, and no more.
+
+Look at the site afterwards.  A menu made for one theme is not always where
+the next one looks for it.
+
+Exit status: 0 done, or it was already so; 1 it could not be done; 2 it could
+not be run.
+"""
+
+import datetime
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import site_kind  # noqa: E402  (beside this file)
+
+TOOLS = Path(__file__).resolve().parent
+PLATFORM_DIR = TOOLS.parent
+WP = "/usr/local/bin/wp"
+BLOCK_FILE = Path("/etc/research-web-hosting-blocked.json")
+LOG = Path("/var/log/research-web-hosting/theme.log")
+DOMAIN = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+SLUG = re.compile(r"\A[a-z0-9][a-z0-9-]{0,63}\Z")
+VERSION = re.compile(r"\A[0-9]{1,4}(\.[0-9]{1,4}){0,3}\Z")
+
+
+def parse_details(listing):
+    """(account, web root) from `virtualmin list-domains --domain X --multiline`."""
+    user = root = None
+    for line in listing.splitlines():
+        key, _, value = line.strip().partition(": ")
+        if key == "Username":
+            user = user or value
+        elif key == "HTML directory":
+            root = root or value
+    return user, root
+
+
+def as_site(user, root, *arguments):
+    """Run WordPress's command line as the site's own account, never as root."""
+    return subprocess.run(["runuser", "-u", user, "--", WP, "--path=%s" % root, *arguments],
+                          capture_output=True, text=True, stdin=subprocess.DEVNULL)
+
+
+def catalog_themes(catalog):
+    """The catalog's themes by short name: {slug: its entry}.  Only entries in the shape of one."""
+    return {theme["slug"]: theme for theme in catalog.get("themes", [])
+            if isinstance(theme, dict) and isinstance(theme.get("slug"), str) and SLUG.match(theme["slug"])}
+
+
+def switched_off(path=BLOCK_FILE):
+    """Themes the hosting team has switched off for the whole host: {slug: why}."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    themes = data.get("themes") if isinstance(data, dict) else None
+    return dict(themes) if isinstance(themes, dict) else {}
+
+
+def listed(themes):
+    return "\n".join("  %-20s %s%s" % (slug, entry.get("name", slug), "  (the default)" if entry.get("default") else "")
+                     for slug, entry in themes.items())
+
+
+def active(user, root, wp):
+    """The short name of the theme the site is on, or None if it cannot be told."""
+    asked = wp(user, root, "theme", "list", "--status=active", "--field=name")
+    name = asked.stdout.strip().splitlines()[0].strip() if asked.returncode == 0 and asked.stdout.strip() else ""
+    return name if SLUG.match(name) else None
+
+
+def switch(domain, user, root, wanted, catalog, off=None, wp=as_site, say=print):
+    """Put a site on a catalog theme.  Returns (exit status, what to write in the log or None)."""
+    themes = catalog_themes(catalog)
+    # Asked of the panel first: WordPress's command line answers by running the site's settings file.
+    if site_kind.is_files(root) is not False or wp(user, root, "core", "is-installed").returncode != 0:
+        say("%s has no WordPress in it, so it has no theme.  How a site of files looks is in its own files." % domain)
+        return 1, None
+    was = active(user, root, wp)
+    if was is None:
+        say("Could not tell which theme %s is on.  Nothing was changed." % domain)
+        return 1, None
+    if wanted is None:
+        say("%s is on %s%s." % (domain, themes.get(was, {}).get("name", was), "" if was in themes else ", which is not in the catalog"))
+        say("The catalog's themes:")
+        say(listed(themes))
+        return 0, None
+    if wanted not in themes:
+        say("%s is not a theme in the catalog, so nothing was changed.  The catalog's themes:" % wanted)
+        say(listed(themes))
+        return 1, None
+    off = switched_off() if off is None else off
+    if wanted in off:
+        say("%s is switched off on every site of this host, so nothing was changed.  `fleet-block --list` says why." % themes[wanted]["name"])
+        return 1, None
+    if was == wanted:
+        say("%s is already on %s." % (domain, themes[wanted]["name"]))
+        return 0, None
+
+    if wp(user, root, "theme", "is-installed", wanted).returncode != 0:
+        # One the catalog holds at a version that has been read goes on at that version, never at the newest.
+        pin = themes[wanted].get("pin") if themes[wanted].get("standing") == "reviewed" else None
+        install = ["theme", "install", wanted] + (["--version=%s" % pin] if isinstance(pin, str) and VERSION.match(pin) else [])
+        if themes[wanted].get("standing") == "reviewed" and len(install) == 3:
+            say("The catalog holds %s at a version that has been read, and does not say which.  Nothing was changed." % themes[wanted]["name"])
+            return 1, None
+        done = wp(user, root, *install)
+        if done.returncode != 0:
+            say("%s could not be put on %s, so nothing was changed: %s" % (themes[wanted]["name"], domain, last_line(done)))
+            return 1, None
+    done = wp(user, root, "theme", "activate", wanted)
+    if done.returncode != 0 or active(user, root, wp) != wanted:
+        say("%s could not be switched to %s.  It is still on %s: %s" % (domain, themes[wanted]["name"], was, last_line(done)))
+        return 1, None
+
+    # The default stays, as what the site falls back to if its theme ever has to be switched off.
+    default = next((slug for slug, entry in themes.items() if entry.get("default")), None)
+    if default and default != wanted and wp(user, root, "theme", "is-installed", default).returncode != 0:
+        wp(user, root, "theme", "install", default)
+    kept = ""
+    if was != default:
+        gone = wp(user, root, "theme", "delete", was)
+        if gone.returncode != 0:
+            kept = "  The theme it was on, %s, could not be removed and is still there, unused; the nightly report will say so." % was
+    say("%s is now on %s.  It was on %s.%s" % (domain, themes[wanted]["name"], themes.get(was, {}).get("name", was), kept))
+    say("Its pages and their words are as they were.  The header, footer and menu are the new theme's own: look at the site.")
+    return 0, {"site": domain, "to": wanted, "from": was}
+
+
+def last_line(done):
+    lines = [line.strip() for line in ((done.stderr or "") + (done.stdout or "")).splitlines() if line.strip()]
+    return re.sub(r"\x1b\[[0-9;]*m", "", lines[-1])[:300] if lines else "no reason was given"
+
+
+def record(line, log=None):
+    log = Path(log) if log else LOG
+    log.parent.mkdir(mode=0o750, exist_ok=True)
+    descriptor = os.open(str(log), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    with os.fdopen(descriptor, "a", encoding="utf-8") as handle:
+        handle.write(json.dumps(dict(line, time=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                     by=os.environ.get("SUDO_USER") or "root"), sort_keys=True) + "\n")
+
+
+def main():
+    arguments = sys.argv[1:]
+    if not arguments or arguments[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0 if arguments else 2
+    if len(arguments) > 2 or any(argument.startswith("-") for argument in arguments):
+        print("Give a site's address, and a catalog theme's short name to switch it.  See --help.", file=sys.stderr)
+        return 2
+    domain = arguments[0].lower()
+    wanted = arguments[1].lower() if len(arguments) == 2 else None
+    if not DOMAIN.match(domain) or (wanted is not None and not SLUG.match(wanted)):
+        print("That is not a site's address and a theme's short name.", file=sys.stderr)
+        return 2
+    if os.geteuid() != 0:
+        print("Run this as root (sudo).", file=sys.stderr)
+        return 2
+    try:
+        catalog = json.loads((PLATFORM_DIR / "catalog.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        print("The catalog beside these tools could not be read.", file=sys.stderr)
+        return 2
+    listing = subprocess.run(["virtualmin", "list-domains", "--domain", domain, "--multiline"], capture_output=True, text=True)
+    user, root = parse_details(listing.stdout) if listing.returncode == 0 else (None, None)
+    if not user or not root:
+        print("No site of that name is on this host.  list-sites shows the ones that are.", file=sys.stderr)
+        return 2
+    status, done = switch(domain, user, root, wanted, catalog)
+    if done:
+        record(done)
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main())

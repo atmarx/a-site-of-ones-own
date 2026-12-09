@@ -136,6 +136,17 @@ Everyone on record is given a reader's account on the desk, if the host has one,
 
 Choice 3 of `sites` (above) goes through this record for owners, approvers and proposers.  `--check` is still worth running now and then: it is how you would notice an account that was made some other way.
 
+## A group asks for a different theme
+
+A site's owners cannot change its theme; the guide tells them to pick one from the catalog and ask.  When they do:
+
+```bash
+sudo site-theme lab.unit.example.edu                      # which theme it is on, and the catalog's
+sudo site-theme lab.unit.example.edu twentytwentyfour     # switch it
+```
+
+Only a catalog theme can be given.  The pages and every word in them are unchanged; the header, footer and menu are the new theme's own, so look at the site afterwards and tell the group to.  The theme it was on is removed unless it is the default, which every site keeps to fall back to.  A theme the catalog holds at a version that has been read goes on at that version.
+
 ## A site built from files: where its files come from
 
 A static site's group builds it somewhere of its own and leaves the finished site as one zip file at an https address.  The host fetches it.

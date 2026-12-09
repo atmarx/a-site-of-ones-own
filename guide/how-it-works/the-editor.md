@@ -58,7 +58,7 @@ Your theme comes with patterns: whole sections laid out for you, such as a banne
 
 1. Click the **+** at the top left of the editor, and choose the **Patterns** tab.
 2. Browse the categories, and click a pattern to put it on your page.
-3. **Replace everything in it.**  A pattern arrives full of sample words, buttons that go nowhere, and pictures of strangers.  Change every word, delete the buttons you don't need, and replace every picture with your own.
+3. **Replace everything in it.**  If you can't click into its words, it is locked: see the note just below first.  A pattern arrives full of sample words, buttons that go nowhere, and pictures of strangers.  Change every word, delete the buttons you don't need, and replace every picture with your own.
 4. **Check each picture's description.**  A pattern's pictures come with someone else's descriptions, such as the name of a place you have never been.  Click each picture and rewrite its **Alternative text**, or delete the picture.
 5. **Check the headings.**  A pattern may bring a very large or very small heading.  Sections of a page are **Heading 2**; change any that aren't.
 

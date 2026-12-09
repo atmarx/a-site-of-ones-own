@@ -31,6 +31,6 @@ Keep the page anyway.  Say how to be considered when something opens.  The stude
 Your Join Us page already exists as a draft, with a blank at the top and a heading for each kind of applicant.
 
 1. **The recruiting line.**  Replace the first blank with one plain sentence, naming the term: "We are recruiting graduate students for fall 2027."  Put a reminder in your calendar to check it each semester.
-2. **Prospective graduate students.**  Replace the blank under that heading.  Link to your program's admissions page: select the words, press Ctrl+K (Cmd+K on a Mac), paste the address, and press Enter.  Then say exactly what to send, and link the words "contact page" to your Contact page.
+2. **Prospective graduate students.**  Replace the blank under that heading.  Link to your program's admissions page: select the words, click the chain in the small toolbar above them, paste the address, and press Enter.  Then say exactly what to send, and link the words "contact page" to your Contact page.
 3. **Undergraduates and postdoctoral researchers.**  Replace the blank with a short paragraph for each, or split them under two headings of their own.
 4. **Publish.**  If you are not recruiting, publish anyway, with the not-recruiting line at the top.

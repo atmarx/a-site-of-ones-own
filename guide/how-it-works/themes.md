@@ -12,7 +12,7 @@ There are seven to choose from.  Your site starts on the first.  To try another,
 
 - **Twenty Twenty-Five**: made and kept up by WordPress itself.  Clean, simple, and hard to get wrong.  If you never think about themes at all, this is what you have, and it is a perfectly good choice.
 - **Twenty Twenty-Four**: also made by WordPress.  Serif headings over plain text, with layouts for a team and for news built in.  The closest of the seven to a research group's site as it comes.
-- **Ipsum**: the newest made by WordPress, with serif type and layouts for a biography and a list of events.
+- **Ipsum**: the newest made by WordPress, with bold, oversized headings and layouts for a biography and a list of events.
 - **Twenty Twenty-Three**: also made by WordPress.  Spare and led by its type, with ten colour and font schemes to choose from.
 - **Extendable**: more than forty ready-made styles, from quiet to bold, if you want a look that is less like anyone else's.
 - **Ollie**: about seventy ready-made layouts, among them a team page, job openings, and several ways to lay out news.

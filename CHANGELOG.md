@@ -4,6 +4,20 @@ Each release is a tag.  If you run [your own copy](playbook/your-own-copy.md), t
 
 Every entry answers the same four questions: what is in it, what to run on a host after taking it, what has to be done by hand on a host that already exists, and what is not proven.
 
+## After 0.2.3 — on main, not yet tagged
+
+**What is in it**
+
+- **A video and its captions kept on a site of files can be shown on another site's page.**  The guide's walkthroughs are kept once, on a site of files, and shown on WordPress pages elsewhere.  Seen in a browser first: the video played and its captions were refused, because a browser will not read captions from another site's address unless that site allows it and the page asks in the way that lets it.  Now a site of files says that other pages may read its `.mp4`, `.webm` and `.vtt` files, and those only; and names a captions file as one, where the web server's own list handed it out as a download.  And a site adds the one attribute the browser needs to a Video block that carries the class `captions-kept-elsewhere`, since WordPress's block has nowhere to write it.  Only a block so marked: the attribute makes a browser refuse the video too when the other site does not answer for it.
+
+**After taking it**
+
+`sudo /opt/research-web-hosting/bin/host-prepare`, then `sudo /opt/research-web-hosting/bin/site-enforce --all`.
+
+**Not proven**
+
+- Captions on another site's page, beyond one video in one browser: on the reference host a Video block on a WordPress site played a video kept on a site of files and loaded its five captions.  The converter does not yet write such a block; that one was written by hand.  Not seen: another browser, and a video too large to send in one piece.
+
 ## 0.2.3 — 9 December 2026
 
 Only the host sets the address on a person's account, and the record of who stands where is checked against the sites every night.  **Take this release if a site on your host has anyone on it but the hosting team:** on 0.2.2 and earlier a person can change their own address in one request, and can then no longer be found to be taken off.  With it: a way back from a site's dashboard to the page of your sites, a page in place of a sentence for someone refused from outside your networks, and the security record, in the repository for the first time.

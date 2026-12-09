@@ -1001,6 +1001,38 @@ add_action(
 );
 
 /*
+ * A video kept on another site, with captions kept beside it.  A browser
+ * plays the video without being asked and refuses the captions, unless the
+ * page asks for both in the way that lets the other site say yes.  That is
+ * one attribute on the video, and WordPress's Video block has no place to
+ * write it.  So it is added as the page is drawn.
+ *
+ * Only to a Video block that carries the class below, which is what the
+ * platform's own converter gives a block it writes this way.  The attribute
+ * makes the browser refuse the video as well if the other site does not
+ * answer for it, so it is not put on a video somebody placed by hand from a
+ * site we know nothing about.  A site of files on this platform does answer
+ * (see static.conf).
+ */
+add_filter(
+	'render_block_core/video',
+	function ( $html, $block ) {
+		$class = isset( $block['attrs']['className'] ) ? (string) $block['attrs']['className'] : '';
+		if ( ! is_string( $html ) || ! in_array( 'captions-kept-elsewhere', preg_split( '/\s+/', $class ), true ) || ! class_exists( 'WP_HTML_Tag_Processor' ) ) {
+			return $html;
+		}
+		$tags = new WP_HTML_Tag_Processor( $html );
+		if ( $tags->next_tag( 'video' ) && null === $tags->get_attribute( 'crossorigin' ) ) {
+			$tags->set_attribute( 'crossorigin', 'anonymous' );
+			return $tags->get_updated_html();
+		}
+		return $html;
+	},
+	10,
+	2
+);
+
+/*
  * The way back.  On a host with a desk, a person comes to this dashboard from
  * the page that lists their sites, and WordPress offers no way back to it.
  * The host says where that page is, in one file; a site cannot read the

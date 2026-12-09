@@ -1,6 +1,6 @@
 # How it was assessed
 
-**Checked against** `acb6fa8` · 8 December 2026
+**Checked against** `0823d8e` · 8 December 2026
 
 ## Who
 
@@ -13,6 +13,7 @@ The platform is built by AI agents working for one person, who directs the work,
 | The agent that built the backups | A third agent | Built BAK, and rebuilt a host from it |
 | A third agent, under WATCH | A fourth, who runs the machines the hosts sit on | Built the stand-in collector and tested its delivery |
 | An agent with no part in the building | A fifth, started for one question | Read the repository cold for CODE |
+| An agent with no part in the security work | A sixth, who designs the pages people read | Read this record as a stranger would, for order and plain words.  Changed no claim |
 | A person | The operator | Typed the backup key in from the sheet during the rebuild.  Has **not yet read this record** |
 
 **None of this is independent.**  Every agent named works for the same person, and several are the same underlying model.  The mistakes one would make, another might share.  A review by somebody with no stake in the answer has not happened.
@@ -22,10 +23,10 @@ The platform is built by AI agents working for one person, who directs the work,
 | | |
 |---|---|
 | **Period** | 4 to 8 December 2026 |
-| **Commit described** | `acb6fa8` on the main branch.  The latest release, 0.2.2, is `11a5733`, four entries of the release notes earlier |
+| **Commit described** | `0823d8e` on the main branch.  The latest release, 0.2.2, is `11a5733`; the findings page says what that release lacks |
 | **Hosts** | One reference host with thirteen sites.  Rehearsal hosts built and thrown away, one rebuilt from nothing from its backups, and one built to hold its own certificates from a real authority.  Every site on all of them belongs to the platform |
 | **Stand-ins** | A development sign-in service.  A test mail relay.  A counting service run for the purpose, and a false one.  A log collector run for the purpose.  A hostile build server and a hostile certificate authority, each the attacking agent's own, in containers with no network |
-| **Automated tests** | 1,675 in 58 files; all passed at `acb6fa8` on 8 December 2026, one skipped |
+| **Automated tests** | 1,690 in 59 files; all passed at `0823d8e` on 8 December 2026, one skipped |
 
 ## What the words in the test tables mean
 
@@ -62,3 +63,4 @@ The platform is built by AI agents working for one person, who directs the work,
 | 6 Dec 2026 | `64b9483` | First full draft, as fourteen narrative pages, one per boundary |
 | 7 Dec 2026 | `91a0a92` | Recast as a record: numbered controls, test tables, numbered limits, and five registers.  Narrative moved to the build log.  Brought forward for the desk and the tree of units, the dials, the disk limit, the host rebuilt from backups, and the collector drill.  Findings F-12 to F-18 added |
 | 8 Dec 2026 | `acb6fa8` | Brought forward across releases 0.2.0, 0.2.1 and 0.2.2: who stands where on a site, the proposer, invitations from the desk, the open door and its limits (GOV-14 to GOV-18); a site's PHP starting no programs, checking certificates, publications by file, pictures the site holds, plugins kept on purpose (RUL-8 to RUL-12); sites of files fetched by the host (ROOT-10, ROOT-11); the certificate repair after a restore (NAME-9); a fetch that writes nothing (BAK-10).  Findings F-20 to F-30 added, F-30 open |
+| 8 Dec 2026 | `0823d8e` | F-30 closed, and how.  SIGN-10 and GOV-19 added.  Laid out again after a read by an agent with no part in the security work: a shorter front page, the limits first in the menu, a legend above every table of tests |

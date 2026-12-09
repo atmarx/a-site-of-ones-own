@@ -1,10 +1,10 @@
 # Findings
 
-**Checked against** `acb6fa8` · 8 December 2026
+**Checked against** `0823d8e` · 8 December 2026
 
 Every fault found in the platform's own controls, in the order found.  A finding is never removed from this page.  When one is closed, the change that closed it is named, and so is how the closing was checked, because "fixed" and "fixed, and somebody tried it again" are different claims.
 
-**A host pinned to a commit earlier than the one in the "Closed by" column still has that fault.**  Release 0.1.0 (`ae07c1a`) has F-01 to F-05, F-10 and F-19 closed.  Release 0.2.0 (`8a5d718`) has everything to F-26, and F-29, closed.  Release 0.2.1 (`f107e02`) closes F-27.  Release 0.2.2 (`11a5733`) closes F-28.  F-30 is open in all of them.
+**A host pinned to a commit earlier than the one in the "Closed by" column still has that fault.**  Release 0.1.0 (`ae07c1a`) has F-01 to F-05, F-10 and F-19 closed.  Release 0.2.0 (`8a5d718`) has everything to F-26, and F-29, closed.  Release 0.2.1 (`f107e02`) closes F-27.  Release 0.2.2 (`11a5733`) closes F-28.  F-30 is open in all four, and closed on the main branch at `0823d8e`.
 
 None of these was used by anybody.  Every site on every host they were found on was the platform's own.
 
@@ -39,12 +39,12 @@ None of these was used by anybody.  Every site on every host they were found on 
 | F-27 | 8 Dec | The job that decides what the desk asked read the first twenty requests of a run and deleted the rest unread.  One person could crowd out everyone else's, each of whom had been told "Asked".  The hourly limits were counted from the last hundred lines of the shown record, which refusals aged out | GOV-16 | `391a914` | Run by the finder in a scratch harness before the change.  The closing run by the builder on one host, with 240 requests from one reader and 28 from others.  Not yet read by the finder |
 | F-28 | 8 Dec | The repair in NAME-9 took a certificate as standing above itself; left its size limit to the fetching program, an older one of which does not keep it; and printed text from the certificate in its failure line.  Its notes also said two redirects were followed, where none was | NAME-9 | `11bcd48` | Run again by the finder, on the older fetching program, with the same hostile certificates |
 | F-29 | 8 Dec | Saying a requested site was made let in whoever the asker had named to manage it with its owner, unless the hosting team said otherwise, and the mail about the request did not name that person | GOV-18 | `477b3e9` | Not yet read by the finder |
-| F-30 | 8 Dec | On every site but the desk, a person can change the address on their own account in one request, with no confirming mail.  The host's tools find a person by the address on record: taking that person off then finds nobody and says it is done, and letting in whoever is later invited at the new address gives the role to the account that took it.  It is F-12 again, on the sites the first closing did not reach | SIGN-3, SIGN-5, GOV-14 | **Open** | Run by the finder in a throwaway site with the rules loaded: the change, and the two lookups the tools make.  The tools themselves read |
+| F-30 | 8 Dec | On every site but the desk, a person could change the address on their own account in one request, with no confirming mail.  The host's tools find a person by the address on record: taking that person off then found nobody and said it was done, and letting in whoever was later invited at the new address gave the role to the account that had taken it.  It was F-12 again, on the sites the first closing did not reach | SIGN-3, SIGN-5, GOV-14 | `0823d8e` | Found by the finder in a throwaway site with the rules loaded.  Run again there after the change: the address held against seven ways of asking, as a proposer, an owner and an Administrator; both lookups came back right; the removal function called directly failed when no account answered.  Run by the builder in a browser on the reference host |
 
 ## Open
 
-**F-30 is open at `acb6fa8`.**  Until it is closed: after taking someone off a site, look at the site's own list of accounts, and do not let anyone in at an address without checking that no account on that site already carries it.
+Nothing of the platform's own is known to be open at `0823d8e`.  That is a statement about what has been looked for.  The limits on each page are what is known not to hold and has been left that way on purpose.
 
-Nothing else of the platform's own is known to be open.  That is a statement about what has been looked for.  The limits on each page are what is known not to hold and has been left that way on purpose.
+**A host on release 0.2.2 or earlier has F-30.**  Until it takes a later one: after taking someone off a site, look at the site's own list of accounts, and do not let anyone in at an address without checking that no account on that site already carries it.
 
 **Whoever publishes this record should check this page against the repository first.**

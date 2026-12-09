@@ -1,6 +1,6 @@
 # GOV · Asking and deciding
 
-**State** built · **Checked against** `acb6fa8` · 8 December 2026
+**State** built · **Checked against** `0823d8e` · 8 December 2026
 
 ## Objective
 
@@ -26,6 +26,7 @@ The roles themselves are set out in [Who may decide what](authority.md).
 | GOV-16 | **Nobody's asking crowds out anybody else's.**  In one run the job reads a few requests from each person and leaves the rest of other people's for the next.  Holds, invitations, takings-off and welcomes are limited by the hour, for each person and for the whole host, counted from a tally only root reads.  No one person holds more than twenty lines of the shown record.  Refusals reach the hosting team as one mail at most every ten minutes |
 | GOV-17 | **The desk's door is shut until the host opens it,** to named address endings or to anyone the sign-in service knows.  A newcomer gets a reader's account and may ask for a first site.  Who asks is not checked.  Whose the site will be is, by a person, at the request |
 | GOV-18 | **Saying a requested site is made lets in nobody but its owner,** unless the hosting team says so in the same command, and it is refused when the site named belongs, on record, to someone other than the person the request names |
+| GOV-19 | **The record is compared with the sites every night.**  A difference is reported as a failure and never put right by the job, because either side could be the wrong one.  Taking someone off a site fails, and leaves the record as it was, when no account on the site answers to the address on record |
 
 **GOV-3's rules for a hold or its release.**
 
@@ -77,7 +78,7 @@ An institution can add its own lines to the desk, such as an accessibility check
 - **GOV-L6.  The platform ships no checker and vouches for none.**  GOV-10 to GOV-13 limit what a wrong reading can say.  They do not make a reading true.
 - **GOV-L7.  Letting an overseer into a site for a limited time is designed and not built.**
 - **GOV-L8.  An open door is as wide as the sign-in service.**  "Anyone" on a federation is everyone the federation knows.  The readiness check says so; the choice is the institution's.
-- **GOV-L9.  Nothing compares the record with the sites by itself.**  The command that does is run by hand.  See F-30 on the [findings](findings.md) page for what that leaves.
+- **GOV-L9.  The nightly comparison looks only at sites that are on record,** and only at accounts whose address has the shape of one.  A site whose people were never put on record is not compared, and an account with a mangled address would not be named.
 - **GOV-L10.  GOV-14 to GOV-18 have been attacked in a scratch harness and read.**  The limits in GOV-16 were run on one host by the builder with 240 requests from one reader.  None of it has been attacked through a browser by anyone but the builder, and the hourly limits have not met a real hour.
 
 Findings against this family: [F-12 to F-17](findings.md).

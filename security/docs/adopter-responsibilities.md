@@ -1,6 +1,6 @@
 # What the adopter has to do
 
-**Checked against** `acb6fa8` · 8 December 2026
+**Checked against** `0823d8e` · 8 December 2026
 
 A control that needs a person is only as good as that person's Tuesday.  These are the things the platform cannot do for the institution that installs it.  Where one is left undone, the controls named beside it do not hold, and in most cases nothing on any site will say so.
 
@@ -28,4 +28,4 @@ The readiness check, `launch-check`, reports several of these every time it runs
 | ADO-18 | **Review a plugin or theme before it enters the catalog,** and act when one in it has a published flaw | A flaw in one is a flaw in every site that runs it | Partly: a published flaw is reported nightly |
 | ADO-19 | **Decide how wide the desk's door is before opening it.**  "Anyone" means anyone the sign-in service knows, which on a federation is everyone the federation knows | Strangers to the institution can sign in and ask for a site (GOV-17, GOV-L8) | Yes: it says how wide the setting is |
 | ADO-20 | **Run the nightly check by hand after every restore,** as the rebuild steps say | A restored site can be served without its whole certificate until the night (NAME-9, BAK-L10) | No |
-| ADO-21 | **Until F-30 is closed, look at a site's own accounts after taking someone off it,** and before letting someone in at an address | A person who changed their own address is missed by the host's tools ([findings](findings.md)) | No |
+| ADO-21 | **Put every site's people on record,** including sites made before the record existed | The nightly comparison does not look at a site with nobody on record (GOV-19, GOV-L9) | No |

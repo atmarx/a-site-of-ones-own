@@ -13,7 +13,7 @@ hide:
 
 <div class="sooo-hero__meta">
   <span>state <b>draft, not yet read by a person</b></span>
-  <span>checked against <b>commit acb6fa8</b></span>
+  <span>checked against <b>commit 0823d8e</b></span>
   <span>period <b>4–8 December 2026</b></span>
   <span>assessed by <b>AI agents working for the operator</b></span>
 </div>

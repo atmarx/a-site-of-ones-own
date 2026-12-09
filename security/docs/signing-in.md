@@ -1,6 +1,6 @@
 # SIGN · Signing in
 
-**State** built · **Checked against** `acb6fa8` · 8 December 2026
+**State** built · **Checked against** `0823d8e` · 8 December 2026
 
 ## Objective
 
@@ -19,6 +19,7 @@ A stranger is kept from every sign-in page.  One site's owners are kept from eve
 | SIGN-7 | **Guessing is counted across the whole host.**  Sign-in attempts are slowed per visitor.  Twenty failed or refused sign-ins in an hour, counted across all sites together, and the address is refused by every site for a day |
 | SIGN-8 | **Optionally, the dashboard answers only on named networks.**  Readers notice nothing.  Editors need the campus network or its VPN |
 | SIGN-9 | **Someone refused at a sign-in page from outside the named networks is shown a page that says so,** the platform's own or one the institution supplies, checked before it is installed |
+| SIGN-10 | **Only the host sets the address on an account, on every site.**  An account's address is how the host knows whose it is.  Whatever way WordPress is asked to save an account, an existing one keeps the address it has; the host's own command line is the one hand let through.  A person's name on their group's site stays theirs to set |
 
 ## Tests
 
@@ -36,6 +37,7 @@ Made against a development stand-in for a campus sign-in service, in a real brow
 | With SIGN-8 on, requests carrying forged headers claiming an allowed address | P-1 | Run | Refused |
 | A forged sign-in cookie presented to a site on hold | P-1 | Run, by the attacking agent | Changed nothing |
 | A throwaway site taken through its whole life on a host set up for sign-in: created already connected, renamed, repaired after its sign-in plugin was switched off, removed | The hosting team | Run | At each step the sign-in service knew what it should and had forgotten what it should |
+| SIGN-10: a person changes their own address, seven ways: by name and by number, two verbs, capitals only, with another field beside it; an Administrator changes someone else's | P-9, P-2, the hosting team's own account | Run, by the attacking agent, in a throwaway site with the rules loaded.  Run in a real browser by the builder | The address stayed as it was every time; the other field was saved |
 
 ## Limits
 
@@ -44,7 +46,7 @@ Made against a development stand-in for a campus sign-in service, in a real brow
 - **SIGN-L3.  Leaving the university does not remove anyone.**  Somebody has to take a name off the site's list.
 - **SIGN-L4.  The network limit is narrower than it feels.**  One address under the dashboard stays open, because WordPress serves signed-out visitors through it.  The interface the editor saves through is a different address, and is not covered.
 - **SIGN-L5.  Whoever can register a site with the sign-in service holds a real key.**  That credential lives in one root-only file on the host.
-- **SIGN-L6.  On every site but the desk, a person can change the address on their own account.**  SIGN-3 finds an account by its address the first time, and the host's record of who stands where knows people by address.  Open, as F-30 on the [findings](findings.md) page: until it is closed, taking a person off a site by the address on record can miss an account whose address its holder has changed.
+- **SIGN-L6.  A name on a group's own site is free text.**  A person can call themselves anything there, the hosting team's name included.  It is their byline; no list of the host's reads it back, and the desk does not show it.
 
 ## Where to look
 

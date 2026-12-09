@@ -100,6 +100,8 @@ class SitesOnHold(unittest.TestCase):
         # own, the same on every site, or reached only by a hand-off.
         for found in re.finditer(r"\nlocation ([^{]+) \{(.*?)\n\}", SITE, re.S):
             name, block = found.group(1).strip(), found.group(2)
+            if name.startswith("@") and "root /etc/nginx/research-web-hosting/pages;" in block:
+                continue  # the host's own page, from the host's own folder, reached only by a hand-off
             if "try_files" in block and "research_web_hosting_held" not in block:
                 self.assertIn(name, ("/wp-admin/", "/wp-includes/"), name)
 

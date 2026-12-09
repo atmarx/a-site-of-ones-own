@@ -63,6 +63,15 @@ set -Eeuo pipefail
 # that stops matching its checksum is not served, and the outline stands
 # alone.  The word "none" takes the map away.
 #
+# --refusal-page gives the host its own page for someone who asks for a
+# sign-in page or a dashboard from outside --admin-networks: the path of one
+# HTML file, with its style inside it.  This keeps a copy only root can write
+# and every site hands out that copy.  Whatever the file says, the web server
+# sends it with a policy that lets it be words and style and nothing else: no
+# script runs, nothing is fetched, no form is sent.  So write it to stand
+# alone, and name your own VPN in it.  Without one, the platform's plain page
+# is used.  The word "none" goes back to that.
+#
 # --service-name and --institution are the two names at the head of the desk:
 # what this service is called ("Research web hosting") and whose it is
 # ("Example University").  Without them the desk shows its own site's title
@@ -155,6 +164,7 @@ set -Eeuo pipefail
 
 readonly PLATFORM_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 readonly NGINX_RULES_DIR='/etc/nginx/research-web-hosting'
+readonly REFUSAL_PAGE='/etc/research-web-hosting-refusal-page.html'
 readonly REAL_IP_FILE='/etc/nginx/conf.d/research-web-hosting-real-ip.conf'
 readonly DEFAULT_SITE_FILE='/etc/nginx/conf.d/research-web-hosting-default.conf'
 readonly SETTINGS_FILE='/etc/research-web-hosting-platform.conf'
@@ -227,6 +237,7 @@ suggested_generator=${SUGGESTED_GENERATOR}
 other_generators=${OTHER_GENERATORS}
 map_sha=${MAP_SHA256}
 map_given=''
+refusal_page_given=''
 reboot_window=${REBOOT_WINDOW:-Sun *-*-* 05:30:00}
 while (( $# > 0 )); do
   case "$1" in
@@ -267,6 +278,7 @@ while (( $# > 0 )); do
     --requests-at) requests_at=${2:?--requests-at needs the https address of the form, or the word here}; shift 2 ;;
     --desk-open-to) desk_open_to=${2:?--desk-open-to needs the word any, address endings with commas between, or the word nobody}; shift 2 ;;
     --map) map_given=${2:?--map needs the path of a hierloom.js, or the word none}; shift 2 ;;
+    --refusal-page) refusal_page_given=${2:?--refusal-page needs the path of an HTML file, or the word none}; shift 2 ;;
     --site-limit) site_limit=${2:?--site-limit needs megabytes, a number and a G, or the word unlimited}; shift 2 ;;
     --reboot-window) reboot_window=${2:?--reboot-window needs a time, such as "Sun *-*-* 05:30:00"}; shift 2 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
@@ -286,6 +298,33 @@ if [[ ! "${upload_limit}" =~ ^[0-9]{1,2}$ ]] || (( 10#${upload_limit} < 2 || 10#
   exit 2
 fi
 upload_limit=$(( 10#${upload_limit} ))
+# The host's own page for someone refused from outside the named networks.
+# Kept where only root writes; put where the web server looks further down,
+# with the platform's own page when the host has none.
+if [[ "${refusal_page_given}" == none ]]; then
+  rm -f "${REFUSAL_PAGE}"
+elif [[ -n "${refusal_page_given}" ]]; then
+  if [[ ! -f "${refusal_page_given}" || ! -r "${refusal_page_given}" || -L "${refusal_page_given}" ]]; then
+    echo "No file to read at ${refusal_page_given}." >&2
+    exit 2
+  fi
+  if (( $(stat -c %s "${refusal_page_given}") > 65536 )); then
+    echo "${refusal_page_given} is larger than 64 KB.  It is one small page with its style inside it." >&2
+    exit 2
+  fi
+  if ! grep -qi '<html' "${refusal_page_given}" || ! iconv -f UTF-8 -t UTF-8 "${refusal_page_given}" >/dev/null 2>&1; then
+    echo "${refusal_page_given} is not an HTML page in UTF-8." >&2
+    exit 2
+  fi
+  # Not a fence: the policy it is sent with is the fence.  This is so that
+  # whoever brings a page learns now, and not from a blank screen, that these
+  # will do nothing.
+  if grep -qiE '<script|<link[^>]+stylesheet|<form|<iframe|<img[^>]+src="?https?:' "${refusal_page_given}"; then
+    echo "NOTE: ${refusal_page_given} has a script, a linked style sheet, a form, a frame or a picture from another address.  None of those will work: the page is sent with a policy that allows words and its own style only." >&2
+  fi
+  install -o root -g root -m 0644 "${refusal_page_given}" "${REFUSAL_PAGE}"
+fi
+
 # The desk's map.  Kept beside the other things only root writes.
 MAP_FILE=/usr/local/lib/research-web-hosting/hierloom.js
 if [[ "${map_given}" == none ]]; then
@@ -589,6 +628,15 @@ mv -- "${NGINX_RULES_DIR}/counting.conf.candidate" "${NGINX_RULES_DIR}/counting.
 # The list of shut-out addresses has to exist before Nginx will start.
 [[ -f "${BANNED_MAP}" ]] || install -m 0644 /dev/null "${BANNED_MAP}"
 install -m 0644 "${PLATFORM_DIR}/nginx/wordpress.conf" "${NGINX_RULES_DIR}/wordpress.conf"
+# The page for someone refused from outside the named networks: the host's
+# own if it has brought one, and the platform's if not.  wordpress.conf says
+# what is done if neither is there.
+install -d -o root -g root -m 0755 "${NGINX_RULES_DIR}/pages"
+if [[ -f "${REFUSAL_PAGE}" ]]; then
+  install -o root -g root -m 0644 "${REFUSAL_PAGE}" "${NGINX_RULES_DIR}/pages/off-network.html"
+else
+  install -o root -g root -m 0644 "${PLATFORM_DIR}/nginx/off-network.html" "${NGINX_RULES_DIR}/pages/off-network.html"
+fi
 install -m 0644 "${PLATFORM_DIR}/nginx/static.conf" "${NGINX_RULES_DIR}/static.conf"
 
 if [[ "${tls_mode}" == host ]]; then

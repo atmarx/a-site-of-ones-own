@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Connect to the campus network first</title>
+<style>
+:root { color-scheme: light dark; --ink: #1d2327; --soft: #50575e; --paper: #f6f7f7; --card: #fff; --line: #dcdcde; --link: #135e96; }
+@media (prefers-color-scheme: dark) { :root { --ink: #f0f0f1; --soft: #c3c4c7; --paper: #101517; --card: #1d2327; --line: #3c434a; --link: #72aee6; } }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 1.5rem; background: var(--paper); color: var(--ink);
+       font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 32rem; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2rem 2rem 1.5rem; }
+h1 { margin: 0 0 .75rem; font: 600 1.6rem/1.25 Georgia, "Times New Roman", serif; }
+p { margin: 0 0 1rem; }
+a { color: var(--link); }
+.again { display: inline-block; margin: .25rem 0 1.25rem; padding: .55rem 1rem; border: 1px solid var(--link); border-radius: 4px; text-decoration: none; font-weight: 600; }
+.again:focus-visible, summary:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+details { border-top: 1px solid var(--line); padding-top: .9rem; color: var(--soft); font-size: .95rem; }
+summary { cursor: pointer; color: var(--ink); }
+details p { margin: .75rem 0 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Connect to the campus network first</h1>
+<p>Signing in and editing here are only possible from the campus network.  Connect to the VPN and try again.</p>
+<a class="again" href="">Try again</a>
+<details>
+<summary>Why am I seeing this?</summary>
+<p>The page you asked for is where people sign in to look after a site.  The hosting team keeps that door closed to the wider internet, so that the only people who can try a password are already on the campus network.</p>
+<p>The site itself is open to everyone.  Only signing in and editing are not.</p>
+<p>If you are on campus or on the VPN and still see this, tell the hosting team which network you are on.</p>
+</details>
+</main>
+</body>
+</html>

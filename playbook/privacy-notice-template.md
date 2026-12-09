@@ -44,6 +44,20 @@ People who edit a site — the faculty member who owns it, and anyone they name 
 
 **What happens when you leave.**  When your campus account is closed, you can no longer sign in.  Your name remains on whatever you wrote, because the site's content belongs to the group and outlives its members.  A site owner can ask for your name to be taken off a page; see *What happens to a site when its owner leaves* in the [terms of use](terms-of-use-template.md).
 
+### If you are listed on a group's People page
+
+*(Delete this section on a host that does not carry the Labmates plugin.  A site still using another plugin for its People page is not described here.)*  A group may list its members on a People page.  Nobody listed needs a login, and the plugin never ties a person to one.  Written from the plugin's specification and code, not from a run on a host **(verify — check on your own host, with the version you have installed)**.
+
+**What the page shows.**  A name, and whatever the group chose to add: a photo, a role, a sentence or two, links, the years someone joined and left, pronouns if they gave them.  An email address is stored only if one was entered and is shown only if switched on for that person.  The page loads nothing from another site and runs no script of the plugin's.  Everything held about a person is kept, shown or not, until they are deleted.
+
+**Whether you agreed.**  Before someone is shown, an editor ticks that they agreed to be listed, and records how (in person, by email or in writing), the date and the editor's name.  That record is kept with the person and never shown.  It is the editor's statement; it is not a signature.  People a site was already showing before the plugin arrived are shown on a different record, "already listed here", which does **not** say they agreed, and the editors are told so.  The plugin does not know who is a student; the [terms](terms-of-use-template.md) say what is asked of owners about students.
+
+**Photographs.**  When a photo is uploaded for someone, the notes a camera stores inside a JPEG (EXIF, XMP and IPTC, which is where a location is written) are cut out of the original and every size.  That cut also removes the photographer's credit from the file; the credit line stays in WordPress's own record of the picture.  **It is JPEG only:** a PNG, WebP or AVIF is left as it is, and the form says it could not be checked.  **A picture already in the media library is used as it is** and not cleaned.  A photo's file has its own address, which answers to anyone who has it until the file is deleted; taking a person off the page does not make it stop answering.
+
+**Taking someone off.**  Every roster carries a line, "To be removed from this page, ask here", linking to [a contact page the group picks] **(verify — the editor is nudged until one is chosen)**.  *Remove* takes a person off every page, every plain copy of it and every page revision at once, and can be undone for 30 days **(verify — this is WordPress's own bin period; a host that sets `EMPTY_TRASH_DAYS` differently changes it)**; their photo's file stays on the server until then.  *Delete for good* is immediate, cannot be undone, and takes the photo uploaded for them unless it is used elsewhere or the editor keeps it.  A person who asks to be removed is given the second.  Someone brought in from the older Team Members plugin may still be in that plugin's data until the owners remove them there as well.  Where an old page held the roster as typed text from before the plugin, a different spelling of a name may survive; the plugin tells the editor which pages to check.
+
+**What stays behind.**  Backups keep what a site held until they expire, as under *Backups* below.  A copy of the whole site taken away by its owner carries each person with it.  A person can ask the group's owners what is held about them; an editor can search by name, including those in the bin or not yet shown, and download what is held.
+
 ### If a site is limited to certain viewers
 
 *(Proposed — the visibility setting is not built.  Delete this section until it is.)*  A site's owner can limit it to campus networks, or to signed-in people.  For a network limit, the web server compares your network address with a list of ranges the institution maintains; nothing else about you is checked.  For a sign-in limit, the sign-in service tells the site who you are, and the platform does not record which pages a signed-in person reads, does not count their views, and does not list or index the pages.  An outside collaborator who signs in has the name and email address their own institution supplies kept as a site account, for as long as their access lasts.
@@ -91,6 +105,7 @@ Every night each site's files and database are copied to a storage account separ
 | Messages sent through a site's contact form | [12 months], then deleted by the nightly update; an owner may delete sooner.  Also sit in backups until they expire |
 | Short-lived change record, including the line for each acceptance | [about 30 days] |
 | Your latest acceptance of these documents, beside your account | As long as the account exists; deleted with it.  It also sits in backups until they expire |
+| A person listed on a People page | While the group lists them.  *Remove* keeps the record 30 days, *Delete for good* ends it at once.  Also in backups until they expire |
 | Backups | [30 days] |
 | A site's own content and user list | As long as the site exists; see the terms of use for closure |
 | Hold records | [period — the platform never deletes them; decide] |

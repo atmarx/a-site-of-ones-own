@@ -61,6 +61,7 @@ None of these can be read from the repository.
 6. **Where your signals go.**  The platform writes them to the host's system log under a fixed name.  Whether your security office sees them depends on whether you pointed a log shipper at that name.  Say which in the notice.
 7. **How long backups really last.**  Read `BACKUP_RETENTION_DAYS` on the host; 0 keeps everything.  Final copies of removed sites are not pruned at all, so decide who deletes them and when.
 8. **What a visitor is told.**  Visitors never accept the terms, so the line that a group's site is written by the group has to be where they are.  Set the bar's `notice` on the host to your institution's wording (a default: "A research group's own site.  Its pages are written by the group.") and link it to the directory's [page about these sites](directory-notice-template.md), which says the rest.  Publish that page the same way as the other two, and link it from the directory's foot; nobody accepts it, so it is not named in the terms file.  Check both links on a live site.
+9. **People pages.**  If your catalog carries Labmates, keep the privacy notice's section on being listed on a People page, check what it says against the version on your host, and name the contact page that removals go to.  If it does not, delete the section.
 
 ## 4. Get the approvals, then publish
 

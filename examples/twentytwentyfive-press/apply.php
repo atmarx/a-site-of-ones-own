@@ -5,6 +5,15 @@
  *
  *     wp eval-file apply.php /path/to/this/folder
  *
+ * The footer can end in a line of links, and they are the site's own to give:
+ * each further argument is one, written "Words=https://address".
+ *
+ *     wp eval-file apply.php /path/to/this/folder "Our source=https://git.example.edu/us" "Who we are=https://example.edu/us"
+ *
+ * The folder holds no address of anyone's.  With none given the footer has
+ * no such line, and a run without them takes away the line an earlier run
+ * wrote.
+ *
  * Everything it writes is what the Site Editor and Settings would have saved,
  * in the places they save it.  It adds no code to the site, and a person can
  * change or undo any of it in the editor afterwards.  Running it again puts
@@ -84,6 +93,28 @@ foreach ( $ordered as $n => $id ) {
 	}
 }
 $contents['home.html'] = str_replace( '{{categories}}', $blocks, $contents['home.html'] );
+
+/*
+ * The footer's links.  Each is the words a reader sees and an https address,
+ * and both are the site's own: nothing here supplies one.
+ */
+$links = array();
+foreach ( array_slice( $args, 1 ) as $given ) {
+	$at      = strpos( $given, '=https://' );
+	$words   = false === $at ? '' : trim( substr( $given, 0, $at ) );
+	$address = false === $at ? '' : esc_url_raw( substr( $given, $at + 1 ), array( 'https' ) );
+	if ( '' === $words || '' === $address ) {
+		WP_CLI::error( 'Not a link for the footer: ' . $given . '.  Write it as "Words=https://address".  Nothing was changed.' );
+	}
+	$links[] = '<a href="' . esc_url( $address ) . '">' . esc_html( $words ) . '</a>';
+}
+$line = '';
+if ( $links ) {
+	$line = '<!-- wp:paragraph {"align":"center","fontSize":"small"} -->' . "\n"
+		. '<p class="has-text-align-center has-small-font-size">' . implode( ' · ', $links ) . '</p>' . "\n"
+		. '<!-- /wp:paragraph -->';
+}
+$contents['footer.html'] = str_replace( "{{links}}\n", '' === $line ? '' : $line . "\n", $contents['footer.html'] );
 
 // The site's account is nobody signed in, and what the editor saves would be cut down.
 kses_remove_filters();
@@ -191,6 +222,7 @@ foreach ( $files as $one ) {
 	}
 	WP_CLI::log( $title . ': ' . ( $there ? 'replaced' : 'added' ) . '.' );
 }
+WP_CLI::log( 'Footer: ' . ( $links ? count( $links ) . ' link(s), as given.' : 'no links were given, so it has no line of them.' ) );
 
 /*
  * Settings: the short date, no comments, and the latest entries at the front.

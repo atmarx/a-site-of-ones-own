@@ -30,16 +30,31 @@ class ApplyingTheExample(unittest.TestCase):
         closing = SCRIPT[SCRIPT.index("'comment_status' => 'closed'") - 200:]
         self.assertIn("$GLOBALS['wpdb']->update(", closing[:400])
 
-    def test_the_footer_points_at_the_source_and_the_person_and_closes_what_it_opens(self):
+    def test_the_folder_holds_no_address_of_anyones(self):
+        """What a fork applies must not point at this project's repository or at the person who directs it."""
+        for name in sorted(HERE.glob("*.html")) + [HERE / "apply.php"]:
+            text = name.read_text()
+            for found in re.findall(r"https?://[^\s\"'<)]+", text):
+                self.assertRegex(found.rstrip("."), r"^https://((git\.)?example\.edu/|address$)", "%s names %s" % (name.name, found))
+            self.assertNotIn("xram", text, name.name)
+            self.assertNotIn("github", text.lower(), name.name)
+
+    def test_the_footers_links_are_given_to_the_command_and_left_out_when_none_is(self):
         footer = (HERE / "footer.html").read_text()
-        self.assertIn('href="https://github.com/atmarx/a-site-of-ones-own"', footer)
-        self.assertIn('href="https://xram.net"', footer)
-        # The public copy of the source moves only at a release, so the link must not promise the newest work.
-        self.assertNotRegex(footer, r"(?i)latest|newest|current")
+        self.assertEqual(footer.count("{{links}}\n"), 1)
+        self.assertIn("foreach ( array_slice( $args, 1 ) as $given ) {", SCRIPT)
+        self.assertIn("esc_url_raw( substr( $given, $at + 1 ), array( 'https' ) )", SCRIPT)
+        self.assertIn("esc_html( $words )", SCRIPT)
+        self.assertIn("str_replace( \"{{links}}\\n\", '' === $line ? '' : $line . \"\\n\", $contents['footer.html'] )", SCRIPT)
+        # A link that is not one stops the command before anything is written.
+        self.assertLess(SCRIPT.index("Not a link for the footer"), SCRIPT.index("kses_remove_filters()"))
+        self.assertIn("a run without them takes the line away", (HERE / "README.md").read_text())
+
+    def test_the_footer_closes_what_it_opens(self):
+        footer = (HERE / "footer.html").read_text()
         opened = re.findall(r"<!-- wp:([a-z-]+) (?:\{.*?\} )?-->", footer)
         closed = re.findall(r"<!-- /wp:([a-z-]+) -->", footer)
         self.assertEqual(sorted(opened), sorted(closed))
-        self.assertIn("All three paragraphs are this log's own.", (HERE / "README.md").read_text())
 
     def test_the_page_about_it_says_what_it_leaves_alone(self):
         page = (HERE / "README.md").read_text()

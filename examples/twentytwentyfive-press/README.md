@@ -29,7 +29,7 @@ It was worked out on a throwaway WordPress 7.1.5 in a container with the log's e
 | All Archives | `archive.html` | A category or a month, as a chapter's opening: the header's band carries on down in the same Style 2 and holds the category's name in the serif and its one line in italic, the way the jacket holds the tagline.  Then the same rows as the front page, or "Nothing is filed here yet."  Past a hundred rows, links to newer and older. |
 | Author Archives | `author.html` | A writer's page: the same opening, holding their name and their own paragraph on the left and their picture on the right, then rows that show each entry's categories where the other lists show the writer.  The paragraph is the Biography block and the picture is the Avatar block at 160 pixels, square corners; on a writer's page both find the writer by themselves.  A writer with no picture, no paragraph or neither still gets a page that lines up: the name sits on the list's left edge either way.  On a phone the picture falls under the paragraph. |
 | Header (a template part) | `header.html` | The theme's ordinary header in the same Style 2, so every page carries a band of the jacket's colour.  The row is set to wrap, so the menu drops under the name when the two do not fit on one line. |
-| Footer (a template part) | `footer.html` | The same Style 2, read as a printer's colophon: who makes the log, that Northwinds is fictional, that the portraits are generated, and two links, to the project's public source and to the person who directs it.  **All three paragraphs are this log's own.**  Another log changes them in the editor, or in the file before the command is run; each is one block, so one can go without the others. |
+| Footer (a template part) | `footer.html` | The same Style 2, read as a printer's colophon: who makes the log, that Northwinds is fictional, and that the portraits are generated.  **Both paragraphs are this log's own;** another log changes them in the editor, or in the file before the command is run.  It can end in a line of links.  The folder holds no address of anyone's: the links are given to the command, and a site given none has no such line. |
 
 The rows in the lists on a category's and a writer's page are the theme's "Text blog" row with these block settings changed: the title's appearance is Medium and its letter spacing is 0; the row is set to wrap; and the title has a fixed width of 30 rem.  On a desktop the title, the writer and the date sit on one line.  On a phone the title is wider than the screen allows, so it takes the line to itself and the writer and date fall under it.  That is the whole of the phone layout, and it needs no code.
 
@@ -47,6 +47,11 @@ Everything above can be done by hand in the editor.  A hosting team rebuilding t
 
 - It writes the styles, the three settings and the six templates in the places the editor saves them, with the front page's category blocks filled in from the site's own categories.  It adds no code to the site, and a person can change any of it in the editor afterwards.
 - It reads every file before it writes anything, and stops with nothing changed on a site that runs another theme.
+- **The footer's links are yours to give,** each as a further argument written `"Words=https://address"`:
+
+      wp eval-file apply.php /path/to/this/folder "Our source=https://git.example.edu/us" "Who we are=https://example.edu/us"
+
+  They are written in the order given, with a dot between.  Only https addresses are taken, and one that is not stops the command with nothing changed.  **Give them every time:** a run without them takes the line away.
 - Running it again puts the design back as it is here; the editor keeps the earlier versions of each template.
 - It does not file entries under topics, set a logo or touch the menu.
 

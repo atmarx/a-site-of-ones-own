@@ -12,7 +12,7 @@ This is also why you cannot install plugins yourself: every plugin is code runni
 
 The plugins you will actually notice:
 
-- **Team Members** — powers your [people page](../site-pages/people.md).  Each lab member is an entry with a photo, a role, and links; the plugin arranges them into a tidy grid.
+- **Labmates** — powers your [people page](../site-pages/people.md).  Each person is an entry with a photo, a role and links, listed only once they have agreed, and the plugin arranges them into sections.  Some older sites still use **Team Members** for this; the people page explains the difference.
 - **teachPress** — powers your [publications page](../site-pages/publications.md).  It imports your reference list and formats it by year, and it can handle hundreds of entries without complaint.
 - **A contact form** — lets visitors send you a message from your [contact page](../site-pages/contact.md) without your email address ever being published where spammers can harvest it.
 - **An accessibility checker** — reads over your shoulder while you edit and flags problems in plain English.  More on this in [accessibility](accessibility.md).

@@ -65,6 +65,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kept_packages  # noqa: E402  (beside this file)
 import site_kind  # noqa: E402  (beside this file)
 import tenant_files  # noqa: E402  (beside this file)
 
@@ -182,6 +183,10 @@ def load_kept(path=None):
     failure over it.  It is still updated, still compared with its release
     where there is one, and still reported if WordPress.org withdraws it or
     a hole is published in it.
+
+    The exception is a kept plugin the host installs from a file of its own
+    (kept-plugins).  That one is never updated from WordPress.org and never
+    compared with anything published there: see from_a_file below.
 
     A line that is not a plain name with a plain reason is left out, so a
     slip in the file means a plugin is reported, never that one is hidden.
@@ -469,7 +474,7 @@ def known_holes(stock, feed_tool, index):
     return sentences, data
 
 
-def take_stock(site, catalog, today, themes_known=None, blocked=None, feed=None, plugins_known=None, kept=None):
+def take_stock(site, catalog, today, themes_known=None, blocked=None, feed=None, plugins_known=None, kept=None, from_file=None):
     """Everything worth knowing about one site.  Changes nothing."""
     stock = {"domain": site.domain, "account": site.user, "concerns": []}
     stock["wordpress"] = site.wp("core", "version").stdout.strip()
@@ -480,8 +485,10 @@ def take_stock(site, catalog, today, themes_known=None, blocked=None, feed=None,
     stock["themes"] = themes
     administrators = site.wp_json("user", "list", "--role=administrator", "--fields=user_login") or []
     stock["administrators"] = sorted(user["user_login"] for user in administrators)
+    # The host's own plugins, installed from a file.  The name is the host's whatever WordPress.org lists under it.
+    stock["from_file"] = sorted(plugin["name"] for plugin in stock["plugins"] if plugin["name"] in (from_file or {}))
     stock["concerns"] = concerns(stock, catalog, today, themes_known, blocked, plugins_known, kept)
-    stock["kept"] = kept_lines(stock, catalog, kept)
+    stock["kept"] = kept_lines(stock, catalog, kept) + file_lines(stock, from_file)
     stock["held"] = held_lines(stock, catalog)
     fatals = recent_fatals(read_site_tail(site.home(), site.php_log()), datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None), home=site.web_root)
     stock["php_fatals"] = sum(fatals.values())
@@ -560,6 +567,38 @@ def kept_lines(stock, catalog, kept=None):
     listed = {plugin["slug"] for plugin in catalog["plugins"]}
     return ["plugin outside the catalog, kept on this host's own say: %s (%s)" % (plugin["name"], kept[plugin["name"]])
             for plugin in stock["plugins"] if plugin["name"] in (kept or {}) and plugin["name"] not in listed]
+
+
+def file_lines(stock, from_file=None):
+    """What the report says, without alarm, about the plugins this host installs from its own file.
+
+    from_file is {name: the version the host's file states, or None}.
+
+    Two things.  A site whose copy is not the file's version: the nightly
+    look compares a copy with the file only when they are the same version,
+    so until kept-plugins --put brings the site level its files go
+    uncompared, and this is where that is said.  And WordPress.org offering
+    an "update": the plugin was never WordPress.org's, so that is somebody
+    else's plugin under the same name.  It is not taken, and the hosting
+    team should know the name is no longer theirs alone.
+    """
+    from_file = from_file or {}
+    lines = []
+    for plugin in stock["plugins"]:
+        name = plugin["name"]
+        if name not in from_file:
+            continue
+        if plugin.get("update") == "available":
+            lines.append("WordPress.org now lists a plugin named %s, version %s.  This host installs its own from a file and did not take it"
+                         % (name, plain_version(plugin.get("update_version"))))
+        if not from_file[name]:
+            lines.append("plugin from this host's own file: %s, and that file cannot be read for a version, so this copy's files "
+                         "were not compared (kept-plugins says why)" % name)
+        elif plugin.get("version") != from_file[name]:
+            lines.append("plugin from this host's own file: %s is %s here and the file is %s, so this copy's files were not "
+                         "compared; kept-plugins --put %s --on this site brings it level"
+                         % (name, plain_version(plugin.get("version")), from_file[name], name))
+    return lines
 
 
 def concerns(stock, catalog, today, themes_known=None, blocked=None, plugins_known=None, kept=None):
@@ -710,8 +749,9 @@ def pending(stock, catalog=None):
     if wanted:
         waiting.append(("WordPress", plain_version(stock["wordpress"]), wanted))
     held = held_themes(catalog)
+    ours = set(stock.get("from_file", ()))
     for plugin in stock["plugins"]:
-        if plugin.get("update") == "available":
+        if plugin.get("update") == "available" and plugin["name"] not in ours:
             waiting.append(("plugin", plugin["name"], plugin.get("update_version") or "?"))
     for theme in stock["themes"]:
         if theme["name"] in held:
@@ -748,6 +788,7 @@ def update(site, catalog=None, stock=None):
     failures = []
     held = held_themes(catalog)
     wanted = behind_the_release(stock or {}, catalog)
+    ours = sorted(name for name in (stock or {}).get("from_file", ()) if isinstance(name, str) and SLUG.match(name))
     steps = []
     if wanted:
         # A new release brings its new default theme and puts it on every site it upgrades, unless told not
@@ -757,7 +798,8 @@ def update(site, catalog=None, stock=None):
     steps += [
         ("WordPress minor release", ("core", "update", "--minor")),
         ("database upgrade", ("core", "update-db")),
-        ("plugins", ("plugin", "update", "--all")),
+        # Never a plugin the host installs from its own file: WordPress.org's plugin of that name is not it.
+        ("plugins", ("plugin", "update", "--all") + (("--exclude=%s" % ",".join(ours),) if ours else ())),
     ]
     left_out = sorted(set(held) | set(ahead_themes(stock)))
     steps.append(("themes", ("theme", "update", "--all") + (("--exclude=%s" % ",".join(left_out),) if left_out else ())))
@@ -889,13 +931,16 @@ def main():
     themes_known = theme_facts(installed_themes)
     plugins_known = PluginFacts()
     kept = load_kept()
+    # {name: the version its file states, or None if the file cannot be used}.  Read once, here.
+    from_file = {slug: (kept_packages.release(slug) or {}).get("version") for slug in kept_packages.from_a_file()}
+    report["from_file"] = sorted(from_file)
     report["themes_checked"] = sorted(themes_known)
     feed_tool = load_feed_tool()
     index, report["vulnerability_check"] = feed_tool.open_feed()
     feed = (feed_tool, index)
 
     for site in order_sites(sites, arguments.canary):
-        stock = take_stock(site, catalog, today, themes_known, blocked, feed, plugins_known, kept)
+        stock = take_stock(site, catalog, today, themes_known, blocked, feed, plugins_known, kept, from_file)
         waiting = ["%s %s -> %s" % item for item in pending(stock, catalog)]
         if arguments.report_only or report["stopped"]:
             stock["waiting"] = waiting
@@ -910,7 +955,7 @@ def main():
         before = {plugin["name"]: plugin["version"] for plugin in stock["plugins"]}
         core_before = stock["wordpress"]
         failures = update(site, catalog, stock)
-        after = take_stock(site, catalog, today, themes_known, blocked, feed, plugins_known, kept)
+        after = take_stock(site, catalog, today, themes_known, blocked, feed, plugins_known, kept, from_file)
         after["failures"] = failures
         after["updated"] = updated_lines(before, core_before, after, {plugin["slug"] for plugin in catalog["plugins"]})
         well_after, code_after = site.answers(address)
@@ -937,7 +982,8 @@ def main():
     for site in swapped:
         report["sites"].append({"domain": site.domain, "account": site.user, "wordpress": "", "plugins": [], "themes": [],
                                 "administrators": [], "concerns": [], "security": [], "quoted": []})
-    found = {site.domain: house.look(site.web_root, checksums, house.home_of(site.user) or "/nonexistent")
+    ours = house.FromAFile(set(from_file))
+    found = {site.domain: house.look(site.web_root, checksums, house.home_of(site.user) or "/nonexistent", ours)
              for site in sites + swapped}
     looked = {domain: (findings, settings) for domain, (findings, _, settings) in found.items()}
     if arguments.report_only:

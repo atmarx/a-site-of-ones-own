@@ -32,6 +32,10 @@ the reason and left alone:
     names and nothing beside it;
   - it is not larger than a plugin is.
 
+Before a package is put in that folder, compare its SHA-256 with the one its
+release was posted with (sha256sum FILE).  This tool prints the same number
+for the file once it is in place.  From then on the file is the record.
+
 The package is root's own file and is believed for what it holds: nobody
 here reviews its code.  The reasons in the kept list are the host's, and
 launch-check says so.
@@ -40,102 +44,27 @@ launch-check says so.
 as its source, and switches the plugin on.  On a site that already has the
 plugin it replaces the plugin's files with the package's, which is how a
 kept plugin is updated: put the new package in place, then --put it on each
-site that has it.  Nothing updates a kept plugin by itself.
+site that has it.  Nothing updates a kept plugin by itself: the nightly update
+leaves out every plugin that has a file here, whatever WordPress.org lists
+under the same name, and the nightly look compares each site's copy with the
+file, entry by entry (see kept_packages.py).
 """
 
 import argparse
-import hashlib
-import json
 import os
 import pwd
 import re
-import stat
 import subprocess
 import sys
-import zipfile
 from pathlib import Path
 
-KEPT_FILE = Path("/etc/research-web-hosting-kept.json")
-KEPT_FOLDER = Path("/etc/research-web-hosting-kept")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kept_packages  # noqa: E402  (beside this file: the one reading of a package that every tool shares)
+from kept_packages import (  # noqa: E402,F401
+    ENTRY_LIMIT, KEPT_FILE, KEPT_FOLDER, PACKAGE_LIMIT, PLAIN_NAME, UNPACKED_LIMIT, judged, kept, only_roots)
+
 WP = "/usr/local/bin/wp"
-PLAIN_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}\Z")
 DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?\Z")
-PACKAGE_LIMIT = 20 * 1024 * 1024
-UNPACKED_LIMIT = 100 * 1024 * 1024
-ENTRY_LIMIT = 5000
-
-
-def kept(path=None):
-    """{slug: reason} from the kept list, read as fleet-update reads it: a line that is not plain is left out."""
-    try:
-        data = json.loads(Path(path or KEPT_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    listed = data.get("plugins") if isinstance(data, dict) else None
-    found = {}
-    for slug, why in (listed.items() if isinstance(listed, dict) else ()):
-        if isinstance(slug, str) and PLAIN_NAME.match(slug) and isinstance(why, str) and why.strip() \
-                and len(why) <= 200 and not re.search(r"[\x00-\x1f<>]", why):
-            found[slug] = why.strip()
-    return found
-
-
-def only_roots(status, owner=0):
-    """Owned by root (or whoever `owner` is, for the tests) and changeable by nobody else."""
-    return status.st_uid == owner and not status.st_mode & 0o022
-
-
-def judged(slug, folder=None, owner=0):
-    """(path, print) of a package that can be used, or (None, why not).  No package at all is (None, None)."""
-    folder = Path(folder or KEPT_FOLDER)
-    path = folder / ("%s.zip" % slug)
-    try:
-        around = os.lstat(folder)
-    except OSError:
-        return None, None
-    if not stat.S_ISDIR(around.st_mode) or not only_roots(around, owner):
-        return None, "the folder %s is not an ordinary folder that only root can change" % folder
-    try:
-        handle = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    except FileNotFoundError:
-        return None, None
-    except OSError:
-        return None, "it is a link, or cannot be opened"
-    try:
-        status = os.fstat(handle)
-        if not stat.S_ISREG(status.st_mode):
-            return None, "it is not an ordinary file"
-        if not only_roots(status, owner):
-            return None, "it is not root's, or someone other than root can change it"
-        if not status.st_mode & 0o004 or not around.st_mode & 0o005 == 0o005:
-            return None, "a site's account could not read it (the file wants mode 0644 and the folder 0755)"
-        if status.st_size > PACKAGE_LIMIT:
-            return None, "it is larger than %d MB" % (PACKAGE_LIMIT // 1024 // 1024)
-        with os.fdopen(os.dup(handle), "rb") as package:
-            digest = hashlib.sha256()
-            for block in iter(lambda: package.read(1024 * 1024), b""):
-                digest.update(block)
-            package.seek(0)
-            try:
-                with zipfile.ZipFile(package) as archive:
-                    entries = archive.infolist()
-            except (zipfile.BadZipFile, OSError, ValueError):
-                return None, "it is not a zip"
-    finally:
-        os.close(handle)
-    if not entries or len(entries) > ENTRY_LIMIT:
-        return None, "it is empty, or holds more than %d entries" % ENTRY_LIMIT
-    if sum(entry.file_size for entry in entries) > UNPACKED_LIMIT:
-        return None, "it unpacks to more than %d MB" % (UNPACKED_LIMIT // 1024 // 1024)
-    for entry in entries:
-        parts = entry.filename.split("/")
-        if entry.filename.startswith("/") or "\\" in entry.filename or ".." in parts or parts[0] != slug:
-            return None, "not everything in it is inside one folder named %s" % slug
-        if stat.S_ISLNK(entry.external_attr >> 16):
-            return None, "it holds a link"
-    if not any(re.match(r"^%s/[^/]+\.php\Z" % re.escape(slug), entry.filename) for entry in entries):
-        return None, "there is no plugin file directly inside its %s folder" % slug
-    return str(path), digest.hexdigest()
 
 
 def look(kept_file=None, folder=None, owner=0):
@@ -193,7 +122,7 @@ def put(slug, domain, kept_file=None, folder=None):
     if done.returncode != 0:
         tail = re.sub(r"[\x00-\x1f\x7f]", " ", (done.stderr or done.stdout).strip()[-200:])
         return "WordPress would not install it on %s.  It said: %s" % (domain, tail)
-    print("%s is on %s, from the package with the print %s." % (slug, domain, said[:16]))
+    print("%s is on %s, from the package whose SHA-256 is %s." % (slug, domain, said))
     return None
 
 
@@ -231,7 +160,11 @@ def main():
         if why is None:
             print("%s in %s: %s." % (slug, KEPT_FOLDER, said))
         elif path:
-            print("%s: kept (%s).  Every new site gets it, from %s, print %s." % (slug, why, path, said[:16]))
+            held = kept_packages.release(slug) or {}
+            print("%s: kept (%s).  Every new site gets it, from %s." % (slug, why, path))
+            print("    version %s; SHA-256 %s" % (held.get("version") or "not stated in its header", said))
+            print("    Compare that with the checksum its release was posted with.  The night never asks WordPress.org for it,")
+            print("    and compares each site's copy with this file.")
         elif said:
             print("%s: kept (%s).  Its package is NOT used: %s." % (slug, why, said))
         else:

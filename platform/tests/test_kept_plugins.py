@@ -1,5 +1,6 @@
 """A plugin a host keeps from a file, and how it reaches every new site (platform/bin/kept-plugins)."""
 
+import hashlib
 import importlib.machinery
 import importlib.util
 import io
@@ -174,7 +175,7 @@ class WhatIsKept(Host):
         source = (PLATFORM / "bin" / "kept-plugins").read_text(encoding="utf-8")
         self.assertIn('["sudo", "-u", user, "-H", WP, "--path=%s" % root, "plugin", "install", path, "--force", "--activate"]', source)
         self.assertIn("if account.pw_uid == 0:", source)
-        self.assertIn("os.O_NOFOLLOW", source)
+        self.assertIn("os.O_NOFOLLOW", (PLATFORM / "bin" / "kept_packages.py").read_text(encoding="utf-8"))
 
 
 class EveryNewSiteGetsIt(unittest.TestCase):
@@ -222,6 +223,97 @@ class LaunchCheckSaysSo(unittest.TestCase):
         self.assertEqual(said["A package for a kept plugin is not being used"], launch.NOT_READY)
         quiet = launch.judge(test_launch_check.ready_host())
         self.assertFalse([text for _, text, _ in quiet if "keeps from a file" in text or "package" in text])
+
+
+RELEASED = {"people/people.php": "<?php\n/*\n * Plugin Name: People\n * Version: 0.2.0\n */\n", "people/readme.txt": "=== People ===\n",
+            "people/build/a.js": "1", "people/includes/draw.php": "<?php // draw\n"}
+
+
+class WhatAPackageHolds(Host):
+    """The package is the record a site's copy is compared with at night (house-check)."""
+
+    def release(self, slug="people"):
+        return tool.kept_packages.release(slug, self.folder, owner=ME)
+
+    def test_every_file_in_it_is_named_as_it_will_lie_on_a_site_with_its_sha256(self):
+        self.place(entries=RELEASED)
+        held = self.release()
+        self.assertEqual(sorted(held["files"]), ["build/a.js", "includes/draw.php", "people.php", "readme.txt"])
+        self.assertEqual(held["files"]["includes/draw.php"], hashlib.sha256(b"<?php // draw\n").hexdigest())
+        self.assertEqual(held["print"], self.judged()[1])
+
+    def test_its_version_is_the_one_its_own_header_states(self):
+        self.place(entries=RELEASED)
+        self.assertEqual(self.release()["version"], "0.2.0")
+
+    def test_a_header_with_no_version_or_one_that_is_not_plain_gives_none(self):
+        for header in ("<?php // Plugin Name: People", "<?php\n// Plugin Name: People\n// Version: 1.0/../../x\n"):
+            self.place(entries={"people/people.php": header})
+            self.assertIsNone(self.release()["version"], header)
+
+    def test_a_header_in_a_file_deeper_in_is_not_the_plugins(self):
+        self.place(entries={"people/people.php": "<?php // nothing", "people/lib/other.php": "<?php\n// Plugin Name: Other\n// Version: 9.9\n"})
+        self.assertIsNone(self.release()["version"])
+
+    def test_a_folder_entry_is_not_a_file(self):
+        self.place(entries={"people/": "", "people/build/": "", "people/people.php": "<?php // Plugin Name: People"})
+        self.assertEqual(sorted(self.release()["files"]), ["people.php"])
+
+    def test_a_package_that_is_refused_says_why_and_holds_nothing(self):
+        self.place(entries=RELEASED, mode=0o666)
+        self.assertEqual(sorted(self.release()), ["why"])
+        self.assertIn("someone other than root can change it", self.release()["why"])
+
+    def test_no_package_is_none(self):
+        self.assertIsNone(self.release())
+
+    def test_reading_stops_at_the_limit_whatever_an_entry_says_its_size_is(self):
+        self.place(entries=RELEASED)
+        was = tool.kept_packages.UNPACKED_LIMIT
+        self.addCleanup(setattr, tool.kept_packages, "UNPACKED_LIMIT", was)
+        with zipfile.ZipFile(self.folder / "people.zip") as archive:
+            entries = archive.infolist()
+            tool.kept_packages.UNPACKED_LIMIT = 20
+            files, why = tool.kept_packages._held(archive, entries, "people")
+        self.assertIsNone(files)
+        self.assertIn("unpacks to more than", why)
+
+
+class WhichNamesAreTheHostsOwn(Host):
+    """A kept plugin with a file here is never fetched by name and never compared with what WordPress.org lists under it."""
+
+    def named(self):
+        return tool.kept_packages.from_a_file(self.list, self.folder)
+
+    def test_a_kept_plugin_with_a_file_is_one(self):
+        self.place()
+        self.assertEqual(self.named(), ["people"])
+
+    def test_a_kept_plugin_with_no_file_is_not(self):
+        """It may well be from WordPress.org, kept on the host's say, and it goes on being updated from there."""
+        self.assertEqual(self.named(), [])
+
+    def test_a_file_that_is_refused_still_counts(self):
+        """A slip in a file's mode must not send the night to WordPress.org for a plugin of the same name."""
+        self.place(mode=0o666)
+        self.assertIsNone(self.judged()[0])
+        self.assertEqual(self.named(), ["people"])
+        self.place(raw=b"not a zip")
+        self.assertEqual(self.named(), ["people"])
+
+    def test_a_link_where_the_file_should_be_still_counts(self):
+        os.symlink("/nonexistent", self.folder / "people.zip")
+        self.assertEqual(self.named(), ["people"])
+
+    def test_a_file_for_something_not_in_the_list_does_not(self):
+        self.place("stranger", entries={"stranger/stranger.php": "x"})
+        self.assertEqual(self.named(), [])
+
+    def test_the_command_prints_the_whole_checksum_and_says_to_compare_it(self):
+        source = (PLATFORM / "bin" / "kept-plugins").read_text(encoding="utf-8")
+        self.assertNotIn("said[:16]", source)
+        self.assertIn("SHA-256 %s", source)
+        self.assertIn("Compare that with the checksum its release was posted with", source)
 
 
 if __name__ == "__main__":

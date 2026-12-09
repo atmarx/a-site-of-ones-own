@@ -495,5 +495,108 @@ class ASiteThatIsRemoved(unittest.TestCase):
         self.assertLess(run.index('"--forget"'), run.index("sites = wordpress_sites()"))
 
 
+class APluginKeptFromAFile(Site):
+    """The host's own plugin, installed from its own file: compared with that file, and WordPress.org is never asked."""
+
+    def held(self, files=None, version="2.4.1"):
+        files = PLUGIN if files is None else files
+        return {"print": "0" * 64, "version": version, "files": {path: hashlib.sha256(content).hexdigest() for path, content in files.items()}}
+
+    def ours(self, held=None, names=("forms",)):
+        return tool.FromAFile(set(names), read=lambda slug: self.held() if held is None else held)
+
+    def look(self, held=None):
+        return tool.look(str(self.root), self.sums, self.folder.name, self.ours(held))
+
+    def test_a_copy_that_is_the_file_has_nothing_to_report(self):
+        self.add_plugin()
+        self.assertEqual(self.look()[:2], ([], []))
+
+    def test_wordpress_org_is_never_asked_about_it_even_when_it_lists_that_name(self):
+        """fetch_plugin here answers for "forms", as WordPress.org would on the day someone else published under the name."""
+        self.add_plugin()
+        self.put("wp-content/plugins/forms/includes/send.php", b"<?php // changed\n")
+        self.look()
+        self.assertEqual(self.asked_plugins, [])
+
+    def test_a_changed_file_a_missing_file_and_an_added_file_are_each_found(self):
+        self.add_plugin()
+        self.put("wp-content/plugins/forms/includes/send.php", b"<?php // send\nmail($_GET['to']);\n")
+        self.put("wp-content/plugins/forms/includes/door.php", b"<?php eval($_POST['x']);")
+        (self.root / "wp-content/plugins/forms/readme.txt").unlink()
+        finding = self.look()[0][0]
+        self.assertEqual(finding["event"], "plugin_changed")
+        self.assertEqual(finding["paths"], ["changed forms/includes/send.php", "missing forms/readme.txt", "added forms/includes/door.php"])
+        self.assertIn("3 file(s) of a plugin this host keeps from a file differ from that file, are missing, or were never in it",
+                      finding["sentence"])
+        self.assertNotIn("WordPress.org published", finding["sentence"])
+
+    def test_a_read_me_that_differs_is_a_finding_here(self):
+        """WordPress.org's releases are translated on the way down; the host's own file is not."""
+        self.add_plugin()
+        self.put("wp-content/plugins/forms/readme.txt", b"=== Forms, edited ===\n")
+        self.assertEqual(self.look()[0][0]["paths"], ["changed forms/readme.txt"])
+
+    def test_a_copy_of_another_version_is_a_note_and_is_not_compared(self):
+        self.add_plugin()
+        self.put("wp-content/plugins/forms/includes/door.php", b"<?php")
+        findings, notes, _ = self.look(self.held(version="2.5.0"))
+        self.assertEqual(findings, [])
+        self.assertIn("plugin forms: the site's copy states version 2.4.1 and the file this host keeps it from is version 2.5.0", notes[0])
+        self.assertIn("kept-plugins --put brings the site level", notes[0])
+        self.assertEqual(self.asked_plugins, [])
+
+    def test_a_copy_with_no_usable_version_is_a_note_in_the_hosts_words(self):
+        self.add_plugin(files={"forms.php": b"<?php\n// Plugin Name: Forms\n// Version: 1.0 <b>sign in at x.example</b>\n"})
+        notes = self.look()[1]
+        self.assertIn("the site's copy states no usable version", notes[0])
+        self.assertNotIn("sign in", notes[0])
+
+    def test_a_file_that_cannot_be_used_is_a_note_and_wordpress_org_is_still_not_asked(self):
+        self.add_plugin()
+        findings, notes, _ = self.look({"why": "it is not root's, or someone other than root can change it"})
+        self.assertEqual(findings, [])
+        self.assertIn("this host keeps it from a file, and that file cannot be used (it is not root's", notes[0])
+        self.assertEqual(self.asked_plugins, [])
+
+    def test_a_file_that_states_no_version_is_never_matched(self):
+        self.add_plugin()
+        notes = self.look(self.held(version=None))[1]
+        self.assertIn("of no stated version", notes[0])
+
+    def test_a_plugin_from_wordpress_org_beside_it_is_compared_as_before_and_each_is_said_in_its_own_words(self):
+        self.add_plugin()
+        self.add_plugin("ours", {"ours.php": b"<?php\n// Plugin Name: Ours\n// Version: 0.2.0\n"})
+        self.put("wp-content/plugins/forms/includes/send.php", b"<?php // changed\n")
+        self.put("wp-content/plugins/ours/extra.php", b"<?php")
+        held = {"print": "0" * 64, "version": "0.2.0",
+                "files": {"ours.php": hashlib.sha256(b"<?php\n// Plugin Name: Ours\n// Version: 0.2.0\n").hexdigest()}}
+        finding = tool.look(str(self.root), self.sums, self.folder.name, self.ours(held, names=("ours",)))[0][0]
+        self.assertEqual(finding["paths"], ["changed forms/includes/send.php", "added ours/extra.php"])
+        self.assertIn("1 plugin file(s) differ from the release WordPress.org published, or were never in it: forms/includes/send.php",
+                      finding["sentence"])
+        self.assertIn("1 file(s) of a plugin this host keeps from a file", finding["sentence"])
+        self.assertEqual(self.asked_plugins, [("forms", "2.4.1")])
+
+    def test_the_file_is_read_once_a_run_however_many_sites_have_the_plugin(self):
+        asked = []
+        ours = tool.FromAFile({"forms"}, read=lambda slug: asked.append(slug) or self.held())
+        self.add_plugin()
+        for _ in range(3):
+            tool.look(str(self.root), self.sums, self.folder.name, ours)
+        self.assertEqual(asked, ["forms"])
+
+    def test_a_file_that_went_away_mid_run_is_said_and_not_taken_for_a_plugin_of_wordpress_orgs(self):
+        self.add_plugin()
+        notes = tool.look(str(self.root), self.sums, self.folder.name, tool.FromAFile({"forms"}, read=lambda slug: None))[1]
+        self.assertIn("the file is no longer there", notes[0])
+        self.assertEqual(self.asked_plugins, [])
+
+    def test_both_the_nightly_report_and_the_command_pass_the_hosts_names(self):
+        self.assertIn("look(root, checksums, home, from_file)", SOURCE)
+        fleet = (PLATFORM / "bin" / "fleet-update").read_text(encoding="utf-8")
+        self.assertIn("house.look(site.web_root, checksums, house.home_of(site.user) or \"/nonexistent\", ours)", fleet)
+
+
 if __name__ == "__main__":
     unittest.main()

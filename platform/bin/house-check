@@ -29,6 +29,12 @@ What it looks for:
      checksums for is noted as not compared; the nightly report already says
      when a plugin is not in the catalog.  Themes are not compared: nobody
      publishes checksums for them.
+     A plugin this host keeps from a file (kept-plugins) is compared with
+     that file instead, entry by entry: changed, missing and added files
+     are all reported.  WordPress.org is never asked about it, since what
+     is published there under the same name is somebody else's.  A site
+     whose copy is another version than the file's is noted as not
+     compared until kept-plugins --put brings it level.
   4. The settings file, wp-config.php, changed since the last look.  Nothing
      in WordPress rewrites it.  The platform's own tools that do (site-sso)
      say so with --accept, so their changes are not reported.  They also say
@@ -79,6 +85,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kept_packages  # noqa: E402  (beside this file)
 import tenant_files  # noqa: E402  (beside this file)
 
 STATE_DIR = Path("/var/lib/research-web-hosting")
@@ -250,6 +257,47 @@ def plugin_version(tree, folder):
     return None
 
 
+class FromAFile:
+    """The plugins this host keeps from a file, and what each one's package holds.  Read once a run.
+
+    A name in here is the host's own.  Nothing is asked of WordPress.org
+    about it, because whatever is published there under the same name is
+    somebody else's plugin: comparing a site's copy with that would be wrong
+    on the day it appeared.  The package is the record instead.
+    """
+
+    def __init__(self, names=None, read=None):
+        self.names = set(kept_packages.from_a_file() if names is None else names)
+        self.read = read or kept_packages.release
+        self.held = {}
+
+    def of(self, slug):
+        """None for a plugin that does not come from a file; otherwise what kept_packages.release says of its package."""
+        if slug not in self.names:
+            return None
+        if slug not in self.held:
+            self.held[slug] = self.read(slug) or {"why": "the file is no longer there"}
+        return self.held[slug]
+
+
+def kept_changes(tree, folder, files):
+    """(changed, missing, added, linked folders) for a plugin's folder against the package it came from.
+
+    Unlike a release from WordPress.org, every file counts: a read-me is not
+    passed over and a missing file is said, since the package is exactly
+    what was put on the site and nothing here translates or trims it.
+    """
+    changed, missing = [], []
+    for path, wanted in sorted(files.items()):
+        content, why = tree.read("%s/%s" % (folder, path))
+        if content is None and why == "missing":
+            missing.append(path)
+        elif content is None or hashlib.sha256(content).hexdigest() != wanted:
+            changed.append(path)
+    added = [path for path, _, _ in tree.walk(folder) if path not in files]
+    return changed, missing, added, list(tree.linked)
+
+
 def plugin_changes(tree, folder, sums):
     """(files that differ from the release, files the release never had, linked folders) for one plugin's folder."""
     changed = []
@@ -266,8 +314,12 @@ def plugin_changes(tree, folder, sums):
     return changed, added, list(tree.linked)
 
 
-def plugins_changed(tree, checksums):
-    """(marked paths across every plugin, notes about plugins that could not be compared, linked folders)."""
+def plugins_changed(tree, checksums, from_file=None):
+    """(marked paths across every plugin, notes about plugins that could not be compared, linked folders).
+
+    A plugin the host keeps from a file is compared with that file and with
+    nothing else.  Its name never reaches WordPress.org from here.
+    """
     top = "wp-content/plugins"
     marked, notes = [], []
     slugs, links = tree.names(top)
@@ -275,6 +327,23 @@ def plugins_changed(tree, checksums):
     for slug in slugs[:500]:
         folder = "%s/%s" % (top, slug)
         version = plugin_version(tree, folder)
+        held = from_file.of(slug) if from_file is not None else None
+        if held is not None:
+            has = version if version and PLUGIN_VERSION.match(version) else None
+            if "why" in held:
+                notes.append("plugin %s: this host keeps it from a file, and that file cannot be used (%s), so its files were not compared"
+                             % (slug, held["why"]))
+            elif not held["version"] or has != held["version"]:
+                notes.append("plugin %s: the site's copy states %s and the file this host keeps it from is %s, so its files were "
+                             "not compared; kept-plugins --put brings the site level"
+                             % (slug, "version %s" % has if has else "no usable version",
+                                "version %s" % held["version"] if held["version"] else "of no stated version"))
+            else:
+                changed, missing, added, inside = kept_changes(tree, folder, held["files"])
+                marked += ["changed %s/%s" % (slug, path) for path in changed] + ["missing %s/%s" % (slug, path) for path in missing] \
+                    + ["added %s/%s" % (slug, path) for path in added]
+                linked += ["%s/%s" % (folder, name) for name in inside]
+            continue
         if not PLUGIN_SLUG.match(slug) or not version or not PLUGIN_VERSION.match(version):
             notes.append("%s: no usable name and version in its header, so its files were not compared" % folder_named(slug))
             continue
@@ -320,7 +389,7 @@ def few(paths, limit=3):
 FOLDERS = ("wp-content", "wp-content/uploads", "wp-content/plugins", "wp-content/themes", "wp-admin", "wp-includes")
 
 
-def look(web_root, checksums, home):
+def look(web_root, checksums, home, from_file=None):
     """Everything found at one site.  Changes nothing and asks the site nothing.
 
     home is the account's home folder, the one place its owner cannot swap
@@ -383,13 +452,23 @@ def look(web_root, checksums, home):
                 findings.append({"event": "core_changed", "count": len(marked), "paths": marked, "print": print_of(marked),
                                  "sentence": "; ".join(parts)})
 
-        marked, plugin_notes, inside = plugins_changed(tree, checksums)
+        marked, plugin_notes, inside = plugins_changed(tree, checksums, from_file)
         notes += plugin_notes
         linked += inside
         if marked:
+            ours = from_file.names if from_file is not None else set()
+            named = [path.split(" ", 1)[1] for path in marked]
+            kept = [path for path in named if path.split("/", 1)[0] in ours]
+            published = [path for path in named if path.split("/", 1)[0] not in ours]
+            parts = []
+            if published:
+                parts.append("%d plugin file(s) differ from the release WordPress.org published, or were never in it: %s"
+                             % (len(published), few(published)))
+            if kept:
+                parts.append("%d file(s) of a plugin this host keeps from a file differ from that file, are missing, "
+                             "or were never in it: %s" % (len(kept), few(kept)))
             findings.append({"event": "plugin_changed", "count": len(marked), "paths": marked, "print": print_of(marked),
-                             "sentence": "%d plugin file(s) differ from the release WordPress.org published, or were never in it: %s"
-                                         % (len(marked), few([path.split(" ", 1)[1] for path in marked]))})
+                             "sentence": "; ".join(parts)})
 
         if linked:
             linked = sorted(set(linked))
@@ -625,9 +704,9 @@ def main():
             return 2
         sites = {arguments[0]: sites[arguments[0]]}
 
-    checksums, found, notes = Checksums(), {}, {}
+    checksums, from_file, found, notes = Checksums(), FromAFile(), {}, {}
     for domain, (root, home) in sorted(sites.items()):
-        findings, notes[domain], settings_print = look(root, checksums, home)
+        findings, notes[domain], settings_print = look(root, checksums, home, from_file)
         found[domain] = (findings, settings_print)
     reported = file_new(found, whole_host=arguments == ["--all"])
     wrong = 0

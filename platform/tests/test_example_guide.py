@@ -106,7 +106,7 @@ class ApplyingTheGuidesDesign(unittest.TestCase):
 
     def test_the_header_has_a_place_for_the_sites_logo_and_the_folder_holds_none(self):
         header = (HERE / "header.html").read_text()
-        self.assertEqual(header.count('<!-- wp:site-logo {"width":52,"shouldSyncIcon":false} /-->'), 1)
+        self.assertEqual(header.count('<!-- wp:site-logo {"width":76,"shouldSyncIcon":false} /-->'), 1)
         self.assertLess(header.index("wp:site-logo"), header.index("wp:site-title"))
         # The logo is a setting of the site's: the script neither sets nor clears it, and no picture ships here.
         for word in ("site_logo", "custom_logo", "set_theme_mod"):

@@ -12,6 +12,7 @@ Before your site goes public, walk through this list.  Better yet, recruit someo
 - [ ] The whole site has been read on a phone.  A large share of your visitors will only ever see it there.
 - [ ] The homepage's one-sentence description passes the neighbor test (see [writing for visitors](how-it-works/writing-for-the-web.md)).
 - [ ] Someone outside the group has read it and told you what was confusing.
+- [ ] You have sent us your site's one-line description.  The directory of sites shows it under your group's name, so write it for a stranger: one sentence, in plain words, about what you study.  The first sentence of your homepage usually works.
 
 When everything checks out, ask the hosting team to launch your site: [how to reach support].  They make it visible to search engines and add it to the directory of sites.  Nothing changes on your side, and you keep editing exactly as before.
 

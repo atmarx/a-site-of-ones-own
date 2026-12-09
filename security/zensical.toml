@@ -66,11 +66,17 @@ features = [
   "navigation.indexes",
   "navigation.instant",
   "navigation.instant.prefetch",
+  "navigation.tabs",
+  "navigation.tabs.sticky",
   "navigation.top",
   "navigation.tracking",
   "search.highlight",
   "toc.follow",
 ]
+
+# The menu's five top entries are tabs under the header and stay there as a page scrolls, so a reader
+# is never a scroll away from the list of pages.  The front page hides the side menu and lays the same
+# five groups out as a map (docs/index.md); a page added to `nav` above wants a card there too.
 
 # No font is fetched from anywhere.  A visitor to this record asks no server but the one serving it,
 # as on every other site here; the system's own typefaces are used.

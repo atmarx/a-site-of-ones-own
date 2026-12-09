@@ -76,38 +76,52 @@
   font-variation-settings: "opsz" 40, "SOFT" 60, "WONK" 1;
   letter-spacing: -0.01em;
 }
+/* Weights are whole hundreds: a system serif has a regular and a bold and nothing between, and a
+   weight of 540 falls to regular on one machine and bold on the next. */
 
-.md-typeset h1 { font-weight: 560; font-size: 2.25rem; line-height: 1.12; color: var(--md-default-fg-color); margin-bottom: 0.4em; }
-.md-typeset h2 { font-weight: 540; font-size: 1.5rem; margin-top: 2.2em; padding-top: 0.6em; border-top: 1px solid var(--sooo-rule); }
-.md-typeset h3 { font-weight: 560; font-size: 1.15rem; }
+.md-typeset h1 { font-weight: 600; font-size: 2.25rem; line-height: 1.12; color: var(--md-default-fg-color); margin-bottom: 0.4em; }
+.md-typeset h2 { font-weight: 600; font-size: 1.5rem; margin-top: 2.2em; padding-top: 0.6em; border-top: 1px solid var(--sooo-rule); }
+.md-typeset h3 { font-weight: 600; font-size: 1.15rem; }
 
 .md-typeset { font-size: 0.82rem; }
 .md-typeset p, .md-typeset li { max-width: 68ch; line-height: 1.66; }
 .md-header__title { font-weight: 600; }
 
 /* ============================================================================
-   The lens hero — a dossier cover
+   The front page's first screen: the title beside the warning, the facts under
+   both, and then the map.  A reader should not have to scroll to find a page.
    ============================================================================ */
-.sooo-hero {
-  margin: 0 0 1.5rem;
-  padding: 2.4rem 0 2rem;
-  border-bottom: 2px solid var(--md-primary-fg-color);
+.sooo-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 0 2.4rem;
+  align-items: center;
+  margin: -1.2rem 0 0;
 }
+.sooo-hero { margin: 0; padding: 0.4rem 0 0; }
 .sooo-hero__kicker {
   font-family: var(--sooo-display);
   font-style: italic;
-  font-size: 1rem;
+  font-size: 0.9rem;
   color: var(--sooo-muted);
-  margin: 0 0 0.5rem;
+  margin: 0 0 0.3rem;
 }
-.md-typeset .sooo-hero h1 { font-size: clamp(2.3rem, 6vw, 3.4rem); margin: 0 0 0.6rem; max-width: 20ch; }
-.sooo-hero__lead { font-size: 1.05rem; line-height: 1.55; color: var(--md-default-fg-color); max-width: 60ch; }
+.md-typeset .sooo-hero h1 { font-size: clamp(2.1rem, 5vw, 2.9rem); margin: 0 0 0.5rem; max-width: 20ch; }
+.md-typeset .sooo-hero__lead { font-size: 0.95rem; line-height: 1.5; color: var(--md-default-fg-color); max-width: 58ch; margin: 0; }
+.md-typeset .sooo-top .admonition { margin: 0; }
+.md-typeset .sooo-top .admonition p { max-width: none; }
 .sooo-hero__meta {
-  display: flex; flex-wrap: wrap; gap: 0.5rem 1.4rem; margin-top: 1.4rem;
-  font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.68rem; color: var(--sooo-muted);
+  display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem;
+  margin: 1.1rem 0 0; padding: 0 0 0.9rem;
+  border-bottom: 2px solid var(--md-primary-fg-color);
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 0.66rem; color: var(--sooo-muted);
 }
 .sooo-hero__meta b { color: var(--md-primary-fg-color--dark); font-weight: 600; }
 [data-md-color-scheme="slate"] .sooo-hero__meta b { color: var(--md-primary-fg-color); }
+
+@media screen and (max-width: 59.98em) {
+  .sooo-top { grid-template-columns: 1fr; gap: 1.1rem 0; }
+}
 
 /* Pending badge — these sections are deliberately empty for now */
 .sooo-pending {
@@ -122,37 +136,75 @@
 [data-md-color-scheme="slate"] .sooo-pending { color: var(--md-primary-fg-color); }
 
 /* ============================================================================
-   The dossier — the nine sections are an ordered set, so they are numbered
+   The map: every page of the record, in the menu's own four groups.  A group's
+   name stands to the left of its cards; on a narrow screen it stands above.
    ============================================================================ */
-.sooo-dossier { margin: 1.5rem 0 2rem; counter-reset: sooo-sec; }
-
-.sooo-sec {
+.sooo-map { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2.4rem; margin: 0 0 1.6rem; }
+.sooo-map__group { grid-column: 1 / -1; }
+/* The two short groups share a row. */
+.sooo-map__group--pair { grid-column: auto; }
+.sooo-map__group--pair .sooo-map__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sooo-map__group {
   display: grid;
-  grid-template-columns: 3.2rem 1fr;
-  gap: 1.4rem;
-  padding: 1.2rem 0;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 0.6rem 1.2rem;
+  padding: 1rem 0;
   border-bottom: 1px solid var(--sooo-rule);
 }
-.sooo-sec::before {
-  counter-increment: sooo-sec;
-  content: counter(sooo-sec, decimal-leading-zero);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 0.85rem;
+.md-typeset .sooo-map__head {
+  margin: 0; padding: 0.15rem 0 0; border: 0;
+  font-family: var(--sooo-display); font-size: 1rem; font-weight: 600; line-height: 1.2;
+}
+.sooo-map__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+  gap: 0.5rem;
+}
+.md-typeset a.sooo-card {
+  display: flex; flex-direction: column; gap: 0.15rem;
+  padding: 0.6rem 0.75rem 0.7rem;
+  border: 1px solid var(--sooo-rule);
+  border-radius: 4px;
+  background: var(--sooo-card);
+  color: var(--md-default-fg-color);
+  text-decoration: none;
+  transition: border-color 120ms, box-shadow 120ms;
+}
+.md-typeset a.sooo-card:hover,
+.md-typeset a.sooo-card:focus-visible {
+  border-color: var(--md-primary-fg-color);
+  box-shadow: 0 1px 0 var(--md-primary-fg-color);
+}
+.md-typeset a.sooo-card:focus-visible { outline: 2px solid var(--md-accent-fg-color); outline-offset: 2px; }
+.sooo-card__code {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 0.6rem; font-weight: 600; letter-spacing: 0.06em;
   color: var(--md-primary-fg-color--dark);
-  padding-top: 0.2rem;
 }
-[data-md-color-scheme="slate"] .sooo-sec::before { color: var(--md-primary-fg-color); }
+[data-md-color-scheme="slate"] .sooo-card__code { color: var(--md-primary-fg-color); }
+.sooo-card__title { font-family: var(--sooo-display); font-size: 0.9rem; font-weight: 600; line-height: 1.2; }
+.sooo-card__note { font-size: 0.68rem; line-height: 1.45; color: var(--sooo-muted); }
 
-.md-typeset .sooo-sec__title { font-family: var(--sooo-display); font-size: 1.25rem; font-weight: 560; margin: 0 0 0.25rem; line-height: 1.15; }
-.md-typeset .sooo-sec__title a { color: var(--md-default-fg-color); }
-.md-typeset .sooo-sec__title a:hover { color: var(--md-primary-fg-color--dark); }
-[data-md-color-scheme="slate"] .md-typeset .sooo-sec__title a:hover { color: var(--md-primary-fg-color); }
-.sooo-sec__note { margin: 0; color: var(--sooo-muted); max-width: 62ch; }
+/* The two pages to read before the rest are marked, not shouted. */
+.md-typeset .sooo-map__group--first a.sooo-card { border-left: 3px solid var(--md-primary-fg-color); }
 
+/* Below the width where the tabs give way to the drawer, each group has the full row. */
+@media screen and (max-width: 76.24em) {
+  .sooo-map__group--pair { grid-column: 1 / -1; }
+}
 @media screen and (max-width: 44.98em) {
-  .sooo-sec { grid-template-columns: 1fr; gap: 0.3rem; }
-  .sooo-sec::before { padding-top: 0; }
+  .sooo-map__group { grid-template-columns: 1fr; }
+  .sooo-map__grid,
+  .sooo-map__group--pair .sooo-map__grid { grid-template-columns: 1fr; }
 }
+
+/* How to read the record: two short notes side by side under the map. */
+.sooo-read { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2.4rem; }
+.md-typeset .sooo-read h2 { margin-top: 0.4em; padding-top: 0; border-top: 0; font-size: 1rem; }
+.md-typeset .sooo-read p { font-size: 0.74rem; color: var(--sooo-muted); }
+@media screen and (max-width: 59.98em) { .sooo-read { grid-template-columns: 1fr; } }
+
+@media (prefers-reduced-motion: reduce) { .md-typeset a.sooo-card { transition: none; } }
 
 /* Section-page "pending" callout, reused on every dossier page */
 .md-typeset .sooo-stub {

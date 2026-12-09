@@ -23,6 +23,9 @@ Nothing improves a lab website like good photographs, and nothing sinks one like
 3. **Wait.**  Each file shows a bar while it uploads, and an **Edit** link once it is in.  Don't leave the page until every file in the list shows **Edit**: a file still waiting is simply dropped, and nothing warns you.
 4. Then describe each one: in **Media**, click a picture and fill in **Alternative Text**.  Wherever you use it afterwards, it brings that description with it.
 
+> [!WARNING] Changing a description later
+> A picture on a page keeps its own copy of the description it had when you placed it.  If you change the description in **Media** afterwards, the pages that already show the picture keep the old words, and nothing on screen says so.  Change it in each page too: click the picture, and edit **Alternative text** in the side panel.  Photos on your people page are the exception: they follow the library.
+
 ## Whose photos can you use?
 
 Not ones you found through an image search.  Photos on the internet are copyrighted by default, and universities regularly receive very real invoices from photographers' lawyers over an image someone grabbed for a departmental page.

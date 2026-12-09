@@ -41,7 +41,7 @@ Make the words say where the link goes: "our 2025 paper in *Nature Materials*", 
 
 1. Add an **Image** block: the blue +, then **Image**, or type **/image**.
 2. Click **Upload** to choose a picture from your computer, or **Media Library** to use one you have uploaded before.  A picture can be up to 25 MB, which covers a photo straight from a phone.
-3. On the right of the screen, under **Alternative text**, describe the picture in a short sentence, under about 150 characters, or the checker will ask whether it could be shorter (see [accessibility](accessibility.md)).  If the right-hand panel is not showing, click the square button near the top right, beside **Save**, to bring it back.
+3. On the right of the screen, under **Alternative text**, describe the picture in a short sentence, under about 150 characters (this copy is the page's own: changing the picture's description in **Media** later won't change it here), or the checker will ask whether it could be shorter (see [accessibility](accessibility.md)).  If the right-hand panel is not showing, click the square button near the top right, beside **Save**, to bring it back.
 
 Leave **Mark as decorative** alone unless the picture carries no information at all, like a decorative line.
 

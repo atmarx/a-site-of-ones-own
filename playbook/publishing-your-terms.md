@@ -23,7 +23,7 @@ The same decisions are the open cards in [`questions/`](../questions/), one ques
 
 ## The meeting: which questions come first
 
-There are 44 cards in [`questions/`](../questions/).  Not all of them stand between you and the first sign-in.  Three people can settle what does in one sitting: counsel, the service owner, and someone from the security office.  Card ids are in `questions/q-<category>-<slug>.md`.  For what finished answers look like, read [a worked example](worked-example-northwinds.md): one fictional university's answers to the 16 and the 11.
+There are 45 cards in [`questions/`](../questions/).  Not all of them stand between you and the first sign-in.  Three people can settle what does in one sitting: counsel, the service owner, and someone from the security office.  Card ids are in `questions/q-<category>-<slug>.md`.  For what finished answers look like, read [a worked example](worked-example-northwinds.md): one fictional university's answers to the 16 and the first 11 (it predates the twelfth, on whose words a site carries).
 
 **Must be answered before the pages can be published (16).**  Four are lookups: a named document, a named person, or a number someone already knows.
 
@@ -34,9 +34,9 @@ There are 44 cards in [`questions/`](../questions/).  Not all of them stand betw
 | Service owner | the three notice periods (a non-emergency hold, an ownerless site, a closed site's grace); whether owners may embed outside content |
 | Hosting team and service owner | how long page-view counts are kept; the counter's salt period; how long contact-form messages are kept |
 
-**Read aloud and agree, or change (11).**  Each has a written recommendation; the meeting only says yes or edits it.  The security office's yes on *which events go to it* is the one that matters most.
+**Read aloud and agree, or change (12).**  Each has a written recommendation; the meeting only says yes or edits it.  The security office's yes on *which events go to it* is the one that matters most.
 
-*delegate binding by click-through; the acceptance record; the signal tiers; backup retention; the access-log number; the thirty-day change record; the maintenance window; unsupported plugins; a departed delegate's name; a student's takedown; the hold record.*
+*delegate binding by click-through; the acceptance record; the signal tiers; backup retention; the access-log number; the thirty-day change record; the maintenance window; unsupported plugins; a departed delegate's name; a student's takedown; the hold record; how a visitor learns the group's site is the group's voice.*
 
 **Waits until the feature exists (17).**  None of it applies to a first cohort of research-group sites.  Do not publish language for these until they are built: the eleven student-listing cards, the five who-can-see-a-site cards, and the owner who can no longer act.  Do not hold the launch for them.
 
@@ -60,6 +60,7 @@ None of these can be read from the repository.
 5. **Embeds.**  Look at your sites for videos, maps and surveys from other providers.  Check the publications plugin's settings for outside citation badges too.
 6. **Where your signals go.**  The platform writes them to the host's system log under a fixed name.  Whether your security office sees them depends on whether you pointed a log shipper at that name.  Say which in the notice.
 7. **How long backups really last.**  Read `BACKUP_RETENTION_DAYS` on the host; 0 keeps everything.  Final copies of removed sites are not pruned at all, so decide who deletes them and when.
+8. **What a visitor is told.**  Visitors never accept the terms, so the line that a group's site is written by the group has to be where they are.  Set the bar's `notice` on the host to your institution's wording (a default: "A research group's own site.  Its pages are written by the group.") and link it to one host-wide page that says the rest.  Check it on a live site.
 
 ## 4. Get the approvals, then publish
 

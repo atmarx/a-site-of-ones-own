@@ -20,6 +20,8 @@ Checked against the platform: 2026-12-05.
 
 It is **not** for regulated or restricted research data — human-subjects data, controlled-access datasets, protected health information, export-controlled material.  Hosting any of that here needs a separate written review first.  If you are unsure what category your data falls in, ask before you publish, not after.
 
+**Whose words these are.**  A group's site is written by the group, by its owner and the delegates the owner has chosen, and not by [Institution Name]'s communications or marketing staff.  What a site says, including any view it expresses, is the group's and not the institution's.  The institution does not read a site's pages before they are published.  It can act on them afterwards through a hold (section 6).  Owners do not present a site as the institution's own voice, and do not use the institution's name or marks in a way that suggests it is.  **(Visitors never see these terms, because only people with accounts accept them.  The sentence a visitor needs, "A research group's own site.  Its pages are written by the group.", belongs in the site bar and on a host-wide page the bar links to; see [publishing your terms](publishing-your-terms.md).  These terms carry the owner's duty and the institution's reservation of its right to act.)**
+
 ### 2. Who may have a site
 
 A site has one **owner**: a current faculty or staff member of [Institution Name], who is accountable for it.  Students, postdocs, and outside collaborators can edit a site as **delegates**, but only because an owner added them.  The owner can add and remove delegates at any time [by adding them to a group — **(verify)** describe your actual mechanism].
@@ -63,6 +65,8 @@ Material the owner wrote, or has the right to use, is the owner's.  [State plain
 ### 6. Putting a site on hold
 
 The team can put a site on hold when it appears compromised, is distributing something harmful, is abusive, or has no owner who responds.  A hold replaces the public site with a short notice and a reason.  **Owners can still sign in and fix the problem.**  Nothing is deleted.  When the cause is fixed, the hold is released.
+
+[Decide whether a site that presents itself as the institution's official voice is a ground for a hold.  This draft does not add one, and does not make the institution's disagreement with what a group says a ground.  A hold for that reason would contradict the statement above that the institution does not review pages, and counsel should say how it sits with academic freedom and, at a public institution, with free-speech law.]
 
 For an active security or abuse incident the team can do this immediately and without notice.  For anything else it will [tell the owner first and wait N days — decide].
 

@@ -27,13 +27,16 @@ class ApplyingTheGuidesDesign(unittest.TestCase):
     def test_it_changes_no_setting_and_no_pages_words(self):
         self.assertNotIn("update_option(", SCRIPT)
         self.assertNotIn("'post_type' => 'page'", SCRIPT)
-        self.assertIn("does not touch a page's words, the menu, the logo or any setting", (HERE / "README.md").read_text())
+        self.assertIn("It does not touch a page's words, the logo or any setting.", (HERE / "README.md").read_text())
 
     def test_the_folder_holds_no_address_of_anyones(self):
         for name in sorted(HERE.glob("*.html")) + [HERE / "apply.php"]:
             text = name.read_text()
             for found in re.findall(r"https?://[^\s\"'<)]+", text):
                 self.assertRegex(found.rstrip("."), r"^https://(help\.example\.edu/|address$)", "%s names %s" % (name.name, found))
+            # A link in a template is one of the guide's own pages, never somewhere else.
+            for found in re.findall(r'"url":"([^"]*)"', text):
+                self.assertRegex(found, r"^/([a-z-]+/)*$", "%s links to %s" % (name.name, found))
             self.assertNotIn("xram", text, name.name)
             self.assertNotIn("github", text.lower(), name.name)
 
@@ -51,8 +54,25 @@ class ApplyingTheGuidesDesign(unittest.TestCase):
             self.assertLess(text.index("wp:post-title"), text.index("</main>"), name)
 
     def test_the_bands_words_are_set_white_not_left_to_the_section_style(self):
-        for name in ("header.html", "page.html", "front-page.html"):
+        for name in ("header.html", "page.html"):
             self.assertIn('"className":"is-style-section-4","textColor":"base"', (HERE / name).read_text(), name)
+        # The trail is links, and the site's links are the band's own colour: on the band they are set white.
+        self.assertIn('"elements":{"link":{"color":{"text":"var:preset|color|base"}}}', (HERE / "page.html").read_text())
+
+    def test_the_menu_is_short_labels_and_its_folds_fill_themselves(self):
+        header = (HERE / "header.html").read_text()
+        labels = re.findall(r'"label":"([^"]+)"', header)
+        self.assertEqual(labels, ["Start here", "The editor", "Site pages", "How it works", "From files", "Launch checklist"])
+        self.assertIn('"textTransform":"uppercase"', header)
+        for section in ("site-pages", "how-it-works"):
+            self.assertIn('<!-- wp:page-list {"parentPageID":{{id:%s}},"isNested":true} /-->' % section, header)
+            self.assertIn('<!-- wp:page-list {"parentPageID":{{id:%s}},' % section, (HERE / "footer.html").read_text())
+
+    def test_a_section_the_site_does_not_have_leaves_no_fold_and_no_list(self):
+        looked_up = SCRIPT[SCRIPT.index("$number = function ( $path ) {"):SCRIPT.index("// The site's account is nobody signed in")]
+        self.assertIn("'publish' === $page->post_status", looked_up)
+        self.assertEqual(looked_up.count("return '' === $id ? '' :"), 2)
+        self.assertLess(SCRIPT.index("$number = function ( $path ) {"), SCRIPT.index("kses_remove_filters()"))
 
 
 if __name__ == "__main__":

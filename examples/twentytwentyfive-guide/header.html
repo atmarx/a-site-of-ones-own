@@ -5,7 +5,14 @@
 <!-- wp:group {"align":"wide","style":{"spacing":{"padding":{"top":"var:preset|spacing|30","bottom":"var:preset|spacing|30"},"blockGap":"var:preset|spacing|20"}},"layout":{"type":"flex","flexWrap":"wrap","justifyContent":"space-between"}} -->
 <div class="wp-block-group alignwide" style="padding-top:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--30)">
 <!-- wp:site-title {"level":0} /-->
-<!-- wp:navigation {"overlayBackgroundColor":"base","overlayTextColor":"contrast","fontSize":"medium","layout":{"type":"flex","justifyContent":"right","flexWrap":"wrap"}} /-->
+<!-- wp:navigation {"overlayBackgroundColor":"accent-3","overlayTextColor":"base","style":{"typography":{"textTransform":"uppercase","letterSpacing":"0.08em","fontWeight":"600"},"spacing":{"blockGap":"var:preset|spacing|40"}},"fontSize":"small","layout":{"type":"flex","justifyContent":"right","flexWrap":"wrap"}} -->
+<!-- wp:navigation-link {"label":"Start here","url":"/","kind":"custom","isTopLevelLink":true} /-->
+<!-- wp:navigation-link {"label":"The editor","url":"/how-it-works/the-editor/","kind":"custom","isTopLevelLink":true} /-->
+<!-- wp:navigation-submenu {"label":"Site pages","url":"/site-pages/","kind":"custom","isTopLevelItem":true} --><!-- wp:page-list {"parentPageID":{{id:site-pages}},"isNested":true} /--><!-- /wp:navigation-submenu -->
+<!-- wp:navigation-submenu {"label":"How it works","url":"/how-it-works/","kind":"custom","isTopLevelItem":true} --><!-- wp:page-list {"parentPageID":{{id:how-it-works}},"isNested":true} /--><!-- /wp:navigation-submenu -->
+<!-- wp:navigation-link {"label":"From files","url":"/publish-a-site-built-from-files/","kind":"custom","isTopLevelLink":true} /-->
+<!-- wp:navigation-link {"label":"Launch checklist","url":"/launch-checklist/","kind":"custom","isTopLevelLink":true} /-->
+<!-- /wp:navigation -->
 </div>
 <!-- /wp:group -->
 </div>

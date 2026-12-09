@@ -19,7 +19,8 @@
  * or undo any of it in the editor afterwards.  Running it again puts the
  * design back as it is here.
  *
- * It does not touch a page's words, the menu, the logo or any setting.
+ * The menu is part of the header here, so it is written too.  It does not
+ * touch a page's words, the logo or any setting.
  */
 
 if ( ! defined( 'WP_CLI' ) ) {
@@ -85,6 +86,35 @@ if ( $links ) {
 		. '<!-- /wp:paragraph -->';
 }
 $contents['footer.html'] = str_replace( "{{links}}\n", '' === $line ? '' : $line . "\n", $contents['footer.html'] );
+
+/*
+ * The menu's two folds and the footer's two lists show a section's pages, and
+ * a template names a page by its number, as the editor does when a person
+ * picks one.  The numbers are looked up here.  A site with no such page gets
+ * no fold and no list for it.
+ */
+$number = function ( $path ) {
+	$page = get_page_by_path( $path );
+	return $page instanceof WP_Post && 'publish' === $page->post_status ? (string) $page->ID : '';
+};
+foreach ( array( 'header.html', 'footer.html' ) as $file ) {
+	$contents[ $file ] = preg_replace_callback(
+		'/^<!-- wp:navigation-submenu [^\n]*\{\{id:([a-z0-9\/-]+)\}\}[^\n]*\n/m',
+		function ( $found ) use ( $number ) {
+			$id = $number( $found[1] );
+			return '' === $id ? '' : str_replace( '{{id:' . $found[1] . '}}', $id, $found[0] );
+		},
+		$contents[ $file ]
+	);
+	$contents[ $file ] = preg_replace_callback(
+		'/<!-- wp:page-list \{"parentPageID":\{\{id:([a-z0-9\/-]+)\}\}[^\n]*?\/-->/',
+		function ( $found ) use ( $number ) {
+			$id = $number( $found[1] );
+			return '' === $id ? '' : str_replace( '{{id:' . $found[1] . '}}', $id, $found[0] );
+		},
+		$contents[ $file ]
+	);
+}
 
 // The site's account is nobody signed in, and what the editor saves would be cut down.
 kses_remove_filters();
@@ -203,4 +233,4 @@ wp_clean_theme_json_cache();
 WP_Theme_JSON_Resolver::clean_cached_data();
 wp_cache_flush();
 
-WP_CLI::success( 'The example is applied.  The pages\' words, the menu, the logo and the settings are as they were.' );
+WP_CLI::success( 'The example is applied.  The pages\' words, the logo and the settings are as they were.' );

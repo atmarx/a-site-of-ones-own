@@ -19,12 +19,16 @@ It was worked out on a throwaway WordPress 7.1.5 in a container with the guide's
 
 | Template in the editor | File | What it is |
 |---|---|---|
-| Header (a template part) | `header.html` | The theme's ordinary header in its section style **Style 4** (the palette's violet) with the text set to **Base**, white.  The row wraps, so the menu drops under the name when the two do not fit. |
-| Pages | `page.html` | The header's band carries on down and holds the page's title in the serif.  Then the text on paper, in the theme's reading width.  The stock template left a third of the first screen empty above the title; here the title is where the eye lands. |
-| Front Page | `front-page.html` | The same, with the title at up to 4.25 rem and the site's tagline in italic under it. |
-| Footer (a template part) | `footer.html` | The section style **Style 1**, a warm off-white: the site's name, its tagline, and a line of links if the site gives any.  The theme's own footer ships with eight links to pages a site does not have. |
+| Header (a template part) | `header.html` | The theme's ordinary header in its section style **Style 4** (the palette's violet) with the text set to **Base**, white.  **The menu is written here, as short labels in small capitals** (Navigation: size Small, letter case Uppercase, letter spacing 0.08 em, appearance Semi Bold, block spacing 30 pixels), because a row of page titles reads as a sentence.  Two of its items are folds, each holding a **Page List** set to one section's parent, so a page added to a section joins the menu by itself. |
+| Pages | `page.html` | The header's band carries on down and holds three things: the **Breadcrumbs** block, the page's title in the serif, and the **Time to Read** block.  Links in the band are set to Base so the trail can be read.  Then the text on paper, in the theme's reading width. |
+| Front Page | `front-page.html` | A **Cover** with no picture: a gradient from the header's violet down to a deep indigo, at least 46% of the screen tall.  On it, the title at up to 5 rem, the site's tagline in italic, and a **Search** block whose button is the palette's yellow. |
+| Footer (a template part) | `footer.html` | The section style **Style 1**, a warm off-white, in three **Columns**: the site's name, tagline, a Search block and any links the site gives; then a Page List for each of the two sections.  It is the map of the site.  The theme's own footer ships with eight links to pages a site does not have. |
 
-Changing the colour is one choice: the palette, or which section style the three bands use.
+**What of WordPress this shows, all of it as it comes:** a type pairing and a palette from the theme; section styles; a Cover with a gradient; fluid type that shrinks with the screen; the Navigation block with folds and its own phone menu; Page Lists that keep themselves up to date; Breadcrumbs; Time to Read; Search; Columns that stack on a phone; a Grid that needs no breakpoints.
+
+**A template names a page by its number,** as it does when a person picks a parent in the editor, and the number differs from site to site.  `apply.php` looks up the two sections (`site-pages`, `how-it-works`) and writes their numbers in.  A site without one of them gets no fold and no list for it.  The menu's four plain links are the guide's own addresses.
+
+Changing the colour is one choice: the palette, or which section style the bands use, and the Cover's gradient to match.
 
 ## The ways in, as cards (drawn; the converter does not write them yet)
 
@@ -40,10 +44,12 @@ A person makes that in the editor in a minute.  The guide's pages are written as
 - It reads every file before it writes anything, and stops with nothing changed on a site that runs another theme.
 - Running it again puts the design back as it is here; the editor keeps the earlier versions of each template.
 - **The footer's links are yours to give,** each as a further argument written `"Words=https://address"`.  The folder holds no address of anyone's.  Give them every time: a run without them takes the line away.
-- It does not touch a page's words, the menu, the logo or any setting.
+- **The menu is part of the header here, so it is written too.**  It does not touch a page's words, the logo or any setting.
 
 ## What is not here
 
-- **Where you are in the guide.**  A page does not show its section's other pages beside it.  The menu's two folds are the only way across.
+- **The section's other pages beside the text.**  A page shows its trail and the footer maps the site, but nothing beside the text lists the pages next to it.
+- **A header that stays at the top while the page scrolls.**  The setting exists, and inside a template part it does nothing.
+- **What only a page's own blocks can show:** an Accordion, Tabs, a Details fold, a pull quote, a table with stripes.  The theme and this WordPress have all of them.  They belong in the pages, and the pages are written as Markdown; see the cards, next.
 - **A place drawn for video.**  Short clips are coming under each heading of the editor's page.  They will sit in the reading width like any block; nothing has been drawn around them.
 - **A second browser, and WordPress 7.2.**  Neither has been tried.

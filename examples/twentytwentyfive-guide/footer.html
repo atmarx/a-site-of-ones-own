@@ -1,7 +1,32 @@
-<!-- wp:group {"align":"full","className":"is-style-section-1","style":{"spacing":{"padding":{"top":"var:preset|spacing|50","bottom":"var:preset|spacing|50"},"margin":{"top":"0"},"blockGap":"var:preset|spacing|20"}},"layout":{"type":"constrained"}} -->
+<!-- wp:group {"align":"full","className":"is-style-section-1","style":{"spacing":{"padding":{"top":"var:preset|spacing|50","bottom":"var:preset|spacing|50"},"margin":{"top":"0"}}},"layout":{"type":"constrained"}} -->
 <div class="wp-block-group alignfull is-style-section-1" style="margin-top:0;padding-top:var(--wp--preset--spacing--50);padding-bottom:var(--wp--preset--spacing--50)">
+<!-- wp:columns {"align":"wide"} -->
+<div class="wp-block-columns alignwide">
+<!-- wp:column {"width":"34%"} -->
+<div class="wp-block-column" style="flex-basis:34%">
 <!-- wp:site-title {"level":0} /-->
 <!-- wp:site-tagline {"fontSize":"medium"} /-->
+<!-- wp:search {"label":"Search the guide","showLabel":false,"placeholder":"Search the guide","buttonText":"Search","buttonUseIcon":true} /-->
 {{links}}
+</div>
+<!-- /wp:column -->
+<!-- wp:column -->
+<div class="wp-block-column">
+<!-- wp:heading {"level":2,"style":{"spacing":{"margin":{"top":"0"}},"typography":{"fontSize":"1.25rem"}}} -->
+<h2 class="wp-block-heading" style="margin-top:0;font-size:1.25rem">Site pages</h2>
+<!-- /wp:heading -->
+<!-- wp:page-list {"parentPageID":{{id:site-pages}},"fontSize":"medium"} /-->
+</div>
+<!-- /wp:column -->
+<!-- wp:column -->
+<div class="wp-block-column">
+<!-- wp:heading {"level":2,"style":{"spacing":{"margin":{"top":"0"}},"typography":{"fontSize":"1.25rem"}}} -->
+<h2 class="wp-block-heading" style="margin-top:0;font-size:1.25rem">How it works</h2>
+<!-- /wp:heading -->
+<!-- wp:page-list {"parentPageID":{{id:how-it-works}},"fontSize":"medium"} /-->
+</div>
+<!-- /wp:column -->
+</div>
+<!-- /wp:columns -->
 </div>
 <!-- /wp:group -->

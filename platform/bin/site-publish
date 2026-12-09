@@ -461,7 +461,10 @@ def main(argv=None):
             print("%s publishes from the address you gave, at %s." % (domain, host))
         return one(domain)
     except site_publish.Refused as refusal:
-        print("%s%s" % (refusal, "  [%s]" % refusal.detail if refusal.detail else ""), file=sys.stderr)
+        # The particulars are for whoever is at the host: which entry, by the name its maker gave it.  When the
+        # desk is the one asking, the answer is shown to other people, so it is handed the sentence and no more.
+        particulars = "" if arguments.by else refusal.detail
+        print("%s%s" % (refusal, "  [%s]" % particulars if particulars else ""), file=sys.stderr)
         return 1
     except site_publish.Unreadable as problem:
         print(problem, file=sys.stderr)

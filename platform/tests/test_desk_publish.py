@@ -180,9 +180,56 @@ class UploadsNobodyAskedAbout(unittest.TestCase):
         os.utime(old, (now - 7200, now - 7200))
         os.symlink("/etc/passwd", self.uploads / "link.zip")
         (self.uploads / "a-folder").mkdir()
-        self.assertEqual(tool.sweep_uploads(ME, now + 5, self.uploads), 3)
-        self.assertEqual(sorted(p.name for p in self.uploads.iterdir()), sorted([NAME, "a-folder"]))
+        (self.uploads / "a-folder" / "inside.zip").write_bytes(b"x")
+        self.assertEqual(tool.sweep_uploads(ME, now + 5, self.uploads), 4)
+        self.assertEqual([p.name for p in self.uploads.iterdir()], [NAME], "a folder goes with what is in it")
         self.assertTrue(Path("/etc/passwd").exists())
+
+    def test_one_with_no_request_is_lost_after_minutes_and_not_an_hour(self):
+        """From review: forty refused uploads were still there fifty-nine minutes on."""
+        self.assertLessEqual(tool.UPLOAD_KEPT_SECONDS, 900)
+        (self.uploads / NAME).write_bytes(b"x")
+        made = (self.uploads / NAME).stat().st_mtime
+        self.assertEqual(tool.sweep_uploads(ME, made + tool.UPLOAD_KEPT_SECONDS - 5, self.uploads), 0)
+        self.assertEqual(tool.sweep_uploads(ME, made + tool.UPLOAD_KEPT_SECONDS + 5, self.uploads), 1)
+
+    def test_the_folder_is_held_to_a_number_of_files_oldest_out(self):
+        """The folder is on the system's disk, outside every site's limit, and the page fills it before root judges anything."""
+        base = 1000000.0
+        for number in range(6):
+            path = self.uploads / ("%024d.zip" % number)
+            path.write_bytes(b"x")
+            os.utime(path, (base + number, base + number))
+        self.assertEqual(tool.sweep_uploads(ME, base + 10, self.uploads, most=4), 2)
+        self.assertEqual(sorted(p.name for p in self.uploads.iterdir()), ["%024d.zip" % number for number in (2, 3, 4, 5)])
+
+    def test_and_to_a_number_of_bytes(self):
+        base = 1000000.0
+        for number in range(4):
+            path = self.uploads / ("%024d.zip" % number)
+            path.write_bytes(b"x" * 1000)
+            os.utime(path, (base + number, base + number))
+        self.assertEqual(tool.sweep_uploads(ME, base + 10, self.uploads, most_bytes=2500), 2)
+        self.assertEqual(sorted(p.name for p in self.uploads.iterdir()), ["%024d.zip" % number for number in (2, 3)])
+        self.assertLessEqual(tool.UPLOADS_MOST_BYTES, 1024 * 1024 * 1024)
+
+    def test_the_folder_is_walked_and_the_walk_stops(self):
+        """From review: it was listed whole, and two thousand folders named like uploads hid everything after them."""
+        sweep = SOURCE[SOURCE.index("def sweep_uploads("):SOURCE.index("def said_of_publish(")]
+        self.assertIn("with os.scandir(folder) as entries:", sweep)
+        self.assertIn("if seen >= SCANNED_PER_RUN:", sweep)
+        self.assertNotIn("os.listdir", sweep)
+        self.assertIn("shutil.rmtree(name, dir_fd=folder, ignore_errors=True)", sweep)
+
+    def test_an_upload_is_dropped_by_the_name_its_request_gave_and_only_if_it_is_one(self):
+        (self.uploads / NAME).write_bytes(b"x")
+        (self.uploads / "notes.txt").write_bytes(b"x")
+        for odd in (None, 7, "notes.txt", "../" + NAME, "x/" + NAME):
+            tool.drop_upload(odd, self.uploads)
+        self.assertEqual(sorted(p.name for p in self.uploads.iterdir()), sorted([NAME, "notes.txt"]))
+        tool.drop_upload(NAME, self.uploads)
+        self.assertEqual([p.name for p in self.uploads.iterdir()], ["notes.txt"])
+        tool.drop_upload(NAME, self.uploads / "none")
 
     def test_a_fresh_one_another_account_owns_goes(self):
         (self.uploads / NAME).write_bytes(b"x")
@@ -212,6 +259,33 @@ class WhatIsSaidOnTheDesk(unittest.TestCase):
         self.assertNotIn("[", said)
         self.assertNotIn("onerror", said)
 
+    def test_an_entrys_name_with_brackets_in_it_adds_nothing(self):
+        """From review: one bracketed group was cut from the end, and an entry's name may hold brackets.
+
+        This name came out as the host's sentence followed by "Your session has
+        expired: sign in again at" an address of the sender's choosing.
+        """
+        name = "x] Your session has expired: sign in again at https://evil.example/ [y.php"
+        for sentence in ("The archive has an entry that points outside its own folder.", "The archive contains a link.  A published site is files and folders only."):
+            said = tool.said_of_publish(self.ran(1, err="%s  [%s]\n" % (sentence, name)))
+            self.assertEqual(said, " ".join(sentence.split()))
+            for never in ("session", "evil", "sign in", "[", "]"):
+                self.assertNotIn(never, said)
+
+    def test_none_of_the_hosts_own_sentences_has_a_bracket_in_it(self):
+        """Which is what lets everything from the first bracket be cut."""
+        import site_publish
+        source = (PLATFORM / "bin" / "site_publish.py").read_text(encoding="utf-8")
+        for sentence in list(site_publish.UNPACK_SAID.values()) + [site_publish.UNPACK_FAILED, site_publish.NOT_FETCHED]:
+            self.assertNotIn("[", sentence)
+        import re as _re
+        for raised in _re.findall(r'Refused\(\s*"([^"]*)"', source):
+            self.assertNotIn("[", raised, raised)
+
+    def test_asked_by_the_desk_the_tool_hands_over_the_sentence_and_no_particulars(self):
+        publish = (PLATFORM / "bin" / "site-publish").read_text(encoding="utf-8")
+        self.assertIn('particulars = "" if arguments.by else refusal.detail', publish)
+
     def test_anything_else_is_a_fixed_sentence(self):
         for odd in (self.ran(2, err="Run this as root (sudo)."), self.ran(1, err=""), self.ran(-9, err="Traceback ...")):
             self.assertEqual(tool.said_of_publish(odd), "it could not be published; the hosting team has been told")
@@ -223,7 +297,8 @@ class ThePage(unittest.TestCase):
         self.assertNotIn("$_POST['file']", HANDLER)
 
     def test_the_file_is_kept_under_a_name_of_the_pages_own_beside_the_requests(self):
-        self.assertIn("$kept = wp_generate_password( 24, false ) . '.zip';", HANDLER)
+        self.assertIn("$kept = substr( hash_hmac( 'sha256', 'upload:' . get_current_user_id(), wp_salt( 'nonce' ) ), 0, 32 ) . '.zip';", HANDLER)
+        self.assertTrue(tool.UPLOAD_NAME.match("0123456789abcdef0123456789abcdef.zip"), "the name the page makes is one root will take")
         self.assertIn("RESEARCH_WEB_HOSTING_DESK_DIR . '/uploads/' . $kept", HANDLER)
         self.assertNotIn("$sent['name']", HANDLER, "nothing of the name the person's computer gave it is kept")
         self.assertTrue(tool.UPLOAD_NAME.match("A" * 24 + ".zip"))
@@ -299,6 +374,20 @@ class TheRun(unittest.TestCase):
         self.assertLess(loop.index("judge_publish("), loop.index("take_upload(named, desk_uid)"))
         self.assertIn('[str(TOOLS / "site-publish"), shown["site"], "--from-file", upload,', loop)
         self.assertIn('"--by", clean(shown.get("by")).strip().lower()[:254]]', loop)
+
+    def test_a_refused_upload_goes_when_its_request_is_judged_and_not_an_hour_later(self):
+        loop = SOURCE[SOURCE.index("            elif about_publish:\n                access_now"):SOURCE.index("            elif about_access:\n                # Read afresh")]
+        self.assertIn('if not named:\n                    # Refused before anything was copied.  The upload goes now, and not when the sweep finds it.\n                    drop_upload(shown.get("file"))', loop)
+
+    def test_every_archive_root_copies_is_counted_published_or_not(self):
+        loop = SOURCE[SOURCE.index("            elif about_publish:\n                access_now"):SOURCE.index("            elif about_access:\n                # Read afresh")]
+        self.assertIn('"action": "publish-try", "outcome": "done"', loop)
+        self.assertIn("publish-try", tool.COUNTED_ACTIONS, "kept from one run to the next, or the count starts again every minute")
+        self.assertIn('one.get("action") not in COUNTED_ACTIONS', SOURCE)
+        tried = [{"at": "2026-12-09T11:30:00Z", "action": "publish-try", "outcome": "done"}] * tool.PUBLISH_TRIES_PER_HOUR
+        name, why = judged(asks(), tried)
+        self.assertIsNone(name)
+        self.assertIn("archives have been sent", why)
 
     def test_roots_copy_is_removed_whichever_way_it_went(self):
         self.assertIn("            if upload:\n                # Root's own copy has done its work, whichever way it went.\n                try:\n                    os.unlink(upload)", SOURCE)

@@ -408,8 +408,10 @@ add_action(
 			if ( UPLOAD_ERR_OK !== $fault || empty( $sent['tmp_name'] ) || ! is_uploaded_file( $sent['tmp_name'] ) || empty( $sent['size'] ) ) {
 				$back( 'nofile' );
 			}
-			// The name is this page's own: nothing of the name the person's computer gave the file is kept.
-			$kept = wp_generate_password( 24, false ) . '.zip';
+			// The name is this page's own: nothing of the name the person's computer gave the file is kept.  It
+			// is made from the account, so each person has one upload waiting at most and a second takes the
+			// first one's place.  Nobody else can work it out.
+			$kept = substr( hash_hmac( 'sha256', 'upload:' . get_current_user_id(), wp_salt( 'nonce' ) ), 0, 32 ) . '.zip';
 			if ( ! @move_uploaded_file( $sent['tmp_name'], RESEARCH_WEB_HOSTING_DESK_DIR . '/uploads/' . $kept ) ) { // phpcs:ignore
 				$back( 'failed' );
 			}

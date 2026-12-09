@@ -268,6 +268,8 @@ WELCOMES_PER_HOUR = 10
 PERSONAL_ACTIONS = ACCESS_ACTIONS + ("welcome", "site", "reply", "many", "publish")
 # What the host does only so many times an hour, whoever asks.
 LIMITED_ACTIONS = ("hold", "invite", "take-off", "welcome", "publish")
+# What is kept in the hourly count from one run to the next: those, and each archive root copied to look at.
+COUNTED_ACTIONS = LIMITED_ACTIONS + ("publish-try",)
 NOT_TAKEN = "The site did not take the change, so nothing was changed.  The hosting team has been told."
 
 
@@ -333,7 +335,13 @@ UPLOAD_NAME = re.compile(r"\A[A-Za-z0-9]{16,40}\.zip\Z")
 # The desk's own limit on an upload is the host's upload limit, which is smaller.  This is the most root will
 # copy whatever the page let through.
 UPLOAD_LIMIT = 64 * 1024 * 1024
-UPLOAD_KEPT_SECONDS = 3600
+# An upload waits for its request, which is written a moment after it.  One still there minutes later has none.
+UPLOAD_KEPT_SECONDS = 600
+# The most the folder holds at once, whatever the page does: it is on the system's disk, not a site's.
+UPLOADS_MOST = 40
+UPLOADS_MOST_BYTES = 512 * 1024 * 1024
+# How many archives root will copy and read in an hour, published or refused.
+PUBLISH_TRIES_PER_HOUR = 90
 
 
 def judge_publish(request, sites, desk, accounts, access, results, now):
@@ -362,6 +370,10 @@ def judge_publish(request, sites, desk, accounts, access, results, now):
     if carried_out_in_the_past_hour(results, now, ("publish",)) >= PUBLISHES_PER_HOUR:
         return None, ("%d versions have been published from the desk in the past hour, which is the limit for the whole host; "
                       "the hosting team can publish one at the host" % PUBLISHES_PER_HOUR)
+    # A refused archive still costs root a copy and a read of it, so those are counted too.
+    if carried_out_in_the_past_hour(results, now, ("publish-try",)) >= PUBLISH_TRIES_PER_HOUR:
+        return None, ("%d archives have been sent from the desk in the past hour, which is the limit for the whole host; "
+                      "the hosting team can publish one at the host" % PUBLISH_TRIES_PER_HOUR)
     return name, ""
 
 
@@ -414,25 +426,71 @@ def take_upload(name, owner_uid, directory=None, limit=UPLOAD_LIMIT, holding="/v
         os.close(folder)
 
 
-def sweep_uploads(owner_uid, now, directory=None, kept=UPLOAD_KEPT_SECONDS):
-    """Remove uploads no request came for: older than an hour, or anything that is not an upload.  Returns how many went."""
-    gone = 0
+def drop_upload(name, directory=None):
+    """Remove one upload by the name its request gave, if that is the name of an upload.  Nothing is followed."""
+    if not isinstance(name, str) or not UPLOAD_NAME.match(name):
+        return
+    try:
+        folder = os.open(str(directory or UPLOADS), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError:
+        return
+    try:
+        os.unlink(name, dir_fd=folder)
+    except OSError:
+        pass
+    finally:
+        os.close(folder)
+
+
+def sweep_uploads(owner_uid, now, directory=None, kept=UPLOAD_KEPT_SECONDS, most=UPLOADS_MOST, most_bytes=UPLOADS_MOST_BYTES):
+    """Hold the uploads folder to what is waiting for a request that is on its way.  Returns how many things went.
+
+    The folder is outside every site's disk limit, on the system's own disk,
+    and the page puts a file in it before root has judged anything.  So it
+    is kept small whatever the page does: anything that is not a fresh
+    upload of the desk's own goes; a folder goes with what is in it; and
+    what is left is held to a number of files and of bytes, oldest out.  An
+    upload whose request has not come within a few minutes is not coming.
+    The folder is walked, not listed, and the walk stops after so many names
+    so that filling it with names is not a way to hide one.
+    """
+    gone, waiting = 0, []
     try:
         folder = os.open(str(directory or UPLOADS), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     except OSError:
         return gone
     try:
-        for name in os.listdir(folder)[:SCANNED_PER_RUN]:
+        seen = 0
+        with os.scandir(folder) as entries:
+            names = []
+            for entry in entries:
+                names.append(entry.name)
+                seen += 1
+                if seen >= SCANNED_PER_RUN:
+                    break
+        for name in names:
             try:
                 status = os.stat(name, dir_fd=folder, follow_symlinks=False)
                 if stat.S_ISDIR(status.st_mode):
-                    continue
-                if UPLOAD_NAME.match(name) and stat.S_ISREG(status.st_mode) and status.st_uid == owner_uid and now - status.st_mtime < kept:
-                    continue
+                    shutil.rmtree(name, dir_fd=folder, ignore_errors=True)
+                    gone += 1
+                elif UPLOAD_NAME.match(name) and stat.S_ISREG(status.st_mode) and status.st_uid == owner_uid and now - status.st_mtime < kept:
+                    waiting.append((status.st_mtime, status.st_size, name))
+                else:
+                    os.unlink(name, dir_fd=folder)
+                    gone += 1
+            except OSError:
+                continue
+        waiting.sort()
+        held = sum(size for _, size, _ in waiting)
+        while waiting and (len(waiting) > most or held > most_bytes):
+            _, size, name = waiting.pop(0)
+            held -= size
+            try:
                 os.unlink(name, dir_fd=folder)
                 gone += 1
             except OSError:
-                continue
+                pass
     finally:
         os.close(folder)
     return gone
@@ -444,10 +502,13 @@ def said_of_publish(ran):
     if not lines or ran.returncode not in (0, 1):
         return "it could not be published; the hosting team has been told"
     said = clean(lines[-1])
-    # "[which entry]" after a refusal is for whoever is at the host.  The site's own name before a success is said already.
-    said = re.sub(r"\s+\[[^\]]*\]\s*\Z", "", said)
+    # After a refusal come its particulars in square brackets: which entry, by the name it has in the archive.
+    # Whoever made the archive chose that name, brackets and all.  None of the host's own sentences has a
+    # bracket in it, so everything from the first one is cut, not only a last pair.
+    said = said.split("[", 1)[0].rstrip()
+    # The site's own name before a success is said already.
     said = re.sub(r"\A[a-z0-9.-]+: ", "", said)
-    return said[:300]
+    return said[:300] or "it could not be published; the hosting team has been told"
 
 
 def judge_welcome(request, tree, accounts, results, now):
@@ -657,7 +718,7 @@ def load_tally(now, path=None):
     raw = raw if isinstance(raw, dict) else {}
     done = []
     for one in raw.get("done", []) if isinstance(raw.get("done"), list) else []:
-        if not isinstance(one, dict) or one.get("action") not in LIMITED_ACTIONS:
+        if not isinstance(one, dict) or one.get("action") not in COUNTED_ACTIONS:
             continue
         try:
             at = datetime.datetime.strptime(one.get("at", ""), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
@@ -1706,8 +1767,13 @@ def main():
                                         "the hosting team has put it right") if access_wrong \
                     else judge_publish(request, sites, desk, accounts, access_now, counted, now)
                 command = None
+                if not named:
+                    # Refused before anything was copied.  The upload goes now, and not when the sweep finds it.
+                    drop_upload(shown.get("file"))
                 if named:
                     upload, refusal = take_upload(named, desk_uid)
+                    if upload:
+                        counted.append({"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "action": "publish-try", "outcome": "done"})
                     command = [str(TOOLS / "site-publish"), shown["site"], "--from-file", upload,
                                "--by", clean(shown.get("by")).strip().lower()[:254]] if upload else None
             elif about_access:

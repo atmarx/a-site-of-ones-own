@@ -187,5 +187,142 @@ class StaticSiteTests(unittest.TestCase):
         self.assertEqual(tool.parse_domains(listing)[0]["title"], "The Example Docs")
 
 
+def tree(nodes, sites=None):
+    """A tree as the host keeps it: {code: (name, parent)} and {address: code}."""
+    return {"nodes": {code: {"name": name, "parent": parent} for code, (name, parent) in nodes.items()},
+            "sites": dict(sites or {}), "staff": {}}
+
+
+CAMPUS = {"uni": ("The University", ""), "eng": ("College of Engineering", "uni"), "arts": ("College of Arts", "uni"),
+          "chem": ("Chemistry", "eng"), "phys": ("Physics", "eng"), "hist": ("History", "arts"),
+          "nmr": ("NMR Facility", "chem")}
+
+
+class DepartmentsUnderColleges(unittest.TestCase):
+    def build(self, sites, nodes=CAMPUS, placed=None, **changes):
+        units, unassigned = tool.arrange(sites, settings(**changes), False, tree=tree(nodes, placed))
+        return units, unassigned, tool.render(units, settings(**changes))
+
+    def test_a_department_is_a_heading_inside_its_colleges(self):
+        units, _, pages = self.build([site("chem_a", "A Lab"), site("phys_b", "B Lab"), site("hist_c", "C Lab")])
+        index = pages["index.html"]
+        self.assertEqual([unit["code"] for unit in units], ["hist", "chem", "phys"])
+        order = [index.index(mark) for mark in (
+            '<h2 id="arts"><a href="arts/">College of Arts</a></h2>', '<h3 id="hist"><a href="hist/">History</a></h3>',
+            '<h2 id="eng"><a href="eng/">College of Engineering</a></h2>', '<h3 id="chem"><a href="chem/">Chemistry</a></h3>',
+            '<h3 id="phys"><a href="phys/">Physics</a></h3>')]
+        self.assertEqual(order, sorted(order))
+        self.assertEqual(index.count('id="eng"'), 1, "a college is printed once, over both its departments")
+        self.assertIn("3 sites in 3 units.", index)
+
+    def test_the_institutions_own_node_is_not_a_heading_over_everything(self):
+        _, _, pages = self.build([site("chem_a", "A Lab"), site("hist_c", "C Lab")])
+        self.assertNotIn("The University", pages["index.html"])
+        self.assertNotIn("uni/index.html", pages)
+
+    def test_it_is_not_printed_even_while_one_college_has_the_only_sites(self):
+        """Or the page would change shape the day a second college launches a site."""
+        _, _, pages = self.build([site("chem_a", "A Lab")])
+        self.assertNotIn("The University", pages["index.html"])
+        self.assertIn('<h2 id="eng">', pages["index.html"])
+        self.assertIn('<h3 id="chem">', pages["index.html"])
+
+    def test_it_is_printed_when_a_site_sits_on_it(self):
+        mine = site("press", "The Press")
+        _, _, pages = self.build([mine, site("chem_a", "A Lab")], placed={mine["domain"]: "uni"})
+        index = pages["index.html"]
+        self.assertIn('<h2 id="uni"><a href="uni/">The University</a></h2>', index)
+        self.assertIn('<h3 id="eng">', index)
+        self.assertIn('<h4 id="chem">', index)
+        self.assertLess(index.index("The Press"), index.index('<h3 id="eng">'))
+
+    def test_it_is_printed_when_the_tree_has_another_beside_it(self):
+        nodes = dict(CAMPUS, hospital=("The Hospital", ""))
+        _, _, pages = self.build([site("chem_a", "A Lab")], nodes=nodes)
+        self.assertIn('<h2 id="uni">', pages["index.html"])
+
+    def test_every_heading_has_a_page_and_a_colleges_page_has_its_departments(self):
+        _, _, pages = self.build([site("chem_a", "A Lab"), site("phys_b", "B Lab"), site("hist_c", "C Lab")])
+        self.assertEqual(set(pages), {"index.html", "eng/index.html", "arts/index.html", "chem/index.html", "phys/index.html", "hist/index.html"})
+        college = pages["eng/index.html"]
+        self.assertIn("<h1>College of Engineering</h1>", college)
+        self.assertIn('<h2 id="chem"><a href="../chem/">Chemistry</a></h2>', college)
+        self.assertIn('<h2 id="phys"><a href="../phys/">Physics</a></h2>', college)
+        self.assertIn("A Lab", college)
+        self.assertNotIn("C Lab", college)
+        department = pages["chem/index.html"]
+        self.assertIn('<p class="lede"><a href="../">Research Group Sites</a> / <a href="../eng/">College of Engineering</a></p>', department)
+        self.assertNotIn("<h2", department)
+        self.assertNotIn("B Lab", department)
+
+    def test_a_site_placed_on_a_college_is_listed_before_its_departments(self):
+        centre = site("centre", "A Centre")
+        units, _, pages = self.build([centre, site("chem_a", "A Lab")], placed={centre["domain"]: "eng"})
+        index = pages["index.html"]
+        self.assertEqual([unit["code"] for unit in units], ["eng", "chem"])
+        self.assertLess(index.index('<h2 id="eng">'), index.index("A Centre"))
+        self.assertLess(index.index("A Centre"), index.index('<h3 id="chem">'))
+
+    def test_where_the_tree_put_a_site_wins_over_its_account_name(self):
+        moved = site("chem_a", "A Lab")
+        units, _, _ = self.build([moved], placed={moved["domain"]: "hist"})
+        self.assertEqual([unit["code"] for unit in units], ["hist"])
+
+    def test_a_site_placed_at_the_top_is_reported_not_listed(self):
+        ours = site("chem_a", "A Lab")
+        units, unassigned, _ = self.build([ours], placed={ours["domain"]: "top"})
+        self.assertEqual((units, [one["domain"] for one in unassigned]), ([], [ours["domain"]]))
+
+    def test_a_facility_under_a_department_is_a_third_level(self):
+        _, _, pages = self.build([site("nmr_x", "The Magnet"), site("chem_a", "A Lab")])
+        index = pages["index.html"]
+        self.assertIn('<h4 id="nmr"><a href="nmr/">NMR Facility</a></h4>', index)
+        self.assertLess(index.index("A Lab"), index.index('<h4 id="nmr">'))
+        self.assertIn('<a href="../eng/">College of Engineering</a> / <a href="../chem/">Chemistry</a></p>', pages["nmr/index.html"])
+
+    def test_no_heading_goes_past_the_sixth_level(self):
+        nodes = {"n%d" % depth: ("Level %d" % depth, "n%d" % (depth - 1) if depth else "") for depth in range(9)}
+        nodes["other"] = ("Beside the first", "")
+        deep = site("deep", "Deep")
+        _, _, pages = self.build([deep], nodes=nodes, placed={deep["domain"]: "n8"})
+        self.assertIn('<h6 id="n8">', pages["index.html"])
+        self.assertNotIn("<h7", pages["index.html"])
+
+    def test_a_unit_the_tree_does_not_know_is_one_level_named_by_the_settings(self):
+        """An account whose prefix is no node: the old rule, beside the tree's."""
+        _, _, pages = self.build([site("bio_z", "Z Lab"), site("chem_a", "A Lab")], units={"bio": "Biology"})
+        index = pages["index.html"]
+        self.assertIn('<h2 id="bio"><a href="bio/">Biology</a></h2>', index)
+        self.assertIn('<h2 id="uni">', index, "with a unit beside it, the institution is no longer every site's heading")
+
+    def test_what_the_tree_calls_a_unit_cannot_inject_markup(self):
+        nodes = {"eng": ('<script>x</script>', ""), "chem": ('"><img src=x>', "eng"), "arts": ("Arts", "")}
+        _, _, pages = self.build([site("chem_a", "A Lab")], nodes=nodes)
+        for text in pages.values():
+            self.assertNotIn("<script>x", text)
+            self.assertNotIn("<img", text)
+
+    def test_only_where_a_site_sits_is_read_from_the_tree(self):
+        kept = tree(CAMPUS)
+        kept["staff"] = {"eng": ["someone@example.edu"]}
+        kept["nodes"]["eng"]["welcome"] = {"text": "Words for the desk only", "by": "someone@example.edu", "on": "2026-01-01"}
+        units, _ = tool.arrange([site("chem_a", "A Lab")], settings(), False, tree=kept)
+        text = "".join(tool.render(units, settings()).values())
+        self.assertNotIn("someone@example.edu", text)
+        self.assertNotIn("Words for the desk only", text)
+
+    def test_a_host_with_no_tree_is_grouped_as_it_always_was(self):
+        units, _ = tool.arrange([site("chem_a", "A Lab"), site("phys_b", "B Lab")], settings(units={"chem": "Chemistry"}), False)
+        index = tool.render(units, settings())["index.html"]
+        self.assertIn('<h2 id="chem"><a href="chem/">Chemistry</a></h2>', index)
+        self.assertIn('<h2 id="phys"><a href="phys/">PHYS</a></h2>', index)
+        self.assertNotIn("<h3", index)
+
+    def test_the_tree_is_read_by_the_command_and_what_it_left_out_is_said(self):
+        source = (Path(__file__).resolve().parents[1] / "bin" / "build-directory").read_text(encoding="utf-8")
+        self.assertIn("tree, left_out = site_tree.load()", source)
+        self.assertIn("load_held(), tree)", source)
+
+
 if __name__ == "__main__":
     unittest.main()

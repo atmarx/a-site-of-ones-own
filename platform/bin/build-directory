@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build the directory of sites: one static page listing every research
-group's site by unit, and a page per unit.
+group's site by unit, departments under their colleges, and a page per unit.
 
     sudo build-directory --output /home/directory/public_html [--settings FILE] [--include-unlisted]
 
@@ -14,10 +14,21 @@ A site appears once it has been opened to search engines, which is what
 out, and so is one the hosting team has on hold (see site-hold).  --include-unlisted shows those too, marked as in preparation; that is
 for a staging host, not a public one.
 
-A site belongs to the unit its account name starts with: the account
-"chem_alpha" is in the unit "chem".  The settings file gives units their
-proper names and the page its title.  It is optional; see
-directory.example.json.
+A site sits where the host's tree of units puts it (see site-tree): under a
+department, which is under a college, to whatever depth the tree has.  The
+page prints that as headings inside headings.  A host with no tree has one
+level, the old rule: a site belongs to the unit its account name starts
+with, so the account "chem_alpha" is in the unit "chem".  The settings file
+gives such units their proper names and the page its title.  It is optional;
+see directory.example.json.
+
+A level that says nothing is not printed: an institution's own node, when it
+is the only thing at its level and every listed site is somewhere under it,
+would be one heading over the whole page, under a title that already names
+the institution.
+
+Only where a site sits is read from the tree.  Who looks after a unit, and a
+unit's welcome, are the desk's and are not printed here.
 
 The output is plain HTML with no scripts and nothing to log in to, so there
 is nothing in it to patch.
@@ -34,6 +45,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import site_kind  # noqa: E402  (beside this file)
+import site_tree  # noqa: E402  (beside this file)
 import tenant_files  # noqa: E402  (beside this file)
 
 WP = "/usr/local/bin/wp"
@@ -60,8 +72,10 @@ body { margin: 0; background: var(--paper); color: var(--ink); font: 1.0625rem/1
 main { max-width: 46rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
 h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 .5rem; }
 h2 { font-size: 1.25rem; margin: 2.75rem 0 .25rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
-h2 a { color: inherit; text-decoration: none; }
-h2 a:hover, h2 a:focus { text-decoration: underline; }
+h3, h4, h5, h6 { font-size: 1.0625rem; margin: 1.75rem 0 0; }
+h4, h5, h6 { color: var(--quiet); }
+h2 a, h3 a, h4 a, h5 a, h6 a { color: inherit; text-decoration: none; }
+h2 a:hover, h2 a:focus, h3 a:hover, h3 a:focus, h4 a:hover, h4 a:focus, h5 a:hover, h5 a:focus, h6 a:hover, h6 a:focus { text-decoration: underline; }
 p.lede { color: var(--quiet); margin: 0 0 1rem; }
 ul { list-style: none; margin: .5rem 0 0; padding: 0; }
 li { margin: 0; padding: .75rem 0; }
@@ -154,7 +168,31 @@ def probe_static(site, own_output=""):
 
 
 def unit_of(user):
-    return user.split("_", 1)[0] if "_" in user else None
+    """The unit an account name starts with: where a site sits on a host whose tree has not placed it."""
+    return site_tree.unit_of(user)
+
+
+def said_nothing(units, tree):
+    """How many levels at the top every listed unit shares and the tree has nothing beside.
+
+    Such a level is one heading over the whole page.  It is kept if any site
+    sits on it directly, since those sites need a heading to be under, and
+    if the tree has another node beside it, since then it does tell a reader
+    something: which of two.
+    """
+    depth = 0
+    while units:
+        if any(len(unit["path"]) <= depth + 1 for unit in units):
+            break
+        shared = {unit["path"][depth][0] for unit in units}
+        if len(shared) != 1:
+            break
+        code = shared.pop()
+        above = site_tree.parent_of(tree, code)
+        if any(other != code and site_tree.parent_of(tree, other) == above for other in tree["nodes"]):
+            break
+        depth += 1
+    return depth
 
 
 HOLD_FILE = "/etc/research-web-hosting-held.json"
@@ -169,8 +207,15 @@ def load_held(path=HOLD_FILE):
         return set()
 
 
-def arrange(sites, settings, include_unlisted, held=()):
-    """Group probed sites into units.  Returns (units, unassigned)."""
+def arrange(sites, settings, include_unlisted, held=(), tree=None):
+    """Group probed sites into the units they sit under.  Returns (units, unassigned).
+
+    Each unit is a node that has sites of its own, with the path down to it
+    from the top of what is printed: [(code, name), ...], itself last.  They
+    come back in the order a reader meets them: a college, the sites placed
+    on it, then each of its departments.
+    """
+    tree = tree or site_tree.empty()
     units = {}
     unassigned = []
     for site in sites:
@@ -178,18 +223,18 @@ def arrange(sites, settings, include_unlisted, held=()):
             continue
         if not site["listed"] and not include_unlisted:
             continue
-        code = unit_of(site["user"])
-        if code is None:
+        code = site_tree.node_of(tree, site["domain"], site["user"])
+        if code == site_tree.TOP:
             unassigned.append(site)
             continue
-        unit = units.setdefault(code, {
-            "code": code,
-            "name": settings["units"].get(code, code.replace("-", " ").upper()),
-            "sites": [],
-        })
-        unit["sites"].append(site)
-    ordered = sorted(units.values(), key=lambda unit: unit["name"].lower())
+        if code not in units:
+            path = [(step, site_tree.name_of(tree, step, settings["units"])) for step in site_tree.path_to(tree, code)[1:]]
+            units[code] = {"code": code, "name": path[-1][1], "path": path, "sites": []}
+        units[code]["sites"].append(site)
+    ordered = sorted(units.values(), key=lambda unit: [(name.lower(), step) for step, name in unit["path"]])
+    skipped = said_nothing(ordered, tree)
     for unit in ordered:
+        unit["path"] = unit["path"][skipped:]
         unit["sites"].sort(key=lambda site: site["name"].lower())
     return ordered, unassigned
 
@@ -259,6 +304,30 @@ def page(title, body, settings):
     )
 
 
+def sections(units, below, links):
+    """Headings inside headings for these units, leaving off the first `below` levels of each one's path.
+
+    A heading is printed once, when the first unit under it is reached.  A
+    unit with nothing left of its path is the page's own, and its sites go
+    under no heading.  `links` is what goes before a unit's code to reach
+    its page: "" from the front page, "../" from a unit's.
+    """
+    body, opened = [], []
+    for unit in units:
+        path = unit["path"][below:]
+        same = 0
+        while same < len(opened) and same < len(path) and opened[same] == path[same][0]:
+            same += 1
+        for depth in range(same, len(path)):
+            code, name = path[depth]
+            level = min(depth + 2, 6)
+            body.append('<h%d id="%s"><a href="%s%s/">%s</a></h%d>' % (
+                level, html.escape(code, quote=True), links, html.escape(code, quote=True), html.escape(name), level))
+        opened = [code for code, _ in path]
+        body.append("<ul>\n%s\n</ul>" % "\n".join(site_item(site) for site in unit["sites"]))
+    return body
+
+
 def render(units, settings):
     """Return {relative path: html} for the whole directory."""
     pages = {}
@@ -267,23 +336,24 @@ def render(units, settings):
             '<p class="lede">%s</p>' % html.escape(settings["introduction"])]
     if not units:
         body.append('<p class="note">No sites have opened their doors yet.</p>')
-    for unit in units:
-        body.append('<h2 id="%s"><a href="%s/">%s</a></h2>' % (
-            html.escape(unit["code"], quote=True), html.escape(unit["code"], quote=True), html.escape(unit["name"])))
-        body.append("<ul>\n%s\n</ul>" % "\n".join(site_item(site) for site in unit["sites"]))
+    body.extend(sections(units, 0, ""))
     if units:
         body.append('<p class="note">%d %s in %d %s.</p>' % (
             count, "site" if count == 1 else "sites", len(units), "unit" if len(units) == 1 else "units"))
     pages["index.html"] = page(settings["title"], "\n".join(body), settings)
 
+    # A page for every heading: a department's, and a college's with its departments on it.
+    seen = {}
     for unit in units:
-        unit_body = [
-            "<h1>%s</h1>" % html.escape(unit["name"]),
-            '<p class="lede"><a href="../">%s</a></p>' % html.escape(settings["title"]),
-            "<ul>\n%s\n</ul>" % "\n".join(site_item(site) for site in unit["sites"]),
-        ]
-        pages["%s/index.html" % unit["code"]] = page(
-            "%s — %s" % (unit["name"], settings["title"]), "\n".join(unit_body), settings)
+        for depth, (code, name) in enumerate(unit["path"]):
+            seen.setdefault(code, (depth, name, unit["path"][:depth]))
+    for code, (depth, name, above) in seen.items():
+        under = [unit for unit in units if len(unit["path"]) > depth and unit["path"][depth][0] == code]
+        way_back = ['<a href="../">%s</a>' % html.escape(settings["title"])] + [
+            '<a href="../%s/">%s</a>' % (html.escape(step, quote=True), html.escape(step_name)) for step, step_name in above]
+        unit_body = ["<h1>%s</h1>" % html.escape(name), '<p class="lede">%s</p>' % " / ".join(way_back)]
+        unit_body.extend(sections(under, depth + 1, "../"))
+        pages["%s/index.html" % code] = page("%s — %s" % (name, settings["title"]), "\n".join(unit_body), settings)
     return pages
 
 
@@ -336,7 +406,10 @@ def main():
         if answer:
             site.update(answer)
             sites.append(site)
-    units, unassigned = arrange(sites, settings, arguments.include_unlisted, load_held())
+    tree, left_out = site_tree.load()
+    for line in left_out:
+        print("the tree of units: %s" % line)
+    units, unassigned = arrange(sites, settings, arguments.include_unlisted, load_held(), tree)
     settings["_bar"] = load_bar()
     pages = render(units, settings)
     write(pages, arguments.output)
@@ -346,7 +419,7 @@ def main():
     listed = sum(len(unit["sites"]) for unit in units)
     print("%d of %d sites listed, in %d units" % (listed, len(sites), len(units)))
     for site in unassigned:
-        print("not in any unit (account name has no unit prefix): %s" % site["domain"])
+        print("not in any unit (not placed under one, and its account name has no unit prefix): %s" % site["domain"])
     return 0
 
 

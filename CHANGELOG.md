@@ -6,11 +6,12 @@ Every entry answers the same four questions: what is in it, what to run on a hos
 
 ## After 0.2.4 — on main, not yet tagged
 
-Two faults found by reading 0.2.4, both in things that release added.
+Two faults found by reading 0.2.4, both in things that release added, and the directory grouped by the host's tree.
 
 **What is in it**
 
 - **A design can no longer make every link on the desk invisible.**  A host's `DESIGN.md` sets `primary`, and 0.2.4 measured it only as the ground under `on-primary`.  The desk also draws its links, its folds and its quiet buttons in it, on `surface`.  A file with a white `primary` and dark `on-primary` passed, and every link was then white on white.  `primary` is now measured on `surface` as well, light and dark, and anything left is measured again after each colour that is dropped.
+- **The directory prints departments under their colleges.**  It grouped sites by the first part of the account name, one level.  The host has kept a tree of units since the desk arrived, and only the desk read it.  `build-directory` now reads where each site sits from that tree and prints headings inside headings, to whatever depth the tree has, with a page for every heading.  An institution's own node is not printed as one heading over everything.  A host with no tree is grouped exactly as before, and a unit's address in the directory does not change.
 - **A PHP service that will not restart after an update fails the night, and says whether sites are down.**  0.2.4 said "sites are running the old one" and ended as a success.  A restart that fails has usually left no PHP at all.  `host-patch` now looks, says which it is, and ends as failed, so the failure is sent like any other.  The night's updates are recorded before PHP's service is looked at.
 
 **After taking it**
@@ -25,6 +26,7 @@ Only on a host that was given a design: give it the same file again, `sudo /opt/
 
 - A real PHP update followed by a restart that fails.  Read and tested as text; never run.
 - A design that loses a colour to the new measurement, seen on a desk in a browser.
+- The directory's new headings are plain.  A drawing of the page exists and is not in this.
 
 ## 0.2.4 — 9 December 2026
 

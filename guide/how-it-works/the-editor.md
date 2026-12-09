@@ -41,7 +41,7 @@ Make the words say where the link goes: "our 2025 paper in *Nature Materials*", 
 
 1. Add an **Image** block: the blue +, then **Image**, or type **/image**.
 2. Click **Upload** to choose a picture from your computer, or **Media Library** to use one you have uploaded before.  A picture can be up to 25 MB, which covers a photo straight from a phone.
-3. On the right of the screen, under **Alternative text**, describe the picture in a sentence (see [accessibility](accessibility.md)).  If the right-hand panel is not showing, click the square button near the top right, beside **Save**, to bring it back.
+3. On the right of the screen, under **Alternative text**, describe the picture in a short sentence, under about 150 characters, or the checker will ask whether it could be shorter (see [accessibility](accessibility.md)).  If the right-hand panel is not showing, click the square button near the top right, beside **Save**, to bring it back.
 
 Leave **Mark as decorative** alone unless the picture carries no information at all, like a decorative line.
 
@@ -58,7 +58,7 @@ Your theme comes with patterns: whole sections laid out for you, such as a banne
 
 1. Click the **+** at the top left of the editor, and choose the **Patterns** tab.
 2. Browse the categories, and click a pattern to put it on your page.
-3. **Replace everything in it.**  If you can't click into its words, it is locked: see the note just below first.  A pattern arrives full of sample words, buttons that go nowhere, and pictures of strangers.  Change every word, delete the buttons you don't need, and replace every picture with your own.
+3. **Replace everything in it.**  If you can't click into its words, it is locked: see the note just below first.  A pattern arrives full of sample words, buttons that go nowhere, and pictures of strangers.  Change every word, delete the buttons you don't need, and replace every picture with your own.  To swap a picture, click it and choose **Replace** in its toolbar.  That keeps the size and shape the pattern gave it; deleting it and adding a new one loses them.
 4. **Check each picture's description.**  A pattern's pictures come with someone else's descriptions, such as the name of a place you have never been.  Click each picture and rewrite its **Alternative text**, or delete the picture.  Pattern pictures are also fetched from WordPress.org's own servers, not from your site, so replace every one before you publish.
 5. **Check the headings.**  A pattern may bring a very large or very small heading.  Sections of a page are **Heading 2**; change any that aren't.  Some patterns use a big bold paragraph where a heading belongs, and the checker asks "Should this be a heading?".  If it names a section, click it and change it to a heading (the first button in its toolbar).  If it is a slogan or a caption, marking the alert as OK is honest.
 6. **Check the words on a banner.**  If you delete a banner's picture, its words can be left white on pale grey, which few people can read and the checker may not catch.  Click the banner, and in the side panel set its **Overlay** to a dark colour at full strength.

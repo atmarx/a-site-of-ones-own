@@ -41,6 +41,9 @@ class InlineTests(unittest.TestCase):
     def test_bracketed_placeholder_is_left_alone(self):
         self.assertEqual(md2blocks.inline("Write to [support email] today", same), "Write to [support email] today")
 
+    def test_a_shortcode_in_code_is_shown_not_run(self):
+        self.assertEqual(md2blocks.inline("`[tplist]`", same), "<code>&#91;tplist&#93;</code>")
+
     def test_inline_image_is_refused(self):
         with self.assertRaises(md2blocks.ConversionError):
             md2blocks.inline("text ![alt](a.jpg) text", same)
@@ -101,6 +104,67 @@ class BlockTests(unittest.TestCase):
         for text in ("# T\n\n```\ncode\n```\n", "# T\n\n- a\n  - nested\n", "# T\n\n<div>raw</div>\n", "No title here.\n"):
             with self.assertRaises(md2blocks.ConversionError):
                 self.convert(text)
+
+    def test_lead_is_set_large(self):
+        _, markup, _ = self.convert("# T\n\n> [!LEAD]\n> Somewhere right now.\n")
+        self.assertEqual(markup, '<!-- wp:paragraph {"fontSize":"x-large"} -->\n'
+                                 '<p class="has-x-large-font-size">Somewhere right now.</p>\n<!-- /wp:paragraph -->\n')
+
+    def test_tip_is_a_panel_with_its_label(self):
+        _, markup, _ = self.convert("# T\n\n> [!TIP]\n> Save often.\n")
+        self.assertIn('<!-- wp:group {"style":{"border":{"left":', markup)
+        self.assertIn('class="wp-block-group has-accent-5-background-color has-background"', markup)
+        self.assertIn('style="font-weight:600">Tip</h3>', markup)
+        self.assertIn("<p>Save often.</p>", markup)
+        self.assertNotIn("wp:quote", markup)
+
+    def test_panel_takes_its_own_title(self):
+        _, markup, _ = self.convert("# T\n\n> [!WARNING] Before you publish\n> Read it aloud.\n")
+        self.assertIn(">Before you publish</h3>", markup)
+        self.assertIn("has-accent-1-background-color", markup)
+
+    def test_a_panel_can_hold_a_list(self):
+        _, markup, _ = self.convert("# T\n\n> [!NOTE] Done when\n> - It is true.\n> - It is published.\n> Then rest.\n")
+        self.assertIn("<li>It is true.</li>", markup)
+        self.assertIn("<li>It is published.</li>", markup)
+        self.assertIn("<p>Then rest.</p>", markup)
+
+    def test_cards_become_a_grid_of_linked_cards(self):
+        _, markup, _ = self.convert(
+            "# T\n\n> [!CARDS]\n> - **[Research](https://example.org/r)**  What you study.\n> - **People**  Who.\n")
+        self.assertIn('<!-- wp:group {"layout":{"type":"grid","minimumColumnWidth":"16rem"}} -->', markup)
+        self.assertIn('<div class="wp-block-group alignwide">', markup)
+        self.assertEqual(markup.count("has-accent-6-border-color"), 2)
+        self.assertIn('style="font-weight:600"><a href="https://example.org/r">Research</a></h3>', markup)
+        self.assertIn('<p class="has-medium-font-size">What you study.</p>', markup)
+        self.assertNotIn("Step 1", markup)
+
+    def test_steps_are_numbered_and_can_start_later(self):
+        _, markup, _ = self.convert("# T\n\n> [!STEPS 3] Write it\n> - **One**  a\n> - **Two**  b\n")
+        self.assertIn(">Write it</h3>", markup)
+        self.assertIn(">Step 3</p>", markup)
+        self.assertIn(">Step 4</p>", markup)
+
+    def test_only_steps_take_a_number(self):
+        with self.assertRaises(md2blocks.ConversionError):
+            self.convert("# T\n\n> [!CARDS 3]\n> - **One**  a\n")
+
+    def test_a_card_must_start_with_a_bold_title(self):
+        with self.assertRaises(md2blocks.ConversionError):
+            self.convert("# T\n\n> [!CARDS]\n> - plain text\n")
+
+    def test_an_unmarked_quote_is_still_a_quote(self):
+        _, markup, _ = self.convert("# T\n\n> Just a quote.\n")
+        self.assertIn("wp:quote", markup)
+
+    def test_separator_and_button(self):
+        _, markup, _ = self.convert("# T\n\n---\n\n[Start here →](https://example.org/s)\n")
+        self.assertIn('<hr class="wp-block-separator has-alpha-channel-opacity"/>', markup)
+        self.assertIn('<a class="wp-block-button__link wp-element-button" href="https://example.org/s">Start here</a>', markup)
+
+    def test_a_link_without_the_arrow_is_a_paragraph(self):
+        _, markup, _ = self.convert("# T\n\n[Start here](https://example.org/s)\n")
+        self.assertNotIn("wp:button", markup)
 
     def test_error_names_the_line(self):
         with self.assertRaises(md2blocks.ConversionError) as caught:

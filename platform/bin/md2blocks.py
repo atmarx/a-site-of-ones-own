@@ -20,6 +20,24 @@ lists, block quotes, pipe tables, images on their own line, and inline bold,
 italic, code and links.  Anything else stops the build with the file and
 line, rather than guessing.
 
+A few constructs give a page some shape, each still made of core blocks a
+person could have made by hand, coloured from the theme's own palette:
+
+- "---" on its own line is a separator.
+- A link alone on a line whose text ends in "→" is a button.
+- A block quote whose first line is a marker becomes a panel.  The marker
+  may be followed by a title of its own:
+      > [!LEAD]                      the page's opening line, set large; keep it
+                                     to one sentence, or it fills a phone
+      > [!TIP] / > [!NOTE]          a quiet panel with a bar down its side
+      > [!IMPORTANT] / > [!WARNING]  a panel in the theme's bright accent
+      > [!CARDS]                     each "- " line a card, in a grid
+      > [!STEPS]                     the same, each card numbered
+      > [!STEPS 3] Write it          numbered from 3, under its own title
+  A card's line is "**[Title](link)**  what it is", or "**Title**  what it is".
+  A button's arrow is not part of its text: a screen reader would read it.
+  The markers are GitHub's alert syntax, so the source still reads well there.
+
 Pages are ordered front page first, then as the front page links to them.
 An optional order.txt in the source directory, one page per line, takes
 precedence; menus follow this order.
@@ -55,7 +73,10 @@ def inline(text, resolve):
     for match in _INLINE.finditer(text):
         out.append(html.escape(text[position:match.start()], quote=False))
         if match.group("code"):
-            out.append("<code>%s</code>" % html.escape(match.group("code")[1:-1], quote=False))
+            # Square brackets in code are written as entities, so a shortcode
+            # quoted in the text, such as [tplist], is shown and never run.
+            code = html.escape(match.group("code")[1:-1], quote=False)
+            out.append("<code>%s</code>" % code.replace("[", "&#91;").replace("]", "&#93;"))
         elif match.group("image"):
             raise ConversionError("an image must sit on a line of its own")
         elif match.group("link"):
@@ -105,6 +126,125 @@ def quote(lines, resolve):
     return block("quote", '<blockquote class="wp-block-quote">%s</blockquote>' % paragraphs)
 
 
+_PANEL_DEFAULT_TITLE = {
+    "TIP": "Tip",
+    "NOTE": "Good to know",
+    "IMPORTANT": "Important",
+    "WARNING": "Before you go on",
+}
+
+
+def group(inner, attributes, classes="", style=""):
+    attribute_text = " class=\"wp-block-group%s\"" % ((" " + classes) if classes else "")
+    if style:
+        attribute_text += " style=\"%s\"" % style
+    return block("group", "<div%s>%s</div>" % (attribute_text, inner), attributes)
+
+
+_PADDING = {"padding": {"top": "var:preset|spacing|30", "bottom": "var:preset|spacing|30",
+                       "left": "var:preset|spacing|40", "right": "var:preset|spacing|40"}}
+_PADDING_CSS = ("padding-top:var(--wp--preset--spacing--30);padding-right:var(--wp--preset--spacing--40);"
+                "padding-bottom:var(--wp--preset--spacing--30);padding-left:var(--wp--preset--spacing--40)")
+
+
+def panel(kind, title, lines, resolve):
+    """A tip, note or warning: a group coloured from the theme's palette."""
+    label = title or _PANEL_DEFAULT_TITLE[kind]
+    # A heading, not a bold paragraph: it is one, and the accessibility
+    # checker rightly flags a bold paragraph standing in for a heading.
+    inner = block("heading", '<h3 class="wp-block-heading has-large-font-size" style="font-weight:600">%s</h3>'
+                  % inline(label, resolve),
+                  {"level": 3, "style": {"typography": {"fontWeight": "600"}}, "fontSize": "large"})
+    items = []
+    for line in lines + [None]:
+        bullet = _BULLET.match(line) if line is not None else None
+        if bullet:
+            items.append(bullet.group(1))
+            continue
+        if items:
+            inner += list_block(items, False, resolve)
+            items = []
+        if line is not None:
+            inner += paragraph(line, resolve)
+    if kind in ("TIP", "NOTE"):
+        return group(
+            inner,
+            {"style": {"border": {"left": {"color": "var:preset|color|accent-3", "width": "4px"}},
+                       "spacing": _PADDING},
+             "backgroundColor": "accent-5", "layout": {"type": "constrained"}},
+            "has-accent-5-background-color has-background",
+            "border-left-color:var(--wp--preset--color--accent-3);border-left-width:4px;" + _PADDING_CSS,
+        )
+    return group(
+        inner,
+        {"style": {"spacing": _PADDING},
+         "backgroundColor": "accent-1", "textColor": "contrast", "layout": {"type": "constrained"}},
+        "has-contrast-color has-accent-1-background-color has-text-color has-background",
+        _PADDING_CSS,
+    )
+
+
+_CARD = re.compile(r"^\*\*(?P<head>.+?)\*\*\s*(?P<body>.*)$")
+_CARD_LINK = re.compile(r"^\[(?P<text>[^\]]+)\]\((?P<href>[^)\s]+)\)$")
+
+
+def card(text, number, resolve, fail):
+    match = _CARD.match(text)
+    if not match:
+        fail("a card's line starts with **Title** or **[Title](link)**")
+    head = match.group("head")
+    link = _CARD_LINK.match(head)
+    if link:
+        head_html = '<a href="%s">%s</a>' % (html.escape(resolve(link.group("href")), quote=True),
+                                            inline(link.group("text"), resolve))
+    else:
+        head_html = inline(head, resolve)
+    inner = ""
+    if number is not None:
+        inner += block("paragraph", '<p class="has-accent-4-color has-text-color has-small-font-size">Step %d</p>' % number,
+                       {"textColor": "accent-4", "fontSize": "small"})
+    inner += block("heading", '<h3 class="wp-block-heading has-large-font-size" style="font-weight:600">%s</h3>'
+                   % head_html, {"level": 3, "style": {"typography": {"fontWeight": "600"}}, "fontSize": "large"})
+    if match.group("body").strip():
+        inner += block("paragraph", '<p class="has-medium-font-size">%s</p>' % inline(match.group("body").strip(), resolve),
+                       {"fontSize": "medium"})
+    return group(
+        inner,
+        {"style": {"border": {"width": "1px", "radius": "12px"},
+                   "spacing": {"padding": {"top": "var:preset|spacing|30", "bottom": "var:preset|spacing|30",
+                                           "left": "var:preset|spacing|30", "right": "var:preset|spacing|30"}}},
+         "borderColor": "accent-6", "layout": {"type": "flex", "orientation": "vertical"}},
+        "has-border-color has-accent-6-border-color",
+        "border-width:1px;border-radius:12px;padding-top:var(--wp--preset--spacing--30);"
+        "padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--30);"
+        "padding-left:var(--wp--preset--spacing--30)",
+    )
+
+
+def card_grid(items, numbered, resolve, fail, first_number=1, title=None):
+    cards = "".join(card(item, (first_number + i) if numbered else None, resolve, fail)
+                    for i, item in enumerate(items))
+    grid = group(cards, {"layout": {"type": "grid", "minimumColumnWidth": "16rem"}})
+    if title:
+        grid = block("heading", '<h3 class="wp-block-heading has-x-large-font-size">%s</h3>' % inline(title, resolve),
+                     {"level": 3, "fontSize": "x-large"}) + grid
+    return group(grid, {"align": "wide", "layout": {"type": "default"}}, "alignwide")
+
+
+def separator():
+    return block("separator", '<hr class="wp-block-separator has-alpha-channel-opacity"/>')
+
+
+def button(text, href, resolve):
+    # The arrow marks the line as a button in the source.  It is left out of
+    # the button itself: a screen reader would read it aloud.
+    text = text[:-1].rstrip()
+    link = '<a class="wp-block-button__link wp-element-button" href="%s">%s</a>' % (
+        html.escape(resolve(href), quote=True), inline(text, resolve))
+    return block("buttons", '<div class="wp-block-buttons">%s</div>' % block(
+        "button", '<div class="wp-block-button">%s</div>' % link))
+
+
 def table(header, rows, resolve):
     head = "".join("<th>%s</th>" % inline(cell, resolve) for cell in header)
     body = "".join(
@@ -129,6 +269,9 @@ _HEADING = re.compile(r"^(#{1,6})\s+(.*\S)\s*$")
 _BULLET = re.compile(r"^[-*]\s+(.*)$")
 _TASK = re.compile(r"^\[[ xX]\]\s+(.*)$")
 _NUMBERED = re.compile(r"^\d+\.\s+(.*)$")
+_PANEL_MARKER = re.compile(r"^\[!(?P<kind>LEAD|TIP|NOTE|IMPORTANT|WARNING|CARDS|STEPS)(?:\s+(?P<first>\d+))?\]"
+                           r"(?:\s+(?P<title>.*\S))?\s*$")
+_BUTTON_LINE = re.compile(r"^\[(?P<text>[^\]]*→)\]\((?P<href>[^)\s]+)\)$")
 _TABLE_RULE = re.compile(r"^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?$")
 
 
@@ -195,7 +338,45 @@ def convert(markdown, resolve):
                 if text:
                     quoted.append(text)
                 index += 1
-            blocks.append(quote(quoted, resolve))
+            marker = _PANEL_MARKER.match(quoted[0]) if quoted else None
+            if marker and marker.group("kind") in ("CARDS", "STEPS"):
+                items = []
+                for text in quoted[1:]:
+                    item = _BULLET.match(text)
+                    if not item:
+                        fail("every line of a %s panel is a '- ' item" % marker.group("kind").lower())
+                    items.append(item.group(1))
+                if not items:
+                    fail("a %s panel needs at least one '- ' item" % marker.group("kind").lower())
+                first = 1
+                if marker.group("first"):
+                    if marker.group("kind") != "STEPS":
+                        fail("only [!STEPS N] takes a starting number")
+                    first = int(marker.group("first"))
+                blocks.append(card_grid(items, marker.group("kind") == "STEPS", resolve, fail, first,
+                                        marker.group("title")))
+            elif marker and marker.group("first"):
+                fail("only [!STEPS N] takes a starting number")
+            elif marker and marker.group("kind") == "LEAD":
+                if marker.group("title"):
+                    fail("[!LEAD] takes no title")
+                blocks.extend(block("paragraph", '<p class="has-x-large-font-size">%s</p>' % inline(text, resolve),
+                                    {"fontSize": "x-large"}) for text in quoted[1:])
+            elif marker:
+                blocks.append(panel(marker.group("kind"), marker.group("title"), quoted[1:], resolve))
+            else:
+                blocks.append(quote(quoted, resolve))
+            continue
+
+        if stripped == "---":
+            blocks.append(separator())
+            index += 1
+            continue
+
+        match = _BUTTON_LINE.match(stripped)
+        if match:
+            blocks.append(button(match.group("text"), match.group("href"), resolve))
+            index += 1
             continue
 
         if stripped.startswith("|"):

@@ -66,7 +66,19 @@ class ApplyingTheGuidesDesign(unittest.TestCase):
         self.assertIn('"textTransform":"uppercase"', header)
         for section in ("site-pages", "how-it-works"):
             self.assertIn('<!-- wp:page-list {"parentPageID":{{id:%s}},"isNested":true} /-->' % section, header)
-            self.assertIn('<!-- wp:page-list {"parentPageID":{{id:%s}},' % section, (HERE / "footer.html").read_text())
+
+    def test_the_footers_lists_are_menus_and_a_missing_section_takes_the_whole_menu(self):
+        footer = (HERE / "footer.html").read_text()
+        for section, label in (("site-pages", "Site pages"), ("how-it-works", "How it works")):
+            lines = [line for line in footer.splitlines() if "{{id:%s}}" % section in line]
+            self.assertEqual(len(lines), 1, section)
+            # One line, opened and closed, so the line can go as a whole: a menu left
+            # empty would fill itself with every page on the site.
+            self.assertTrue(lines[0].startswith('<!-- wp:navigation {"overlayMenu":"never","ariaLabel":"%s",' % label), section)
+            self.assertIn('"orientation":"vertical"', lines[0])
+            self.assertIn('<!-- wp:page-list {"parentPageID":{{id:%s}}} /-->' % section, lines[0])
+            self.assertTrue(lines[0].endswith("<!-- /wp:navigation -->"), section)
+        self.assertIn("'/^<!-- wp:navigation(?:-submenu)? [^\\n]*\\{\\{id:", SCRIPT)
 
     def test_a_section_the_site_does_not_have_leaves_no_fold_and_no_list(self):
         looked_up = SCRIPT[SCRIPT.index("$number = function ( $path ) {"):SCRIPT.index("// The site's account is nobody signed in")]

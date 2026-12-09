@@ -99,7 +99,7 @@ $number = function ( $path ) {
 };
 foreach ( array( 'header.html', 'footer.html' ) as $file ) {
 	$contents[ $file ] = preg_replace_callback(
-		'/^<!-- wp:navigation-submenu [^\n]*\{\{id:([a-z0-9\/-]+)\}\}[^\n]*\n/m',
+		'/^<!-- wp:navigation(?:-submenu)? [^\n]*\{\{id:([a-z0-9\/-]+)\}\}[^\n]*\n/m',
 		function ( $found ) use ( $number ) {
 			$id = $number( $found[1] );
 			return '' === $id ? '' : str_replace( '{{id:' . $found[1] . '}}', $id, $found[0] );

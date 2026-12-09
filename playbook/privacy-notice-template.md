@@ -36,6 +36,8 @@ People who edit a site — the faculty member who owns it, and anyone they name 
 
 **What the site keeps about you.**  Besides your name and email, the site may keep the name you sign in with at [Institution Name] (on many campuses this is not your email address), so that your account can always be matched to you.  It also keeps, beside your account, which version of these documents you accepted and when.  Only the latest acceptance is kept: each year's replaces the last.  Each site keeps its own, so a person who works on three sites accepts three times.  The hosting team's own account is never asked.
 
+**Correcting your details.**  You cannot change the email address on your account yourself, because it is how the platform knows the account is yours.  If it is wrong or has changed, ask [hosting team contact], who changes it.  The name shown on what you write is yours to set on your group's site.  **(verify — your host's release carries the rule that holds the address)**
+
 **What is recorded about your role.**  The site records which role you hold: owner, editor, author, and so on.  Because a role is the way a site's safety can change, the platform reports every grant and removal of a role to [Institution Name]'s security office, including a student being made a maintainer.  **(planned)**
 
 **Who sees your sign-ins.**  The campus sign-in service logs that you signed in, as it does for every other service you use, and [Institution Name]'s security office reads those logs under the rules that already apply to them.  The hosting platform adds nothing to that picture.

@@ -1,10 +1,10 @@
 # Findings
 
-**Checked against** `c897ad9` · 9 December 2026
+**Checked against** `045690c` · 9 December 2026
 
 Every fault found in the platform's own controls, in the order found.  A finding is never removed from this page.  When one is closed, the change that closed it is named, and so is how the closing was checked, because "fixed" and "fixed, and somebody tried it again" are different claims.
 
-**A host pinned to a commit earlier than the one in the "Closed by" column still has that fault.**  Release 0.1.0 (`ae07c1a`) has F-01 to F-06, F-09, F-10 and F-19 closed.  Release 0.2.0 (`477b3e9`) has everything to F-26, and F-29, closed.  Release 0.2.1 (`7cfb73a`) closes F-27.  Release 0.2.2 (`6c3018d`) closes F-28.  Release 0.2.3 (`9b5d853`) closes F-30.  F-31 is open in all five, and closed on the main branch at `c897ad9`.  Each release named here by the commit its tag points at; this line is worked out from the tags, not remembered.
+**A host pinned to a commit earlier than the one in the "Closed by" column still has that fault.**  Release 0.1.0 (`ae07c1a`) has F-01 to F-06, F-09, F-10 and F-19 closed.  Release 0.2.0 (`477b3e9`) has everything to F-26, and F-29, closed.  Release 0.2.1 (`7cfb73a`) closes F-27.  Release 0.2.2 (`6c3018d`) closes F-28.  Release 0.2.3 (`9b5d853`) closes F-30.  Release 0.2.4 (`045690c`) closes F-31.  Each release named here by the commit its tag points at; this line is worked out from the tags, not remembered.
 
 None of these was used by anybody.  Every site on every host they were found on was the platform's own.
 
@@ -44,7 +44,7 @@ None of these was used by anybody.  Every site on every host they were found on 
 
 ## Open
 
-Nothing of the platform's own is known to be open at `c897ad9`.  That is a statement about what has been looked for.  The limits on each page are what is known not to hold and has been left that way on purpose.
+Nothing of the platform's own is known to be open at `045690c`, release 0.2.4.  That is a statement about what has been looked for.  The limits on each page are what is known not to hold and has been left that way on purpose.
 
 **A host on release 0.2.3 or earlier has F-31, and on 0.2.2 or earlier F-30 as well.**  Until it takes a later one: after taking someone off a site, look at the site's own list of accounts.  On 0.2.2 or earlier, also do not let anyone in at an address without checking that no account on that site already carries it.  An account left there with no role can still sign in: delete it if it wrote nothing, and if it did, end its sessions and treat any plugin that trusts "signed in" as open to it.
 

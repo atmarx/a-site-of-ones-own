@@ -1,6 +1,6 @@
 # RUL · Rules a site cannot switch off
 
-**State** built · **Checked against** `2b88c7a` · 9 December 2026
+**State** built · **Checked against** `045690c` · 9 December 2026
 
 ## Objective
 
@@ -23,6 +23,8 @@ The people who run a site are Editors.  What code the site runs, which ways in e
 | RUL-11 | **A person's picture is one the site holds.**  The rules answer every request for a person's picture themselves: a file the hosting team gave that account, or nothing.  No visitor's browser is sent to an outside avatar service ([what leaves the host](what-leaves-the-host.md)) | RUL-1 |
 | RUL-12 | **A plugin kept outside the catalog is kept on purpose, in writing.**  One root-owned file names each with a reason.  The nightly report lists them as kept, and still reports one that is withdrawn, switched off or unused | The readiness check reads the file and says if a line cannot be used |
 | RUL-13 | **A theme one person keeps is held at a version that has been read.**  The catalog lets such a theme in on a condition: it names one version, every site using it is at that version, and the nightly update leaves it there whatever its maker releases.  A new release is read before the catalog's version is moved, and the fleet then takes exactly that release.  A security release is read the day it appears | The nightly update; its report says `held` when a release is waiting to be read |
+| RUL-14 | **PHP keeps no note of an upload in progress.**  PHP can write a running note about a file being uploaded into the visitor's session file, taking its words from the request itself; that puts a stranger's words in a file on the host, where a second fault could run them.  WordPress never uses the note.  It is switched off in each site's PHP pool, where the site cannot switch it back on | Set when a site is made; checked and put back nightly, as RUL-8 is |
+| RUL-15 | **The host applies the operating system's security updates every night, and PHP's service follows them.**  Nothing but security fixes is applied at night, and the host does not restart then.  When the night's updates replaced PHP, PHP's own service is restarted, because its packages do not do that themselves and every site would otherwise go on running the PHP that was replaced.  Once a week, in a window, sources that never mark their security fixes are updated in full and the host restarts if anything needs it; anything else waiting is counted and left for a person | Run by the host's own timer; what is waiting and when the last update ran are reported |
 
 ## Tests
 
@@ -39,6 +41,9 @@ The people who run a site are Editors.  What code the site runs, which ways in e
 | RUL-10: the screen asked for sixteen ways as two accounts; its REST route; the job scheduled, and its handler put back by hand and run; thirteen shapes of a lookup request | P-2 with the plugin's own permission; the hosting team | Run, by the attacking agent, in a throwaway site with the rules loaded | Every one refused; nothing stored; no request left |
 | RUL-9: a request to another server with the check off, with it on, and to the site itself | P-3 | Run, by the builder, on the reference host | Refused; made; made |
 | RUL-13: the one theme with that standing, at its held version, read as the public theme directory serves it | The reader | Read, by the attacking agent, 9 December 2026.  Unpacked and never run | Every line of its PHP outside the patterns.  Every file searched for eight things a theme should not do; none found.  [What the catalog has had read](dependencies.md#how-far-the-catalog-has-been-read) has the detail |
+| RUL-14: a site's own page asks PHP whether the note is on; then the site's own code tries to switch it on | P-3 | Run, by the builder, on the reference host | Off, and still off |
+| RUL-14: every pool on the reference host after the nightly check had put things back | The hosting team | Run, by the builder | Fifteen of fifteen had it |
+| RUL-15: PHP's packages, read for whether they restart their own service when updated | The hosting team | Read, by the builder, on the reference host | They do not, which is why the host does |
 
 ## Limits
 
@@ -53,6 +58,8 @@ The people who run a site are Editors.  What code the site runs, which ways in e
 - **RUL-L9.  RUL-9 has not met a plugin that asks for the check to be skipped for a good reason.**
 - **RUL-L10.  A reading is not a proof, and most of the catalog has not had one.**  RUL-13 covers one theme.  The rest of the catalog is there on the standing of whoever maintains it, by the bar in the playbook, and [the dependencies page](dependencies.md#how-far-the-catalog-has-been-read) says how far each has been read.  The reader is an AI agent working for the same person as the builder.
 - **RUL-L11.  RUL-13 has had its first reading and no second.**  No release has yet been compared with the one before it, and the pin has not yet been moved.
+- **RUL-L12.  RUL-15's restart has not yet followed a real PHP update.**  None has arrived since it was built.  If the restart fails, the night's log says so in one sentence; the night is not counted as failed, so nobody is told, and the sites would be without PHP until somebody looks.
+- **RUL-L13.  RUL-14 closes one way of putting a stranger's words in a session file.**  A site's own code that stores what a visitor typed in a session still can; what stops those words being run is that nothing on the platform runs a session file.
 
 ## Where to look
 

@@ -1,6 +1,6 @@
 # What the adopter has to do
 
-**Checked against** `0823d8e` · 8 December 2026
+**Checked against** `045690c` · 9 December 2026
 
 A control that needs a person is only as good as that person's Tuesday.  These are the things the platform cannot do for the institution that installs it.  Where one is left undone, the controls named beside it do not hold, and in most cases nothing on any site will say so.
 
@@ -9,7 +9,7 @@ The readiness check, `launch-check`, reports several of these every time it runs
 | ID | The adopter has to | Or else | Reported by the readiness check |
 |---|---|---|---|
 | ADO-1 | **Guard root on the host:** named people, approved networks, a second factor | Nothing in this record holds; root is not defended against (P-8) | No |
-| ADO-2 | **Keep the host's own packages patched** | The step from one site to another needs a second flaw, and an unpatched host supplies it (ISO-L2) | No |
+| ADO-2 | **Keep the host's own packages patched** beyond what the host does itself: it applies security fixes nightly and restarts weekly (RUL-15); anything else waiting is counted and left for a person | The step from one site to another needs a second flaw, and an unpatched host supplies it (ISO-L2) | No |
 | ADO-3 | **Give the host a way to tell somebody** when a nightly job fails or stops | A failure is in a log and nowhere else (WATCH-L4); the sites stop being patched and nothing says so (RUL-L4) | Yes |
 | ADO-4 | **Have somebody read what the host reports,** including a site nearing its disk limit | A full site stays up and goes unpatched (ISO-L3) | No |
 | ADO-5 | **Give the host its terms of use and privacy notice** | Nobody is asked to accept anything (RUL-L3) | Yes |

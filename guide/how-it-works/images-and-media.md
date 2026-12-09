@@ -24,7 +24,9 @@ Nothing improves a lab website like good photographs, and nothing sinks one like
 4. Then describe each one: in **Media**, click a picture and fill in **Alternative Text**.  Wherever you use it afterwards, it brings that description with it.
 
 > [!WARNING] Changing a description later
-> A picture on a page keeps its own copy of the description it had when you placed it.  If you change the description in **Media** afterwards, the pages that already show the picture keep the old words, and nothing on screen says so.  Change it in each page too: click the picture, and edit **Alternative text** in the side panel.  Photos on your people page are the exception: they follow the library.
+> A picture on a page keeps its own copy of the description it had when you placed it.  If you change the description in **Media** afterwards, the pages that already show the picture keep the old words, and nothing on screen says so.  Change it in each page too: click the picture, and edit **Alternative text** in the side panel.  Photos on your people page are the exception: they follow the library.  And when you swap a picture with **Replace**, the new one arrives with its own description from the library.
+
+Before you delete a picture from **Media**, check it is not on a page any more.  WordPress doesn't warn you, and its **Uploaded to** column shows only where the picture was first used.
 
 ## Whose photos can you use?
 

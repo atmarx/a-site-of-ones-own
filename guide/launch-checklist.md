@@ -6,7 +6,7 @@ Before your site goes public, walk through this list.  Better yet, recruit someo
 - [ ] In **Pages**, every page you want visitors to see says **Published**.  A page marked **Draft** is not on the site, and not in the menu.
 - [ ] Names and titles are spelled correctly.  People forgive most things; they do not forgive their own name misspelled.
 - [ ] Every image has alt text (see [accessibility](how-it-works/accessibility.md)).
-- [ ] No page shows [the flag](how-it-works/the-editor.md) at the bottom right of the editor: every one shows its tick.  Then open each published page while you are signed in, and look at the same corner there: the checker also looks at what the page shows visitors, such as your publication list, which the editor never sees.  The publication list's own alerts are known and are ours to fix, not yours; see [features not yet built](not-built-yet.md).
+- [ ] No page shows [the flag](how-it-works/the-editor.md) at the bottom right of the editor: every one shows its tick.  Then open each published page while you are signed in, and look at the same corner there: the checker also looks at what the page shows visitors, such as your publication list, which the editor never sees.  The publication list's own alerts, and those from a list of news posts a theme puts on your homepage, are known and are ours to fix, not yours; see [features not yet built](not-built-yet.md).
 - [ ] The contact form works — submit a test message and confirm it appears under **Messages** in the dashboard.  Nothing arrives by email; someone in the group has to look in.
 - [ ] Every link has been clicked, including the ones to papers and profiles.
 - [ ] The whole site has been read on a phone.  A large share of your visitors will only ever see it there.

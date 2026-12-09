@@ -11,10 +11,17 @@ Nothing improves a lab website like good photographs, and nothing sinks one like
 
 ## Practical details
 
-- Use **JPEG** for photographs and **PNG** for diagrams, plots, and screenshots.  If you do not know which format a file is, look at the end of its filename.
+- Use **JPEG** for photographs and **PNG** for diagrams, plots, and screenshots.  **WebP** works too.  If you do not know which format a file is, look at the end of its filename.
 - Upload the largest version you have.  The site automatically makes smaller copies for display, but it cannot invent detail that a tiny image never had.
 - Prefer landscape (wider than tall) orientation — it fits page layouts better.
 - Everything you upload lands in the **Media** library, a shared closet you can reuse.  Upload a photo once, use it on five pages.
+
+## Many pictures at once
+
+1. In the menu on the left, click **Media**, then **Add Media File**.
+2. Drag the pictures onto the page, or click **Select Files** and choose them all.
+3. **Wait.**  Each file shows a bar while it uploads, and an **Edit** link once it is in.  Don't leave the page until every file in the list shows **Edit**: a file still waiting is simply dropped, and nothing warns you.
+4. Then describe each one: in **Media**, click a picture and fill in **Alternative Text**.  Wherever you use it afterwards, it brings that description with it.
 
 ## Whose photos can you use?
 

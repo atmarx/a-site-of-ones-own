@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research Group Sites at Northwinds</title>
+<style>
+/* One colour is the institution's to give; everything coloured here comes from it.  No script, no font fetched. */
+:root {
+  color-scheme: light dark;
+  --colour: #3d6a96; --colour-deep: #1e354b;
+  --ink: #1c2126; --quiet: #5b646b; --rule: #d9dcd6; --paper: #f6f7f4; --card: #fff; --mark: var(--colour);
+  --serif: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --ink: #e9ebe7; --quiet: #a2aaa5; --rule: #30373c; --paper: #14181b; --card: #1b2024; --mark: color-mix(in srgb, var(--colour) 45%, #fff); }
+}
+/* The reader's own choice, made with the switch at the foot, wins over the system's. */
+:root:has(#look-light:checked) { color-scheme: light; --ink: #1c2126; --quiet: #5b646b; --rule: #d9dcd6; --paper: #f6f7f4; --card: #fff; --mark: var(--colour); }
+:root:has(#look-dark:checked)  { color-scheme: dark;  --ink: #e9ebe7; --quiet: #a2aaa5; --rule: #30373c; --paper: #14181b; --card: #1b2024; --mark: color-mix(in srgb, var(--colour) 45%, #fff); }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 72rem; margin: 0 auto; padding: 0 1.5rem; }
+
+/* ---- The band: the institution's mark and colour, the page's name, and the colleges as a menu ---- */
+header.band { background: linear-gradient(180deg, var(--colour) 0%, var(--colour-deep) 100%); color: #fff; }
+.masthead { display: flex; align-items: center; gap: 1.5rem; padding-top: 2.75rem; padding-bottom: 2.25rem; }
+.crest { flex: none; width: 76px; height: auto; }
+h1 { font: 600 clamp(2rem, 4.5vw, 3rem)/1.08 var(--serif); letter-spacing: -.01em; margin: 0 0 .5rem; }
+.lede { margin: 0; font-size: 1.15rem; opacity: .9; }
+.count { margin: .9rem 0 0; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
+nav.colleges { border-top: 1px solid rgba(255,255,255,.22); }
+nav.colleges .wrap { display: flex; flex-wrap: wrap; gap: 0 2.25rem; }
+nav.colleges a { display: inline-block; padding: .85rem 0 .8rem; color: #fff; text-decoration: none; font-size: .8rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; border-bottom: 3px solid transparent; }
+nav.colleges a:hover, nav.colleges a:focus-visible { border-bottom-color: #fff; outline: none; }
+nav.colleges span { margin-left: .5rem; font-weight: 400; opacity: .7; font-variant-numeric: tabular-nums; }
+
+/* ---- Colleges, departments, sites ---- */
+main { padding-top: 1rem; padding-bottom: 3rem; }
+.college { padding-top: 2rem; scroll-margin-top: 1rem; }
+h2 { font: 600 1.6rem/1.2 var(--serif); margin: 0; padding-bottom: .5rem; border-bottom: 2px solid var(--mark); }
+.dept { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 1rem 1.5rem; padding: 1.25rem 0; border-bottom: 1px solid var(--rule); }
+h3 { margin: .2rem 0 0; font-size: .8rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--quiet); }
+ul.sites { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: .75rem; }
+ul.sites li { position: relative; }
+a.site { display: flex; flex-direction: column; height: 100%; padding: .85rem 1rem .8rem; color: inherit; text-decoration: none;
+  background: var(--card); border: 1px solid var(--rule); border-radius: 6px; transition: box-shadow .15s, border-color .15s; }
+a.site:hover, a.site:focus-visible { border-color: var(--mark); box-shadow: 0 4px 14px rgba(0,0,0,.1); }
+a.site:focus-visible { outline: 2px solid var(--mark); outline-offset: 3px; }
+.name { display: block; font: 600 1.1rem/1.25 var(--serif); }
+.line { display: block; margin-top: .2rem; font-size: .9rem; color: var(--quiet); }
+/* Who leads the group: small, at the foot of the card, level across a row whatever the line's length. */
+.pi { display: block; margin-top: auto; font-size: .8rem; color: var(--quiet); }
+/* A hairline over it, the way a catalogue card rules off its last line.  The card carries no stripe of colour:
+   colour comes to it only when it is pointed at or focused. */
+a.site > .pi::before { content: ""; display: block; height: 1px; margin: .75rem 0 .55rem; background: var(--rule); }
+a.site:hover > .name, a.site:focus-visible > .name { color: var(--mark); text-decoration: underline; text-underline-offset: .18em; text-decoration-thickness: 1px; }
+
+/* ---- The fuller card, only where the host keeps pictures: over the card on hover or keyboard focus ---- */
+.peek { position: absolute; z-index: 5; top: -.6rem; left: -.6rem; right: -.6rem; display: flex; flex-direction: column; padding: 0 0 .9rem;
+  background: var(--card); border: 1px solid var(--mark); border-radius: 8px; box-shadow: 0 14px 36px rgba(0,0,0,.22); overflow: hidden;
+  opacity: 0; visibility: hidden; transform: translateY(4px) scale(.98); transition: opacity .15s .12s, transform .15s .12s, visibility 0s .27s; pointer-events: none; }
+.peek img, .peek .tile { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; border-bottom: 1px solid var(--rule); }
+.peek .tile { display: flex; align-items: flex-end; padding: 1rem; background: color-mix(in srgb, var(--colour) 12%, var(--card)); color: var(--mark); font: 600 1.6rem/1.15 var(--serif); }
+.peek .name, .peek .line, .peek .pi, .peek .host { padding: 0 1.1rem; }
+.peek .name { margin-top: .8rem; font-size: 1.2rem; }
+.peek .pi { margin-top: .6rem; padding-top: 0; }
+.peek .host { display: block; margin-top: .15rem; font: .75rem/1.4 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; color: var(--quiet); }
+@media (hover: hover) {
+  a.site:hover .peek, a.site:focus-visible .peek { opacity: 1; visibility: visible; transform: none; transition: opacity .15s .12s, transform .15s .12s, visibility 0s .12s; }
+}
+
+/* ---- The foot: the count, and the reader's choice of light or dark ---- */
+footer.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 2rem; font-size: .9rem; color: var(--quiet); }
+footer.foot p { margin: 0; }
+footer.foot a { color: var(--mark); text-underline-offset: .15em; }
+.look { display: none; margin: 0; padding: 2px; border: 1px solid var(--rule); border-radius: 999px; background: var(--card); }
+@supports selector(:has(*)) { .look { display: inline-flex; } }
+.look legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.look input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.look label { padding: .25rem .8rem; border-radius: 999px; font-size: .8rem; cursor: pointer; }
+.look input:checked + label { background: var(--mark); color: var(--paper); }
+.look input:focus-visible + label { outline: 2px solid var(--mark); outline-offset: 2px; }
+
+@media (max-width: 44rem) {
+  .dept { grid-template-columns: 1fr; gap: .6rem; }
+  .masthead { align-items: flex-start; gap: 1rem; padding-top: 2rem; padding-bottom: 1.5rem; }
+  .crest { width: 56px; }
+  nav.colleges .wrap { gap: 0 1.5rem; }
+}
+@media (prefers-reduced-motion: reduce) { a.site, .peek { transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="band">
+<div class="wrap masthead">
+<!-- The institution's logo goes here when the host has one: an <img class="crest" alt="" width="76">.  None is drawn when none is set. -->
+<div>
+<h1>Research Group Sites at Northwinds</h1>
+<p class="lede">The research groups of Northwinds University, in their own words.</p>
+<p class="count">8 sites · 6 departments · 3 colleges</p>
+</div>
+</div>
+<nav class="colleges" aria-label="Colleges"><div class="wrap"><a href="#college-of-arts-and-sciences">Arts and Sciences<span>4</span></a><a href="#college-of-computing-and-informatics">Computing and Informatics<span>3</span></a><a href="#college-of-media-arts-and-design">Media Arts and Design<span>1</span></a></div></nav>
+</header>
+<main class="wrap">
+<section class="college" id="college-of-arts-and-sciences">
+<h2>College of Arts and Sciences</h2>
+<div class="dept">
+<h3>Chemistry</h3>
+<ul class="sites">
+<li><a class="site" href="#"><span class="name">Catalytic Pathways Lab</span><span class="line">How catalysts choose one reaction over another, and how to make them choose better.</span><span class="pi">PI: Myrna Selwick</span></a></li>
+</ul>
+</div>
+<div class="dept">
+<h3>Environmental Science</h3>
+<ul class="sites">
+<li><a class="site" href="#"><span class="name">Open Climate Lab</span><span class="line">Regional climate records, opened up: the data, the code and the mistakes.</span><span class="pi">PI: Trelvie Bramford</span></a></li>
+<li><a class="site" href="#"><span class="name">Wetland Ecology Lab</span><span class="line">What a marsh stores, what it gives back, and what happens when the tide line moves.</span><span class="pi">PI: Wynna Underbough</span></a></li>
+</ul>
+</div>
+<div class="dept">
+<h3>History</h3>
+<ul class="sites">
+<li><a class="site" href="#"><span class="name">Medieval Manuscripts Group</span><span class="line">Reading the margins: who owned a book, who wrote in it, and where it travelled.</span><span class="pi">PI: Orvida Tonsley</span></a></li>
+</ul>
+</div>
+</section>
+<section class="college" id="college-of-computing-and-informatics">
+<h2>College of Computing and Informatics</h2>
+<div class="dept">
+<h3>Computer Science</h3>
+<ul class="sites">
+<li><a class="site" href="#"><span class="name">Machine Learning Systems Group</span><span class="line">The machinery under the models: scheduling, storage and what a GPU hour buys.</span><span class="pi">PI: Yev Transom</span></a></li>
+</ul>
+</div>
+<div class="dept">
+<h3>Digital Humanities</h3>
+<ul class="sites">
+<li><a class="site" href="#"><span class="name">Pallish Group</span><span class="line">Archives as data, and data as something a historian can argue with.</span><span class="pi">PI: Dorn Pallish</span></a></li>
+<li><a class="site" href="#"><span class="name">Pallish Group notes</span><span class="line">The group&#x27;s working notes, built from files.</span><span class="pi">PI: Dorn Pallish</span></a></li>
+</ul>
+</div>
+</section>
+<section class="college" id="college-of-media-arts-and-design">
+<h2>College of Media Arts and Design</h2>
+<div class="dept">
+<h3>Digital Media</h3>
+<ul class="sites">
+<li><a class="site" href="#"><span class="name">Digital Media Lab</span><span class="line">Games, interfaces and installations, made by students and shown in public.</span><span class="pi">PI: Dranthem Mellendo</span></a></li>
+</ul>
+</div>
+</section>
+<footer class="foot">
+<p>Want a site like these for your group?  <a href="#">Start with the guide.</a></p>
+<fieldset class="look">
+<legend>Appearance</legend>
+<input type="radio" name="look" id="look-system" checked><label for="look-system">System</label>
+<input type="radio" name="look" id="look-light"><label for="look-light">Light</label>
+<input type="radio" name="look" id="look-dark"><label for="look-dark">Dark</label>
+</fieldset>
+</footer>
+</main>
+</body>
+</html>

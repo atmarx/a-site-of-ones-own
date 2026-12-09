@@ -185,8 +185,8 @@
 .sooo-card__title { font-family: var(--sooo-display); font-size: 0.9rem; font-weight: 600; line-height: 1.2; }
 .sooo-card__note { font-size: 0.68rem; line-height: 1.45; color: var(--sooo-muted); }
 
-/* The two pages to read before the rest are marked, not shouted. */
-.md-typeset .sooo-map__group--first a.sooo-card { border-left: 3px solid var(--md-primary-fg-color); }
+/* The two pages to read before the rest are marked, not shouted: a tint of the record's own colour, no stripe. */
+.md-typeset .sooo-map__group--first a.sooo-card { background: color-mix(in srgb, var(--md-primary-fg-color) 9%, var(--sooo-card)); }
 
 /* Below the width where the tabs give way to the drawer, each group has the full row. */
 @media screen and (max-width: 76.24em) {

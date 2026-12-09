@@ -42,6 +42,7 @@ As of December 2026:
 - **Not here yet:** a license file.
 
 ## The build log
+- **[The security record](security/docs/index.md)** — what your security office reads: each control with a number, what enforces it, how it was tested, the faults found and the limits that are known.  Drafted by the AI agents that built and attacked the platform; not an audit.
 
 The project keeps a log of how it is being built: what was done, what went wrong, and the thinking behind it.  The entries live in [`blog/`](blog/README.md) as markdown and are published from there.  Start with [the first one](blog/entries/2026-08-09-a-front-door-you-own.md), or with [the night the firewall moved](blog/entries/2026-12-04-the-night-the-firewall-moved.md).
 
@@ -114,6 +115,9 @@ platform/
 dev/
   editor/check-blocks.py       Open every page in the block editor, in a real browser, and report what it rejects
   identity/                    A development sign-in stack: Keycloak brokering to a stand-in for Globus, with a proof
+security/
+  zensical.toml                The security record as a site: its menu and settings
+  docs/                        One page per family of controls, and the registers: findings, limits, what the adopter has to do
 blog/
   README.md                    The build log: how entries are written and dated
   about.md                     Who writes it, and the rules it keeps

@@ -1,0 +1,130 @@
+# =============================================================================
+# The Security Lens: the security record of A Site of One's Own
+# =============================================================================
+# A record, not a story.  Laid out like a system security plan and a controls
+# report: a system description, eleven families of numbered controls (each
+# page: objective, controls, tests, limits, where to look), and five registers.
+# How anything came to be is in the build log (blog/), not here.
+# Drafted by an AI agent; read by a person before it is published.
+#
+# Describe the platform's own hardening.  Do not describe a weakness in
+# anybody else's software that its maintainers have not yet answered.
+# No institution, host or person is named.
+#
+# Built with Zensical 0.1.5 (https://zensical.org).  Pure static output.
+# =============================================================================
+
+[project]
+site_url = "https://example.edu/security-lens/"
+site_name = "The Security Lens"
+site_description = "The security record of A Site of One's Own: each control, what enforces it, how it was tested, and its known limits."
+site_author = "A Site of One's Own"
+
+copyright = "A Site of One's Own: the Security Lens.  AI-drafted, read by a person before publishing.  Not an audit report."
+
+nav = [
+  { "The record" = "index.md" },
+  { "Read first" = [
+    { "Limits, and what is not built" = "what-we-dont-claim.md" },
+    { "What the adopter has to do" = "adopter-responsibilities.md" },
+  ] },
+  { "The system" = [
+    { "System description" = "system-description.md" },
+    { "Who may decide what" = "authority.md" },
+  ] },
+  { "The controls" = [
+    { "ISO · One site from another" = "per-site-isolation.md" },
+    { "RUL · Rules a site cannot switch off" = "platform-rules.md" },
+    { "ROOT · Root and a site's files" = "root-and-a-sites-files.md" },
+    { "SIGN · Signing in" = "signing-in.md" },
+    { "GOV · Asking and deciding" = "governance-and-audit.md" },
+    { "VIEW · Taking a site out of view" = "taking-a-site-out-of-view.md" },
+    { "OUT · What leaves the host" = "what-leaves-the-host.md" },
+    { "BAK · Backups and the one key" = "backups.md" },
+    { "WATCH · Monitoring and logs" = "watching-the-house.md" },
+    { "NAME · Names, certificates, the front door" = "names-certificates-front-door.md" },
+    { "CODE · Trusting the code itself" = "trusting-the-code.md" },
+  ] },
+  { "The registers" = [
+    { "Findings" = "findings.md" },
+    { "What the platform relies on" = "dependencies.md" },
+    { "How it was assessed" = "assessment.md" },
+  ] },
+]
+
+extra_css = [
+  "stylesheets/extra.css",
+]
+
+[project.theme]
+language = "en"
+features = [
+  "announce.dismiss",
+  "content.code.copy",
+  "content.tooltips",
+  "navigation.footer",
+  "navigation.indexes",
+  "navigation.instant",
+  "navigation.instant.prefetch",
+  "navigation.top",
+  "navigation.tracking",
+  "search.highlight",
+  "toc.follow",
+]
+
+[project.theme.font]
+text = "Hanken Grotesk"
+code = "JetBrains Mono"
+
+[project.theme.icon]
+logo = "lucide/scan-eye"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Follow system preference"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to light mode"
+
+[project.markdown_extensions]
+abbr = {}
+admonition = {}
+attr_list = {}
+def_list = {}
+footnotes = {}
+md_in_html = {}
+toc.permalink = true
+pymdownx.betterem = {}
+pymdownx.caret = {}
+pymdownx.details = {}
+pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
+pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
+pymdownx.highlight.anchor_linenums = true
+pymdownx.highlight.line_spans = "__span"
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
+pymdownx.keys = {}
+pymdownx.magiclink = {}
+pymdownx.mark = {}
+pymdownx.smartsymbols = {}
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
+pymdownx.tabbed.alternate_style = true
+pymdownx.tabbed.combine_header_slug = true
+pymdownx.tasklist.custom_checkbox = true
+pymdownx.tilde = {}

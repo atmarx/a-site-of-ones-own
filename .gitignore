@@ -9,3 +9,7 @@ import/
 
 # Python bytecode
 __pycache__/
+
+# The security record's built copy and the builder's cache
+security/site/
+security/.cache/

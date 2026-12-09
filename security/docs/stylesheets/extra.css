@@ -1,0 +1,168 @@
+/* ============================================================================
+   A Site of One's Own — shared visual system + SECURITY LENS accent
+   ----------------------------------------------------------------------------
+   Same system as the Showcase site (cool paper, slate ink, Fraunces display,
+   Hanken Grotesk body, JetBrains Mono code). This site's accent is prussian /
+   indigo — cool, serious, watchful — so the two sites read as one family but
+   are never mistaken for each other. Light and dark both supported.
+   ============================================================================ */
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&display=swap");
+
+/* ---- Shared tokens (identical to Showcase) -------------------------------- */
+:root {
+  --sooo-paper:        #f5f6f3;
+  --sooo-paper-raised: #fbfcfa;
+  --sooo-ink:          #22282c;
+  --sooo-ink-soft:     #55605f;
+  --sooo-line:         #d9ddd4;
+  --sooo-ink-dark:     #14181b;
+  --sooo-paper-dark:   #1b2024;
+  --sooo-fg-dark:      #e7e9e4;
+  --sooo-fg-dark-soft: #9aa29c;
+  --sooo-line-dark:    #2e353a;
+
+  --sooo-display: "Fraunces", "Hanken Grotesk", Georgia, serif;
+}
+
+/* ---- Security lens accent: prussian / indigo ------------------------------ */
+[data-md-color-scheme="default"] {
+  --md-default-bg-color:       var(--sooo-paper);
+  --md-default-fg-color:       var(--sooo-ink);
+  --md-default-fg-color--light:  var(--sooo-ink-soft);
+  --md-default-fg-color--lighter:#8a938d;
+
+  --md-primary-fg-color:        #1f3b5c;
+  --md-primary-fg-color--light: #6c87a8;
+  --md-primary-fg-color--dark:  #142b45;
+  --md-primary-bg-color:        #eef2f7;
+
+  --md-accent-fg-color:         #284b73;
+  --md-typeset-a-color:         #27496f;
+
+  --sooo-card:  var(--sooo-paper-raised);
+  --sooo-rule:  var(--sooo-line);
+  --sooo-muted: var(--sooo-ink-soft);
+}
+
+[data-md-color-scheme="slate"] {
+  --md-default-bg-color:       var(--sooo-ink-dark);
+  --md-default-fg-color:       var(--sooo-fg-dark);
+  --md-default-fg-color--light:  var(--sooo-fg-dark-soft);
+
+  --md-primary-fg-color:        #7fa0c8;
+  --md-primary-fg-color--light: #9bb6d6;
+  --md-primary-fg-color--dark:  #1f3b5c;
+  --md-primary-bg-color:        #14181b;
+
+  --md-accent-fg-color:         #9bb6d6;
+  --md-typeset-a-color:         #8fb0d6;
+
+  --sooo-card:  var(--sooo-paper-dark);
+  --sooo-rule:  var(--sooo-line-dark);
+  --sooo-muted: var(--sooo-fg-dark-soft);
+}
+
+/* ============================================================================
+   Typography (shared with Showcase)
+   ============================================================================ */
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3,
+.md-typeset h4,
+.md-nav__title,
+.md-header__topic .md-ellipsis {
+  font-family: var(--sooo-display);
+  font-variation-settings: "opsz" 40, "SOFT" 60, "WONK" 1;
+  letter-spacing: -0.01em;
+}
+
+.md-typeset h1 { font-weight: 560; font-size: 2.25rem; line-height: 1.12; color: var(--md-default-fg-color); margin-bottom: 0.4em; }
+.md-typeset h2 { font-weight: 540; font-size: 1.5rem; margin-top: 2.2em; padding-top: 0.6em; border-top: 1px solid var(--sooo-rule); }
+.md-typeset h3 { font-weight: 560; font-size: 1.15rem; }
+
+.md-typeset { font-size: 0.82rem; }
+.md-typeset p, .md-typeset li { max-width: 68ch; line-height: 1.66; }
+.md-header__title { font-weight: 600; }
+
+/* ============================================================================
+   The lens hero — a dossier cover
+   ============================================================================ */
+.sooo-hero {
+  margin: 0 0 1.5rem;
+  padding: 2.4rem 0 2rem;
+  border-bottom: 2px solid var(--md-primary-fg-color);
+}
+.sooo-hero__kicker {
+  font-family: var(--sooo-display);
+  font-style: italic;
+  font-size: 1rem;
+  color: var(--sooo-muted);
+  margin: 0 0 0.5rem;
+}
+.md-typeset .sooo-hero h1 { font-size: clamp(2.3rem, 6vw, 3.4rem); margin: 0 0 0.6rem; max-width: 20ch; }
+.sooo-hero__lead { font-size: 1.05rem; line-height: 1.55; color: var(--md-default-fg-color); max-width: 60ch; }
+.sooo-hero__meta {
+  display: flex; flex-wrap: wrap; gap: 0.5rem 1.4rem; margin-top: 1.4rem;
+  font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.68rem; color: var(--sooo-muted);
+}
+.sooo-hero__meta b { color: var(--md-primary-fg-color--dark); font-weight: 600; }
+[data-md-color-scheme="slate"] .sooo-hero__meta b { color: var(--md-primary-fg-color); }
+
+/* Pending badge — these sections are deliberately empty for now */
+.sooo-pending {
+  display: inline-block;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.6rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+  padding: 0.12em 0.5em; border: 1px dashed var(--md-primary-fg-color); border-radius: 2px;
+  color: var(--md-primary-fg-color--dark);
+  background: color-mix(in srgb, var(--md-primary-fg-color) 8%, transparent);
+  vertical-align: middle;
+}
+[data-md-color-scheme="slate"] .sooo-pending { color: var(--md-primary-fg-color); }
+
+/* ============================================================================
+   The dossier — the nine sections are an ordered set, so they are numbered
+   ============================================================================ */
+.sooo-dossier { margin: 1.5rem 0 2rem; counter-reset: sooo-sec; }
+
+.sooo-sec {
+  display: grid;
+  grid-template-columns: 3.2rem 1fr;
+  gap: 1.4rem;
+  padding: 1.2rem 0;
+  border-bottom: 1px solid var(--sooo-rule);
+}
+.sooo-sec::before {
+  counter-increment: sooo-sec;
+  content: counter(sooo-sec, decimal-leading-zero);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.85rem;
+  color: var(--md-primary-fg-color--dark);
+  padding-top: 0.2rem;
+}
+[data-md-color-scheme="slate"] .sooo-sec::before { color: var(--md-primary-fg-color); }
+
+.md-typeset .sooo-sec__title { font-family: var(--sooo-display); font-size: 1.25rem; font-weight: 560; margin: 0 0 0.25rem; line-height: 1.15; }
+.md-typeset .sooo-sec__title a { color: var(--md-default-fg-color); }
+.md-typeset .sooo-sec__title a:hover { color: var(--md-primary-fg-color--dark); }
+[data-md-color-scheme="slate"] .md-typeset .sooo-sec__title a:hover { color: var(--md-primary-fg-color); }
+.sooo-sec__note { margin: 0; color: var(--sooo-muted); max-width: 62ch; }
+
+@media screen and (max-width: 44.98em) {
+  .sooo-sec { grid-template-columns: 1fr; gap: 0.3rem; }
+  .sooo-sec::before { padding-top: 0; }
+}
+
+/* Section-page "pending" callout, reused on every dossier page */
+.md-typeset .sooo-stub {
+  margin: 1.2rem 0;
+  padding: 1rem 1.2rem;
+  border-left: 3px solid var(--md-primary-fg-color);
+  background: var(--sooo-card);
+  color: var(--sooo-muted);
+}
+.md-typeset .sooo-stub p { margin: 0.3em 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { scroll-behavior: auto; }
+}

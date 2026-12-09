@@ -572,12 +572,15 @@ def kept_lines(stock, catalog, kept=None):
 def file_lines(stock, from_file=None):
     """What the report says, without alarm, about the plugins this host installs from its own file.
 
-    from_file is {name: the version the host's file states, or None}.
+    from_file is {name: the version the host's file states, None if it
+    states none, or False if the file cannot be used}.
 
-    Two things.  A site whose copy is not the file's version: the nightly
-    look compares a copy with the file only when they are the same version,
-    so until kept-plugins --put brings the site level its files go
-    uncompared, and this is where that is said.  And WordPress.org offering
+    Three things.  A file that cannot be used: the nightly look has nothing
+    to compare the site's copy with, and its own note of that does not reach
+    this report, so it is said here.  A site whose copy states another
+    version than the file's: its files are compared with the file all the
+    same and the differences are a finding; this line says the ordinary
+    reason and the command.  And WordPress.org offering
     an "update": the plugin was never WordPress.org's, so that is somebody
     else's plugin under the same name.  It is not taken, and the hosting
     team should know the name is no longer theirs alone.
@@ -591,12 +594,13 @@ def file_lines(stock, from_file=None):
         if plugin.get("update") == "available":
             lines.append("WordPress.org now lists a plugin named %s, version %s.  This host installs its own from a file and did not take it"
                          % (name, plain_version(plugin.get("update_version"))))
-        if not from_file[name]:
-            lines.append("plugin from this host's own file: %s, and that file cannot be read for a version, so this copy's files "
+        if from_file[name] is False:
+            lines.append("plugin from this host's own file: %s, and that file cannot be used, so this copy's files "
                          "were not compared (kept-plugins says why)" % name)
-        elif plugin.get("version") != from_file[name]:
-            lines.append("plugin from this host's own file: %s is %s here and the file is %s, so this copy's files were not "
-                         "compared; kept-plugins --put %s --on this site brings it level"
+        elif from_file[name] and plugin.get("version") != from_file[name]:
+            lines.append("plugin from this host's own file: %s states %s here and the file is %s.  Its files are compared with "
+                         "the file whatever it states; if a new file has just been put on this host, "
+                         "kept-plugins --put %s --on this site brings it level"
                          % (name, plain_version(plugin.get("version")), from_file[name], name))
     return lines
 
@@ -931,8 +935,11 @@ def main():
     themes_known = theme_facts(installed_themes)
     plugins_known = PluginFacts()
     kept = load_kept()
-    # {name: the version its file states, or None if the file cannot be used}.  Read once, here.
-    from_file = {slug: (kept_packages.release(slug) or {}).get("version") for slug in kept_packages.from_a_file()}
+    # {name: the version its file states, None if it states none, False if the file cannot be used}.  Read once, here.
+    from_file = {}
+    for slug in kept_packages.from_a_file():
+        held = kept_packages.release(slug)
+        from_file[slug] = held.get("version") if held and "why" not in held else False
     report["from_file"] = sorted(from_file)
     report["themes_checked"] = sorted(themes_known)
     feed_tool = load_feed_tool()

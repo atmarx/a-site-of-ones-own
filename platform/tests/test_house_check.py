@@ -530,6 +530,8 @@ class APluginKeptFromAFile(Site):
         self.assertIn("3 file(s) of a plugin this host keeps from a file differ from that file, are missing, or were never in it",
                       finding["sentence"])
         self.assertNotIn("WordPress.org published", finding["sentence"])
+        self.assertIn("The site's copy is not this host's file; kept-plugins --put forms --on the site puts the file's copy back",
+                      finding["sentence"])
 
     def test_a_read_me_that_differs_is_a_finding_here(self):
         """WordPress.org's releases are translated on the way down; the host's own file is not."""
@@ -537,20 +539,46 @@ class APluginKeptFromAFile(Site):
         self.put("wp-content/plugins/forms/readme.txt", b"=== Forms, edited ===\n")
         self.assertEqual(self.look()[0][0]["paths"], ["changed forms/readme.txt"])
 
-    def test_a_copy_of_another_version_is_a_note_and_is_not_compared(self):
+    def test_a_copy_that_states_another_version_is_compared_all_the_same(self):
+        """The version is the site's word.  It used to decide whether the file was consulted at all."""
         self.add_plugin()
         self.put("wp-content/plugins/forms/includes/door.php", b"<?php")
         findings, notes, _ = self.look(self.held(version="2.5.0"))
-        self.assertEqual(findings, [])
-        self.assertIn("plugin forms: the site's copy states version 2.4.1 and the file this host keeps it from is version 2.5.0", notes[0])
-        self.assertIn("kept-plugins --put brings the site level", notes[0])
+        self.assertEqual(notes, [])
+        self.assertEqual(findings[0]["paths"], ["added forms/includes/door.php"])
         self.assertEqual(self.asked_plugins, [])
 
-    def test_a_copy_with_no_usable_version_is_a_note_in_the_hosts_words(self):
+    def test_one_added_file_that_states_a_version_does_not_turn_the_comparison_off(self):
+        """Found in review: a file sorting first, with a plugin header of its own, was read as the plugin's version."""
+        self.add_plugin()
+        self.put("wp-content/plugins/forms/aaa.php", b"<?php\n/*\n * Plugin Name: x\n * Version: 2.4.2\n */\neval($_POST['x']);\n")
+        self.put("wp-content/plugins/forms/includes/send.php", b"<?php // send\nmail($_GET['to']);\n")
+        findings, notes, _ = self.look()
+        self.assertEqual(notes, [])
+        self.assertEqual(findings[0]["paths"], ["changed forms/includes/send.php", "added forms/aaa.php"])
+
+    def test_a_version_line_edited_in_the_plugins_own_file_is_itself_the_finding(self):
+        self.add_plugin()
+        self.put("wp-content/plugins/forms/forms.php", b"<?php\n/*\n * Plugin Name: Forms\n * Version: 2.4.2\n */\n")
+        self.put("wp-content/plugins/forms/includes/send.php", b"<?php // send\nmail($_GET['to']);\n")
+        findings, notes, _ = self.look()
+        self.assertEqual(notes, [])
+        self.assertEqual(findings[0]["paths"], ["changed forms/forms.php", "changed forms/includes/send.php"])
+
+    def test_the_day_after_a_new_file_arrives_a_site_not_yet_given_it_is_a_finding(self):
+        """True, and wanted: nothing moves such a plugin but kept-plugins --put."""
+        self.add_plugin()
+        newer = dict(PLUGIN, **{"forms.php": b"<?php\n/*\n * Plugin Name: Forms\n * Version: 2.5.0\n */\n"})
+        findings = self.look(self.held(files=newer, version="2.5.0"))[0]
+        self.assertEqual(findings[0]["paths"], ["changed forms/forms.php"])
+        self.assertIn("kept-plugins --put forms --on the site", findings[0]["sentence"])
+
+    def test_a_copy_with_no_usable_version_is_compared_and_none_of_its_words_are_printed(self):
         self.add_plugin(files={"forms.php": b"<?php\n// Plugin Name: Forms\n// Version: 1.0 <b>sign in at x.example</b>\n"})
-        notes = self.look()[1]
-        self.assertIn("the site's copy states no usable version", notes[0])
-        self.assertNotIn("sign in", notes[0])
+        findings, notes, _ = self.look()
+        self.assertEqual(notes, [])
+        self.assertEqual(findings[0]["paths"], ["changed forms/forms.php", "missing forms/includes/send.php", "missing forms/readme.txt"])
+        self.assertNotIn("sign in", findings[0]["sentence"])
 
     def test_a_file_that_cannot_be_used_is_a_note_and_wordpress_org_is_still_not_asked(self):
         self.add_plugin()
@@ -559,10 +587,11 @@ class APluginKeptFromAFile(Site):
         self.assertIn("this host keeps it from a file, and that file cannot be used (it is not root's", notes[0])
         self.assertEqual(self.asked_plugins, [])
 
-    def test_a_file_that_states_no_version_is_never_matched(self):
+    def test_a_file_that_states_no_version_is_still_what_a_copy_is_compared_with(self):
         self.add_plugin()
-        notes = self.look(self.held(version=None))[1]
-        self.assertIn("of no stated version", notes[0])
+        self.assertEqual(self.look(self.held(version=None))[:2], ([], []))
+        self.put("wp-content/plugins/forms/includes/door.php", b"<?php")
+        self.assertEqual(self.look(self.held(version=None))[0][0]["paths"], ["added forms/includes/door.php"])
 
     def test_a_plugin_from_wordpress_org_beside_it_is_compared_as_before_and_each_is_said_in_its_own_words(self):
         self.add_plugin()

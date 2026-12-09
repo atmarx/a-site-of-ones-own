@@ -32,9 +32,10 @@ What it looks for:
      A plugin this host keeps from a file (kept-plugins) is compared with
      that file instead, entry by entry: changed, missing and added files
      are all reported.  WordPress.org is never asked about it, since what
-     is published there under the same name is somebody else's.  A site
-     whose copy is another version than the file's is noted as not
-     compared until kept-plugins --put brings it level.
+     is published there under the same name is somebody else's.  It is
+     compared whatever version the site's copy states: the version is the
+     site's word, and a copy that is not the file is a finding until
+     kept-plugins --put makes it the file.
   4. The settings file, wp-config.php, changed since the last look.  Nothing
      in WordPress rewrites it.  The platform's own tools that do (site-sso)
      say so with --accept, so their changes are not reported.  They also say
@@ -319,6 +320,14 @@ def plugins_changed(tree, checksums, from_file=None):
 
     A plugin the host keeps from a file is compared with that file and with
     nothing else.  Its name never reaches WordPress.org from here.
+
+    It is compared whatever version the site's copy states.  That version is
+    the site's word, one line in a file the site's account can write, and
+    for a while a copy that stated another version was left uncompared with
+    a note that read like upkeep: one line hid every other change.  Nothing
+    moves such a plugin but kept-plugins --put, which installs the file, so
+    a copy that is not the file is a finding on any day, the day after a
+    new file arrives included.
     """
     top = "wp-content/plugins"
     marked, notes = [], []
@@ -329,15 +338,9 @@ def plugins_changed(tree, checksums, from_file=None):
         version = plugin_version(tree, folder)
         held = from_file.of(slug) if from_file is not None else None
         if held is not None:
-            has = version if version and PLUGIN_VERSION.match(version) else None
             if "why" in held:
                 notes.append("plugin %s: this host keeps it from a file, and that file cannot be used (%s), so its files were not compared"
                              % (slug, held["why"]))
-            elif not held["version"] or has != held["version"]:
-                notes.append("plugin %s: the site's copy states %s and the file this host keeps it from is %s, so its files were "
-                             "not compared; kept-plugins --put brings the site level"
-                             % (slug, "version %s" % has if has else "no usable version",
-                                "version %s" % held["version"] if held["version"] else "of no stated version"))
             else:
                 changed, missing, added, inside = kept_changes(tree, folder, held["files"])
                 marked += ["changed %s/%s" % (slug, path) for path in changed] + ["missing %s/%s" % (slug, path) for path in missing] \
@@ -466,7 +469,10 @@ def look(web_root, checksums, home, from_file=None):
                              % (len(published), few(published)))
             if kept:
                 parts.append("%d file(s) of a plugin this host keeps from a file differ from that file, are missing, "
-                             "or were never in it: %s" % (len(kept), few(kept)))
+                             "or were never in it: %s.  The site's copy is not this host's file; kept-plugins --put %s --on "
+                             "the site puts the file's copy back, once someone has looked at why"
+                             % (len(kept), few(kept), " and ".join(sorted({path.split("/", 1)[0] for path in kept
+                                                                           if PLUGIN_SLUG.match(path.split("/", 1)[0])})[:3]) or "it"))
             findings.append({"event": "plugin_changed", "count": len(marked), "paths": marked, "print": print_of(marked),
                              "sentence": "; ".join(parts)})
 

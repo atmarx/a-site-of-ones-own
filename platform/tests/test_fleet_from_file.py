@@ -87,15 +87,23 @@ class WhatTheReportSays(unittest.TestCase):
     def test_a_copy_that_is_not_the_files_version_is_said_with_the_command_that_brings_it_level(self):
         lines = tool.file_lines(stock([plugin("people", "0.1.0")]), {"people": "0.2.0"})
         self.assertEqual(len(lines), 1)
-        self.assertIn("people is 0.1.0 here and the file is 0.2.0, so this copy's files were not compared", lines[0])
+        self.assertIn("people states 0.1.0 here and the file is 0.2.0.  Its files are compared with the file whatever it states", lines[0])
+        self.assertNotIn("not compared", lines[0])
         self.assertIn("kept-plugins --put people --on this site", lines[0])
 
     def test_a_copy_level_with_the_file_is_not_mentioned(self):
         self.assertEqual(tool.file_lines(stock([plugin("people", "0.2.0")]), {"people": "0.2.0"}), [])
 
-    def test_a_file_that_cannot_be_read_is_said(self):
-        lines = tool.file_lines(stock([plugin("people", "0.2.0")]), {"people": None})
-        self.assertIn("that file cannot be read for a version", lines[0])
+    def test_a_file_that_cannot_be_used_is_said_since_nothing_was_compared(self):
+        lines = tool.file_lines(stock([plugin("people", "0.2.0")]), {"people": False})
+        self.assertIn("that file cannot be used, so this copy's files were not compared", lines[0])
+
+    def test_a_file_that_states_no_version_says_nothing_about_versions(self):
+        self.assertEqual(tool.file_lines(stock([plugin("people", "0.2.0")]), {"people": None}), [])
+
+    def test_the_night_tells_a_file_that_cannot_be_used_from_one_that_states_no_version(self):
+        source = (PLATFORM / "bin" / "fleet-update").read_text(encoding="utf-8")
+        self.assertIn('from_file[slug] = held.get("version") if held and "why" not in held else False', source)
 
     def test_a_plugin_the_host_does_not_keep_from_a_file_is_not_mentioned(self):
         self.assertEqual(tool.file_lines(stock([plugin("contact-form-7", "6.0", "available", "6.1")]), {"people": "0.2.0"}), [])

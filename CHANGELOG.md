@@ -4,9 +4,9 @@ Each release is a tag.  If you run [your own copy](playbook/your-own-copy.md), t
 
 Every entry answers the same four questions: what is in it, what to run on a host after taking it, what has to be done by hand on a host that already exists, and what is not proven.
 
-## After 0.2.4 — on main, not yet tagged
+## 0.2.5 — 9 December 2026
 
-Two faults found by reading 0.2.4, both in things that release added, and the directory grouped by the host's tree.
+Two faults found by reading 0.2.4, both in things that release added; a host can keep a plugin of its own from a file, on every new site; the directory grouped by the host's tree; and a guide whose front page says why the service exists.  **Take this release if you gave 0.2.4 an institution's design file, or want the people plugin on new sites.**
 
 **What is in it**
 
@@ -45,7 +45,7 @@ Only on a host that was given a design: give it the same file again, `sudo /opt/
 - A design that loses a colour to the new measurement, seen on a desk in a browser.
 - The directory's new headings are plain.  A drawing of the page exists and is not in this.
 - WordPress.org listing a plugin under a kept name, on a host.  It was run off a host, in a throwaway, by the project's security reviewer: a stand-in offered another plugin under the kept name at a higher version; the update step as the night builds it skipped it, and the old step took it.  On the reference host the step was run with nothing offered.
-- The nightly comparison, beyond one site on one host: a changed file, a removed file and an added file were each reported there, and nothing after the package was put back.  A whole night with it has not run.
+- The nightly comparison, on a night.  On the reference host a changed file, a removed file, an added file and a changed version line were each reported on a throwaway site, and nothing after the package was put back; a report-only look at every site then found ten copies the same as the file.  A whole night with it has not run.
 - Nobody reviews what a kept package holds.  The comparison says a site's copy is the file; it says nothing about the file.
 - `kept-plugins --put` on a site that already runs the plugin: built, tested as text, and run on one host.
 

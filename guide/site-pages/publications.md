@@ -45,7 +45,7 @@ Your Publications page already exists as a draft, and the list is already on it.
 
 1. **Keep `[tplist]`.**  It is the one line in square brackets on this page that you do not delete, because it is the list.  Delete the two notes under it.
 2. **Bring your papers in.**  In the dashboard, open **Publications**, then **Import/Export**.  If you exported a BibTeX file from your citation manager, leave **Select an import type** on **BibTeX**, choose the file or paste the entries into the box, and click **Import**.  No BibTeX file yet?  Your citation manager will export one.  The next screen lists what arrived, under **Imported Publications**.
-3. **Check them.**  Open **Publications**, then the first **Publications** under it: the screen is headed **All publications**.  Click a title to correct it, then click **Save**.  Exported records sometimes arrive with names in capitals.  (The **Your publications** screen is a personal bookmark list.  It stays empty until you add to it, and it is not what your page shows.)
+3. **Check them.**  Open **Publications**, then the first **Publications** under it: the screen is headed **All publications**.  Click a title to correct it; it opens in a new tab, so look for that tab if nothing seems to happen.  Then click **Save**.  Exported records sometimes arrive with names in capitals.  (The **Your publications** screen is a personal bookmark list.  It stays empty until you add to it, and it is not what your page shows.)
 4. **Link the free copy.**  In a paper's form, paste the address of a copy anyone can read into **URL/Files**, one address per line, and click **Save**.  Visitors find it under **Links**, beside the DOI.
 5. **Preview, then Publish.**  The list on the page fills in as you import, newest first.
 

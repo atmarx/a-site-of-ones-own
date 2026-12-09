@@ -33,3 +33,5 @@ If you do keep the page, the academic calendar writes it for you.  Students arri
 **To give your posts a page,** once, before your first post goes up: open **Pages**, then **Add Page**.  Title it **News**, press Enter, type **/latest posts**, and press Enter.  Your posts appear in it, newest first.  In the panel on the right, turn on **Display post date**, so visitors can see the news is current.  (If the panel is closed, click **Settings**, the square icon at the top right.)  **Publish** the page, and it joins your site's menu.
 
 Every post you publish from then on appears on that page by itself.  You never edit the News page again.
+
+**One thing to rename, once:** each post is filed under a category, and the first one is called **Uncategorized**, which can show beside your posts.  Open **Posts**, then **Categories**, point at **Uncategorized**, click **Quick Edit**, change the name and the slug to **News**, and click **Update Category**.

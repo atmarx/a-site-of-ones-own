@@ -28,7 +28,7 @@ Your PI page already exists as a draft, with two blanks: the biography, and a li
 1. **The biography.**  Replace the first blank with one to three paragraphs, in the third person.
 2. **Your photo.**  At the end of the biography, press Enter, type **/image**, and upload the photo.  Put your name under **Alternative text**.  Then click the up arrow in the picture's toolbar until it sits at the top of the page.
 3. **Education, honors and selected papers.**  For each, add a heading: press Enter, type **/heading**, choose **Heading 2**, and type the heading.  Under it, start a new line with a hyphen and a space, and the line becomes a bulleted list.  Press Enter for each next item, and Enter twice to end the list.
-4. **The CV.**  Select the bracketed CV line and delete its text, then type **/file**, press Enter, click **Upload**, and choose your PDF.  The link shows the file's name.  Click that name and type a better one, such as "Full CV (PDF, updated December 2026)".
+4. **The CV.**  Select the bracketed CV line and delete its text, then type **/file**, press Enter, click **Upload**, and choose your PDF.  The link shows the file's name.  Click that name and type a better one, such as "Full CV (PDF, updated December 2026)".  Then, in the side panel, switch off **Show inline embed**, or the whole CV appears on the page in a small scrolling window, and switch off **Show download button**: the link already does that job.  To carry on writing after the file, click just below it and press Enter.
 5. **A way to reach you.**  End with a sentence that links to your Contact page.
 6. **Publish.**
 

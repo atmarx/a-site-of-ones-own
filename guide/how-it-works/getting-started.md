@@ -25,7 +25,7 @@ The left-side menu has more options than you will ever need.  Only a few matter:
 
 Everything else in the menu you can safely ignore.
 
-Two things you might go looking for are not there: how the site looks, and who can log in.  Those are changes we make with you.  See [themes](themes.md) and [users](users-and-roles.md).
+Some things you might go looking for are not there: how the site looks, who can log in, the site's name, its time zone, and the words and links in its footer.  Those are changes we make with you; ask, and say what you want.  See [themes](themes.md) and [users](users-and-roles.md).
 
 ## Making your first edit
 

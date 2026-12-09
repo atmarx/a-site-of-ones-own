@@ -45,9 +45,9 @@ Twelve steps, in three stretches.  Take them in order: each one leans on the one
 
 > [!STEPS 3] Write it
 > - **[Research](site-pages/research.md)**  First, because it makes you decide what your group is about, in plain words.  Every other page leans on that.
+> - **[Publications](site-pages/publications.md)**  One import from the reference list you already keep.  It comes before People, so each person can be linked to their papers.
+> - **[Contact](site-pages/contact.md)**  The form is already there.  Publish it, test it, and decide who reads its messages.  People, Join Us and the PI's page all send visitors to it.
 > - **[People](site-pages/people.md)**  Ask each person first, then add them.
-> - **[Publications](site-pages/publications.md)**  One import from the reference list you already keep.
-> - **[Contact](site-pages/contact.md)**  The form is already there.  Test it, and decide who reads its messages.
 > - **[The PI's page](site-pages/principal-investigator.md)**  The one page about one person.
 > - **[Join us](site-pages/join-us.md)**  Say whether you are recruiting, even if the answer is "not this year".
 > - **[Equipment](site-pages/equipment.md)**  Only if you have instruments worth showing.  Deleting this page is fine.
@@ -60,6 +60,7 @@ Twelve steps, in three stretches.  Take them in order: each one leans on the one
 > [!WARNING] Drafts are private.  Published pages are not hidden.
 > Work at your own pace and leave things half-done overnight: nobody sees a draft but the people who run your site.
 > A page you publish before launch is another matter.  Search engines are asked to stay away and the site is not in the directory yet, but anyone who has the address can open it.
+> One page is published from the first day: your homepage, so that your address shows something.  Its blanks show too, and its links lead nowhere until the pages they point to are published.  Leave it published: taking the homepage back to draft takes your whole site down.
 
 ## Getting help
 

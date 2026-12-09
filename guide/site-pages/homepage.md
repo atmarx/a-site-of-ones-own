@@ -42,7 +42,7 @@ Your homepage is the one page that is already published, and visitors who have t
 1. **The one sentence.**  Replace the first blank.
 2. **Why it matters.**  Replace the second blank with a short paragraph.
 3. **The photo.**  Select the text of the photo blank and delete it.  On the empty line, type **/image**, press Enter, and upload the photo.  Describe it under **Alternative text**.
-4. **Where to go next.**  The three links already point to your Research, People and Join Us pages, which are published by now.  Reword them if you like.  To add another, such as Publications, press Enter at the end of the last one, type its words, select them, press Ctrl+K (Cmd+K on a Mac), and type the page's name.
+4. **Where to go next.**  The three links already point to your Research, People and Join Us pages, which are published by now.  Reword them if you like.  To add another, such as Publications, press Enter at the end of the last one, type its words, select them, click the **Link** button (the chain) in the toolbar, and type the page's name.
 5. **Click Save.**  The page is already published, so the button says **Save**, not **Publish**, and your changes go live at once.
 
 If you post news, you can show the three newest posts here.  Press Enter at the end of the page, type **/latest posts**, and press Enter.  In the panel on the right, set **Number of items** to 3.  Skip this if your news will be rare: an old date on a homepage is the first thing a visitor sees.

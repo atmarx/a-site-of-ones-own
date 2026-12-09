@@ -31,7 +31,7 @@ Start a new line with a hyphen and a space, and the line becomes a bulleted list
 
 ## Links
 
-Select the words that should be the link.  In the small toolbar that appears above the paragraph, click the **Link** button (it looks like a chain), or press Ctrl+K.  Paste the address and press Enter.
+Select the words that should be the link.  In the small toolbar that appears above the paragraph, click the **Link** button (it looks like a chain).  Paste the address and press Enter.  Use the button rather than Ctrl+K: since WordPress 7.2, Ctrl+K can open a search of the whole dashboard instead, and choosing something there leaves the page without saving it.
 
 To link to another page on your own site, type its name in place of an address and pick it from the list.  Only published pages are listed.  If the page you want is not in the list, do not click **Create page**, even when other pages are listed above it: that makes a new, empty page, and the one you meant is still a draft.
 
@@ -52,6 +52,24 @@ Click a block and its toolbar appears above it.
 - **Move it:** the up and down arrows in the toolbar move it one place.  You can also drag it by the six dots.
 - **Copy or delete it:** the **⋮** at the right end of the toolbar opens **Options**, which has **Duplicate** and **Delete**.
 
+## Patterns: ready-made layouts
+
+Your theme comes with patterns: whole sections laid out for you, such as a banner with a heading and a button, a grid of people, or a row of recent news.  They are the quickest way to make a page look designed.
+
+1. Click the **+** at the top left of the editor, and choose the **Patterns** tab.
+2. Browse the categories, and click a pattern to put it on your page.
+3. **Replace everything in it.**  A pattern arrives full of sample words, buttons that go nowhere, and pictures of strangers.  Change every word, delete the buttons you don't need, and replace every picture with your own.
+4. **Check each picture's description.**  A pattern's pictures come with someone else's descriptions, such as the name of a place you have never been.  Click each picture and rewrite its **Alternative text**, or delete the picture.
+5. **Check the headings.**  A pattern may bring a very large or very small heading.  Sections of a page are **Heading 2**; change any that aren't.
+
+> [!NOTE] When a pattern won't let you change something
+> Parts of a pattern are locked so they stay laid out.  Click inside the pattern, then in its toolbar choose **Select parent** until the whole pattern is selected, and click **Edit pattern** in the side panel.  Click **Exit pattern** when you're done.
+
+> [!WARNING] A list of posts on a page
+> A pattern that lists your news, put on a page, can list that page itself as if it were news.  Click the list, and in the side panel set **Query type** to **Custom**.  Then it lists only your posts.
+
+Some patterns are for other kinds of sites: pricing tables, careers pages, shops.  Leave those alone.
+
 ## Save and publish
 
 The buttons at the top right change with the page's state.
@@ -59,8 +77,9 @@ The buttons at the top right change with the page's state.
 - **A draft** shows **Save draft** and **Publish**.  **Save draft** keeps your work and keeps the page private.  Where it says **Saved** instead, there is nothing new to save: either you have not changed anything yet, or WordPress saved the draft for you, which it does about a minute after you stop typing.
 - **Publish** asks "Are you ready to publish?"  Click **Publish** again to confirm.  The page is now public, and it appears in your site's menu on its own.
 - **A published page** shows a single **Save** button.  Changes you save go live at once, so use the preview first if you are unsure.
+- **To take a published page back to a draft,** look in the side panel under **Page**, point at **Status**, and click the small pencil that appears beside it.  Choose **Draft** and save.  Never do this to your homepage: with no published homepage, your site's address shows "Page not found".
 
-To see the page as a visitor will, click the icon that looks like a laptop, beside the save button.
+To see the page as a visitor will, click the icon that looks like a laptop, beside the save button.  It opens a short menu: **Mobile** shows the page as a phone does, and **Preview in new tab** opens it as a visitor sees it.
 
 Until you [launch](../launch-checklist.md), search engines are asked to stay away from your site, but a published page can still be opened by anyone who has its address.  Keep a page as a draft until you would not mind a stranger reading it.
 

@@ -473,7 +473,15 @@ def sweep_uploads(owner_uid, now, directory=None, kept=UPLOAD_KEPT_SECONDS, most
                 status = os.stat(name, dir_fd=folder, follow_symlinks=False)
                 if stat.S_ISDIR(status.st_mode):
                     shutil.rmtree(name, dir_fd=folder, ignore_errors=True)
-                    gone += 1
+                    # Counted only if it went.  From review: a folder nested thousands deep is more than some
+                    # versions of the remover can hold open, and it said nothing of having stopped.
+                    try:
+                        os.stat(name, dir_fd=folder, follow_symlinks=False)
+                    except FileNotFoundError:
+                        gone += 1
+                    else:
+                        print("An upload folder could not be removed whole and is still there: something under %s is nested too deep.  "
+                              "Remove it by hand." % (directory or UPLOADS), file=sys.stderr)
                 elif UPLOAD_NAME.match(name) and stat.S_ISREG(status.st_mode) and status.st_uid == owner_uid and now - status.st_mtime < kept:
                     waiting.append((status.st_mtime, status.st_size, name))
                 else:

@@ -221,6 +221,13 @@ class UploadsNobodyAskedAbout(unittest.TestCase):
         self.assertNotIn("os.listdir", sweep)
         self.assertIn("shutil.rmtree(name, dir_fd=folder, ignore_errors=True)", sweep)
 
+    def test_a_folder_is_counted_as_gone_only_if_it_went(self):
+        """From review: nested three thousand deep, one version of the remover gave up, and the sweep counted it removed."""
+        sweep = SOURCE[SOURCE.index("def sweep_uploads("):SOURCE.index("def said_of_publish(")]
+        after = sweep[sweep.index("shutil.rmtree(name, dir_fd=folder, ignore_errors=True)"):]
+        self.assertLess(after.index("os.stat(name, dir_fd=folder, follow_symlinks=False)"), after.index("gone += 1"))
+        self.assertIn("could not be removed whole and is still there", after)
+
     def test_an_upload_is_dropped_by_the_name_its_request_gave_and_only_if_it_is_one(self):
         (self.uploads / NAME).write_bytes(b"x")
         (self.uploads / "notes.txt").write_bytes(b"x")

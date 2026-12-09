@@ -4,6 +4,7 @@
     house-check --all             every WordPress site; file a signal for anything new
     house-check DOMAIN            one site
     house-check --accept DOMAIN --was PRINT
+    house-check --settings DOMAIN
                                   the platform itself just changed this site's settings
                                   file: remember it as it is now, and say nothing
 
@@ -454,6 +455,17 @@ def file_new(found, state=STATE_DIR, filing=None, whole_host=False):
     return reported
 
 
+def settings_print(web_root, home):
+    """The print of a site's settings file as it is now, or None if it cannot be read.
+
+    For the platform's own tools: taken before they change the file, and
+    handed back to accept() afterwards as what it was.
+    """
+    with tenant_files.Tree(home, web_root) as tree:
+        settings, _ = tree.read("wp-config.php", 1024 * 1024) if tree.fd is not None else (None, None)
+    return hashlib.sha256(settings).hexdigest() if settings is not None else None
+
+
 def accept(domain, web_root, was, home, state=STATE_DIR):
     """Remember a site's settings file as it is now.  For the platform's own tools, after they change it.
 
@@ -529,6 +541,16 @@ def main():
         forget(arguments[1])
         return 0
     sites = wordpress_sites()
+    if arguments[0] == "--settings":
+        # For a tool about to change the file: what to hand back with --accept --was afterwards.
+        if len(arguments) != 2 or arguments[1] not in sites:
+            print("Usage: house-check --settings DOMAIN", file=sys.stderr)
+            return 2
+        now = settings_print(sites[arguments[1]][0], sites[arguments[1]][1])
+        if now is None:
+            return 1
+        print(now)
+        return 0
     if arguments[0] == "--accept":
         if len(arguments) != 4 or arguments[1] not in sites or arguments[2] != "--was" or not re.match(r"^[0-9a-f]{64}$", arguments[3]):
             print("Usage: house-check --accept DOMAIN --was SHA256-OF-THE-FILE-BEFORE", file=sys.stderr)

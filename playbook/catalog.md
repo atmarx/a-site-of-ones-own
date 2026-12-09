@@ -10,8 +10,8 @@ The same list exists as data in [`platform/catalog.json`](../platform/catalog.js
 
 An entry earns its place by clearing all of these.  None of them is about features.
 
-- **Someone will still be maintaining it in three years.**  A company or a team, not one person's evenings.  This is the same bus-factor test the [guide](../guide/how-it-works/themes.md) explains to faculty when they ask why there are no "lab" themes.
-- **It has shipped a release in the last six months** and declares itself tested against the WordPress version the fleet runs.
+- **Someone will still be maintaining it in three years, or we can do without them.**  A company or a team; or something one person keeps that is small enough for us to read every release before the fleet takes it, and whose content survives leaving it.  One person's theme or plugin is held at a version and read, never updated on trust.  Counting heads answers the real question badly: what happens to us when the maintainer stops.  It is the same test the [guide](../guide/how-it-works/themes.md) explains to faculty, and the same one anyone adopting this platform should put to it.
+- **It has shipped a release in the last six months** and declares itself tested against the WordPress version the fleet runs.  WordPress's own themes follow WordPress's release cycle: for them both rules are measured against the WordPress release they ship with, not the calendar.
 - **Its security record shows fixes, promptly, with advisories.**  A history of vulnerabilities is not disqualifying; nearly everything popular has one.  Silent fixes and slow ones are.
 - **It does not sell to faculty inside their own dashboard.**  A free edition that exists to advertise the paid one turns every login into a sales call.
 - **It keeps working when nobody is watching.**  No account at a third party, no licence key that expires, no content held anywhere but the site's own database.
@@ -21,14 +21,21 @@ An entry that slips on one measure goes on **watch**.  An entry kept only becaus
 
 ## Themes
 
-Four generalist themes, all updated centrally.  The first is the default a new site arrives with.
+Seven generalist themes.  The first is the default a new site arrives with.
 
 | Theme | Maintained by | Standing | Notes |
 |---|---|---|---|
 | **Twenty Twenty-Five** | WordPress.org | Supported, default | The core team's own theme.  It will be maintained for as long as WordPress is. |
-| **Astra** | Brainstorm Force | Supported | Released November 2026. |
-| **Kadence** | Nexcess | Supported | Released December 2026.  Now published under a hosting company's name. |
-| **GeneratePress** | Listed under one developer's name | Watch | No release since December 2025.  Still works on current WordPress.  Re-examined at the next review; if it leaves the list, its sites move to the default. |
+| **Ipsum** | WordPress.org | Supported | The core team's newest, out with WordPress 7.2, which it needs. |
+| **Twenty Twenty-Four** | WordPress.org | Supported | The core team's.  Serif headings over a sans text, and patterns for a team page and lists of posts. |
+| **Twenty Twenty-Three** | WordPress.org | Supported | The core team's.  Ten style variations. |
+| **Extendable** | Extendify | Supported | Released December 2026.  Nothing of its own in the dashboard; its fonts come with it. |
+| **Ollie** | One developer | Reviewed | The best fit of the seven for a research group: patterns for a team page and for news.  One person has written nearly all of it, so it is held at one version and each release is read here before the fleet takes it.  See below. |
+| **Kadence** | Nexcess | Watch | Released December 2026.  Offers its paid version and starter templates in the dashboard, to Administrators only.  Re-examined at the next review; if that reaches a site's own people, it leaves the list and its sites move to the default. |
+
+**A theme with the standing "reviewed"** fails one measure of the bar, the one about who will be maintaining it in three years, and is let in on a condition that answers it.  The catalog names one version of it (`pin` in `catalog.json`).  Every site that uses it is at that version, and the nightly update leaves it there whatever its maker releases.  When a release appears, the nightly report says so, calmly, as `held`.  Someone then reads the whole change: any new hook, any new screen or menu in the dashboard, any request to another server, anything decoded or evaluated, any PHP in a pattern beyond printing words safely.  Only then is the version in the catalog moved, and the fleet takes exactly that release on the next night.  A security release is read the day it appears.  If the reading finds something that will not be shipped, or a year passes with no release, the theme goes to watch and then off the list.
+
+**Left the list in December 2026:** Astra, which shows an offer of its paid version in the editor's sidebar to anyone who can edit a page; and GeneratePress, which had gone twelve months without a release.  No site was using either.  A site on a theme that leaves the list is moved to the default, and its owners are told first.
 
 No premium themes and no page builders.  The reasons are in the guide, written for the people who will ask.
 

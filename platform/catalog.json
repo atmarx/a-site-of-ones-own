@@ -1,12 +1,14 @@
 {
-  "checked": "2026-12-04",
+  "checked": "2026-12-09",
   "source": "api.wordpress.org plugin and theme information",
   "wordpress": {
+    "release": "7.2",
     "minimum": "7.1",
     "php_minimum": "8.3"
   },
   "standings": {
     "supported": "Meets the bar.  Installed and updated by the platform.",
+    "reviewed": "Meets the bar except that one person maintains it.  Held at one version, which someone here has read; the fleet takes a new release only after it has been read too.",
     "provisional": "In use because nothing better has been proven.  Has a named weakness and a replacement under trial.",
     "watch": "Meets the bar today with one measure slipping.  Re-examined at the next review."
   },
@@ -21,32 +23,61 @@
       "last_release": "2026-05-20"
     },
     {
-      "slug": "astra",
-      "name": "Astra",
-      "maintainer": "Brainstorm Force",
+      "slug": "ipsum",
+      "name": "Ipsum",
+      "maintainer": "WordPress.org",
       "standing": "supported",
       "default": false,
-      "version_checked": "4.14.3",
-      "last_release": "2026-11-12"
+      "version_checked": "1.0",
+      "last_release": "2026-12-08"
+    },
+    {
+      "slug": "twentytwentyfour",
+      "name": "Twenty Twenty-Four",
+      "maintainer": "WordPress.org",
+      "standing": "supported",
+      "default": false,
+      "version_checked": "1.6",
+      "last_release": "2026-08-19"
+    },
+    {
+      "slug": "twentytwentythree",
+      "name": "Twenty Twenty-Three",
+      "maintainer": "WordPress.org",
+      "standing": "supported",
+      "default": false,
+      "version_checked": "1.7",
+      "last_release": "2026-08-19"
+    },
+    {
+      "slug": "extendable",
+      "name": "Extendable",
+      "maintainer": "Extendify",
+      "standing": "supported",
+      "default": false,
+      "version_checked": "2.2.3",
+      "last_release": "2026-12-03"
+    },
+    {
+      "slug": "ollie",
+      "name": "Ollie",
+      "maintainer": "One developer",
+      "standing": "reviewed",
+      "default": false,
+      "version_checked": "1.6.6",
+      "last_release": "2026-11-04",
+      "pin": "1.6.6",
+      "concern": "One person has written nearly all of it.  It is small enough to read whole, so each release is read here before the fleet takes it; if the reading stops, or a year passes with no release, it goes to watch."
     },
     {
       "slug": "kadence",
       "name": "Kadence",
       "maintainer": "Nexcess",
-      "standing": "supported",
-      "default": false,
-      "version_checked": "1.6.0.2",
-      "last_release": "2026-12-04"
-    },
-    {
-      "slug": "generatepress",
-      "name": "GeneratePress",
-      "maintainer": "Tom",
       "standing": "watch",
       "default": false,
-      "version_checked": "3.6.1",
-      "last_release": "2025-12-01",
-      "concern": "No release in twelve months."
+      "version_checked": "1.6.0.2",
+      "last_release": "2026-12-04",
+      "concern": "Offers its paid version and its starter templates in the dashboard, to Administrators only.  Re-examined at the next review; if that reaches a site's own people, it leaves the list."
     }
   ],
   "plugins": [
@@ -102,11 +133,15 @@
       "last_release": "2026-11-10",
       "active_installs": 20000,
       "concern": "One developer.  Repeated security fixes with no advisory attached.",
-      "content_types": ["tmm"]
+      "content_types": [
+        "tmm"
+      ]
     },
     {
       "slug": "teachpress",
-      "owners_need": ["use_teachpress"],
+      "owners_need": [
+        "use_teachpress"
+      ],
       "name": "teachPress",
       "need": "publications list",
       "install": "every-site",
@@ -159,9 +194,35 @@
     }
   ],
   "considered_and_declined": [
-    {"slug": "wpforms-lite", "need": "contact form", "reason": "Fills the dashboard with prompts to buy the paid version."},
-    {"slug": "sa11y", "need": "accessibility checker", "reason": "Last release July 2026; behind Editoria11y on current WordPress."},
-    {"slug": "wps-team", "need": "people page", "reason": "Held as the alternative if Team Members has to go."},
-    {"slug": "safe-svg", "need": "SVG uploads", "reason": "The service does not accept SVG uploads; three security releases in two months."}
+    {
+      "slug": "wpforms-lite",
+      "need": "contact form",
+      "reason": "Fills the dashboard with prompts to buy the paid version."
+    },
+    {
+      "slug": "sa11y",
+      "need": "accessibility checker",
+      "reason": "Last release July 2026; behind Editoria11y on current WordPress."
+    },
+    {
+      "slug": "wps-team",
+      "need": "people page",
+      "reason": "Held as the alternative if Team Members has to go."
+    },
+    {
+      "slug": "safe-svg",
+      "need": "SVG uploads",
+      "reason": "The service does not accept SVG uploads; three security releases in two months."
+    },
+    {
+      "slug": "astra",
+      "need": "theme",
+      "reason": "Was in the catalog.  Shows an offer of its paid version in the editor's sidebar, to anyone who can edit a page."
+    },
+    {
+      "slug": "generatepress",
+      "need": "theme",
+      "reason": "Was in the catalog, on watch.  No release in twelve months, and not declared tested against the WordPress the fleet runs."
+    }
   ]
 }

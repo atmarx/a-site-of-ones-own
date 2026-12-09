@@ -482,6 +482,7 @@ def take_stock(site, catalog, today, themes_known=None, blocked=None, feed=None,
     stock["administrators"] = sorted(user["user_login"] for user in administrators)
     stock["concerns"] = concerns(stock, catalog, today, themes_known, blocked, plugins_known, kept)
     stock["kept"] = kept_lines(stock, catalog, kept)
+    stock["held"] = held_lines(stock, catalog)
     fatals = recent_fatals(read_site_tail(site.home(), site.php_log()), datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None), home=site.web_root)
     stock["php_fatals"] = sum(fatals.values())
     # The concerns that repeat words the site itself wrote.  A site that has
@@ -602,6 +603,13 @@ def concerns(stock, catalog, today, themes_known=None, blocked=None, plugins_kno
         said = plain_name(name, allowed_themes | set(blocked["themes"]), "theme")
         if name not in allowed_themes:
             found.append("theme not in the catalog: %s" % said)
+        if theme.get("update") == AHEAD and name not in wordpress_own(catalog):
+            # Not a version its maker has published where everyone gets it.  Whose copy is it?
+            found.append("theme at a version WordPress.org does not list: %s" % said)
+        read = held_themes(catalog).get(name)
+        if read and numbers(theme.get("version")) and numbers(theme["version"]) > numbers(read):
+            # Somebody moved it by hand.  It is not moved back: an older version may be the one with the hole.
+            found.append("theme ahead of the version that has been read (%s): %s" % (read, said))
         known = themes_known.get(name)
         if known is not None:
             if not known["listed"]:
@@ -619,29 +627,147 @@ def concerns(stock, catalog, today, themes_known=None, blocked=None, plugins_kno
     return found
 
 
-def pending(stock):
+NUMBERS_AND_DOTS = re.compile(r"\A[0-9]{1,4}(\.[0-9]{1,4}){0,3}\Z")
+
+
+def numbers(version):
+    """A version as numbers to compare, (7, 2, 1) from "7.2.1"; None for anything that is not plain numbers and dots."""
+    return tuple(int(part) for part in version.split(".")) if isinstance(version, str) and NUMBERS_AND_DOTS.match(version) else None
+
+
+def fleet_release(catalog):
+    """The WordPress release the catalog says the fleet runs, as ("7.2", (7, 2)); (None, None) if it names none.
+
+    WordPress's own nightly step takes fixes within a release and never a
+    new release: 7.1.4 becomes 7.1.5 by itself and never 7.2.  A new release
+    is a decision, made by changing this one line of the catalog, and the
+    fleet then moves to it on the next night, the canary first.
+    """
+    wanted = (catalog or {}).get("wordpress", {}).get("release")
+    line = numbers(wanted)
+    return (wanted, line[:2]) if line and len(line) >= 2 else (None, None)
+
+
+def behind_the_release(stock, catalog):
+    """The release to move this site up to, or None if it is on it, past it, or cannot be told."""
+    wanted, line = fleet_release(catalog)
+    has = numbers(plain_version(stock.get("wordpress") or ""))
+    return wanted if line and has and has[:2] < line else None
+
+
+def held_themes(catalog):
+    """Themes the fleet holds at one version that has been read: {slug: version}.
+
+    A theme one person maintains can change hands, or change, in a single
+    release.  So the nightly update does not take its releases as they come.
+    Someone reads a release, then moves the version in the catalog, and the
+    fleet takes exactly that one.
+    """
+    return {theme["slug"]: theme["pin"] for theme in (catalog or {}).get("themes", [])
+            if theme.get("standing") == "reviewed" and numbers(theme.get("pin")) is not None}
+
+
+# What WordPress's own tool says of a theme whose version is newer than any WordPress.org lists.
+AHEAD = "version higher than expected"
+SLUG = re.compile(r"\A[a-z0-9][a-z0-9-]{0,63}\Z")
+
+
+def ahead_themes(stock):
+    """Themes on this site at a version WordPress.org does not list yet, by name; only names in the shape of one.
+
+    A release of WordPress carries its own themes, and can carry one a step
+    ahead of the theme directory: 7.2 came with Twenty Twenty-Five 1.6 while
+    the directory still listed 1.5.  Asked to update every theme, WordPress's
+    tool then updates none and calls that a failure, on every site, every
+    night.  So these are left out of the asking.  What is said about them
+    depends on whose they are.
+    """
+    return sorted(theme["name"] for theme in (stock or {}).get("themes", [])
+                  if theme.get("update") == AHEAD and isinstance(theme.get("name"), str) and SLUG.match(theme["name"]))
+
+
+def change_settings(site, *command):
+    """Run one command that changes a site's settings file, and tell the nightly look at its files the change was the platform's."""
+    house = was = None
+    try:
+        house = load_house_tool()
+        was = house.settings_print(site.web_root, site.home())
+    except Exception:  # noqa: BLE001 -- a courtesy to the report; the update does not wait on it
+        house = None
+    result = site.wp(*command)
+    if house and was and result.returncode == 0:
+        try:
+            house.accept(site.domain, site.web_root, was, site.home())
+        except Exception:  # noqa: BLE001
+            pass
+    return result
+
+
+def pending(stock, catalog=None):
     """Updates this site is waiting for, as (kind, name, new version)."""
     waiting = []
+    wanted = behind_the_release(stock, catalog)
+    if wanted:
+        waiting.append(("WordPress", plain_version(stock["wordpress"]), wanted))
+    held = held_themes(catalog)
     for plugin in stock["plugins"]:
         if plugin.get("update") == "available":
             waiting.append(("plugin", plugin["name"], plugin.get("update_version") or "?"))
     for theme in stock["themes"]:
-        if theme.get("update") == "available":
+        if theme["name"] in held:
+            # Only ever to the version that has been read, whatever its maker has released since.
+            has, read = numbers(theme.get("version")), numbers(held[theme["name"]])
+            if has and has < read:
+                waiting.append(("theme", theme["name"], held[theme["name"]]))
+        elif theme.get("update") == "available":
             waiting.append(("theme", theme["name"], "?"))
     return waiting
 
 
-def update(site):
+def held_lines(stock, catalog):
+    """What the report says, without alarm, about a held theme whose maker has released something nobody here has read."""
+    held = held_themes(catalog)
+    lines = ["theme held at %s, the version that has been read: %s has a newer release waiting to be read" % (held[theme["name"]], theme["name"])
+             for theme in stock["themes"]
+             if theme["name"] in held and theme.get("update") == "available" and numbers(theme.get("version")) == numbers(held[theme["name"]])]
+    # WordPress's own theme, a step ahead of the directory because a release of WordPress carried it.
+    own = wordpress_own(catalog)
+    lines += ["theme newer than WordPress.org lists yet, and WordPress's own: %s %s; there is nothing to update it to"
+              % (theme["name"], plain_version(theme.get("version")))
+              for theme in stock["themes"] if theme["name"] in ahead_themes(stock) and theme["name"] in own]
+    return lines
+
+
+def wordpress_own(catalog):
+    """The catalog's themes that are WordPress's own, which a release of WordPress carries with it."""
+    return {theme["slug"] for theme in (catalog or {}).get("themes", []) if theme.get("maintainer") == "WordPress.org"}
+
+
+def update(site, catalog=None, stock=None):
     """Apply updates.  Returns a list of failures, empty when all went well."""
     failures = []
-    steps = (
+    held = held_themes(catalog)
+    wanted = behind_the_release(stock or {}, catalog)
+    steps = []
+    if wanted:
+        # A new release brings its new default theme and puts it on every site it upgrades, unless told not
+        # to.  Seen on the first site tried: a theme nobody chose, on every site, each one a thing to look at.
+        steps.append(("keeping the release from adding a theme", ("config", "set", "CORE_UPGRADE_SKIP_NEW_BUNDLED", "true", "--raw")))
+        steps.append(("WordPress %s" % wanted, ("core", "update", "--version=%s" % wanted)))
+    steps += [
         ("WordPress minor release", ("core", "update", "--minor")),
         ("database upgrade", ("core", "update-db")),
         ("plugins", ("plugin", "update", "--all")),
-        ("themes", ("theme", "update", "--all")),
-    )
+    ]
+    left_out = sorted(set(held) | set(ahead_themes(stock)))
+    steps.append(("themes", ("theme", "update", "--all") + (("--exclude=%s" % ",".join(left_out),) if left_out else ())))
+    for theme in (stock or {}).get("themes", []):
+        has, read = numbers(theme.get("version")), numbers(held.get(theme["name"]))
+        if read and has and has < read:
+            steps.append(("theme %s to %s" % (theme["name"], held[theme["name"]]),
+                          ("theme", "update", theme["name"], "--version=%s" % held[theme["name"]])))
     for label, command in steps:
-        result = site.wp(*command)
+        result = change_settings(site, *command) if command[:2] == ("config", "set") else site.wp(*command)
         if result.returncode != 0:
             reason = (result.stderr.strip().splitlines() or ["no reason given"])[-1]
             failures.append("%s: %s" % (label, reason))
@@ -675,6 +801,8 @@ def render(report):
             lines.append("  look at   %s" % item)
         for item in site.get("kept", []):
             lines.append("  kept      %s" % item)
+        for item in site.get("held", []):
+            lines.append("  held      %s" % item)
         for item in site.get("house_notes", []):
             lines.append("  unchecked %s" % item)
     lines.append("")
@@ -768,7 +896,7 @@ def main():
 
     for site in order_sites(sites, arguments.canary):
         stock = take_stock(site, catalog, today, themes_known, blocked, feed, plugins_known, kept)
-        waiting = ["%s %s -> %s" % item for item in pending(stock)]
+        waiting = ["%s %s -> %s" % item for item in pending(stock, catalog)]
         if arguments.report_only or report["stopped"]:
             stock["waiting"] = waiting
             if keep_days:
@@ -781,7 +909,7 @@ def main():
         well_before, code_before = site.answers(address)
         before = {plugin["name"]: plugin["version"] for plugin in stock["plugins"]}
         core_before = stock["wordpress"]
-        failures = update(site)
+        failures = update(site, catalog, stock)
         after = take_stock(site, catalog, today, themes_known, blocked, feed, plugins_known, kept)
         after["failures"] = failures
         after["updated"] = updated_lines(before, core_before, after, {plugin["slug"] for plugin in catalog["plugins"]})

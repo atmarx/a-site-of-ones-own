@@ -84,6 +84,20 @@ problem() {
   printf '  FAILED  %s\n' "$1"
 }
 
+# Set one constant in a site's settings file, and tell the nightly look at the site's files that the change was
+# the platform's own.  Without that, every site says "the settings file changed, and none of the platform's tools
+# did it" the morning after the platform changes them all: seen the first time this set a second constant.
+set_in_settings() {
+  local domain=$1 site_user=$2 web_root=$3 name=$4 was
+  was=$("${PLATFORM_DIR}/bin/house-check" --settings "${domain}" 2>/dev/null || true)
+  runuser -u "${site_user}" -- "${WP}" --path="${web_root}" --skip-plugins --skip-themes \
+    config set "${name}" true --raw --quiet || return 1
+  "${PLATFORM_DIR}/bin/site-files" settings "${site_user}" "${web_root}" >/dev/null || true
+  if [[ "${was}" =~ ^[0-9a-f]{64}$ ]]; then
+    "${PLATFORM_DIR}/bin/house-check" --accept "${domain}" --was "${was}" >/dev/null 2>&1 || true
+  fi
+}
+
 enforce_site() {
   local domain=$1
   local details site_user web_root site_home pool_file pool server_block
@@ -269,9 +283,19 @@ enforce_site() {
   if [[ "${setting}" != 1 && "${setting}" != true ]]; then
     report 'plugins and themes could be installed or edited from the dashboard'
     if (( ! check_only )); then
-      runuser -u "${site_user}" -- "${WP}" --path="${web_root}" --skip-plugins --skip-themes \
-        config set DISALLOW_FILE_MODS true --raw --quiet || problem 'could not set DISALLOW_FILE_MODS'
-      "${PLATFORM_DIR}/bin/site-files" settings "${site_user}" "${web_root}" >/dev/null || true
+      set_in_settings "${domain}" "${site_user}" "${web_root}" DISALLOW_FILE_MODS || problem 'could not set DISALLOW_FILE_MODS'
+    fi
+  fi
+
+  # --- a new release of WordPress adds no theme of its own choosing
+  # WordPress puts each release's new default theme on a site as it upgrades it.  The catalog says which themes a
+  # site has; an upgrade does not get to add one.
+  setting=$(runuser -u "${site_user}" -- "${WP}" --path="${web_root}" --skip-plugins --skip-themes \
+              config get CORE_UPGRADE_SKIP_NEW_BUNDLED 2>/dev/null || true)
+  if [[ "${setting}" != 1 && "${setting}" != true ]]; then
+    report 'an upgrade of WordPress could add a theme nobody chose'
+    if (( ! check_only )); then
+      set_in_settings "${domain}" "${site_user}" "${web_root}" CORE_UPGRADE_SKIP_NEW_BUNDLED || problem 'could not set CORE_UPGRADE_SKIP_NEW_BUNDLED'
     fi
   fi
 

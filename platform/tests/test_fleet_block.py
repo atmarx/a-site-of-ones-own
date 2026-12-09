@@ -30,7 +30,7 @@ class ChangeTests(unittest.TestCase):
         self.assertEqual(updated, {"plugins": {"b": "y"}, "themes": {"t": "z"}})
 
     def test_lifting_something_not_blocked_changes_nothing(self):
-        updated, outcome = tool.change(EMPTY, "theme", "astra", None, True)
+        updated, outcome = tool.change(EMPTY, "theme", "extendable", None, True)
         self.assertEqual(updated, EMPTY)
         self.assertIn("was not switched off", outcome)
 
@@ -42,9 +42,9 @@ class ChangeTests(unittest.TestCase):
 
 class RuleTests(unittest.TestCase):
     def test_each_entry_becomes_one_refusal(self):
-        rules = tool.nginx_rules({"plugins": {"teachpress": "x"}, "themes": {"astra": "y"}})
+        rules = tool.nginx_rules({"plugins": {"teachpress": "x"}, "themes": {"extendable": "y"}})
         self.assertIn("location ^~ /wp-content/plugins/teachpress/ { return 403; }", rules)
-        self.assertIn("location ^~ /wp-content/themes/astra/ { return 403; }", rules)
+        self.assertIn("location ^~ /wp-content/themes/extendable/ { return 403; }", rules)
 
     def test_an_empty_list_is_a_valid_empty_file(self):
         self.assertNotIn("location", tool.nginx_rules(EMPTY))

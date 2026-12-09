@@ -296,13 +296,22 @@ virtualmin modify-php-ini --domain "${domain}" --fpm-admin-value \
 
 step='installing WordPress'
 as_site rm -f "${web_root}/index.html"
-wp core download --locale=en_US --quiet
+# The release the fleet runs, as the catalog names it, and not whatever is newest today: a new release reaches
+# new sites when the hosting team has said so, the same day it reaches the others.
+fleet_release=$(jq -r '.wordpress.release // empty' "${CATALOG}")
+if [[ "${fleet_release}" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+  wp core download --locale=en_US --version="${fleet_release}" --quiet
+else
+  wp core download --locale=en_US --quiet
+fi
 virtualmin list-domains --domain "${domain}" --multiline \
   | sed -n 's/^ *Password for mysql: //p' \
   | as_site "${WP}" --path="${web_root}" config create \
       --dbname="${site_user}" --dbuser="${site_user}" --dbhost=localhost \
       --prompt=dbpass --skip-check --quiet
 wp config set DISALLOW_FILE_MODS true --raw --quiet
+# A new release of WordPress does not put its new default theme on this site as it upgrades it.
+wp config set CORE_UPGRADE_SKIP_NEW_BUNDLED true --raw --quiet
 wp config set FORCE_SSL_ADMIN true --raw --quiet
 # The web server is in every site's group so it can serve their files.  It has
 # no business reading database passwords, so this file is the owner's alone.
@@ -341,7 +350,16 @@ if [[ -n "${bundled_plugins}" ]]; then
   # shellcheck disable=SC2086
   wp plugin delete ${bundled_plugins} --quiet
 fi
-wp theme install "${theme}" --activate --quiet
+# The fixes within that release that have come out since it did.  The nightly update would bring them; a site
+# made in the morning should not wait for the night.
+wp core update --minor --quiet >/dev/null 2>&1 || true
+# A theme the catalog holds at one version is installed at that version.
+theme_pin=$(jq -r --arg slug "${theme}" '.themes[] | select(.slug == $slug and .standing == "reviewed") | .pin // empty' "${CATALOG}")
+if [[ "${theme_pin}" =~ ^[0-9]+(\.[0-9]+){0,3}$ ]]; then
+  wp theme install "${theme}" --version="${theme_pin}" --activate --quiet
+else
+  wp theme install "${theme}" --activate --quiet
+fi
 # Spare themes go, except the catalog's default: it is what a site falls back
 # to if the hosting team ever has to switch its theme off.
 default_theme=$(jq -r '.themes[] | select(.default) | .slug' "${CATALOG}")

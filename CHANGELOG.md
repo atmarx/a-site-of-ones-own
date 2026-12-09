@@ -12,6 +12,8 @@ Two faults found by reading 0.2.4, both in things that release added, and the di
 
 - **A design can no longer make every link on the desk invisible.**  A host's `DESIGN.md` sets `primary`, and 0.2.4 measured it only as the ground under `on-primary`.  The desk also draws its links, its folds and its quiet buttons in it, on `surface`.  A file with a white `primary` and dark `on-primary` passed, and every link was then white on white.  `primary` is now measured on `surface` as well, light and dark, and anything left is measured again after each colour that is dropped.
 - **The directory prints departments under their colleges.**  It grouped sites by the first part of the account name, one level.  The host has kept a tree of units since the desk arrived, and only the desk read it.  `build-directory` now reads where each site sits from that tree and prints headings inside headings, to whatever depth the tree has, with a page for every heading.  An institution's own node is not printed as one heading over everything.  A host with no tree is grouped exactly as before, and a unit's address in the directory does not change.
+- **A host can keep a plugin from a file and have it on every new site.**  A plugin that is not in the WordPress.org directory cannot be installed by name.  A package at `/etc/research-web-hosting-kept/SLUG.zip`, for a plugin the host's kept list names, now goes on every new site with the catalog's own.  `kept-plugins` says which packages are used and why another is not, and `kept-plugins --put SLUG --on SITE` puts one on a site that exists, or replaces it there.  `launch-check` names what new sites are getting this way.
+- **New sites no longer get Team Members.**  It now shows an "Upgrade to PRO" box in the dashboard.  The people page is Labmates, which the guide has taught since it arrived and which is kept from a file until the WordPress.org directory has it.  A site that already has Team Members keeps it; nothing removes it.
 - **A PHP service that will not restart after an update fails the night, and says whether sites are down.**  0.2.4 said "sites are running the old one" and ended as a success.  A restart that fails has usually left no PHP at all.  `host-patch` now looks, says which it is, and ends as failed, so the failure is sent like any other.  The night's updates are recorded before PHP's service is looked at.
 
 **After taking it**
@@ -20,6 +22,16 @@ Two faults found by reading 0.2.4, both in things that release added, and the di
 
 **By hand**
 
+**The people plugin, before the next site is made.**  A new site gets a people plugin only if the host keeps one from a file:
+
+```
+sudo install -d -m 0755 /etc/research-web-hosting-kept
+sudo install -m 0644 -o root -g root labmates.zip /etc/research-web-hosting-kept/labmates.zip
+sudo /opt/research-web-hosting/bin/kept-plugins
+```
+
+with `labmates` named in `/etc/research-web-hosting-kept.json` (copy `kept.example.json`).  The last command says whether the package is used.  For a site made on an earlier release that has Team Members and nobody entered in it: `kept-plugins --put labmates --on SITE`, then remove Team Members as the site's own account (`wp plugin deactivate team-members`, `wp plugin delete team-members`).  For a site with people in Team Members, put Labmates on, have its owners use "Bring them in", and remove Team Members afterwards.
+
 Only on a host that was given a design: give it the same file again, `sudo /opt/research-web-hosting/bin/host-prepare --design /path/to/DESIGN.md`.  The host keeps what it judged when the file was read, and does not judge it again by itself.  It says so if a colour it kept before is now not taken.
 
 **Not proven**
@@ -27,6 +39,8 @@ Only on a host that was given a design: give it the same file again, `sudo /opt/
 - A real PHP update followed by a restart that fails.  Read and tested as text; never run.
 - A design that loses a colour to the new measurement, seen on a desk in a browser.
 - The directory's new headings are plain.  A drawing of the page exists and is not in this.
+- A kept package's files are not compared with anything at night.  The nightly check compares a directory plugin with WordPress.org's own record, and has no record for a plugin kept from a file.
+- `kept-plugins --put` on a site that already runs the plugin: built, tested as text, and run on one host.
 
 ## 0.2.4 — 9 December 2026
 

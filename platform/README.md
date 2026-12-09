@@ -112,6 +112,14 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   It also keeps the host's list of failed services honest.  The control panel gives each site a small helper service for CGI, and stopping that helper always reports failure, so every site whose CGI is switched off, and every site removed, leaves a failed unit behind.  They do no harm, and they bury the real thing: a failed unit is how a broken nightly job shows itself.  The check clears them, the tools that create and remove sites clear their own, and the host template's verification fails if any unit is in a failed state.
 
+- **`bin/kept-plugins`** — the plugins this host keeps from a file.  A plugin that is not in the WordPress.org directory cannot be installed by name.  The host's kept list (`/etc/research-web-hosting-kept.json`, see [`kept.example.json`](kept.example.json)) says the host keeps it, which stops the night ending as a failure over it.  A package at `/etc/research-web-hosting-kept/SLUG.zip` is the other half: from then on `new-site` puts it on every new site, with the catalog's own, installed by the site's account.  A package is used only if it is named in the kept list, is root's own ordinary file that nobody else can change, can be read by a site's account, and is a zip with everything inside one folder named as the plugin is.  Any other is named with the reason and left alone, by this command and by `launch-check`.  Nobody here reviews what a package holds.
+
+  ```
+  sudo /opt/research-web-hosting/bin/kept-plugins
+  sudo /opt/research-web-hosting/bin/kept-plugins --put SLUG --on site.example.edu
+  ```
+
+  `--put` installs it on one site, or replaces it there with the package's copy, which is how a kept plugin is updated.  Nothing updates one by itself.
 - **`bin/fleet-update`** — updates every WordPress site and reports on all of them.  **This is the only thing that patches the fleet.**  Forbidding code changes from the dashboard also switches off WordPress's own background updater, so if this job stops running, the sites stop receiving security updates.  `host-prepare` installs it on a nightly timer.  It also says when a site has too little room left under its disk limit to be updated (less than about 200 MB), because that site would otherwise keep answering and quietly stop being patched.
 
   One site at a time, it notes whether the front page answers, applies minor WordPress releases and every plugin and theme update, and asks for the front page again.  A site that answered before and does not answer after is reported as broken and **no further sites are touched**.  The site named with `host-prepare --canary` goes first for that reason; make it one the hosting team owns.  Major WordPress versions are left for a person to schedule.

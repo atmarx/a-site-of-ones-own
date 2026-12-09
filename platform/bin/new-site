@@ -27,7 +27,8 @@ set -Eeuo pipefail
 #   --drafts   import those pages as drafts (the front page excepted), to be
 #              filled in before anyone sees them.
 #   --plugins  catalog plugins to install.  Default: every plugin the catalog
-#              marks for every site.  Pass "" for none.  A plugin a site does
+#              marks for every site, and with them any plugin this host keeps
+#              from a file (see kept-plugins).  Pass "" for none.  A plugin a site does
 #              not use should not be on it: its files answer requests whether
 #              or not it is switched on.
 #   --theme    a catalog theme.  Default: the catalog's default.
@@ -139,8 +140,12 @@ if [[ -z "${theme}" ]]; then
 fi
 jq -e --arg slug "${theme}" '.themes[] | select(.slug == $slug)' "${CATALOG}" >/dev/null \
   || fail "Not a catalog theme: ${theme}"
+kept_too='no'
 if [[ "${plugins}" == '__catalog__' ]]; then
   plugins=$(jq -r '[.plugins[] | select(.install == "every-site") | .slug] | join(" ")' "${CATALOG}")
+  # With the catalog's own go the plugins this host keeps from a file.  A
+  # site made with --plugins gets exactly what was named, and none of those.
+  kept_too='yes'
 fi
 for plugin in ${plugins}; do
   jq -e --arg slug "${plugin}" '.plugins[] | select(.slug == $slug and .install != "platform")' "${CATALOG}" >/dev/null \
@@ -401,6 +406,18 @@ if [[ -n "${plugins}" ]]; then
       fi
     done < <(jq -r --arg slug "${slug}" '.plugins[] | select(.slug == $slug) | (.owners_need // [])[]' "${CATALOG}")
   done
+fi
+
+# A plugin that is not in the WordPress.org directory cannot be installed by
+# name.  A host that keeps one puts its package where kept-plugins looks, and
+# kept-plugins says which packages may be used and why another may not.  It
+# is installed as the catalog's are: by the site's own account.
+if [[ "${kept_too}" == 'yes' ]]; then
+  while IFS=$'\t' read -r kept_slug kept_package; do
+    [[ -n "${kept_slug}" && -n "${kept_package}" ]] || continue
+    step="installing ${kept_slug}, which this host keeps from a file"
+    wp plugin install "${kept_package}" --activate --quiet
+  done < <("${PLATFORM_DIR}/bin/kept-plugins" --for-new-sites)
 fi
 
 if [[ -n "${content}" ]]; then

@@ -48,7 +48,7 @@ No premium themes and no page builders.  The reasons are in the guide, written f
 | Accessibility checker | **Editoria11y** | Editoria11y LLC | Supported |
 | Contact form | **Contact Form 7** | Rock Lobster Inc. | Supported |
 | Keeps the form's messages on the site | **Flamingo** | Rock Lobster Inc. | Supported |
-| People page | **Team Members** | One developer | Provisional |
+| People page | **Labmates** | This project | Kept from a file, see below |
 | Publications list | **teachPress** | One developer | Provisional |
 
 **Editoria11y** checks a page as its author works on it and explains each problem in plain words.  It was released in November 2026 and is tested against current WordPress.  Its install count is small, which we accept because its maintainers are an organisation with the checker as their purpose, and because a checker that breaks takes no content with it.
@@ -66,9 +66,13 @@ By itself it sends each message as email and keeps nothing, and a host built fro
 
 A site made before Flamingo joined the list needs it once by hand, run as the site's own account: `wp plugin install flamingo --activate`.  `launch-check` names any site that has the form and not its keeper.
 
+**Labmates** is the people page, and it is the one entry here that is not installed by name.  It was written for this platform, to replace Team Members, and it is not in the WordPress.org directory yet.  Until it is, a host keeps its package as a file: name it in the host's kept list, put the package where [`kept-plugins`](../platform/README.md) looks, and every new site gets it.  A host with no package gets no people plugin on a new site, and `launch-check` shows which plugins a host is putting on new sites from a file.  Nothing updates a plugin kept this way by itself; a new package is put on each site that has it with one command.  When the directory has it, it becomes an ordinary entry and the file goes away.
+
+**Team Members is no longer put on new sites.**  It now shows its own "Upgrade to PRO" box in a site's dashboard, which the bar above refuses, and the guide has taught Labmates since it arrived.  A site that already has people in Team Members keeps it until its owners have used Labmates' "Bring them in", which changes nothing in Team Members' own data; then it is removed from that site by hand.
+
 **Team Members** and **teachPress** are the two weak bricks, and they are weak in the same way.  Each is one person's project.  Team Members has about twenty thousand installs and a changelog with repeated "fix vulnerability" entries that name no advisory.  teachPress has about two thousand installs, had four published vulnerabilities across 2025 and 2026, was last released in April 2026, and declares itself tested only as far as WordPress 6.9.  Both fail the bar we apply to themes.
 
-They stay for now because the guide teaches them by name and nothing better has been proven.  The replacement being tried is no plugin at all: a people page and a publications list built from ordinary blocks, with a small import tool that turns a BibTeX file into a formatted list.  Content made that way has no plugin to outlive.  Until that is proven on a real site, these two are installed, patched, and watched more closely than anything else on the host.
+teachPress stays for now because the guide teaches it by name and nothing better has been proven.  Team Members stays only where a site already has people in it.  Both are patched and watched more closely than anything else on the host.
 
 On this platform teachPress takes papers one way: a BibTeX file, or entries pasted in.  Its two other ways in, fetching a list of addresses on a schedule and looking records up at outside services by number, are switched off by the platform's rules for everyone on every site.  That is this platform's choice and not the plugin's default, so a site that leaves for another host gets them back.
 
@@ -82,6 +86,7 @@ Installed for a group that asks and has the need, not by default.
 |---|---|---|---|
 | Events calendar | **The Events Calendar** | Nexcess | Supported |
 | Redirects after a page moves | **Redirection** | One developer | Watch |
+| People page, on sites that already use it | **Team Members** | One developer | Provisional |
 
 Most groups do not need a calendar; a dated post does the job.  Redirection is a support-team tool: it is what keeps old links alive when a site is reorganised or migrated in.  It is one person's project, which the bar above says should worry us, and it is on watch for that reason alone.  It is current, it has two million installs, and what it holds is a list of redirects that exports to a file — if it has to go, its content goes with us.
 

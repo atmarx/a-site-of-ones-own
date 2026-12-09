@@ -144,7 +144,7 @@
       "slug": "team-members",
       "name": "Team Members",
       "need": "people page",
-      "install": "every-site",
+      "install": "on-request",
       "standing": "provisional",
       "decision": "inherited",
       "maintainer": "WP Darko",

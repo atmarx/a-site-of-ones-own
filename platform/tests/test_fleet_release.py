@@ -230,3 +230,33 @@ class WhatLeftTheList(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheTimeASiteKeeps(unittest.TestCase):
+    """Asked by a group's own editor: a post written in the evening was dated tomorrow."""
+
+    PREPARE = (PLATFORM / "bin" / "host-prepare").read_text(encoding="utf-8")
+    ENFORCE = (PLATFORM / "bin" / "site-enforce").read_text(encoding="utf-8")
+
+    def test_the_host_is_told_once_and_remembers(self):
+        self.assertIn("--timezone) site_timezone=${2:?--timezone needs a time zone, as in America/New_York, or the word none}; shift 2 ;;", self.PREPARE)
+        self.assertIn("site_timezone=${SITE_TIMEZONE}", self.PREPARE)
+        self.assertIn("SITE_TIMEZONE='${site_timezone}'", self.PREPARE)
+
+    def test_only_a_zone_the_host_itself_knows_in_the_shape_of_one(self):
+        self.assertIn('[[ ! -f "/usr/share/zoneinfo/${site_timezone}" ]]', self.PREPARE)
+        import re
+        shape = re.compile(r"^[A-Z][A-Za-z_]+(/[A-Z][A-Za-z0-9_+-]+){1,2}$")
+        for zone in ("America/New_York", "Europe/London", "America/Argentina/Buenos_Aires", "Etc/GMT+5"):
+            self.assertTrue(shape.match(zone), zone)
+        for never in ("UTC", "../../etc/passwd", "America/New_York; rm", "america/new_york", "America/", "/etc/passwd", "America/New York", ""):
+            self.assertIsNone(shape.match(never), never)
+
+    def test_a_new_site_is_given_it(self):
+        self.assertIn('wp option update timezone_string "${site_timezone}" --quiet', NEW_SITE)
+
+    def test_a_site_never_given_one_gets_it_and_a_site_somebody_set_is_left_alone(self):
+        block = self.ENFORCE[self.ENFORCE.index("# --- a site that has never been given a time zone"):self.ENFORCE.index("# --- a new release of WordPress adds no theme")]
+        self.assertIn('if [[ -z "${zone}" && ( -z "${offset}" || "${offset}" == 0 ) ]]; then', block)
+        self.assertIn("report \"the site had no time zone, so its dates were in UTC\"", block)
+        self.assertLess(block.index("if (( ! check_only )); then"), block.index('option update timezone_string "${SITE_TIMEZONE}"'))

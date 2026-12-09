@@ -238,8 +238,14 @@ def change(domain, what, address, level="", name="", by=None, run=subprocess.run
         printed = "" if files else on_the_site(domain, *steps, run=run)
         who = site_access.person(address)
         still = bool(site_access.sites_of(access, who))
+    # When taking someone off removed their account, which account it was is written beside the change.  A plugin
+    # may have stamped that number on something as "agreed by", and afterwards nothing on the site can say whose
+    # it was.  The number and the name come from the site, so only in the shape of each.
+    was = re.search(r"It was account ([0-9]{1,10})(?:, signed in as ([A-Za-z0-9._@-]{1,60}))?\.", printed or "") if what == "take-off" else None
+    gone = " (their account there, number %s%s, was removed, having written nothing)" % (
+        was.group(1), (", signed in as %s" % was.group(2)) if was.group(2) else "") if was else ""
     for sentence in changes:
-        record(sentence, domain, by or "the hosting team, at the host", log)
+        record(sentence + gone, domain, by or "the hosting team, at the host", log)
         said.append(sentence + ".")
     if printed and what != "take-off":
         said.append(printed)

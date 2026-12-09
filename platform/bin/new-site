@@ -310,6 +310,13 @@ virtualmin list-domains --domain "${domain}" --multiline \
       --dbname="${site_user}" --dbuser="${site_user}" --dbhost=localhost \
       --prompt=dbpass --skip-check --quiet
 wp config set DISALLOW_FILE_MODS true --raw --quiet
+# The time the institution keeps, if the host has been told it.  Without one a site is on UTC and a post written
+# in the evening is dated tomorrow.
+if [[ "${SITE_TIMEZONE:-}" =~ ^[A-Z][A-Za-z_]+(/[A-Z][A-Za-z0-9_+-]+){1,2}$ ]]; then
+  site_timezone=${SITE_TIMEZONE}
+else
+  site_timezone=''
+fi
 # A new release of WordPress does not put its new default theme on this site as it upgrades it.
 wp config set CORE_UPGRADE_SKIP_NEW_BUNDLED true --raw --quiet
 wp config set FORCE_SSL_ADMIN true --raw --quiet
@@ -340,6 +347,9 @@ wp option update default_ping_status closed --quiet
 wp option update default_pingback_flag 0 --quiet
 wp option update blogdescription '' --quiet
 wp option update blog_public "${public}" --quiet
+if [[ -n "${site_timezone}" ]]; then
+  wp option update timezone_string "${site_timezone}" --quiet
+fi
 # Readable addresses: /research/ rather than /?page_id=12.  WordPress does not
 # choose this for itself when it is installed from the command line.
 wp rewrite structure '/%postname%/' --quiet

@@ -57,6 +57,8 @@ class TheAccountLeftBehind(unittest.TestCase):
         self.assertEqual(site.asked("user", "delete"), [("user", "delete", "7", "--yes")])
         self.assertEqual(site.account(SAM), "")
         self.assertIn("They had written nothing there, so their account is gone too.", said)
+        # From review: a plugin's "agreed by" stamp holds the number and outlives the account.
+        self.assertIn("It was account 7, signed in as sam.", said)
 
     def test_someone_who_wrote_anything_keeps_the_account_so_it_keeps_its_author(self):
         for wrote in ("1", "37"):

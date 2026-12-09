@@ -136,6 +136,16 @@ Everyone on record is given a reader's account on the desk, if the host has one,
 
 Choice 3 of `sites` (above) goes through this record for owners, approvers and proposers.  `--check` is still worth running now and then: it is how you would notice an account that was made some other way.
 
+## The time your sites keep
+
+Tell the host once, and every site follows:
+
+```bash
+sudo host-prepare --timezone America/New_York
+```
+
+A new site is given it.  A site that has never been given a zone gets it at the next nightly rules check, or now with `sudo site-enforce --all`; a site somebody has set is left alone.  Without it a site is on UTC, and a post written in the evening is dated tomorrow.  A site's own people cannot change this.
+
 ## A group asks for a different theme
 
 A site's owners cannot change its theme; the guide tells them to pick one from the catalog and ask.  When they do:

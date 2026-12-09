@@ -496,9 +496,13 @@ def revoke(site, email, must_exist=False):
     # something is kept, with no role, so what it wrote keeps its author; the site's rules treat it as nobody.
     wrote = site.wp("eval", WROTE_ANYTHING, environment={"RWH_ACCOUNT": number}, check=False).strip()
     if wrote == "0":
+        # Said before it goes, since afterwards nothing on the site can say it: a plugin may have stamped this
+        # number on something as "agreed by", and the stamp outlives the account.
+        login = site.login_of(number)
         site.wp("user", "delete", number, "--yes", check=False)
         if not site.account(email):
-            print("%s can no longer do anything on %s.  They had written nothing there, so their account is gone too." % (email, site.domain))
+            print("%s can no longer do anything on %s.  They had written nothing there, so their account is gone too.  "
+                  "It was account %s%s." % (email, site.domain, number, (", signed in as %s" % login) if login else ""))
             return
     print("%s can no longer do anything on %s, and cannot sign in to it.  Their pages and posts are untouched and keep their name." % (email, site.domain))
 

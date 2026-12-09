@@ -98,6 +98,12 @@ set -Eeuo pipefail
 # their form has a place for the ticket's number.  "here" and "nobody" put
 # each back.
 #
+# --timezone names the time zone your sites keep, as in America/New_York.  A
+# new site is given it, and the nightly rules check gives it to a site that
+# has never been given one.  Without it a site is on UTC, and a post written
+# in the evening is dated tomorrow.  A site's own people cannot change this;
+# only the hosting team can.  The word none leaves sites as they are.
+#
 # --platform-at names where your institution's copy of this platform can be
 # read about: an https address of your own choosing, such as the page for
 # your hosting service or your own public copy of the source.  It is written
@@ -213,6 +219,7 @@ OWNERS_MAY_INVITE=''
 ASKS_FOR_OTHERS=''
 REQUESTS_AT=''
 PLATFORM_AT=''
+SITE_TIMEZONE=''
 DESK_OPEN_TO=''
 SERVICE_NAME=''
 INSTITUTION=''
@@ -246,6 +253,7 @@ owners_may_invite=${OWNERS_MAY_INVITE}
 asks_for_others=${ASKS_FOR_OTHERS}
 requests_at=${REQUESTS_AT}
 platform_at=${PLATFORM_AT}
+site_timezone=${SITE_TIMEZONE}
 desk_open_to=${DESK_OPEN_TO}
 service_name=${SERVICE_NAME}
 institution=${INSTITUTION}
@@ -295,6 +303,7 @@ while (( $# > 0 )); do
     --asks-for-others) asks_for_others=${2:?--asks-for-others needs addresses with commas between, or the word nobody}; shift 2 ;;
     --requests-at) requests_at=${2:?--requests-at needs the https address of the form, or the word here}; shift 2 ;;
     --platform-at) platform_at=${2:?--platform-at needs an https address, or the word none}; shift 2 ;;
+    --timezone) site_timezone=${2:?--timezone needs a time zone, as in America/New_York, or the word none}; shift 2 ;;
     --desk-open-to) desk_open_to=${2:?--desk-open-to needs the word any, address endings with commas between, or the word nobody}; shift 2 ;;
     --map) map_given=${2:?--map needs the path of a hierloom.js, or the word none}; shift 2 ;;
     --refusal-page) refusal_page_given=${2:?--refusal-page needs the path of an HTML file, or the word none}; shift 2 ;;
@@ -412,6 +421,15 @@ if [[ -n "${requests_at}" ]] && { (( ${#requests_at} > 200 )) || [[ ! "${request
   echo "Not the address of a form: ${requests_at}.  Say here, or an https address of up to 200 characters, as in https://help.example.edu/request/site." >&2
   exit 1
 fi
+if [[ "${site_timezone}" == none ]]; then
+  site_timezone=''
+fi
+# A zone this host's own list of zones has, in the shape of one: Area/City, or Area/Region/City.
+if [[ -n "${site_timezone}" ]] && { [[ ! "${site_timezone}" =~ ^[A-Z][A-Za-z_]+(/[A-Z][A-Za-z0-9_+-]+){1,2}$ ]] || [[ ! -f "/usr/share/zoneinfo/${site_timezone}" ]]; }; then
+  echo "Not a time zone this host knows: ${site_timezone}.  Say none, or one as in America/New_York (timedatectl list-timezones shows them)." >&2
+  exit 1
+fi
+
 if [[ "${platform_at}" == none ]]; then
   platform_at=''
 fi
@@ -1226,6 +1244,7 @@ OWNERS_MAY_INVITE='${owners_may_invite}'
 ASKS_FOR_OTHERS='${asks_for_others}'
 REQUESTS_AT='${requests_at}'
 PLATFORM_AT='${platform_at}'
+SITE_TIMEZONE='${site_timezone}'
 DESK_OPEN_TO='${desk_open_to}'
 SERVICE_NAME='${service_name}'
 INSTITUTION='${institution}'
@@ -1249,6 +1268,9 @@ if [[ -n "${map_sha}" ]]; then
 fi
 if [[ -n "${requests_at}" ]]; then
   echo "Asking for a site: the desk sends people to ${requests_at}."
+fi
+if [[ -n "${site_timezone}" ]]; then
+  echo "Sites keep the time of ${site_timezone}: a new one from the start, and one never given a zone from tonight's rules check."
 fi
 if [[ -n "${platform_at}" ]]; then
   echo "Take-away copies: each names ${platform_at} as where the tool that made it can be read about."

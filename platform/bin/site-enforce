@@ -38,6 +38,13 @@ if [[ -f /etc/research-web-hosting-platform.conf ]]; then
 fi
 [[ "${UPLOAD_LIMIT_MB}" =~ ^[0-9]{1,2}$ ]] || UPLOAD_LIMIT_MB=25
 readonly UPLOAD_LIMIT_MB
+# The time the institution keeps, if the host has been told it (host-prepare --timezone).
+SITE_TIMEZONE=''
+if [[ -f /etc/research-web-hosting-platform.conf ]]; then
+  SITE_TIMEZONE=$(sed -n 's/^SITE_TIMEZONE=//p' /etc/research-web-hosting-platform.conf | tr -d "'\"" | head -n 1)
+fi
+[[ "${SITE_TIMEZONE}" =~ ^[A-Z][A-Za-z_]+(/[A-Z][A-Za-z0-9_+-]+){1,2}$ && -f "/usr/share/zoneinfo/${SITE_TIMEZONE}" ]] || SITE_TIMEZONE=''
+readonly SITE_TIMEZONE
 readonly REQUEST_LIMIT_MB=$((UPLOAD_LIMIT_MB + 8))
 
 check_only=0
@@ -284,6 +291,22 @@ enforce_site() {
     report 'plugins and themes could be installed or edited from the dashboard'
     if (( ! check_only )); then
       set_in_settings "${domain}" "${site_user}" "${web_root}" DISALLOW_FILE_MODS || problem 'could not set DISALLOW_FILE_MODS'
+    fi
+  fi
+
+  # --- a site that has never been given a time zone gets the institution's
+  # Only one never given any: both of WordPress's two settings as they come.  A site somebody has set is left
+  # alone, whatever it is set to.  A site's own people cannot set it; only the hosting team can.
+  if [[ -n "${SITE_TIMEZONE}" ]]; then
+    local zone offset
+    zone=$(runuser -u "${site_user}" -- "${WP}" --path="${web_root}" --skip-plugins --skip-themes option get timezone_string 2>/dev/null || true)
+    offset=$(runuser -u "${site_user}" -- "${WP}" --path="${web_root}" --skip-plugins --skip-themes option get gmt_offset 2>/dev/null || true)
+    if [[ -z "${zone}" && ( -z "${offset}" || "${offset}" == 0 ) ]]; then
+      report "the site had no time zone, so its dates were in UTC"
+      if (( ! check_only )); then
+        runuser -u "${site_user}" -- "${WP}" --path="${web_root}" --skip-plugins --skip-themes \
+          option update timezone_string "${SITE_TIMEZONE}" --quiet || problem 'could not set the time zone'
+      fi
     fi
   fi
 

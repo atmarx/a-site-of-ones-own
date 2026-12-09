@@ -43,6 +43,8 @@ class Host:
                 self.desk[rest[rest.index("--grant") + 1]] = rest[rest.index("--role") + 1]
             if rest[0] == DESK and "--revoke" in rest:
                 self.desk.pop(rest[rest.index("--revoke") + 1], None)
+            if "--revoke" in rest and getattr(self, "removes", False):
+                return Done(0, "sam@example.edu can no longer do anything on lab.example.edu.  They had written nothing there, so their account is gone too.  It was account 5, signed in as sam.who.\n")
             return Done(0, "may now sign in\n")
         if tool == "list-sites":
             if rest[0] == DESK:
@@ -209,6 +211,34 @@ class TheDesk(Changing):
         self.change(host, "owner", PAT)
         self.assertEqual(host.asked_of("list-sites"), [[LAB, "--json"]], "what kind of site it is, and nothing of any desk")
         self.assertEqual(host.asked_of("desk-refresh"), [])
+
+
+class WhichAccountWent(Changing):
+    """From review: a plugin's "agreed by" stamp holds an account's number, and outlives the account."""
+
+    def lines(self):
+        return [json.loads(line) for line in Path(self.log).read_text(encoding="utf-8").splitlines()]
+
+    def test_the_log_says_which_account_was_removed_when_one_was(self):
+        host = Host()
+        self.change(host, "owner", PAT)
+        self.change(host, "invite", SAM, "approver", by=PAT)
+        host.removes = True
+        self.change(host, "take-off", SAM, by=PAT)
+        last = self.lines()[-1]["change"]
+        self.assertIn("is no longer", last)
+        self.assertIn("(their account there, number 5, signed in as sam.who, was removed, having written nothing)", last)
+
+    def test_and_says_nothing_of_the_kind_when_the_account_was_kept(self):
+        host = Host()
+        self.change(host, "owner", PAT)
+        self.change(host, "invite", SAM, "approver", by=PAT)
+        self.change(host, "take-off", SAM, by=PAT)
+        self.assertNotIn("account there", self.lines()[-1]["change"])
+
+    def test_only_a_number_and_a_plain_name_are_taken_from_what_the_site_said(self):
+        source = (Path(__file__).resolve().parents[1] / "bin" / "site-access").read_text(encoding="utf-8")
+        self.assertIn('r"It was account ([0-9]{1,10})(?:, signed in as ([A-Za-z0-9._@-]{1,60}))?\\."', source)
 
 
 class ASiteOfFiles(Changing):

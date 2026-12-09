@@ -23,7 +23,7 @@ class ThePlainFooter(unittest.TestCase):
 
     def test_it_names_nothing_of_any_one_theme(self):
         # No palette slug, font slug or spacing preset: each theme draws it in its own.
-        for word in ("var:preset", "--wp--preset", "backgroundColor", "textColor", "fontFamily", '"fontSize":"', "is-style-"):
+        for word in ("var:preset", "--wp--preset", "backgroundColor", "textColor", "fontFamily", "-font-size", "is-style-"):
             self.assertNotIn(word, FOOTER, word)
 
     def test_the_menu_is_given_its_pages_so_it_cannot_fall_back_to_a_themes_own(self):

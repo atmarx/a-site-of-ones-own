@@ -6,7 +6,7 @@ The whole point of a public website is that people can reach you.  The contact p
 
 Your site includes a contact form: a visitor types a message, it reaches you, and your address is never displayed.  This matters because an email address published as plain text on a public page gets found by automated spam harvesters within days, and it stays on their lists forever.  The form keeps the channel open and the address hidden.
 
-Every message is kept on your site.  Sign in and look under **Messages** in the dashboard's menu; the dashboard itself tells you how many have arrived since you last looked.  The form is addressed to the faculty member who owns the site.  Whether a copy also arrives by email depends on your hosting team, so ask them; if it does not, the dashboard is the only place a message waits.  To send the copies to someone else, open **Contact**, then **Contact Forms**, click **Contact form 1**, open the **Mail** tab, change the address under **To**, and click **Save**.
+Every message is kept on your site.  Sign in and look under **Messages** in the dashboard's menu; the dashboard itself tells you how many have arrived since you last looked.  Nothing is sent by email: your site does not send mail at all, which keeps it from being used to send anyone else's.  So the dashboard is the only place a message waits.  The form's **Mail** tab is there because the form comes with one; changing it sends nothing.
 
 The form sits on your contact page as one odd-looking line in square brackets.  Leave that line exactly as it is.
 

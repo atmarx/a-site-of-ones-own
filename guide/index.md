@@ -63,6 +63,6 @@ Twelve steps, in three stretches.  Take them in order: each one leans on the one
 
 ## Getting help
 
-Ask the support team: [how to reach support].  Ask at any point, about anything.  During the first semester of the service we also hold regular office hours — bring your laptop and we will work on your site together.
+Ask the support team: [how to reach support].  Ask at any point, about anything.  If you're looking for something and can't find it, check [features not yet built](not-built-yet.md) first: it may not exist yet.  During the first semester of the service we also hold regular office hours — bring your laptop and we will work on your site together.
 
 There are no silly questions here.  The entire point of this service is that you should be spending your time on research, not on becoming a website administrator.

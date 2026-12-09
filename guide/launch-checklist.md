@@ -7,7 +7,7 @@ Before your site goes public, walk through this list.  Better yet, recruit someo
 - [ ] Names and titles are spelled correctly.  People forgive most things; they do not forgive their own name misspelled.
 - [ ] Every image has alt text (see [accessibility](how-it-works/accessibility.md)).
 - [ ] No page shows [the flag](how-it-works/the-editor.md) at the bottom right of the editor: every one shows its tick.
-- [ ] The contact form works — submit a test message and confirm it appears under **Messages** in the dashboard, and in the right inbox if your hosting team delivers by email.
+- [ ] The contact form works — submit a test message and confirm it appears under **Messages** in the dashboard.  Nothing arrives by email; someone in the group has to look in.
 - [ ] Every link has been clicked, including the ones to papers and profiles.
 - [ ] The whole site has been read on a phone.  A large share of your visitors will only ever see it there.
 - [ ] The homepage's one-sentence description passes the neighbor test (see [writing for visitors](how-it-works/writing-for-the-web.md)).

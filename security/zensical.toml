@@ -72,9 +72,9 @@ features = [
   "toc.follow",
 ]
 
-[project.theme.font]
-text = "Hanken Grotesk"
-code = "JetBrains Mono"
+# No font is fetched from anywhere.  A visitor to this record asks no server but the one serving it,
+# as on every other site here; the system's own typefaces are used.
+font = false
 
 [project.theme.icon]
 logo = "lucide/scan-eye"

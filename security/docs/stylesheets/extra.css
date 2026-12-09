@@ -1,12 +1,13 @@
 /* ============================================================================
    A Site of One's Own — shared visual system + SECURITY LENS accent
    ----------------------------------------------------------------------------
-   Same system as the Showcase site (cool paper, slate ink, Fraunces display,
-   Hanken Grotesk body, JetBrains Mono code). This site's accent is prussian /
+   Same system as the Showcase site (cool paper, slate ink, a serif display,
+   the system's own sans and mono; no font is fetched). This site's accent is prussian /
    indigo — cool, serious, watchful — so the two sites read as one family but
    are never mistaken for each other. Light and dark both supported.
    ============================================================================ */
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&display=swap");
+/* No @import of a font from anywhere: this record asks no server but its own.  Titles use a serif the
+   reader's own system has; the body and code use the system's sans and mono. */
 
 /* ---- Shared tokens (identical to Showcase) -------------------------------- */
 :root {
@@ -21,7 +22,7 @@
   --sooo-fg-dark-soft: #9aa29c;
   --sooo-line-dark:    #2e353a;
 
-  --sooo-display: "Fraunces", "Hanken Grotesk", Georgia, serif;
+  --sooo-display: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
 }
 
 /* ---- Security lens accent: prussian / indigo ------------------------------ */

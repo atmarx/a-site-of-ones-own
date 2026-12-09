@@ -1,0 +1,49 @@
+# Example: a guide on Twenty Twenty-Five
+
+This is the design of the service's own guide: the first site on every host, the one a new owner is sent to.  It is pages of instructions, read on the way to doing something, so the design has one job: the page's name is the first thing seen, the ways in are the second, and the text is easy to read at length.
+
+**Nothing here is code.**  Every line below is a choice made in the Site Editor, using fonts, colours and blocks the theme ships.  The four `.html` files are the templates as the editor saves them, kept here so the site can be rebuilt.  A site owner cannot apply them alone: changing a template needs an Administrator, so on this platform it is something a group asks the hosting team for.
+
+It was worked out on a throwaway WordPress 7.1.5 in a container with the guide's 23 pages loaded, and looked at in one browser at a desktop and a phone width.
+
+## Styles (Appearance, Editor, Styles)
+
+1. **Typography:** choose the pairing **Literata & Fira Sans**.  Titles are in a serif, the text is in a sans.
+2. **Typography, Text:** size 1.125 rem, appearance **Regular**, line height **1.6**.  The pairing sets the text light; at length that is hard to read.
+3. **Typography, Headings:** appearance **Medium**.
+4. **Colors, Links:** **Accent 3**, the theme's violet.  The palette is the theme's own default.
+5. **Blocks, Site Title:** font **Literata**, appearance **Bold**, size 1.375 rem.
+6. **Blocks, Heading:** margin above, 2.25 rem, so a section starts with air over it.  **Blocks, List Item:** margin above and below, 0.5 em.
+
+## Templates
+
+| Template in the editor | File | What it is |
+|---|---|---|
+| Header (a template part) | `header.html` | The theme's ordinary header in its section style **Style 4** (the palette's violet) with the text set to **Base**, white.  The row wraps, so the menu drops under the name when the two do not fit. |
+| Pages | `page.html` | The header's band carries on down and holds the page's title in the serif.  Then the text on paper, in the theme's reading width.  The stock template left a third of the first screen empty above the title; here the title is where the eye lands. |
+| Front Page | `front-page.html` | The same, with the title at up to 4.25 rem and the site's tagline in italic under it. |
+| Footer (a template part) | `footer.html` | The section style **Style 1**, a warm off-white: the site's name, its tagline, and a line of links if the site gives any.  The theme's own footer ships with eight links to pages a site does not have. |
+
+Changing the colour is one choice: the palette, or which section style the three bands use.
+
+## The ways in, as cards (drawn; the converter does not write them yet)
+
+A guide's front page opens with a short list of "if you are here for this, go there".  In the stock design it is a bulleted list, and it is the most useful thing on the page.  Here each item is a card: a Group in **Style 1** with a 3-pixel violet rule above it, holding the item's opening words as a heading (1.25 rem) and the rest as a paragraph.  The cards sit in a Grid with a least column width of 16 rem, set to wide: four across on a desktop, one on a phone, with no setting for either.
+
+A person makes that in the editor in a minute.  The guide's pages are written as Markdown and converted, so the converter has to be told which list is the ways in.  Until it is, the list is a list.
+
+## Applying it by command
+
+    wp eval-file apply.php /path/to/this/folder
+
+- It writes the styles and the four templates in the places the editor saves them.  It adds no code to the site, and a person can change any of it in the editor afterwards.
+- It reads every file before it writes anything, and stops with nothing changed on a site that runs another theme.
+- Running it again puts the design back as it is here; the editor keeps the earlier versions of each template.
+- **The footer's links are yours to give,** each as a further argument written `"Words=https://address"`.  The folder holds no address of anyone's.  Give them every time: a run without them takes the line away.
+- It does not touch a page's words, the menu, the logo or any setting.
+
+## What is not here
+
+- **Where you are in the guide.**  A page does not show its section's other pages beside it.  The menu's two folds are the only way across.
+- **A place drawn for video.**  Short clips are coming under each heading of the editor's page.  They will sit in the reading width like any block; nothing has been drawn around them.
+- **A second browser, and WordPress 7.2.**  Neither has been tried.

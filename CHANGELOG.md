@@ -4,7 +4,7 @@ Each release is a tag.  If you run [your own copy](playbook/your-own-copy.md), t
 
 Every entry answers the same four questions: what is in it, what to run on a host after taking it, what has to be done by hand on a host that already exists, and what is not proven.
 
-## After 0.2.2 — on main, not yet tagged
+## 0.2.3 — 9 December 2026
 
 Only the host sets the address on a person's account, and the record of who stands where is checked against the sites every night.  **Take this release if a site on your host has anyone on it but the hosting team:** on 0.2.2 and earlier a person can change their own address in one request, and can then no longer be found to be taken off.  With it: a way back from a site's dashboard to the page of your sites, a page in place of a sentence for someone refused from outside your networks, and the security record, in the repository for the first time.
 

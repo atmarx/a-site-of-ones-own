@@ -52,4 +52,4 @@ A person makes that in the editor in a minute.  The guide's pages are written as
 - **A header that stays at the top while the page scrolls.**  The setting exists, and inside a template part it does nothing.
 - **What only a page's own blocks can show:** an Accordion, Tabs, a Details fold, a pull quote, a table with stripes.  The theme and this WordPress have all of them.  They belong in the pages, and the pages are written as Markdown; see the cards, next.
 - **A place drawn for video.**  Short clips are coming under each heading of the editor's page.  They will sit in the reading width like any block; nothing has been drawn around them.
-- **A second browser, and WordPress 7.2.**  Neither has been tried.
+- **A second browser.**  It has been seen in one, on WordPress 7.1 and on 7.2 with Twenty Twenty-Five 1.6, where it draws the same.

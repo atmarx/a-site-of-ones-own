@@ -64,7 +64,24 @@ Three things, none of which a theme changes.
 
 **"By asking"** (the host can do it today; the page has no button): a copy to take away, a launch, a site's earlier names, its plugins and theme.
 
-**"Not yet"**, each with what it waits on: notices from the hosting team; page views; back up, copy or check now; break glass; help from an assistant; the terms accepted and when; an Accessibility dial.
+**"Not yet"**, each with what it waits on: notices from the hosting team; page views, on a host whose list carries none (see below); back up, copy or check now; break glass; help from an assistant; the terms accepted and when; an Accessibility dial.
+
+### Page views
+
+Drawn, and waiting on the host for its figures.  The sites are counted already; nothing yet brings the counts back to this list.
+
+- **On a site, one line:** thirty bars, a day each and oldest first, the total beside them in words, and a button for what the figures are.  It sits in a site's opened sheet, so on a researcher's card it is always in view and in the outline it shows when a row is opened.  It is not a column of the outline: a count is not a reading, and nothing is decided by it.
+- **Each bar is against the site's own best day.**  The strip shows a shape and never a rank, so a small group's quiet month does not look like a failure beside a busy one.
+- **A day nobody read the site keeps a stub of a bar.**  A day before the site was counted has none.  A site the host does not count has no line at all.
+- **The line is a link to a page about that one site:** this page asked with `?views=` and the site's address.  It says the total in a sentence, then four figures, the thirty days large, the same figures as a table behind a fold, the most read pages, and where readers came from.
+- **Only a site on the reader's own list is shown.**  Asked for any other, the page says it is not on the list and nothing else.
+
+What it wants from the host, marked NEW in `data.js`:
+
+- per counted site, `views: { until: "2026-12-08", days: [30 numbers or null] }`, in the list every reader is already handed;
+- for the one site asked for, `detail: { site, visitors: [30], pages: [{ name, views }], from: [{ name, views }] }`, each list longest first and short: seven rows is plenty.
+
+The mock invents its figures from each site's address, the same on every load.
 
 Two rules the drawing keeps.  A pencilled piece never sits in a site's row as if it were that site's state: the unbuilt dial is at the foot and in no row.  And a pencilled piece shows no invented numbers: no empty chart, no zero.
 

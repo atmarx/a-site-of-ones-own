@@ -103,6 +103,87 @@
 		return '<span class="space space-' + level + '"><span class="space-bar" aria-hidden="true"><span style="width:' + part + '%"></span></span>'
 			+ '<span class="space-said">' + gb( site.used_mb ) + ' of ' + gb( site.quota_mb ) + ' GB</span></span>';
 	}
+	/* ---- who is reading: page views by day, as the host's counting service has them ---- */
+	const sum = ( list ) => list.reduce( ( a, b ) => a + ( b || 0 ), 0 );
+	const count = ( n ) => Number( n ).toLocaleString( 'en' );
+	const MONTHS = [ 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec' ];
+	// The day a bar stands for.  The last bar is the night the figures run to.
+	const dayOf = ( until, back ) => {
+		const d = new Date( until + 'T00:00:00Z' );
+		d.setUTCDate( d.getUTCDate() - back );
+		return d.getUTCDate() + ' ' + MONTHS[ d.getUTCMonth() ];
+	};
+	const counted = ( n ) => null !== n && undefined !== n;
+	// A bar a day, oldest first, each against the site's own best day: the strip shows a shape and never a rank.
+	// A day nobody read keeps a stub, so it is not mistaken for a day before counting began, which has no bar.
+	// Drawn as SVG with attributes alone: nothing here needs a style written into the page.
+	function bars( views, wide, tall, step, gap ) {
+		const best = Math.max( 1, ...views.days.map( ( n ) => n || 0 ) ), last = views.days.length - 1;
+		return '<svg class="bars" viewBox="0 0 ' + wide + ' ' + tall + '" aria-hidden="true">' + views.days.map( ( n, i ) => {
+			if ( ! counted( n ) ) {
+				return '';
+			}
+			const h = n ? Math.max( 2, Math.round( n / best * tall ) ) : 1.5;
+			return '<rect' + ( n ? '' : ' class="none"' ) + ' x="' + ( i * step ) + '" y="' + ( tall - h ) + '" width="' + ( step - ( gap || 1 ) ) + '" height="' + h + '" rx="1">'
+				+ '<title>' + dayOf( views.until, last - i ) + ': ' + count( n ) + ( 1 === n ? ' page view' : ' page views' ) + '</title></rect>';
+		} ).join( '' ) + '</svg>';
+	}
+	// The page for one site is this page asked with the site's address, and back is this page without it.
+	const there = ( domain ) => {
+		const q = new URLSearchParams( location.search );
+		domain ? q.set( 'views', domain ) : q.delete( 'views' );
+		return q.toString() ? '?' + q : location.pathname;
+	};
+	const VIEWS_SAY = 'People signed in to the site are not counted, and no cookie is set.  The figures are what visitors’ browsers reported: enough to see whether anyone is reading.  Nothing is decided by them.';
+	// One line on a site: thirty days as bars, the total in words, and the way to the page about it.
+	// A site the host does not count has no line at all, and none in pencil either.
+	function seen( site ) {
+		if ( ! site.views ) {
+			return '';
+		}
+		const n = sum( site.views.days );
+		return '<div class="seen"><a class="seen-go" href="' + esc( there( site.domain ) ) + '">' + bars( site.views, 150, 28, 5 )
+			+ '<span class="seen-say"><strong>' + count( n ) + '</strong> ' + ( 1 === n ? 'page view' : 'page views' ) + ' in ' + site.views.days.length + ' days'
+			+ '<span class="vh">.  More about who is reading ' + esc( site.title ) + '</span></span></a>'
+			+ info( 'page views', 'Counted by the host’s own counting service, up to ' + dayOf( site.views.until, 0 ) + '.  ' + VIEWS_SAY ) + '</div>';
+	}
+	// A list of names with a count each, longest first, each with a bar against the first.
+	const tally = ( name, about, rows ) => '<section class="tally"><div class="h-row"><h2>' + esc( name ) + '</h2>' + info( name.toLowerCase(), esc( about ) ) + '</div><ol>'
+		+ rows.map( ( r ) => '<li><span class="tally-name">' + esc( r.name ) + '</span><span class="tally-n">' + count( r.views ) + '</span>'
+			+ '<svg class="tally-bar" viewBox="0 0 100 3" preserveAspectRatio="none" aria-hidden="true"><rect width="' + Math.max( 1, Math.round( 100 * r.views / Math.max( 1, rows[ 0 ].views ) ) ) + '" height="3"/></svg></li>' ).join( '' )
+		+ '</ol></section>';
+	// The page about one site's readers.  Only a site on the reader's own list is ever shown: on a host the rest is not in the list at all.
+	function viewsPage( domain, home ) {
+		const site = sites.concat( mine ).find( ( s ) => s.domain === domain );
+		const back = '<a class="back" href="' + esc( there( '' ) ) + '"><span aria-hidden="true">‹</span> ' + esc( home ) + '</a>';
+		if ( ! site || ! site.views ) {
+			return '<main class="page page-views">' + back + '<div class="head"><h1>Page views</h1><p class="say-big">' + ( site ? 'The host does not count page views for ' + esc( site.title ) + '.' : 'That site is not on your list.' ) + '</p></div></main>';
+		}
+		const v = site.views, n = sum( v.days ), last = v.days.length - 1, had = v.days.filter( counted ).length;
+		const more = D.detail && D.detail.site === domain ? D.detail : ( D.details || {} )[ domain ];
+		const best = v.days.reduce( ( at, x, i ) => ( x || 0 ) > ( v.days[ at ] || 0 ) ? i : at, 0 );
+		const figure = ( name, value, under ) => '<div><dt>' + name + '</dt><dd>' + value + ( under ? '<span class="small">' + under + '</span>' : '' ) + '</dd></div>';
+		const figures = '<dl class="figures">' + figure( 'Page views', count( n ) )
+			+ ( more && more.visitors ? figure( 'Visitors', count( sum( more.visitors ) ) ) : '' )
+			+ figure( 'Busiest day', count( v.days[ best ] || 0 ), dayOf( v.until, last - best ) )
+			+ figure( 'A day, on average', count( Math.round( n / Math.max( 1, had ) ) ) ) + '</dl>';
+		const table = '<table class="views-table"><thead><tr><th scope="col">Day</th><th scope="col">Page views</th>' + ( more && more.visitors ? '<th scope="col">Visitors</th>' : '' ) + '</tr></thead><tbody>'
+			+ v.days.map( ( x, i ) => counted( x ) ? '<tr><th scope="row">' + dayOf( v.until, last - i ) + '</th><td>' + count( x ) + '</td>' + ( more && more.visitors ? '<td>' + count( more.visitors[ i ] || 0 ) + '</td>' : '' ) + '</tr>' : '' ).reverse().join( '' )
+			+ '</tbody></table>';
+		return '<main class="page page-views">' + back
+			+ '<div class="head"><h1>Page views</h1><p class="say-big">' + esc( site.title ) + ' was read ' + count( n ) + ( 1 === n ? ' time' : ' times' ) + ' in ' + ( had < v.days.length ? 'the ' + had + ' days it has been counted' : 'the last ' + v.days.length + ' days' ) + '.</p>'
+			+ '<div class="lede">' + esc( site.domain ) + ', up to ' + dayOf( v.until, 0 ) + '.' + info( 'these figures', 'Counted by the host’s own counting service and fetched each night.  ' + VIEWS_SAY + '  A visitor is a browser, so one person on a phone and a laptop is two.' ) + '</div></div>'
+			+ figures
+			+ '<section class="views-chart"><h2 class="vh">Page views by day</h2>' + bars( v, 594, 120, 20, 6 )
+			+ '<div class="views-axis" aria-hidden="true"><span>' + dayOf( v.until, last ) + '</span><span>' + dayOf( v.until, Math.round( last / 2 ) ) + '</span><span>' + dayOf( v.until, 0 ) + '</span></div>'
+			+ fold( 'The same figures as a table', '', table ) + '</section>'
+			+ ( more ? '<div class="tallies">'
+				+ tally( 'Most read pages', 'The pages of this site that were opened most, by their address on the site.', more.pages || [] )
+				+ tally( 'Where readers came from', 'The site a reader was on before this one.  A reader who typed the address or used a bookmark came from nowhere the browser names.', more.from || [] ) + '</div>'
+				: '<p class="small views-none">Which pages were read, and where readers came from, have not been fetched for this site yet.</p>' )
+			+ '</main>';
+	}
+
 	const view = ( site ) => site.held ? '<span class="view view-held">On hold</span>'
 		: '<span class="view' + ( site.public ? '' : ' view-not' ) + '">' + ( site.public ? 'Public' : 'Not yet public' ) + '</span>';
 	const faculty = ( site ) => ( site.people.find( ( p ) => 'faculty' === p.standing ) || { name: 'nobody yet' } ).name;
@@ -168,7 +249,7 @@
 		// A refusal opens the part it was asked in: a refusal nobody sees is a silence.
 		return '<div class="sheet">'
 			+ ( site.held ? '<p class="held"><strong>On hold.</strong>  ' + esc( site.held.reason ) + '  Asked for by ' + esc( site.held.by ) + '.</p>' : '' )
-			+ says( site, false )
+			+ says( site, false ) + seen( site )
 			+ '<div class="folds">'
 			+ fold( 'All ' + D.dials.length + ' readings', '', says( site, true ) + facts )
 			+ fold( 'Who has access', site.people.length, who, who.includes( 'class="refused"' ) )
@@ -349,7 +430,7 @@
 			+ pencil( 'A site’s plugins and theme', 'The host lists them on request.  Not on this page yet.' );
 		let not = pencil( 'Notices from the hosting team', 'Notices to everyone: planned work, changes to the service.  Nothing stands in its way; it is not built.' )
 			+ pencil( 'An accessibility dial', 'Waits on an institution’s checker.  It has no reading, so it is in no row above.' )
-			+ pencil( 'Page views', 'Waits on a counting service, and the nightly fetch.' )
+			+ ( D.sites.some( ( x ) => x.views ) ? '' : pencil( 'Page views', 'Waits on a counting service, and the nightly fetch.' ) )
 			+ pencil( 'Back up, copy or check a site now', 'Waits on a job queue.' );
 		if ( 'whole' === me.kind ) {
 			not += pencil( 'Break glass', 'Waits on the access record, and on telling owners.' );
@@ -573,7 +654,8 @@
 	// Requests still open are said first; ones already answered sit beside the form.
 	const early = open.length ? yourAsks() : '', late = open.length ? '' : yourAsks();
 
-	document.getElementById( 'dash' ).innerHTML = bar + ( fresh
+	document.getElementById( 'dash' ).innerHTML = bar + ( ask.get( 'views' ) ? viewsPage( ask.get( 'views' ), title )
+		: fresh
 		? '<main class="page page-fresh">' + top + early + late + askForm() + results() + '</main>'
 		: '<main class="page' + ( 'researcher' === me.kind ? ' page-own' : '' ) + '">' + top + early + theQueue()
 			+ yours() + welcome() + tiles() + map()

@@ -289,3 +289,49 @@ window.DASH = {
 		whole: { name: 'Devon Achterberg', kind: 'whole', root: 'nu', may_hold: true },
 	},
 };
+
+/*
+ * NEW  views, on a site the host counts: page views by day for the last
+ *      thirty days, oldest first, and the night they run to.  A day before the
+ *      site was counted is null, which is not the same as a day nobody read
+ *      it.  A site with no "views" is one the host does not count.
+ * NEW  details, by address: what the page about one site is given beside
+ *      that.  Visitors by day, the most read pages, and where readers came
+ *      from, longest first.  On a host only the one site asked for is sent,
+ *      as "detail" with its "site".
+ *
+ * The mock makes its figures up from each site's address, the same every
+ * time.  A site that is not public, or is built from files, has none.
+ */
+( function () {
+	const D = window.DASH;
+	D.details = {};
+	const PAGES = [ '/', '/people/', '/publications/', '/research/', '/news/', '/join-us/', '/contact/' ];
+	const FROM = [ 'A search engine', 'No site named (typed or bookmarked)', 'scholar.google.com', 'www.northwinds.example', 'orcid.org', 'en.wikipedia.org' ];
+	D.sites.forEach( ( site, at ) => {
+		if ( ! site.public || false === site.wordpress || site.held ) {
+			return;
+		}
+		// A small generator seeded by the address, so a site's figures do not change between loads.
+		let seed = [ ...site.domain ].reduce( ( a, ch ) => ( a * 31 + ch.charCodeAt( 0 ) ) >>> 0, 7 );
+		const next = () => ( seed = ( seed * 1664525 + 1013904223 ) >>> 0 ) / 4294967296;
+		const size = 4 + Math.floor( next() * next() * 90 ), spike = Math.floor( next() * 30 ), young = 5 === at % 7 ? 17 : 0;
+		const until = new Date( '2026-12-08T00:00:00Z' );
+		const days = Array.from( { length: 30 }, ( _, i ) => {
+			if ( i < young ) {
+				return null;
+			}
+			const weekday = new Date( until - ( 29 - i ) * 86400000 ).getUTCDay();
+			const rest = 0 === weekday || 6 === weekday ? 0.35 : 1;
+			return Math.round( size * rest * ( 0.5 + next() ) * ( i === spike ? 3.2 : 1 ) );
+		} );
+		site.views = { until: '2026-12-08', days };
+		const all = days.reduce( ( a, b ) => a + ( b || 0 ), 0 );
+		const share = ( names, shares ) => names.map( ( name, i ) => ( { name, views: Math.round( all * shares[ i ] ) } ) ).filter( ( r ) => r.views ).sort( ( a, b ) => b.views - a.views );
+		D.details[ site.domain ] = {
+			visitors: days.map( ( n ) => null === n ? null : Math.round( n * ( 0.55 + next() * 0.2 ) ) ),
+			pages: share( PAGES, [ 0.34, 0.22, 0.17, 0.11, 0.08, 0.05, 0.03 ] ),
+			from: share( FROM, [ 0.41, 0.27, 0.14, 0.09, 0.06, 0.03 ] ),
+		};
+	} );
+}() );

@@ -367,6 +367,40 @@
 .rwh-dash .asked th, .rwh-dash .asked td { text-align: left; padding: 0.5rem var(--d-md); border-top: 1px solid var(--d-rule); }
 .rwh-dash .asked th { color: var(--d-ink-2); font-weight: var(--d-label-weight); }
 
+/* ---- Who is reading.  One line on a site: thirty days as bars and the total in words.  The line is the way to the page about it. ---- */
+.rwh-dash .bars { display: block; flex: none; fill: var(--d-accent); }
+.rwh-dash .bars .none { fill: color-mix(in srgb, var(--d-ink) 30%, var(--d-surface)); }
+.rwh-dash .seen { display: flex; align-items: center; gap: var(--d-xs); }
+.rwh-dash .seen-go { display: inline-flex; align-items: flex-end; flex-wrap: wrap; gap: var(--d-xs) var(--d-md); padding: var(--d-xs) 0; color: inherit; text-decoration: none; border-radius: var(--d-r-sm); }
+.rwh-dash .seen .bars { width: 150px; height: 28px; }
+.rwh-dash .seen-say { font-size: var(--d-small); line-height: 1.2; color: var(--d-ink-2); }
+.rwh-dash .seen-say strong { font: 700 var(--d-h2) / 1 var(--d-display); color: var(--d-ink); margin-right: 0.1em; }
+.rwh-dash .seen-go:hover .seen-say, .rwh-dash .seen-go:focus-visible .seen-say { text-decoration: underline; text-underline-offset: 0.15em; }
+
+/* The page about one site's readers. */
+.rwh-dash .page-views { max-width: 62rem; }
+.rwh-dash .back { display: inline-block; margin-bottom: var(--d-md); font-size: var(--d-small); }
+.rwh-dash .figures { display: flex; flex-wrap: wrap; gap: var(--d-md) var(--d-xl); margin: var(--d-lg) 0; }
+.rwh-dash .figures dt { font-size: var(--d-small); color: var(--d-ink-2); }
+.rwh-dash .figures dd { margin: 0; font: 700 var(--d-h1) / 1.1 var(--d-display); }
+.rwh-dash .figures dd .small { display: block; font-family: var(--d-body); font-weight: 400; }
+.rwh-dash .views-chart { background: var(--d-surface); border: 1px solid var(--d-rule); border-radius: var(--d-r-lg); padding: var(--d-lg) var(--d-lg) var(--d-xs); }
+.rwh-dash .views-chart .bars { width: 100%; height: auto; }
+.rwh-dash .views-axis { display: flex; justify-content: space-between; margin-top: var(--d-xs); padding: var(--d-xs) 0 var(--d-sm); border-top: 1px solid var(--d-rule); font-size: var(--d-small); color: var(--d-ink-2); }
+.rwh-dash .views-chart .fold { border-top: 1px solid var(--d-rule); }
+.rwh-dash .views-table { border-collapse: collapse; margin: 0 0 var(--d-md); font-size: var(--d-small); font-variant-numeric: tabular-nums; }
+.rwh-dash .views-table th, .rwh-dash .views-table td { padding: 0.25rem var(--d-lg) 0.25rem 0; text-align: right; border-top: 1px solid var(--d-rule); font-weight: 400; }
+.rwh-dash .views-table thead th { border-top: 0; color: var(--d-ink-2); }
+.rwh-dash .views-table th:first-child { text-align: left; }
+.rwh-dash .tallies { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: var(--d-lg) var(--d-xl); margin-top: var(--d-xl); }
+.rwh-dash .tally h2 { font: 700 var(--d-h2) / 1.25 var(--d-display); }
+.rwh-dash .tally ol { list-style: none; margin: var(--d-sm) 0 0; padding: 0; }
+.rwh-dash .tally li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px var(--d-md); padding: 0.5rem 0; border-top: 1px solid var(--d-rule); }
+.rwh-dash .tally-name { overflow-wrap: anywhere; }
+.rwh-dash .tally-n { font-variant-numeric: tabular-nums; color: var(--d-ink-2); }
+.rwh-dash .tally-bar { grid-column: 1 / -1; display: block; width: 100%; height: 3px; fill: var(--d-accent); }
+.rwh-dash .views-none { margin-top: var(--d-lg); }
+
 /* Narrower: the rows fold, and a button's words take the width of the page. */
 @media (max-width: 56rem) {
 	.rwh-dash .page { padding: var(--d-lg) var(--d-md) 4rem; }

@@ -80,6 +80,30 @@ class ApplyingTheGuidesDesign(unittest.TestCase):
             self.assertTrue(lines[0].endswith("<!-- /wp:navigation -->"), section)
         self.assertIn("'/^<!-- wp:navigation(?:-submenu)? [^\\n]*\\{\\{id:", SCRIPT)
 
+    def test_the_colour_is_the_institutions_to_give_and_a_gentle_blue_when_none_is(self):
+        # xram, 2026-12-09: "the Violet is a little loud.  Let's let the org choose it.  We pick a
+        # gentle blue for the default, but the school styles it."
+        self.assertIn("$colour = '#3d6a96';", SCRIPT)
+        self.assertIn("preg_match( '/^colou?r=(.*)$/i', $given, $found )", SCRIPT)
+        # Refused before anything is written: a malformed colour, and one white words cannot be read on.
+        first_write = SCRIPT.index("kses_remove_filters()")
+        for refusal in ("Not a colour: ", "would be hard to read", "has no Accent 3"):
+            self.assertLess(SCRIPT.index(refusal), first_write, refusal)
+        self.assertIn("if ( $against_white < 4.5 ) {", SCRIPT)
+        # One swatch carries it: nothing in the folder names a colour of its own.
+        self.assertIn("$settings['color']['palette']['theme'] = $palette;", SCRIPT)
+        front = (HERE / "front-page.html").read_text()
+        self.assertEqual(front.count("linear-gradient(180deg,{{colour}} 0%,{{colour-deep}} 100%)"), 2)
+        for name in ("header.html", "page.html", "front-page.html", "footer.html"):
+            words = (HERE / name).read_text()
+            self.assertIsNone(re.search(r"#[0-9a-fA-F]{6}\b|rgb\(", words), name)
+            self.assertNotIn("accent-1", words, name)
+
+    def test_the_default_blue_holds_white_words(self):
+        r, g, b = (int("3d6a96"[i:i + 2], 16) / 255 for i in (0, 2, 4))
+        lin = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+        self.assertGreaterEqual(1.05 / (0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) + 0.05), 4.5)
+
     def test_a_section_the_site_does_not_have_leaves_no_fold_and_no_list(self):
         looked_up = SCRIPT[SCRIPT.index("$number = function ( $path ) {"):SCRIPT.index("// The site's account is nobody signed in")]
         self.assertIn("'publish' === $page->post_status", looked_up)

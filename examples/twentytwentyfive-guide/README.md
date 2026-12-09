@@ -11,7 +11,7 @@ It was worked out on a throwaway WordPress 7.1.5 in a container with the guide's
 1. **Typography:** choose the pairing **Literata & Fira Sans**.  Titles are in a serif, the text is in a sans.
 2. **Typography, Text:** size 1.125 rem, appearance **Regular**, line height **1.6**.  The pairing sets the text light; at length that is hard to read.
 3. **Typography, Headings:** appearance **Medium**.
-4. **Colors, Links:** **Accent 3**, the theme's violet.  The palette is the theme's own default.
+4. **Colors, Palette:** one swatch changed.  **Accent 3** becomes **the site's colour**, and the links are set to it.  The colour is the institution's to give; with none given it is a gentle blue, `#3d6a96`.  The rest of the palette is the theme's own.
 5. **Blocks, Site Title:** font **Literata**, appearance **Bold**, size 1.375 rem.
 6. **Blocks, Heading:** margin above, 2.25 rem, so a section starts with air over it.  **Blocks, List Item:** margin above and below, 0.5 em.
 
@@ -19,20 +19,20 @@ It was worked out on a throwaway WordPress 7.1.5 in a container with the guide's
 
 | Template in the editor | File | What it is |
 |---|---|---|
-| Header (a template part) | `header.html` | The theme's ordinary header in its section style **Style 4** (the palette's violet) with the text set to **Base**, white.  **The menu is written here, as short labels in small capitals** (Navigation: size Small, letter case Uppercase, letter spacing 0.08 em, appearance Semi Bold, block spacing 30 pixels), because a row of page titles reads as a sentence.  Two of its items are folds, each holding a **Page List** set to one section's parent, so a page added to a section joins the menu by itself. |
+| Header (a template part) | `header.html` | The theme's ordinary header in its section style **Style 4** (which is Accent 3, so the site's colour) with the text set to **Base**, white.  **The menu is written here, as short labels in small capitals** (Navigation: size Small, letter case Uppercase, letter spacing 0.08 em, appearance Semi Bold, block spacing 30 pixels), because a row of page titles reads as a sentence.  Two of its items are folds, each holding a **Page List** set to one section's parent, so a page added to a section joins the menu by itself. |
 | Pages | `page.html` | The header's band carries on down and holds three things: the **Breadcrumbs** block, the page's title in the serif, and the **Time to Read** block.  Links in the band are set to Base so the trail can be read.  Then the text on paper, in the theme's reading width. |
-| Front Page | `front-page.html` | A **Cover** with no picture: a gradient from the header's violet down to a deep indigo, at least 46% of the screen tall.  On it, the title at up to 5 rem, the site's tagline in italic, and a **Search** block whose button is the palette's yellow. |
+| Front Page | `front-page.html` | A **Cover** with no picture: a gradient from the site's colour down to the same colour at half its light, at least 46% of the screen tall.  On it, the title at up to 5 rem, the site's tagline in italic, and a **Search** block whose button is white, as the words on the cover are, so it shows on any colour the words do. |
 | Footer (a template part) | `footer.html` | The section style **Style 1**, a warm off-white, in three **Columns**: the site's name, tagline, a Search block and any links the site gives; then, for each of the two sections, a **Navigation** block set vertical holding a Page List, which is a list of the section's pages with no bullets.  It is the map of the site.  The theme's own footer ships with eight links to pages a site does not have. |
 
 **What of WordPress this shows, all of it as it comes:** a type pairing and a palette from the theme; section styles; a Cover with a gradient; fluid type that shrinks with the screen; the Navigation block with folds and its own phone menu; Page Lists that keep themselves up to date; Breadcrumbs; Time to Read; Search; Columns that stack on a phone; a Grid that needs no breakpoints.
 
 **A template names a page by its number,** as it does when a person picks a parent in the editor, and the number differs from site to site.  `apply.php` looks up the two sections (`site-pages`, `how-it-works`) and writes their numbers in.  A site without one of them gets no fold and no list for it.  The menu's four plain links are the guide's own addresses.
 
-Changing the colour is one choice: the palette, or which section style the bands use, and the Cover's gradient to match.
+**One colour carries the whole design,** and it is not this example's to choose.  The header, the band, the cover, the links, the rule above each card and the footer's button all take it from the one swatch.  Give it to `apply.php` as a further argument written `"colour=#1f4e79"` (`color=` is read the same).  White words sit on it and it is the links' colour on a white page, so a colour that measures under 4.5 to 1 against white is refused with a sentence, before anything is written.
 
 ## The ways in, as cards (drawn; the converter does not write them yet)
 
-A guide's front page opens with a short list of "if you are here for this, go there".  In the stock design it is a bulleted list, and it is the most useful thing on the page.  Here each item is a card: a Group in **Style 1** with a 3-pixel violet rule above it, holding the item's opening words as a heading (1.25 rem) and the rest as a paragraph.  The cards sit in a Grid with a least column width of 16 rem, set to wide: four across on a desktop, one on a phone, with no setting for either.
+A guide's front page opens with a short list of "if you are here for this, go there".  In the stock design it is a bulleted list, and it is the most useful thing on the page.  Here each item is a card: a Group in **Style 1** with a 3-pixel rule in the site's colour above it, holding the item's opening words as a heading (1.25 rem) and the rest as a paragraph.  The cards sit in a Grid with a least column width of 16 rem, set to wide: four across on a desktop, one on a phone, with no setting for either.
 
 A person makes that in the editor in a minute.  The guide's pages are written as Markdown and converted, so the converter has to be told which list is the ways in.  Until it is, the list is a list.
 
@@ -43,7 +43,7 @@ A person makes that in the editor in a minute.  The guide's pages are written as
 - It writes the styles and the four templates in the places the editor saves them.  It adds no code to the site, and a person can change any of it in the editor afterwards.
 - It reads every file before it writes anything, and stops with nothing changed on a site that runs another theme.
 - Running it again puts the design back as it is here; the editor keeps the earlier versions of each template.
-- **The footer's links are yours to give,** each as a further argument written `"Words=https://address"`.  The folder holds no address of anyone's.  Give them every time: a run without them takes the line away.
+- **The footer's links are yours to give,** each as a further argument written `"Words=https://address"`.  The folder holds no address of anyone's.  Give them every time: a run without them takes the line away, and a run without the colour puts the gentle blue back.
 - **The menu is part of the header here, so it is written too.**  It does not touch a page's words, the logo or any setting.
 
 ## What is not here

@@ -49,9 +49,9 @@ finished; 2 it could not run; 3 a key nobody has confirmed copying; 4 no key.
 import argparse
 import datetime
 import os
+import re
 import secrets
 import socket
-import subprocess
 import sys
 from pathlib import Path
 
@@ -70,15 +70,13 @@ def who():
     return os.environ.get("SUDO_USER") or "root"
 
 
-def platform_version():
-    """Which copy of the platform this host runs, if it can be told."""
-    here = Path(__file__).resolve().parents[1]
+def platform_version(path=None):
+    """Which release of the platform's tools is on this host, from the file every install carries; "" if it does not say."""
     try:
-        seen = subprocess.run(["git", "-C", str(here), "describe", "--tags", "--always"],
-                              capture_output=True, text=True, timeout=10)
-    except (OSError, subprocess.SubprocessError):
+        said = Path(path or Path(__file__).resolve().parent.parent / "VERSION").read_text(encoding="utf-8").strip()
+    except OSError:
         return ""
-    return seen.stdout.strip() if seen.returncode == 0 else ""
+    return said if re.match(r"\A[0-9]+\.[0-9]+\.[0-9]+\+?\Z", said) else ""
 
 
 def where_lines(conf):

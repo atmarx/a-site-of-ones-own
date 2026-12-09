@@ -278,6 +278,20 @@ class TheWholeCopy(unittest.TestCase):
             self.assertEqual(os.fstat(handle.fileno()).st_size, 4096)
 
 
+class WhichRelease(unittest.TestCase):
+    def test_it_is_read_from_the_file_every_install_carries_and_a_copy_is_given_it(self):
+        self.assertEqual(tool.platform_version(), (PLATFORM / "VERSION").read_text(encoding="utf-8").strip())
+        self.assertIn("version=platform_version()", SOURCE)
+
+    def test_a_file_that_is_missing_or_says_something_else_does_not_say(self):
+        self.assertEqual(tool.platform_version("/nonexistent/VERSION"), "")
+        for odd in ("", "latest\n", "0.2\n", "0.2.3 and a half\n", "0.2.3\n<script>\n"):
+            with tempfile.NamedTemporaryFile("w") as handle:
+                handle.write(odd)
+                handle.flush()
+                self.assertEqual(tool.platform_version(handle.name), "", odd)
+
+
 class WhereTheToolLives(unittest.TestCase):
     def said(self, text):
         with tempfile.NamedTemporaryFile("w", suffix=".conf") as handle:

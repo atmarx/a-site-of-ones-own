@@ -16,6 +16,7 @@ Every entry answers the same four questions: what is in it, what to run on a hos
 - **Nothing in a take-away copy is compressed.**  Files are stored.  Most of a copy is pictures, which are compressed already; storing costs the host nothing and opens the same everywhere.  A copy of a site that is mostly text is larger than it was.
 - **`site-export --by EMAIL` makes a copy for a person, and only for the site's owner.**  The record of who stands where must name them as the owner, or nothing is made and nothing is read from the site.  Without `--by` the copy is the hosting team's own act, as before, and now says so inside.
 - **`host-prepare --platform-at https://...` gives take-away copies an address for the tool that made them:** wherever your institution says its copy of the platform can be read about.  It is yours to choose, and nothing is written until you do.  `none` takes it out again.
+- **A take-away copy and the recovery sheet say which release made them,** read from the `VERSION` file every install carries.  Both used to ask git, which a host does not have, and got nothing.
 - **Every copy made is written down,** one line in `/var/log/research-web-hosting/copies.log`, root only.
 - **WordPress may write at most 1 GB as its export of one site.**  It writes into a file on root's disk, and how much was the site's to decide.
 
@@ -32,7 +33,7 @@ Every entry answers the same four questions: what is in it, what to run on a hos
 - Captions on another site's page, beyond one video in one browser: on the reference host a Video block on a WordPress site played a video kept on a site of files and loaded its five captions.  The converter does not yet write such a block; that one was written by hand.  Not seen: another browser, and a video too large to send in one piece.
 - A copy of a site of real size.  The largest made this way held five uploads.
 - The 1 GB limit met by a real site; the test meets it with a stand-in.
-- Anything reading the crate but the RO-Crate project's validator.  With an address and a version for the tool supplied by hand, the one thing it marked as required and missing was a licence, which is left out on purpose.  On a real host it also marks the version, which a host installed from the playbook cannot yet say, and the address until `--platform-at` is set.  `--platform-at` itself has not been run on a host: its check was run on its own, and the reader against a settings file.
+- Anything reading the crate but the RO-Crate project's validator.  On a rehearsal host, with an address set and the release file in place, the one thing it marked as required and missing was a licence, which is left out on purpose; it also marks the address on a host where `--platform-at` has not been set.  `--platform-at` itself has not been run on a host: its check was run on its own, and `site-export` read the address from a settings file written by hand.
 - A copy asked for from the desk.  `--by` is typed by the hosting team; nothing files such a request yet.
 
 ## 0.2.3 — 9 December 2026

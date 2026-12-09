@@ -36,6 +36,13 @@ What it looks for:
      and the change is only accepted if that is what was remembered: a tool
      run cannot paper over a change somebody else made first.
 
+  5. PHP code in a session file.  PHP keeps what it remembers about a
+     visitor in a file in the account's own tmp folder, beside the site's
+     folder.  Nothing there is ever run, and nothing ordinary writes code
+     into one.  Code in one is somebody's words planted where a second
+     fault could run them.  Only a file's first two megabytes are read, and
+     a session's name is never printed whole: the name is the key to it.
+
 A site's account owns every file looked at and could turn any folder into a
 link to somewhere else: to hide what is in it, or to lead this look, which
 runs as root, into another site or the system.  So nothing is reached by
@@ -90,7 +97,46 @@ SCRIPT = re.compile(r"\.(php\d?|phtml|pht|phar|phps|cgi|pl|py|sh)$", re.IGNORECA
 VERSION = re.compile(r"^\$wp_version\s*=\s*'([0-9][0-9A-Za-z.-]{0,30})'\s*;", re.MULTILINE)
 LOCALE = re.compile(r"^\$wp_local_package\s*=\s*'([A-Za-z_]{2,12})'\s*;", re.MULTILINE)
 PATHS_KEPT = 20
-EVENTS = ("linked_folder", "scripts_in_uploads", "core_changed", "plugin_changed", "config_changed")
+EVENTS = ("linked_folder", "scripts_in_uploads", "core_changed", "plugin_changed", "config_changed", "code_in_sessions")
+# Where the hosting panel points each site's PHP for its sessions: tmp, in the account's home.
+SESSION_FOLDER = "tmp"
+SESSION_FILE = re.compile(r"^sess_[A-Za-z0-9,-]{1,256}$")
+SESSION_FILES = 50000
+SESSION_BYTES = 2 * 1024 * 1024
+CODE = re.compile(rb"<\?(?:php|=)", re.IGNORECASE)
+
+
+def code_in_sessions(home):
+    """(session files holding PHP code, whether every file was looked at, whether the folder is a link).
+
+    The names come back cut short: a session's whole name signs a visitor in as it.
+    """
+    found = []
+    with tenant_files.Tree(home, os.path.join(home, SESSION_FOLDER)) as tree:
+        if tree.fd is None:
+            return found, True, tree.why == "link"
+        for path, descriptor, name in tree.walk("", SESSION_FILES):
+            if not SESSION_FILE.match(name):
+                continue
+            opened, _ = tenant_files.open_plain(name, descriptor)
+            if opened is None:
+                continue
+            try:
+                pieces, left = [], SESSION_BYTES
+                while left > 0:
+                    piece = os.read(opened, min(left, 1 << 20))
+                    if not piece:
+                        break
+                    pieces.append(piece)
+                    left -= len(piece)
+            except OSError:
+                pieces = []
+            finally:
+                os.close(opened)
+            if CODE.search(b"".join(pieces)):
+                found.append((path, hashlib.sha256(path.encode("utf-8", "replace")).hexdigest()))
+        finished = tree.finished
+    return found, finished, False
 
 
 def scripts_in_uploads(tree):
@@ -285,6 +331,16 @@ def look(web_root, checksums, home):
     about something that could not be checked.
     """
     findings, notes = [], []
+    sessions, all_sessions, sessions_linked = code_in_sessions(home)
+    planted = []
+    if sessions:
+        shown = [path[:9] + "..." for path, _ in sessions]
+        planted.append({"event": "code_in_sessions", "count": len(sessions), "paths": shown[:PATHS_KEPT],
+                        "print": print_of(sorted(mark for _, mark in sessions)),
+                        "sentence": "%d session file(s) hold PHP code, which what a site remembers about a visitor never does: %s"
+                                    % (len(sessions), few(shown))})
+    if not all_sessions:
+        notes.append("the folder of session files holds more than %d files; only the first were looked at" % SESSION_FILES)
     with tenant_files.Tree(home, web_root) as tree:
         if tree.fd is None:
             if tree.why == "link":
@@ -293,9 +349,11 @@ def look(web_root, checksums, home):
                                  "sentence": "the site's own folder is a link to somewhere else, so none of it was looked at"})
             else:
                 notes.append("the site's folder could not be opened, so none of it was looked at")
-            return findings, notes, None
+            return findings + planted, notes, None
 
         linked = [folder for folder in FOLDERS if tree.kind(folder) == "link"]
+        if sessions_linked:
+            linked.append("../" + SESSION_FOLDER)
         scripts, finished, inside = scripts_in_uploads(tree)
         linked += inside
         if scripts:
@@ -341,6 +399,7 @@ def look(web_root, checksums, home):
                                             % (len(linked), few(linked))})
 
         settings, _ = tree.read("wp-config.php", 1024 * 1024)
+    findings += planted
     return findings, notes, (hashlib.sha256(settings).hexdigest() if settings is not None else None)
 
 

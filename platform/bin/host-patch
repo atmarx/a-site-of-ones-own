@@ -17,7 +17,10 @@ set -Eeuo pipefail
 #
 # Every night, security updates are applied and nothing else.  That is what
 # keeps a published PHP or OpenSSL hole from sitting open until someone has
-# time.  No restart happens at night.
+# time.  The host does not restart at night.  One service does: if the
+# night's updates replaced PHP, PHP's own service is restarted, because its
+# packages do not do that themselves and every site would otherwise go on
+# running the PHP that was replaced.
 #
 # Once a week, in the window, three things happen in order.
 #
@@ -67,9 +70,31 @@ restart_owed() {
   ! dnf -q needs-restarting -r >/dev/null 2>&1
 }
 
+php_print() {
+  # Every PHP package and its version, as one line to compare.
+  rpm -qa 'php*' 2>/dev/null | sort | sha256sum | cut -d' ' -f1
+}
+
+restart_php_if_updated() {
+  # The PHP packages do not restart their own service when they are updated,
+  # and "is a restart owed" above asks only about the whole host.  Left
+  # alone, every site goes on running the PHP that was replaced until the
+  # weekly window.  The service is back in about a second; a page asked for
+  # in that second is asked for again by the web server's visitor.
+  [[ "$(php_print)" != "$1" ]] || return 0
+  if systemctl try-restart php-fpm; then
+    say "PHP was updated.  Its service was restarted, so every site now runs the new one."
+  else
+    say "PHP was updated and its service would not restart.  Sites are running the old one: look at 'systemctl status php-fpm'."
+  fi
+}
+
 nightly() {
+  local php_before
+  php_before=$(php_print)
   say "Applying security updates."
   dnf -y upgrade --security
+  restart_php_if_updated "${php_before}"
   date -u +'%Y-%m-%dT%H:%M:%SZ' > "${STATE_DIR}/last-security-update"
   if restart_owed; then
     say "A restart is owed.  It will happen in the weekly window, or sooner if a person chooses."
@@ -77,12 +102,14 @@ nightly() {
 }
 
 weekly() {
-  local repository waiting waited=0 unit busy
+  local repository waiting waited=0 unit busy php_before
+  php_before=$(php_print)
   while read -r repository; do
     [[ -n "${repository}" ]] || continue
     say "Updating everything from ${repository}: it does not say which updates are security fixes."
     dnf -y upgrade --repo "${repository}"
   done < <(unadvised_repositories)
+  restart_php_if_updated "${php_before}"
 
   waiting=$(waiting_count)
   say "${waiting} other update(s) are waiting.  They are not security fixes and were left for a person."

@@ -250,6 +250,29 @@ enforce_site() {
     fi
   fi
 
+  # --- a site's PHP keeps no running note of an upload
+  # PHP can write "how far along is this upload" into the visitor's session
+  # file as the upload arrives, under a name the visitor chooses.  That is a
+  # way for a stranger to put words of their own into a file on the host
+  # without the site's code ever running.  WordPress does not use it, and
+  # neither does anything in the catalog.  It is switched off in each site's
+  # pool, where a file the site writes cannot switch it back on.
+  local progress=''
+  if [[ -n "${pool_file}" && -f "${pool_file}" ]]; then
+    progress=$(grep -E '^php_admin_value\[session\.upload_progress\.enabled\]' "${pool_file}" | tr -d ' ' | cut -d= -f2-)
+  fi
+  if [[ "${progress}" != 'Off' ]]; then
+    report "the site's PHP could keep a running note of an upload in a session file (${progress:-never switched off})"
+    if (( ! check_only )); then
+      virtualmin modify-php-ini --domain "${domain}" --fpm-admin-value \
+        --ini-name session.upload_progress.enabled --ini-value Off >/dev/null 2>&1 || true
+      progress=$(grep -E '^php_admin_value\[session\.upload_progress\.enabled\]' "${pool_file}" 2>/dev/null | tr -d ' ' | cut -d= -f2-)
+      if [[ "${progress}" != 'Off' ]]; then
+        problem "the PHP pool would not switch it off (${progress:-nothing written})"
+      fi
+    fi
+  fi
+
   # --- the platform's Nginx rules are attached
   if ! grep -q 'include /etc/nginx/research-web-hosting/wordpress.conf;' <<< "${server_block}"; then
     report 'the platform Nginx rules were not attached'

@@ -6,7 +6,7 @@ One query per alert worth having, for a Log Analytics workspace that receives th
 |---|---|---|
 | `changed-from-a-dashboard.kql` | A role, account, plugin, theme or code change was made by hand in a site's dashboard | Alert on any result.  The one to set up first. |
 | `administrator-given.kql` | Any account is made an Administrator | Alert on any result; confirm with the hosting team |
-| `found-in-a-sites-files.kql` | The nightly look found scripts among uploads, changed files, a linked folder or a changed settings file | Alert on any result |
+| `found-in-a-sites-files.kql` | The nightly look found scripts among uploads, changed files, a linked folder, a changed settings file or code in a session file | Alert on any result |
 | `code-changed-outside-the-nightly-hour.kql` | Code was installed or updated from the host outside the hours you give it | Alert, once you have set the hours |
 | `shut-outs-in-an-hour.kql` | Several addresses were shut out of signing in within an hour | Alert above the threshold in the query |
 | `contact-form-closed.kql` | A site's contact form reached its hourly ceiling | Daily digest |

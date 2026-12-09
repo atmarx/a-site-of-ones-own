@@ -104,6 +104,7 @@ Several of the control panel's defaults were changed to get here, and a restore 
 - the web server will not follow a link that leads outside a site's own files
 - only root may keep scheduled jobs; a site's account is refused
 - a site's PHP cannot start a program on the host: the functions that do are switched off in each site's pool, where the site cannot switch them back.  WordPress and everything in the catalog were searched and none needs them.  If you add a plugin that does, it will fail with "call to undefined function", and the answer is a different plugin.  This takes away the easy road from a web page to a program, not every road: code already running inside PHP has other, harder ways, which is why the list above is a list
+- a site's PHP keeps no running note of an upload in a visitor's session file.  PHP can, under a name the visitor chooses, which lets a stranger put words of their own into a file on the host without the site's code running at all.  It is switched off in each site's pool like the functions above, and the nightly look at each site's files reports PHP code in a session file if any ever appears
 
 **The platform does not ship a web application firewall.**  What it has is a rate limit, a host-wide ban for repeated failed sign-ins, and the rules above.  If your security office wants more, it belongs [in front of the host](certificates-and-front-doors.md), and it should run in detection-only mode first: generic rule sets are known for rejecting ordinary editor saves.
 

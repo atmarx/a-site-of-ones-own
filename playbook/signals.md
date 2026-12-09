@@ -11,7 +11,7 @@ research-web-hosting: signal {"event": "role_set", "id": "0123456789abcdef", "or
 ```
 
 - It is written under the name `research-web-hosting`, to the `local5` facility, at Notice.
-- **`event`** is one of the seventeen below, and nothing else ever appears there.
+- **`event`** is one of the eighteen below, and nothing else ever appears there.
 - **`site`** is the site's address.  The host works it out from which account wrote the line; a site cannot write a line in another site's name.  Two events are about the whole host and carry no site.
 - **`origin`** says who acted, and it does most of the work of telling ordinary from alarming:
 
@@ -149,6 +149,13 @@ There is a gentler lever, a hold without `--closed`, where visitors get a holdin
 - **Ordinary:** never.  That file holds the site's database password and the switches that keep installing off.
 - **The platform's own:** none that produce this line.  When the hosting team's tools change that file they tell the check so, and it stays quiet.
 - **First move:** close the site.
+
+### Code in a session file: `code_in_sessions`
+
+- **Means:** the nightly look found PHP code inside the files where a site keeps what it remembers about a visitor.  `count` is how many.  Nothing runs those files, so the code does nothing where it is.  It is somebody's words, put where a second fault could run them.
+- **Ordinary:** never.  A session holds a few names and numbers.
+- **The platform's own:** none.
+- **First move:** close the site.  Then ask how the words got there: each site's PHP is set to keep no note of an upload in a session, and the nightly rules check says whether that setting still holds.
 
 ### An address shut out of signing in: `address_shut_out`
 

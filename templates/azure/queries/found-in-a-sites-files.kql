@@ -7,6 +7,6 @@ Syslog
 | extend s = parse_json(substring(SyslogMessage, 7))
 | extend Event = tostring(s.event), Origin = tostring(s.origin), Site = tostring(s.site), Id = tostring(s.id)
 | where Origin == "check"
-| where Event in ("scripts_in_uploads", "core_changed", "plugin_changed", "linked_folder", "config_changed")
+| where Event in ("scripts_in_uploads", "core_changed", "plugin_changed", "linked_folder", "config_changed", "code_in_sessions")
 | project TimeGenerated, Computer, Site, Event, HowMany = toint(s["count"]), Id
 | order by TimeGenerated desc

@@ -292,6 +292,10 @@ virtualmin modify-php-ini --domain "${domain}" --fpm-admin-value \
 # The site's PHP does not start programs on the host.  site-enforce says why, and puts it back if it goes.
 virtualmin modify-php-ini --domain "${domain}" --fpm-admin-value \
   --ini-name disable_functions --ini-value 'exec,passthru,shell_exec,system,proc_open,popen,pcntl_exec' >/dev/null || true
+# Nor does it write a visitor's words into a session file while an upload is
+# in flight.  site-enforce says why, and puts it back if it goes.
+virtualmin modify-php-ini --domain "${domain}" --fpm-admin-value \
+  --ini-name session.upload_progress.enabled --ini-value Off >/dev/null || true
 "${PLATFORM_DIR}/bin/nginx-site-include" "${domain}" >/dev/null
 
 step='installing WordPress'

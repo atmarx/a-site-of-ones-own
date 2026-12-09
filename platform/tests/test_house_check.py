@@ -383,6 +383,75 @@ class WhatItSaysAndWhen(Site):
         self.assertEqual(sorted(tool.load_remembered(self.state)), ["lab.example.test"])
 
 
+class CodeInASessionFile(Site):
+    """What a site remembers about a visitor is never code."""
+
+    def session(self, name, content):
+        folder = Path(self.folder.name) / "tmp"
+        folder.mkdir(exist_ok=True)
+        (folder / name).write_bytes(content)
+
+    def test_an_ordinary_session_is_nothing(self):
+        self.session("sess_0123456789abcdefabcdef", b'cart|a:1:{s:4:"item";i:3;}')
+        self.assertEqual(self.look()[:2], ([], []))
+
+    def test_no_tmp_folder_is_nothing(self):
+        self.assertEqual(self.look()[:2], ([], []))
+
+    def test_code_in_one_is_found(self):
+        self.session("sess_0123456789abcdefabcdef", b'upload_progress_x|a:1:{s:4:"name";s:30:"<?php system($_GET[0]); ?>";}')
+        self.session("sess_ffffffffffffffffffffff", b"a|s:9:\"<?= 1 ?>\";")
+        self.session("sess_eeeeeeeeeeeeeeeeeeeeee", b"plain|i:1;")
+        finding = self.look()[0][0]
+        self.assertEqual((finding["event"], finding["count"]), ("code_in_sessions", 2))
+
+    def test_a_sessions_whole_name_is_never_printed(self):
+        # The name of a session file is the cookie that signs a visitor in as it.
+        self.session("sess_0123456789abcdefabcdef", b"<?php")
+        finding = self.look()[0][0]
+        for text in [finding["sentence"], finding["print"]] + finding["paths"]:
+            self.assertNotIn("456789abcdefabcdef", text)
+        self.assertEqual(finding["paths"], ["sess_0123..."])
+
+    def test_only_session_files_are_read(self):
+        # An upload still arriving sits in the same folder, and a theme's zip holds PHP.
+        self.session("phpA1b2C3", b"<?php // an upload in flight")
+        self.session("notes.txt", b"<?php")
+        self.assertEqual(self.events(), [])
+
+    def test_code_past_the_first_two_megabytes_is_not_looked_for(self):
+        self.session("sess_0123456789abcdefabcdef", b"x" * tool.SESSION_BYTES + b"<?php")
+        self.assertEqual(self.events(), [])
+
+    def test_a_session_that_is_a_link_is_not_followed(self):
+        outside = Path(self.folder.name) / "elsewhere.php"
+        outside.write_bytes(b"<?php")
+        (Path(self.folder.name) / "tmp").mkdir()
+        os.symlink(outside, Path(self.folder.name) / "tmp" / "sess_0123456789abcdefabcdef")
+        self.assertEqual(self.events(), [])
+
+    def test_a_tmp_folder_that_is_a_link_is_reported_and_not_entered(self):
+        elsewhere = Path(self.folder.name) / "elsewhere"
+        elsewhere.mkdir()
+        (elsewhere / "sess_0123456789abcdefabcdef").write_bytes(b"<?php")
+        os.symlink(elsewhere, Path(self.folder.name) / "tmp")
+        finding = self.look()[0][0]
+        self.assertEqual((finding["event"], finding["paths"]), ("linked_folder", ["../tmp"]))
+        self.assertEqual(self.events(), ["linked_folder"])
+
+    def test_it_is_signalled_once_and_reported_while_it_is_there(self):
+        self.session("sess_0123456789abcdefabcdef", b"<?php")
+        findings, _, settings = self.look()
+        new, reported, now = tool.decide(findings, settings, {})
+        self.assertEqual([f["event"] for f in new], ["code_in_sessions"])
+        new, reported, _ = tool.decide(self.look()[0], settings, now)
+        self.assertEqual(([f["event"] for f in new], [f["event"] for f in reported]), ([], ["code_in_sessions"]))
+
+    def test_the_site_folder_gone_still_reports_the_session(self):
+        self.session("sess_0123456789abcdefabcdef", b"<?php")
+        self.assertEqual([f["event"] for f in tool.look(str(self.root) + "-gone", self.sums, self.folder.name)[0]], ["code_in_sessions"])
+
+
 class WhatItDoesNotLookAt(unittest.TestCase):
     def test_it_asks_the_site_nothing(self):
         # No WP-CLI, no PHP, no database: a site cannot answer falsely what it is never asked.
@@ -390,7 +459,8 @@ class WhatItDoesNotLookAt(unittest.TestCase):
             self.assertNotIn(word, SOURCE)
 
     def test_the_events_are_the_three_documented(self):
-        self.assertEqual(tool.EVENTS, ("linked_folder", "scripts_in_uploads", "core_changed", "plugin_changed", "config_changed"))
+        self.assertEqual(tool.EVENTS, ("linked_folder", "scripts_in_uploads", "core_changed", "plugin_changed", "config_changed",
+                                       "code_in_sessions"))
 
     def test_nothing_is_reached_by_path(self):
         for word in ("os.walk", "os.path.join(web_root", "os.path.join(top", "read_safely"):

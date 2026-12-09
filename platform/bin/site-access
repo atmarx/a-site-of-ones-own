@@ -194,7 +194,8 @@ def change(domain, what, address, level="", name="", by=None, run=subprocess.run
             steps = ["--grant", site_access.person(address) or address, "--role", site_access.WORDPRESS_ROLE.get(level, "")]
         elif what == "take-off":
             changes = site_access.take_off(access, domain, address, by=by)
-            steps = ["--revoke", site_access.person(address) or address]
+            # The record says they are on the site, so no account answering is a failure and not "nothing to do".
+            steps = ["--revoke", site_access.person(address) or address, "--must-exist"]
         else:
             raise ValueError(what)
         if not changes:

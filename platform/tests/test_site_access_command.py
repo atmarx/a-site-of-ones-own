@@ -124,9 +124,15 @@ class Changing(unittest.TestCase):
         self.change(host, "owner", PAT)
         self.change(host, "invite", SAM, "approver", by=PAT)
         said = self.change(host, "take-off", SAM, by=PAT)
-        self.assertIn([LAB, "--revoke", SAM], host.asked_of("site-sso"))
+        self.assertIn([LAB, "--revoke", SAM, "--must-exist"], host.asked_of("site-sso"))
         self.assertEqual(self.on_record(), {PAT: "owner"})
         self.assertTrue(any("no longer an approver" in sentence for sentence in said))
+
+    def test_the_site_is_told_the_record_says_they_are_there(self):
+        """From review: someone who had changed their address was not found, "no account" was success, and the record said they were gone."""
+        source = (Path(__file__).resolve().parents[1] / "bin" / "site-access").read_text(encoding="utf-8")
+        self.assertIn('steps = ["--revoke", site_access.person(address) or address, "--must-exist"]', source)
+        self.assertIn('on_the_site(desk, "--revoke", address, run=run)', source, "the desk's reader account may well not exist, and that is fine")
 
     def test_saying_what_the_record_already_says_touches_nothing(self):
         host = Host()

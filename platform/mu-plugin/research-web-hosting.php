@@ -936,6 +936,56 @@ add_action(
 );
 
 /*
+ * Only the host sets a person's address.
+ *
+ * An account's address is how the host knows whose it is.  The record of who
+ * stands where names people by it, and the tool that takes someone off a
+ * site, or makes them its owner, finds their account by it.  WordPress lets
+ * anyone signed in change their own through the REST API, at once and with
+ * no confirming mail.  Someone who did could not then be found to be taken
+ * off, and someone who chose an address not yet in use would be handed
+ * whatever was next given to that address.  The same happens with no ill
+ * will at all, to a person who puts a personal address in their profile.
+ *
+ * Every way WordPress has of saving an account passes through this filter.
+ * An existing account keeps the address it has.  The hosting team's tools
+ * change accounts from the command line, as root's choice, and that is the
+ * one hand let through.  A person's name on this site stays theirs to set:
+ * it is their byline, on their group's site.
+ */
+add_filter(
+	'wp_pre_insert_user_data',
+	function ( $data, $update, $user_id ) {
+		if ( ( defined( 'WP_CLI' ) && WP_CLI ) || ! $update || ! is_array( $data ) ) {
+			return $data;
+		}
+		$held = get_userdata( (int) $user_id );
+		if ( $held && isset( $data['user_email'] ) ) {
+			$data['user_email'] = $held->user_email;
+		}
+		return $data;
+	},
+	PHP_INT_MAX - 1,
+	3
+);
+// The profile form's own way of changing an address waits for a mail this host does not send.
+add_action(
+	'admin_init',
+	function () {
+		remove_action( 'personal_options_update', 'send_confirmation_on_profile_email' );
+	}
+);
+add_filter( 'send_email_change_email', '__return_false' );
+add_action(
+	'personal_options',
+	function () {
+		echo '<tr><th scope="row">' . esc_html( 'Your email address' ) . '</th><td><p class="description">'
+			. esc_html( 'The address below is set by the hosting team and is how they know this account is yours.  It cannot be changed on this page.  To change it, write to them.' )
+			. '</p></td></tr>';
+	}
+);
+
+/*
  * "WordPress x.y is available!  Please notify the site administrator."  The
  * host updates every site each night, a site's people are not the ones who
  * do it, and there is nobody for them to notify.  So the dashboard does not

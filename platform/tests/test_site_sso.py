@@ -1,7 +1,9 @@
 """The tool that connects a site to the campus sign-in (platform/bin/site-sso)."""
 
 import importlib.machinery
+import contextlib
 import importlib.util
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -174,6 +176,32 @@ class PeopleOnASiteWithPasswords(unittest.TestCase):
     def test_a_link_for_someone_with_no_account_is_refused(self):
         with self.assertRaises(site_sso.Problem):
             site_sso.password_link(FakeSite(connected=False), "stranger@example.test")
+
+
+class TakingSomeoneOffWhoIsNotFound(unittest.TestCase):
+    """From review: a person who had changed their own address could not be found, and that was reported as done."""
+
+    def test_asked_by_hand_it_says_so_and_does_nothing(self):
+        site = FakeSite(connected=True)
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            site_sso.revoke(site, "gone@example.test")
+        self.assertIn("has no account", said.getvalue())
+        self.assertEqual(site.commands, [])
+
+    def test_asked_by_the_record_it_fails_so_the_record_is_not_saved(self):
+        site = FakeSite(connected=True)
+        with self.assertRaises(site_sso.Problem) as failed:
+            site_sso.revoke(site, "gone@example.test", must_exist=True)
+        self.assertIn("Nothing was taken away", str(failed.exception))
+        self.assertIn("--check", str(failed.exception))
+        self.assertEqual(site.commands, [])
+
+    def test_someone_who_is_found_is_taken_off_either_way(self):
+        for must_exist in (False, True):
+            site = FakeSite(connected=True, accounts={"sam@example.test": ("7", "sam")})
+            with contextlib.redirect_stdout(io.StringIO()):
+                site_sso.revoke(site, "sam@example.test", must_exist=must_exist)
+            self.assertTrue(any("set-role" in command for command in site.commands), site.commands)
 
 
 class TheHostingTeamsOwnAccount(unittest.TestCase):

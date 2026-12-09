@@ -458,9 +458,21 @@ def password_link(site, email):
     print("Nobody on the hosting team sees the password.  For another link: --password-link %s" % email)
 
 
-def revoke(site, email):
+def revoke(site, email, must_exist=False):
+    """Take away what a person can do on a site.
+
+    must_exist is how the record of who stands where asks.  It says this
+    person is on the site, so "no account answers to that address" is not
+    "nothing to do": it is the site and the record disagreeing, and whoever
+    was meant to be taken off still has their account, their role and their
+    session.  Saying so, and failing, is what stops the record being saved
+    as if they were gone.
+    """
     existing = site.account(email)
     if not existing:
+        if must_exist:
+            raise Problem("No account on %s answers to %s, and the record says they are on it.  Nothing was taken away.  "
+                          "See what is there: site-access %s --check" % (site.domain, email, site.domain))
         print("%s has no account on %s." % (email, site.domain))
         return
     refuse_support(site, existing)
@@ -494,6 +506,7 @@ def main():
     parser.add_argument("--name")
     parser.add_argument("--eppn", metavar="NAME@CAMPUS")
     parser.add_argument("--revoke", metavar="EMAIL")
+    parser.add_argument("--must-exist", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--password-link", metavar="EMAIL")
     parser.add_argument("--relink", metavar="EMAIL")
     parser.add_argument("--off", action="store_true")
@@ -510,7 +523,7 @@ def main():
         elif arguments.grant:
             grant(site, arguments.grant, arguments.role, arguments.name, arguments.eppn or "")
         elif arguments.revoke:
-            revoke(site, arguments.revoke)
+            revoke(site, arguments.revoke, arguments.must_exist)
         elif arguments.password_link:
             password_link(site, arguments.password_link)
         elif arguments.relink:

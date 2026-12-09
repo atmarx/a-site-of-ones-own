@@ -380,6 +380,22 @@ if [[ -n "${leftover//[[:space:]]/}" ]] && (( all_sites || ! check_only )); then
   fi
 fi
 
+# --- the record of who stands where still matches the sites
+# The desk, the menu and the hosting team all change people through one
+# record, and a site is changed to match it.  This looks the other way: at
+# what each site on record really has.  A difference is never put right
+# here, because either side could be the wrong one; it is said, as a
+# failure, so that a person looks.  Only when the whole host is checked.
+if (( all_sites )) && [[ -x "${PLATFORM_DIR}/bin/site-access" ]]; then
+  differing=$("${PLATFORM_DIR}/bin/site-access" --check 2>&1 | grep -v ' site(s) compared, ' || true)
+  if [[ -n "${differing//[[:space:]]/}" ]]; then
+    printf 'who stands where\n'
+    while IFS= read -r line; do
+      [[ -n "${line}" ]] && problem "the record and the site differ: ${line}"
+    done <<< "${differing}"
+  fi
+fi
+
 printf '\n%d site(s) looked at, %d thing(s) %s, %d failure(s).\n' \
   "${#domains[@]}" "${drifted}" "$( (( check_only )) && echo 'out of place' || echo 'put right')" "${failed}"
 if (( failed > 0 )); then

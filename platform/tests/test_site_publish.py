@@ -527,8 +527,9 @@ class AnArchiveAPersonSent(unittest.TestCase):
     def test_nothing_is_remembered_and_the_log_has_the_digest_and_not_the_path(self):
         self.assertNotIn("site_publish.changing()", self.GIVEN)
         self.assertNotIn("name_address", self.GIVEN)
-        self.assertIn('record({"site": domain, "said": said, "sha256": sha, "by": os.environ.get("SUDO_USER") or "root"})', self.GIVEN)
-        self.assertNotIn("path", self.GIVEN.split("record(")[1].split("\n")[0])
+        self.assertIn('line = {"site": domain, "said": said, "sha256": sha, "by": os.environ.get("SUDO_USER") or "root"}', self.GIVEN)
+        self.assertNotIn("path", self.GIVEN.split("line = {")[1].split("\n")[0])
+        self.assertIn('line["for"] = asked_by.lower()', self.GIVEN, "whose archive it was, when it came from the desk: said, and deciding nothing")
 
     def test_one_at_a_time_for_any_one_site_with_the_lock_a_fetch_holds(self):
         self.assertIn('RUN_DIR / (domain + ".lock")', self.GIVEN)

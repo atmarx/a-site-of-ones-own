@@ -330,14 +330,17 @@ add_action(
 	function () {
 		check_admin_referer( 'research_web_hosting_desk_request' );
 		$what = isset( $_POST['what'] ) ? sanitize_key( wp_unslash( $_POST['what'] ) ) : 'hold';
-		$what = in_array( $what, array( 'hold', 'release', 'invite', 'take-off', 'welcome', 'site', 'reply' ), true ) ? $what : 'hold';
+		$what = in_array( $what, array( 'hold', 'release', 'invite', 'take-off', 'welcome', 'site', 'reply', 'publish' ), true ) ? $what : 'hold';
 		// Inviting someone to a site, or taking them off it, is the site's owner's to ask.  This page does not know
 		// who owns what and does not decide: it writes down who asked, and the host reads its own record.
 		$access  = in_array( $what, array( 'invite', 'take-off' ), true );
 		$welcome = 'welcome' === $what;
 		$wanted  = 'site' === $what;
 		$reply   = 'reply' === $what;
-		if ( ! $access && ! $welcome && ! $wanted && ! $reply && ! research_web_hosting_desk_may_ask() ) {
+		// A new version of a site of files, as one archive.  Who may publish to which site is the host's to decide,
+		// from its own record; this keeps the file where the host will look and writes down who sent it.
+		$publish = 'publish' === $what;
+		if ( ! $access && ! $welcome && ! $wanted && ! $reply && ! $publish && ! research_web_hosting_desk_may_ask() ) {
 			wp_die( esc_html( 'Your account here can look at the list but cannot ask for a hold.' ), '', array( 'response' => 403 ) );
 		}
 		$dash = isset( $_POST['from'] ) && 'dash' === $_POST['from'] && research_web_hosting_desk_has_dash();
@@ -394,6 +397,24 @@ add_action(
 				|| ( 'invite' === $what && ! in_array( $level, array( 'approver', 'proposer' ), true ) ) ) ) ) {
 			$back( 'incomplete' );
 		}
+		$kept = '';
+		if ( $publish ) {
+			// phpcs:disable WordPress.Security.ValidatedSanitizedInput
+			$sent = isset( $_FILES['archive'] ) && is_array( $_FILES['archive'] ) ? $_FILES['archive'] : array();
+			$fault = isset( $sent['error'] ) ? (int) $sent['error'] : UPLOAD_ERR_NO_FILE;
+			if ( UPLOAD_ERR_INI_SIZE === $fault || UPLOAD_ERR_FORM_SIZE === $fault ) {
+				$back( 'toobig' );
+			}
+			if ( UPLOAD_ERR_OK !== $fault || empty( $sent['tmp_name'] ) || ! is_uploaded_file( $sent['tmp_name'] ) || empty( $sent['size'] ) ) {
+				$back( 'nofile' );
+			}
+			// The name is this page's own: nothing of the name the person's computer gave the file is kept.
+			$kept = wp_generate_password( 24, false ) . '.zip';
+			if ( ! @move_uploaded_file( $sent['tmp_name'], RESEARCH_WEB_HOSTING_DESK_DIR . '/uploads/' . $kept ) ) { // phpcs:ignore
+				$back( 'failed' );
+			}
+			// phpcs:enable
+		}
 		$request = array(
 			'action' => $what,
 			'site'   => $site,
@@ -401,6 +422,9 @@ add_action(
 			'by'     => wp_get_current_user()->user_email,
 			'at'     => gmdate( 'Y-m-d\TH:i:s\Z' ),
 		);
+		if ( $publish ) {
+			$request['file'] = $kept;
+		}
 		if ( $access ) {
 			$request['who']   = $who;
 			$request['level'] = $level;

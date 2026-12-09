@@ -265,12 +265,28 @@
 				+ '<div class="send"><button type="submit" class="button">Save the welcome</button>' + info( 'writing the welcome', 'Up to 600 characters.  No links or formatting.  It is shown above this list with your name and the day.' ) + '</div></form></details>' : '' ) + '</section>';
 	}
 
+	/* ---- a site of files: its owner or an approver sends the next version, as one archive ---- */
+	// A plain form and no script: a file cannot be handed to the page's other requests, which are built and sent by forms.js.
+	const publish = ( site ) => {
+		const page = window.RWH_PAGE || {};
+		if ( ! D.viewer || ! page.post || ! page.nonce || ! [ 'faculty', 'approver' ].includes( standing( site ) ) ) {
+			return '';
+		}
+		return '<details class="publish"><summary>Publish a new version</summary><form method="post" enctype="multipart/form-data" action="' + esc( String( page.post ) ) + '">'
+			+ '<input type="hidden" name="action" value="research_web_hosting_desk_request"><input type="hidden" name="_wpnonce" value="' + esc( String( page.nonce ) ) + '">'
+			+ '<input type="hidden" name="from" value="dash"><input type="hidden" name="what" value="publish"><input type="hidden" name="site" value="' + esc( site.domain ) + '">'
+			+ '<label class="field"><span>Your site, as one zip</span><input type="file" name="archive" accept=".zip,application/zip" required></label>'
+			+ '<div class="send"><button type="submit" class="button">Publish it</button>'
+			+ info( 'publishing a new version', 'Zip the folder your pages are in, with index.html at its top.  It replaces what is on the site now.  No PHP and no links: this site is files and runs nothing.  What became of it is shown under “What was asked here” within a minute or two.' )
+			+ '</div></form></details>';
+	};
+
 	/* ---- a researcher's page: their sites, each a card ---- */
 	const card = ( site ) => '<article class="card' + ( site.held ? ' site-held' : '' ) + '"><header class="card-head">'
 		+ '<div><h3 class="card-title">' + esc( site.title ) + '</h3><div class="site-where"><a href="#">' + esc( site.domain ) + '</a> ' + view( site ) + '</div>'
 		+ '<div class="small card-standing">You are ' + ( 'faculty' === standing( site ) ? 'its faculty member' : ( 'approver' === standing( site ) ? 'an approver' : 'a proposer' ) + ' here, invited by ' + esc( faculty( site ) ) ) + '.</div></div>'
 		// On a host the door is the site's own sign-in, which knows a reader who came from here.  A site that is files has none.
-		+ ( D.viewer && ! site.door ? '<div class="card-go"><span class="small">This site is a folder of files.  It has no dashboard to open.</span></div>'
+		+ ( D.viewer && ! site.door ? '<div class="card-go"><span class="small">This site is a folder of files.  It has no dashboard to open.</span>' + publish( site ) + '</div>'
 			: '<div class="card-go"><a class="button" href="' + esc( D.viewer ? site.door : '#' ) + '">Open its dashboard</a>' + info( 'opening its dashboard', esc( site.door_note || 'On campus or the VPN.  You are already signed in.' ), true ) + '</div>' )
 		+ '</header>' + sheet( site ) + '</article>';
 

@@ -107,6 +107,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -122,6 +123,7 @@ SETTINGS = Path("/etc/research-web-hosting-platform.conf")
 HOLD_FILE = Path("/etc/research-web-hosting-held.json")
 HOOK = Path("/etc/research-web-hosting-notify")
 DESK_DIR = Path("/var/lib/research-web-hosting-desk")
+UPLOADS = DESK_DIR / "uploads"
 STATE = Path("/var/lib/research-web-hosting")
 # The whole list, with every notice in full.  Root's alone; the page is never given this.
 WHOLE_LIST = STATE / "desk-list.json"
@@ -263,9 +265,9 @@ TAKINGS_OFF_PER_HOUR = 40
 ACCESS_ACTIONS = ("invite", "take-off")
 WELCOMES_PER_HOUR = 10
 # What became of these is shown to whoever asked and to the hosting team, not to everyone who can see a site.
-PERSONAL_ACTIONS = ACCESS_ACTIONS + ("welcome", "site", "reply", "many")
+PERSONAL_ACTIONS = ACCESS_ACTIONS + ("welcome", "site", "reply", "many", "publish")
 # What the host does only so many times an hour, whoever asks.
-LIMITED_ACTIONS = ("hold", "invite", "take-off", "welcome")
+LIMITED_ACTIONS = ("hold", "invite", "take-off", "welcome", "publish")
 NOT_TAKEN = "The site did not take the change, so nothing was changed.  The hosting team has been told."
 
 
@@ -323,6 +325,129 @@ def judge_access(request, sites, desk, accounts, access, results, now):
     # No name is taken from the request.  Whoever asks would be choosing what other people are told this account
     # is called, and a college's admin is shown the name with no address beside it.
     return [str(TOOLS / "site-access"), site, "--invite", who, "--as", level, "--by", by, "--from-desk"], ""
+
+
+# A new version of a site of files, sent from the desk by its owner or an approver.
+PUBLISHES_PER_HOUR = 30
+UPLOAD_NAME = re.compile(r"\A[A-Za-z0-9]{16,40}\.zip\Z")
+# The desk's own limit on an upload is the host's upload limit, which is smaller.  This is the most root will
+# copy whatever the page let through.
+UPLOAD_LIMIT = 64 * 1024 * 1024
+UPLOAD_KEPT_SECONDS = 3600
+
+
+def judge_publish(request, sites, desk, accounts, access, results, now):
+    """Decide a request to publish an archive to a site of files.  Returns (the upload's name, "") or (None, why not).
+
+    As with an invitation, the page that filed it is believed about nothing
+    but which file and which site.  That whoever asked is the site's owner
+    or an approver is read from the hosting team's own record.  Whether the
+    site is one of files, and what the archive may hold, is site-publish's
+    to decide when it is handed the copy.
+    """
+    if not isinstance(request, dict) or request.get("action") != "publish":
+        return None, "the request could not be read"
+    site, by, name = request.get("site"), request.get("by"), request.get("file")
+    if not isinstance(site, str) or not DOMAIN.match(site) or site not in sites:
+        return None, "there is no such site on this host"
+    if site == desk:
+        return None, "nothing is published to the desk from the desk"
+    by = by.strip().lower() if isinstance(by, str) else ""
+    if not EMAIL.match(by) or by not in accounts:
+        return None, "nobody with that address may ask for this"
+    if site_access.standing(access, site, by) not in (site_access.OWNER, site_access.APPROVER):
+        return None, "only a site's owner or an approver publishes to it"
+    if not isinstance(name, str) or not UPLOAD_NAME.match(name):
+        return None, "no archive came with the request"
+    if carried_out_in_the_past_hour(results, now, ("publish",)) >= PUBLISHES_PER_HOUR:
+        return None, ("%d versions have been published from the desk in the past hour, which is the limit for the whole host; "
+                      "the hosting team can publish one at the host" % PUBLISHES_PER_HOUR)
+    return name, ""
+
+
+def take_upload(name, owner_uid, directory=None, limit=UPLOAD_LIMIT, holding="/var/tmp"):
+    """Move one upload out of the desk's reach.  Returns (the path of root's own copy, "") or (None, why not).
+
+    The uploads folder is the desk site's to write, so it is treated as the
+    requests folder is.  The folder is opened without following a link, and
+    the file inside it by name from that opening: neither can be made to
+    mean somewhere else.  Only an ordinary file the desk's own account owns
+    is read, and no more of it than the limit.  The copy is root's alone,
+    and it is the copy that is looked at and unpacked.  The upload is
+    removed whatever happens.
+    """
+    try:
+        folder = os.open(str(directory or UPLOADS), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError:
+        return None, "the archive did not arrive"
+    try:
+        try:
+            descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
+        except OSError:
+            return None, "the archive did not arrive"
+        try:
+            status = os.fstat(descriptor)
+            if not stat.S_ISREG(status.st_mode) or status.st_uid != owner_uid:
+                return None, "the archive did not arrive"
+            if status.st_size > limit:
+                return None, "the archive is larger than %d MB" % (limit // 1048576)
+            made, path = tempfile.mkstemp(prefix="desk-upload-", suffix=".zip", dir=holding)
+            copied = 0
+            with os.fdopen(made, "wb") as out:
+                while copied <= limit:
+                    piece = os.read(descriptor, 1048576)
+                    if not piece:
+                        break
+                    copied += len(piece)
+                    out.write(piece)
+            if copied > limit:
+                os.unlink(path)
+                return None, "the archive is larger than %d MB" % (limit // 1048576)
+            return path, ""
+        finally:
+            os.close(descriptor)
+            try:
+                os.unlink(name, dir_fd=folder)
+            except OSError:
+                pass
+    finally:
+        os.close(folder)
+
+
+def sweep_uploads(owner_uid, now, directory=None, kept=UPLOAD_KEPT_SECONDS):
+    """Remove uploads no request came for: older than an hour, or anything that is not an upload.  Returns how many went."""
+    gone = 0
+    try:
+        folder = os.open(str(directory or UPLOADS), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError:
+        return gone
+    try:
+        for name in os.listdir(folder)[:SCANNED_PER_RUN]:
+            try:
+                status = os.stat(name, dir_fd=folder, follow_symlinks=False)
+                if stat.S_ISDIR(status.st_mode):
+                    continue
+                if UPLOAD_NAME.match(name) and stat.S_ISREG(status.st_mode) and status.st_uid == owner_uid and now - status.st_mtime < kept:
+                    continue
+                os.unlink(name, dir_fd=folder)
+                gone += 1
+            except OSError:
+                continue
+    finally:
+        os.close(folder)
+    return gone
+
+
+def said_of_publish(ran):
+    """What to write down about a publishing: site-publish's own sentence, without the particulars it prints for the hosting team."""
+    lines = [line for line in ((ran.stdout if ran.returncode == 0 else ran.stderr) or "").splitlines() if line.strip()]
+    if not lines or ran.returncode not in (0, 1):
+        return "it could not be published; the hosting team has been told"
+    said = clean(lines[-1])
+    # "[which entry]" after a refusal is for whoever is at the host.  The site's own name before a success is said already.
+    said = re.sub(r"\s+\[[^\]]*\]\s*\Z", "", said)
+    said = re.sub(r"\A[a-z0-9.-]+: ", "", said)
+    return said[:300]
 
 
 def judge_welcome(request, tree, accounts, results, now):
@@ -1466,6 +1591,10 @@ def main():
         requests.mkdir(mode=0o770, exist_ok=True)
         shutil.chown(requests, "root", details["group"])
         os.chmod(requests, 0o770)
+        # Where the page leaves an archive someone sent for a site of files.  Beside the requests, not among them.
+        UPLOADS.mkdir(mode=0o770, exist_ok=True)
+        shutil.chown(UPLOADS, "root", details["group"])
+        os.chmod(UPLOADS, 0o770)
         install_page(details)
         install_assets(details["group"])
         # What the desk's own site needs to know of the host's settings, where it can read and not write.
@@ -1500,7 +1629,10 @@ def main():
 
     results_path = DESK_DIR / "results.json"
     results = load_json(results_path, {}).get("results", [])
-    asked, crowded = collect(str(requests), pwd.getpwnam(details["user"]).pw_uid)
+    desk_uid = pwd.getpwnam(details["user"]).pw_uid
+    asked, crowded = collect(str(requests), desk_uid)
+    # An upload whose request never came, or was removed unread, does not stay.
+    sweep_uploads(desk_uid, datetime.datetime.now().timestamp())
     if asked or crowded:
         started = datetime.datetime.now(datetime.timezone.utc)
         # The hourly limits are counted from this, kept by time, and not from the record the desk shows.
@@ -1527,6 +1659,8 @@ def main():
             shown = request if isinstance(request, dict) else {}
             about_access = shown.get("action") in ACCESS_ACTIONS
             about_welcome = shown.get("action") == "welcome"
+            about_publish = shown.get("action") == "publish"
+            upload = ""
             if shown.get("action") == "hello":
                 # Someone was just given a reader's account by signing in.  Nothing is asked for: their list is cut below.
                 access_changed = True
@@ -1566,6 +1700,16 @@ def main():
                 # The tree as it is now: an earlier request in this run may have changed who is named.
                 tree_now, tree_wrong = site_tree.load()
                 command, refusal = (None, UNREADABLE) if tree_wrong else judge_welcome(request, tree_now, accounts, counted, now)
+            elif about_publish:
+                access_now, access_wrong = read_access()
+                named, refusal = (None, "the record of who stands where cannot be read, so nothing can be asked for until "
+                                        "the hosting team has put it right") if access_wrong \
+                    else judge_publish(request, sites, desk, accounts, access_now, counted, now)
+                command = None
+                if named:
+                    upload, refusal = take_upload(named, desk_uid)
+                    command = [str(TOOLS / "site-publish"), shown["site"], "--from-file", upload,
+                               "--by", clean(shown.get("by")).strip().lower()[:254]] if upload else None
             elif about_access:
                 # Read afresh for each: the request before this one may have changed it.
                 access_now, access_wrong = read_access()
@@ -1592,6 +1736,10 @@ def main():
                         (clean((ran.stderr or "").strip().splitlines()[-1])[:200] if ran.returncode == 1 and (ran.stderr or "").strip()
                          else "it could not be written; the hosting team has been told")
                     tree_changed = tree_changed or ran.returncode == 0
+                elif about_publish:
+                    said = said_of_publish(ran)
+                    if ran.returncode not in (0, 1):
+                        for_the_host = clean(" ".join((ran.stderr or ran.stdout or "").split()))[:400]
                 elif about_access:
                     said = said_of_access(ran)
                     access_changed = access_changed or ran.returncode == 0
@@ -1601,6 +1749,12 @@ def main():
                 else:
                     said = clean(" ".join((ran.stdout if ran.returncode == 0 else ran.stderr or ran.stdout).split()))[:300]
                 result.update(outcome="done" if ran.returncode == 0 else "refused", detail=said)
+            if upload:
+                # Root's own copy has done its work, whichever way it went.
+                try:
+                    os.unlink(upload)
+                except OSError:
+                    pass
             results.append(result)
             print("%s %s on %s, asked for by %s: %s" % (result["outcome"], result["action"] or "request",
                                                          result["site"] or "?", result["by"] or "?", result["detail"]))

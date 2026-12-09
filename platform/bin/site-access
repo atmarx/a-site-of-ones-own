@@ -114,8 +114,8 @@ def on_the_site(domain, *arguments, run=subprocess.run):
     return done.stdout.strip()
 
 
-def people_on(domain, run=subprocess.run):
-    """The accounts a site really has: {address: role}.  None if the site could not be asked."""
+def listing_of(domain, run=subprocess.run):
+    """What list-sites says of one site, or None if the site could not be asked."""
     done = run([str(TOOLS / "list-sites"), domain, "--json"], capture_output=True, text=True)
     if done.returncode != 0:
         return None
@@ -124,7 +124,24 @@ def people_on(domain, run=subprocess.run):
     except ValueError:
         return None
     # Asked for one site, list-sites answers with that site's entry.
-    if not isinstance(listing, dict) or listing.get("domain") != domain or not isinstance(listing.get("people"), list):
+    return listing if isinstance(listing, dict) and listing.get("domain") == domain else None
+
+
+def is_files(domain, run=subprocess.run, listing=None):
+    """Whether a site is one of files, with no WordPress in it and so no accounts.  None if it could not be asked.
+
+    Such a site has people all the same: an owner it belongs to and those
+    who publish to it with them.  They are in the record and nowhere else,
+    since the site has nowhere to keep them.
+    """
+    listing = listing_of(domain, run) if listing is None else listing
+    return None if listing is None else listing.get("wordpress") is False
+
+
+def people_on(domain, run=subprocess.run, listing=None):
+    """The accounts a site really has: {address: role}.  None if the site could not be asked."""
+    listing = listing_of(domain, run) if listing is None else listing
+    if listing is None or not isinstance(listing.get("people"), list):
         return None
     found = {}
     for one in listing["people"]:
@@ -213,7 +230,12 @@ def change(domain, what, address, level="", name="", by=None, run=subprocess.run
             steps += ["--eppn", eppn]
         # The site first.  If it cannot be changed, leaving this block by an
         # exception means the record is not saved.
-        printed = on_the_site(domain, *steps, run=run)
+        # A site of files has no accounts, so there is nothing on it to change: its people are kept in the
+        # record alone.  Asked only now, after the record's own rules have had their say.
+        files = is_files(domain, run=run) is True
+        if files and what == "invite" and level == site_access.PROPOSER:
+            raise Failed("%s is a site of files, with no drafts to propose.  A person there is its owner or an approver, who publishes." % domain)
+        printed = "" if files else on_the_site(domain, *steps, run=run)
         who = site_access.person(address)
         still = bool(site_access.sites_of(access, who))
     for sentence in changes:
@@ -369,7 +391,11 @@ def main(argv=None):
         domains = [domain] if domain else sorted(access["sites"])
         found = 0
         for site in domains:
-            actual = people_on(site)
+            listing = listing_of(site)
+            if is_files(site, listing=listing):
+                # Nothing on the site to compare: the record is the only place its people are.
+                continue
+            actual = people_on(site, listing=listing) if listing is not None else None
             if actual is None:
                 print("%s: the site could not be asked who is on it" % site)
                 found += 1

@@ -291,8 +291,12 @@ def take(path, out, limit=None):
     return digest.hexdigest()
 
 
-def given(domain, path):
-    """Publish one archive that a person sent, once.  Returns an exit status."""
+def given(domain, path, asked_by=""):
+    """Publish one archive that a person sent, once.  Returns an exit status.
+
+    asked_by is the person the desk says sent it, when it came that way.  It
+    is written in the log beside whoever ran this, and decides nothing.
+    """
     user, root, has_wordpress = details(domain)
     if has_wordpress:
         raise site_publish.Refused("This site has WordPress in it.  Only a site of files publishes this way.", domain)
@@ -320,7 +324,10 @@ def given(domain, path):
         len(plan["files"]), plan["bytes"] / 1048576.0,
         "; %d file(s) whose names begin with a dot were left out" % plan["left_out"] if plan["left_out"] else "")
     # The log has the archive's digest and who ran it, not the path: a path can say whose machine it came from.
-    record({"site": domain, "said": said, "sha256": sha, "by": os.environ.get("SUDO_USER") or "root"})
+    line = {"site": domain, "said": said, "sha256": sha, "by": os.environ.get("SUDO_USER") or "root"}
+    if re.match(r"\A[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\Z", asked_by or ""):
+        line["for"] = asked_by.lower()
+    record(line)
     print("%s: %s" % (domain, said))
     return 0
 
@@ -376,6 +383,8 @@ def main(argv=None):
     parser.add_argument("--from", dest="source", metavar="ADDRESS")
     parser.add_argument("--stop", action="store_true")
     parser.add_argument("--from-file", dest="given", metavar="ARCHIVE")
+    # For the desk: whose archive it is, for the log.
+    parser.add_argument("--by", default="", help=argparse.SUPPRESS)
     parser.add_argument("--all", action="store_true")
     parser.add_argument("--json", action="store_true")
     # For site-enforce: is this site one the host publishes by fetching?  Exit 0 if so.
@@ -434,7 +443,7 @@ def main(argv=None):
             if arguments.source:
                 print("One or the other: an address to fetch from, or a file given here.", file=sys.stderr)
                 return 2
-            return given(domain, arguments.given)
+            return given(domain, arguments.given, arguments.by)
         if arguments.source:
             source = arguments.source
             if source == "-":

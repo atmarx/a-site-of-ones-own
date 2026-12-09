@@ -30,8 +30,8 @@ class Done:
 class Host:
     """Stands in for site-sso, list-sites and desk-refresh: remembers what was asked and who is where."""
 
-    def __init__(self, desk=None, refuse=None):
-        self.calls, self.desk, self.refuse = [], dict(desk or {}), refuse
+    def __init__(self, desk=None, refuse=None, files=()):
+        self.calls, self.desk, self.refuse, self.files = [], dict(desk or {}), refuse, set(files)
 
     def __call__(self, argv, **_):
         tool, rest = Path(argv[0]).name, list(argv[1:])
@@ -49,6 +49,8 @@ class Host:
                 people = [{"login": who.split("@")[0], "email": who, "role": role} for who, role in self.desk.items()]
                 people.append({"login": "platform-support", "email": "support@desk.example.edu", "role": "administrator"})
                 return Done(0, json.dumps({"domain": DESK, "people": people}))
+            if rest[0] in self.files:
+                return Done(0, json.dumps({"domain": rest[0], "wordpress": False, "people": []}))
             return Done(1)
         return Done(0)
 
@@ -205,8 +207,51 @@ class TheDesk(Changing):
         Path(self.settings).write_text("DESK_SITE=''\n", encoding="utf-8")
         host = Host()
         self.change(host, "owner", PAT)
-        self.assertEqual(host.asked_of("list-sites"), [])
+        self.assertEqual(host.asked_of("list-sites"), [[LAB, "--json"]], "what kind of site it is, and nothing of any desk")
         self.assertEqual(host.asked_of("desk-refresh"), [])
+
+
+class ASiteOfFiles(Changing):
+    """Found trying it: a site of files could have nobody on record, because naming someone began by changing accounts it does not have."""
+
+    def setUp(self):
+        super().setUp()
+        self.host = Host(files=[LAB])
+
+    def test_its_owner_is_named_in_the_record_and_nothing_is_asked_of_accounts_it_does_not_have(self):
+        said = self.change(self.host, "owner", PAT)
+        self.assertEqual(self.on_record(), {PAT: "owner"})
+        self.assertEqual([call for call in self.host.asked_of("site-sso") if call[0] == LAB], [])
+        self.assertTrue(any("owner" in sentence for sentence in said))
+
+    def test_an_approver_is_invited_and_taken_off_the_same_way(self):
+        self.change(self.host, "owner", PAT)
+        self.change(self.host, "invite", SAM, "approver", by=PAT)
+        self.assertEqual(self.on_record(), {PAT: "owner", SAM: "approver"})
+        self.change(self.host, "take-off", SAM, by=PAT)
+        self.assertEqual(self.on_record(), {PAT: "owner"})
+        self.assertEqual([call for call in self.host.asked_of("site-sso") if call[0] == LAB], [])
+
+    def test_nobody_is_a_proposer_there_and_the_record_is_left_as_it_was(self):
+        self.change(self.host, "owner", PAT)
+        with self.assertRaises(command.Failed) as failed:
+            self.change(self.host, "invite", SAM, "proposer", by=PAT)
+        self.assertIn("no drafts to propose", str(failed.exception))
+        self.assertEqual(self.on_record(), {PAT: "owner"})
+
+    def test_the_records_own_rules_are_asked_first_all_the_same(self):
+        self.change(self.host, "owner", PAT)
+        before = len(self.host.calls)
+        with self.assertRaises(site_access.Refused):
+            self.change(self.host, "invite", SAM, "approver", by=SAM)
+        self.assertEqual(len(self.host.calls), before, "a refusal asks nothing of the host, not even what kind of site it is")
+
+    def test_the_nightly_comparison_has_nothing_on_such_a_site_to_compare(self):
+        source = (Path(__file__).resolve().parents[1] / "bin" / "site-access").read_text(encoding="utf-8")
+        self.assertIn("if is_files(site, listing=listing):\n                # Nothing on the site to compare", source)
+        self.assertLess(source.index("if is_files(site, listing=listing):"), source.index("people_on(site, listing=listing)"))
+        self.assertIs(command.is_files(LAB, Host(files=[LAB])), True)
+        self.assertIsNone(command.is_files(LAB, Host()), "a site that cannot be asked is not thereby a site of files")
 
 
 class Comparing(unittest.TestCase):

@@ -1571,8 +1571,8 @@ class ThePageAsksAndDoesNotDecide(unittest.TestCase):
     def test_every_request_is_checked_for_having_come_from_this_site(self):
         self.assertLess(self.HANDLER.index("check_admin_referer( 'research_web_hosting_desk_request' );"), self.HANDLER.index("$_POST['what']"))
 
-    def test_only_seven_things_can_be_asked(self):
-        self.assertIn("in_array( $what, array( 'hold', 'release', 'invite', 'take-off', 'welcome', 'site', 'reply' ), true ) ? $what : 'hold';", self.HANDLER)
+    def test_only_eight_things_can_be_asked(self):
+        self.assertIn("in_array( $what, array( 'hold', 'release', 'invite', 'take-off', 'welcome', 'site', 'reply', 'publish' ), true ) ? $what : 'hold';", self.HANDLER)
 
     def test_what_a_person_will_read_is_not_promised_in_minutes(self):
         self.assertIn("$back( $written ? ( $wanted || $reply ? 'person' : 'yes' ) : 'failed' );", self.HANDLER)
@@ -1580,7 +1580,7 @@ class ThePageAsksAndDoesNotDecide(unittest.TestCase):
 
 
     def test_a_hold_still_takes_an_editor_of_the_desk(self):
-        self.assertIn("if ( ! $access && ! $welcome && ! $wanted && ! $reply && ! research_web_hosting_desk_may_ask() ) {", self.HANDLER)
+        self.assertIn("if ( ! $access && ! $welcome && ! $wanted && ! $reply && ! $publish && ! research_web_hosting_desk_may_ask() ) {", self.HANDLER)
 
     def test_who_asked_is_whoever_is_signed_in_and_never_a_field(self):
         self.assertIn("'by'     => wp_get_current_user()->user_email,", self.HANDLER)

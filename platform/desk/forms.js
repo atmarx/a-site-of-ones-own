@@ -47,7 +47,9 @@
 		form.submit();
 	}
 
-	dash.querySelectorAll( 'form' ).forEach( ( form ) => {
+	// Only the forms this script sends for the page.  A form with no data-ask is an ordinary one and sends itself:
+	// publishing an archive is, since a file cannot be handed over any other way.
+	dash.querySelectorAll( 'form[data-ask]' ).forEach( ( form ) => {
 		form.onsubmit = null;
 		form.addEventListener( 'submit', ( event ) => {
 			event.preventDefault();
@@ -122,6 +124,8 @@
 		incomplete: 'Nothing was asked: something was missing from the request.',
 		soon: 'Nothing was asked: that came a moment after your last request.  Wait a few seconds and send it again.',
 		failed: 'The request could not be written down, so nothing was asked.  Tell the hosting team.',
+		nofile: 'Nothing was sent: no archive came with it.  Choose the zip of your site and send it again.',
+		toobig: 'Nothing was sent: the archive is larger than this page takes.  The hosting team can publish a larger one for you.',
 	};
 	if ( answers[ page.asked ] ) {
 		const said = document.createElement( 'p' );

@@ -1,0 +1,293 @@
+"""A site of files' owner or an approver sends its next version from the desk, as one archive (desk-refresh, and the desk's page)."""
+
+import datetime
+import importlib.machinery
+import importlib.util
+import os
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+
+PLATFORM = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PLATFORM / "bin"))
+import site_access  # noqa: E402
+
+_loader = importlib.machinery.SourceFileLoader("desk_refresh_for_publish", str(PLATFORM / "bin" / "desk-refresh"))
+tool = importlib.util.module_from_spec(importlib.util.spec_from_loader("desk_refresh_for_publish", _loader))
+_loader.exec_module(tool)
+
+SOURCE = (PLATFORM / "bin" / "desk-refresh").read_text(encoding="utf-8")
+PAGE = (PLATFORM / "mu-plugin" / "research-web-hosting-desk.php").read_text(encoding="utf-8")
+HANDLER = PAGE[PAGE.index("'admin_post_research_web_hosting_desk_request'"):]
+DASH = (PLATFORM / "desk" / "dash.js").read_text(encoding="utf-8")
+
+LAB, DESK, OTHER = "docs.chem.example.edu", "desk.example.edu", "other.chem.example.edu"
+PAT, SAM, LEE, EVE = "pat@example.edu", "sam@example.edu", "lee@example.edu", "eve@example.edu"
+NAME = "AbCdEfGhIjKlMnOpQrStUvWx.zip"
+NOW = datetime.datetime(2026, 12, 9, 12, 0, tzinfo=datetime.timezone.utc)
+ME = os.getuid()
+
+
+def record():
+    access = site_access.empty()
+    site_access.name_owner(access, LAB, PAT)
+    access["sites"][LAB][SAM] = site_access.APPROVER
+    access["sites"][LAB][LEE] = site_access.PROPOSER
+    return access
+
+
+def asks(**changes):
+    request = {"action": "publish", "site": LAB, "by": PAT, "file": NAME}
+    request.update(changes)
+    return request
+
+
+def judged(request, results=()):
+    return tool.judge_publish(request, {LAB, DESK, OTHER}, DESK, {PAT, SAM, LEE, EVE}, record(), list(results), NOW)
+
+
+class WhoMayPublish(unittest.TestCase):
+    """The page is believed about which file and which site, and about nothing else."""
+
+    def test_the_owner_and_an_approver_may(self):
+        self.assertEqual(judged(asks()), (NAME, ""))
+        self.assertEqual(judged(asks(by=SAM)), (NAME, ""))
+        self.assertEqual(judged(asks(by=" Pat@Example.edu ")), (NAME, ""))
+
+    def test_a_proposer_may_not_and_neither_may_someone_with_no_standing(self):
+        for who in (LEE, EVE):
+            name, why = judged(asks(by=who))
+            self.assertIsNone(name)
+            self.assertIn("owner or an approver", why)
+
+    def test_standing_on_one_site_is_not_standing_on_another(self):
+        self.assertIsNone(judged(asks(site=OTHER))[0])
+
+    def test_someone_with_no_account_on_the_desk_a_site_that_is_not_there_and_the_desk_itself(self):
+        self.assertIsNone(judged(asks(by="stranger@example.edu"))[0])
+        self.assertIsNone(judged(asks(site="nowhere.example.edu"))[0])
+        self.assertIsNone(judged(asks(site=DESK))[0])
+        for odd in (None, 7, ["x"], "", "../etc"):
+            self.assertIsNone(judged(asks(site=odd))[0], odd)
+
+    def test_the_files_name_is_one_this_page_makes_and_nothing_else(self):
+        for never in ("", None, 7, "site.zip", "../../etc/passwd", "AbCdEfGhIjKlMnOpQrStUvWx.zip/..", "AbCdEfGhIjKlMnOpQrStUvWx.php",
+                      "AbCdEfGhIjKlMnOp/rStUvWx.zip", ".AbCdEfGhIjKlMnOpQrStUvWx.zip", "AbCdEfGhIjKlMnOpQrStUvWx.zip\n"):
+            name, why = judged(asks(file=never))
+            self.assertIsNone(name, never)
+            self.assertIn("no archive came", why)
+
+    def test_so_many_an_hour_for_the_whole_host_whoever_asks(self):
+        done = [{"at": "2026-12-09T11:30:00Z", "action": "publish", "outcome": "done"}] * tool.PUBLISHES_PER_HOUR
+        name, why = judged(asks(by=SAM), done)
+        self.assertIsNone(name)
+        self.assertIn("limit for the whole host", why)
+        old = [{"at": "2026-12-09T10:30:00Z", "action": "publish", "outcome": "done"}] * tool.PUBLISHES_PER_HOUR
+        self.assertEqual(judged(asks(), old)[0], NAME)
+        self.assertIn("publish", tool.LIMITED_ACTIONS)
+
+    def test_what_became_of_it_is_shown_to_whoever_asked_and_not_to_everyone_on_the_site(self):
+        self.assertIn("publish", tool.PERSONAL_ACTIONS)
+
+    def test_something_that_is_not_a_request_to_publish(self):
+        for odd in (None, "publish", [], asks(action="invite")):
+            self.assertIsNone(tool.judge_publish(odd, {LAB}, DESK, {PAT}, record(), [], NOW)[0])
+
+
+class TakingTheUpload(unittest.TestCase):
+    """The uploads folder is the desk site's to write, so nothing in it is taken on trust."""
+
+    def setUp(self):
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.top = Path(holder.name)
+        self.uploads, self.holding = self.top / "uploads", self.top / "holding"
+        self.uploads.mkdir()
+        self.holding.mkdir()
+
+    def take(self, name=NAME, owner=ME, directory=None, limit=4096):
+        return tool.take_upload(name, owner, directory or self.uploads, limit, str(self.holding))
+
+    def test_an_upload_is_copied_to_a_file_only_root_holds_and_the_upload_is_gone(self):
+        (self.uploads / NAME).write_bytes(b"PK-the-archive")
+        path, why = self.take()
+        self.assertEqual(why, "")
+        self.assertEqual(Path(path).read_bytes(), b"PK-the-archive")
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+        self.assertEqual(Path(path).parent, self.holding)
+        self.assertFalse((self.uploads / NAME).exists())
+
+    def test_a_file_that_is_a_link_is_not_followed_and_what_it_points_at_is_left_alone(self):
+        secret = self.top / "secret"
+        secret.write_bytes(b"not for a public site")
+        os.symlink(secret, self.uploads / NAME)
+        self.assertEqual(self.take()[0], None)
+        self.assertEqual(secret.read_bytes(), b"not for a public site")
+        self.assertEqual(list(self.holding.iterdir()), [])
+
+    def test_a_folder_that_is_a_link_is_not_followed(self):
+        """A desk that has been broken into can replace its own folder with a link to anywhere."""
+        elsewhere = self.top / "elsewhere"
+        elsewhere.mkdir()
+        (elsewhere / NAME).write_bytes(b"somebody else's file")
+        os.symlink(elsewhere, self.top / "uploads-link")
+        self.assertEqual(self.take(directory=self.top / "uploads-link")[0], None)
+        self.assertTrue((elsewhere / NAME).exists(), "and nothing there was removed")
+
+    def test_a_file_another_account_owns_is_not_read(self):
+        (self.uploads / NAME).write_bytes(b"x")
+        self.assertEqual(self.take(owner=ME + 1)[0], None)
+        self.assertEqual(list(self.holding.iterdir()), [])
+
+    def test_no_more_than_the_limit_is_copied_and_nothing_is_left_behind(self):
+        (self.uploads / NAME).write_bytes(b"x" * 5000)
+        path, why = self.take()
+        self.assertIsNone(path)
+        self.assertIn("larger than", why)
+        self.assertEqual(list(self.holding.iterdir()), [])
+        self.assertFalse((self.uploads / NAME).exists(), "a refused upload does not stay either")
+
+    def test_a_pipe_a_folder_and_nothing_at_all(self):
+        os.mkfifo(self.uploads / NAME)
+        self.assertEqual(self.take()[0], None)
+        self.assertFalse((self.uploads / NAME).exists(), "refused without waiting on it, and removed")
+        (self.uploads / NAME).mkdir()
+        self.assertEqual(self.take()[0], None)
+        os.rmdir(self.uploads / NAME)
+        self.assertEqual(self.take()[0], None)
+        self.assertEqual(self.take(directory=self.top / "none")[0], None)
+
+    def test_the_name_is_opened_from_the_folder_already_open(self):
+        take = SOURCE[SOURCE.index("def take_upload("):SOURCE.index("def sweep_uploads(")]
+        self.assertIn("os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)", take)
+        self.assertIn("os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)", take)
+        self.assertIn("os.unlink(name, dir_fd=folder)", take)
+
+
+class UploadsNobodyAskedAbout(unittest.TestCase):
+    def setUp(self):
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.uploads = Path(holder.name)
+
+    def test_an_old_one_goes_a_fresh_one_stays_and_anything_else_goes(self):
+        fresh, old, odd = self.uploads / NAME, self.uploads / ("Z" + NAME[1:]), self.uploads / "notes.txt"
+        for path in (fresh, old, odd):
+            path.write_bytes(b"x")
+        now = fresh.stat().st_mtime
+        os.utime(old, (now - 7200, now - 7200))
+        os.symlink("/etc/passwd", self.uploads / "link.zip")
+        (self.uploads / "a-folder").mkdir()
+        self.assertEqual(tool.sweep_uploads(ME, now + 5, self.uploads), 3)
+        self.assertEqual(sorted(p.name for p in self.uploads.iterdir()), sorted([NAME, "a-folder"]))
+        self.assertTrue(Path("/etc/passwd").exists())
+
+    def test_a_fresh_one_another_account_owns_goes(self):
+        (self.uploads / NAME).write_bytes(b"x")
+        self.assertEqual(tool.sweep_uploads(ME + 1, (self.uploads / NAME).stat().st_mtime, self.uploads), 1)
+
+    def test_a_folder_that_is_a_link_is_not_swept(self):
+        target = self.uploads / "real"
+        target.mkdir()
+        (target / "keep.txt").write_bytes(b"x")
+        os.symlink(target, self.uploads / "as-link")
+        self.assertEqual(tool.sweep_uploads(ME, 0, self.uploads / "as-link"), 0)
+        self.assertTrue((target / "keep.txt").exists())
+
+
+class WhatIsSaidOnTheDesk(unittest.TestCase):
+    def ran(self, code, out="", err=""):
+        return types.SimpleNamespace(returncode=code, stdout=out, stderr=err)
+
+    def test_a_publishing_is_said_without_the_sites_name_twice(self):
+        self.assertEqual(tool.said_of_publish(self.ran(0, "docs.chem.example.edu: published 3 file(s), 0.1 MB, from a file given at the host\n")),
+                         "published 3 file(s), 0.1 MB, from a file given at the host")
+
+    def test_a_refusal_is_the_hosts_sentence_without_the_particulars(self):
+        """Which entry, which name: printed for whoever is at the host, and chosen by whoever made the archive."""
+        said = tool.said_of_publish(self.ran(1, err="The archive has a PHP file in it.  A site of files runs nothing here, so the host will not write one.  [<img src=x onerror=alert(1)>.php]\n"))
+        self.assertTrue(said.startswith("The archive has a PHP file in it."))
+        self.assertNotIn("[", said)
+        self.assertNotIn("onerror", said)
+
+    def test_anything_else_is_a_fixed_sentence(self):
+        for odd in (self.ran(2, err="Run this as root (sudo)."), self.ran(1, err=""), self.ran(-9, err="Traceback ...")):
+            self.assertEqual(tool.said_of_publish(odd), "it could not be published; the hosting team has been told")
+
+
+class ThePage(unittest.TestCase):
+    def test_who_sent_it_is_whoever_is_signed_in(self):
+        self.assertIn("$request['file'] = $kept;", HANDLER)
+        self.assertNotIn("$_POST['file']", HANDLER)
+
+    def test_the_file_is_kept_under_a_name_of_the_pages_own_beside_the_requests(self):
+        self.assertIn("$kept = wp_generate_password( 24, false ) . '.zip';", HANDLER)
+        self.assertIn("RESEARCH_WEB_HOSTING_DESK_DIR . '/uploads/' . $kept", HANDLER)
+        self.assertNotIn("$sent['name']", HANDLER, "nothing of the name the person's computer gave it is kept")
+        self.assertTrue(tool.UPLOAD_NAME.match("A" * 24 + ".zip"))
+
+    def test_only_a_file_php_itself_received_is_moved(self):
+        self.assertIn("! is_uploaded_file( $sent['tmp_name'] )", HANDLER)
+        self.assertIn("move_uploaded_file( $sent['tmp_name'],", HANDLER)
+
+    def test_too_large_and_nothing_sent_are_each_said(self):
+        self.assertIn("$back( 'toobig' );", HANDLER)
+        self.assertIn("$back( 'nofile' );", HANDLER)
+        forms = (PLATFORM / "desk" / "forms.js").read_text(encoding="utf-8")
+        self.assertIn("nofile: 'Nothing was sent: no archive came with it.", forms)
+        self.assertIn("toobig: 'Nothing was sent: the archive is larger than this page takes.", forms)
+
+    def test_the_page_does_not_decide_who_may(self):
+        publish = HANDLER[HANDLER.index("if ( $publish ) {"):HANDLER.index("$request = array(")]
+        for never in ("current_user_can", "standing", "owner", "approver"):
+            self.assertNotIn(never, publish, never)
+
+
+class TheForm(unittest.TestCase):
+    FORM = DASH[DASH.index("const publish = ( site ) => {"):DASH.index("/* ---- a researcher's page: their sites, each a card ---- */")]
+
+    def test_it_is_offered_to_the_owner_and_an_approver_on_a_site_with_no_dashboard(self):
+        self.assertIn("[ 'faculty', 'approver' ].includes( standing( site ) )", self.FORM)
+        self.assertIn("This site is a folder of files.  It has no dashboard to open.</span>' + publish( site ) + '</div>'", DASH)
+
+    def test_it_is_a_plain_form_that_sends_a_file(self):
+        self.assertIn('method="post" enctype="multipart/form-data"', self.FORM)
+        self.assertIn('<input type="file" name="archive" accept=".zip,application/zip" required>', self.FORM)
+        self.assertIn('name="what" value="publish"', self.FORM)
+        self.assertIn("esc( site.domain )", self.FORM)
+
+    def test_the_pages_script_leaves_it_to_send_itself(self):
+        """Seen in a browser: the script that sends the page's other requests had taken this form over, and it sent nothing."""
+        forms = (PLATFORM / "desk" / "forms.js").read_text(encoding="utf-8")
+        self.assertIn("dash.querySelectorAll( 'form[data-ask]' ).forEach(", forms)
+        self.assertNotIn("dash.querySelectorAll( 'form' )", forms)
+        self.assertNotIn("data-ask", self.FORM)
+
+    def test_the_rules_are_behind_the_i(self):
+        self.assertIn("info( 'publishing a new version',", self.FORM)
+        self.assertIn("index.html at its top", self.FORM)
+
+
+class TheRun(unittest.TestCase):
+    def test_the_upload_is_taken_only_after_the_request_is_judged(self):
+        loop = SOURCE[SOURCE.index("            elif about_publish:\n                access_now"):SOURCE.index("            elif about_access:\n                # Read afresh")]
+        self.assertLess(loop.index("judge_publish("), loop.index("take_upload(named, desk_uid)"))
+        self.assertIn('[str(TOOLS / "site-publish"), shown["site"], "--from-file", upload,', loop)
+        self.assertIn('"--by", clean(shown.get("by")).strip().lower()[:254]]', loop)
+
+    def test_roots_copy_is_removed_whichever_way_it_went(self):
+        self.assertIn("            if upload:\n                # Root's own copy has done its work, whichever way it went.\n                try:\n                    os.unlink(upload)", SOURCE)
+
+    def test_the_folder_is_made_beside_the_requests_and_not_among_them(self):
+        """Anything that is a folder inside the requests folder is removed on sight."""
+        self.assertIn('UPLOADS = DESK_DIR / "uploads"', SOURCE)
+        self.assertIn("UPLOADS.mkdir(mode=0o770, exist_ok=True)", SOURCE)
+
+    def test_uploads_nobody_asked_about_are_swept_every_run(self):
+        self.assertIn("sweep_uploads(desk_uid, datetime.datetime.now().timestamp())", SOURCE)
+
+
+if __name__ == "__main__":
+    unittest.main()

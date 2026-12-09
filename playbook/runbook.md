@@ -157,7 +157,17 @@ A timer fetches four times an hour.  When the archive has not changed, nothing i
 
 **What a refusal looks like.**  The sentence kept for the site, and shown to its group, is one of the host's own: "The archive contains a link."  The particulars, such as which entry or what the other server said, are printed after it in square brackets when you run the command, and are in `/var/log/research-web-hosting/publish.log`.  They are kept from the desk on purpose: they are somebody else's words.
 
-**When a group has nowhere to leave an archive,** or is not ready to: they send you the zip, and you publish it.
+**Whose a site of files is.**  It has no accounts, so its people are kept in the record and nowhere else.  Name its owner once it is made, and they see it on the desk among their sites:
+
+```bash
+sudo site-access docs.unit.example.edu --owner pat@example.edu
+```
+
+The owner can invite an approver from the desk.  Nobody is a proposer on a site of files; there are no drafts there to propose.
+
+**Publishing from the desk.**  On a host with a desk, a site of files' owner or an approver opens the site's card, chooses "Publish a new version" and sends one zip.  The host takes it from there: it checks in its own record that they are that site's owner or an approver, copies the archive out of the desk's reach, and publishes it through the same refusals as any other.  What became of it is shown to them on the desk, as the host's own sentence.  The zip may be as large as the host's upload limit (25 MB as it comes), and the whole host publishes thirty an hour this way.  A site that is fetched from an address is refused.
+
+**When a group has nowhere to leave an archive,** or the zip is larger than the desk takes: they send it to you, and you publish it.
 
 ```bash
 sudo site-publish docs.unit.example.edu --from-file /home/you/site.zip

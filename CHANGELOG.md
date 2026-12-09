@@ -19,7 +19,7 @@ Every entry answers the same four questions: what is in it, what to run on a hos
 
 **Not proven**
 
-- An institution's own refusal page.  The platform's page was served in a throwaway web server and on the reference host, to a request from an address outside the named networks.  `--refusal-page` with a file of someone else's making has been run once, with a page that broke the rules on purpose, to see the note and that nothing in it ran; nobody has yet brought a real one.
+- An institution's own refusal page.  The platform's page was served by a throwaway web server and by the reference host, to a request from an address outside the named networks; a request to post got the sentence on both.  A page that broke every rule on purpose was brought with `--refusal-page` on the reference host, which printed its note and served it with the policy; the same page opened in a real browser from the throwaway server kept its own style and its picture written into the page, and its script, its click handler, its linked style sheet, its picture from another address and its form were each stopped by the browser.  Nobody has yet brought a real one, and no browser but Chromium has opened it.
 - The way back, beyond one browser on the reference host: signed in as an owner, the entry was first in the menu and in the toolbar, a click landed on the page of their sites, a visitor saw nothing of it, and the desk's own dashboard had none.  Not seen: a plugin that rebuilds the dashboard's menu, a narrow screen, and a host whose sites sign in with passwords, where the desk asks for a sign-in the site did not.
 
 ## 0.2.2 — 8 December 2026

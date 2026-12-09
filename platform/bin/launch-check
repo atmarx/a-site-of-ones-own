@@ -556,6 +556,15 @@ def outbound_fenced(listing):
     return {"25", "465", "587"} <= refused
 
 
+def release(path=None):
+    """Which release of the platform's tools is on this host, from the file every install carries; "" if it does not say."""
+    try:
+        said = Path(path or Path(__file__).resolve().parent.parent / "VERSION").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+    return said if re.match(r"\A[0-9]+\.[0-9]+\.[0-9]+\+?\Z", said) else ""
+
+
 def main():
     if sys.argv[1:]:
         print(__doc__.strip())
@@ -564,6 +573,10 @@ def main():
         print("Run this as root (sudo).", file=sys.stderr)
         return 2
     lines = judge(gather())
+    running = release()
+    if running:
+        # A plus means the tools are newer than that release: taken from the repository between two of them.
+        print("The platform's tools here are %s%s.\n" % (running.rstrip("+"), ", and later changes not yet in a release" if running.endswith("+") else ""))
     print(render(lines))
     return 1 if any(state == NOT_READY for state, _, _ in lines) else 0
 

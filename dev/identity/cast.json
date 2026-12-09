@@ -9,12 +9,18 @@
     { "id": "myrna-selwick", "name": "Myrna Selwick", "email": "myrna.selwick@northwinds.edu", "unit": "Chemistry", "title": "Associate Professor" },
     { "id": "trelvie-bramford", "name": "Trelvie Bramford", "email": "trelvie.bramford@northwinds.edu", "unit": "Environmental Science", "title": "Associate Professor" },
     { "id": "yev-transom", "name": "Yev Transom", "email": "yev.transom@northwinds.edu", "unit": "Computer Science", "title": "Associate Professor" },
-    { "id": "jort-gobleson", "name": "Jort Gobleson", "email": "jort.gobleson@northwinds.edu", "unit": "Physics and Astronomy", "title": "Professor" }
+    { "id": "jort-gobleson", "name": "Jort Gobleson", "email": "jort.gobleson@northwinds.edu", "unit": "Physics and Astronomy", "title": "Professor" },
+    { "id": "orvida-tonsley", "name": "Orvida Tonsley", "email": "orvida.tonsley@northwinds.edu", "unit": "History", "title": "Professor" },
+    { "id": "dranthem-mellendo", "name": "Dranthem Mellendo", "email": "dranthem.mellendo@northwinds.edu", "unit": "Digital Media", "title": "Associate Professor" },
+    { "id": "wynna-underbough", "name": "Wynna Underbough", "email": "wynna.underbough@northwinds.edu", "unit": "Environmental Science", "title": "Department Head & Professor" }
   ],
   "sites": [
     { "id": "pallish.dh", "name": "Pallish Group", "owner": "dorn-pallish", "members": [] },
     { "id": "selwick.chem", "name": "Selwick Lab", "owner": "myrna-selwick", "members": [] },
     { "id": "bramford.envsci", "name": "Bramford Group", "owner": "trelvie-bramford", "members": [] },
-    { "id": "transom.cs", "name": "Transom Group", "owner": "yev-transom", "members": [] }
+    { "id": "transom.cs", "name": "Transom Group", "owner": "yev-transom", "members": [] },
+    { "id": "tonsley.hist", "name": "Medieval Manuscripts Group", "owner": "orvida-tonsley", "members": [] },
+    { "id": "mellendo.dmd", "name": "Digital Media Lab", "owner": "dranthem-mellendo", "members": [] },
+    { "id": "underbough.envsci", "name": "Wetland Ecology Lab", "owner": "wynna-underbough", "members": [] }
   ]
 }

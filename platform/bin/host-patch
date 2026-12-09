@@ -84,9 +84,15 @@ restart_php_if_updated() {
   [[ "$(php_print)" != "$1" ]] || return 0
   if systemctl try-restart php-fpm; then
     say "PHP was updated.  Its service was restarted, so every site now runs the new one."
-  else
-    say "PHP was updated and its service would not restart.  Sites are running the old one: look at 'systemctl status php-fpm'."
+    return 0
   fi
+  # A restart that fails has usually stopped the old one and not started the
+  # new one.  Either way this job ends as failed, so that whoever is told
+  # about a failed job is told about this one tonight.
+  if systemctl is-active --quiet php-fpm; then
+    fail "PHP was updated and its service would not restart.  It is still running, on the PHP that was replaced: look at 'systemctl status php-fpm'."
+  fi
+  fail "PHP was updated and its service would not restart.  It is NOT running, so every WordPress site on this host is down: look at 'systemctl status php-fpm' now."
 }
 
 nightly() {
@@ -94,8 +100,9 @@ nightly() {
   php_before=$(php_print)
   say "Applying security updates."
   dnf -y upgrade --security
-  restart_php_if_updated "${php_before}"
+  # Written before PHP's service is looked at: the updates are on, whatever happens to it.
   date -u +'%Y-%m-%dT%H:%M:%SZ' > "${STATE_DIR}/last-security-update"
+  restart_php_if_updated "${php_before}"
   if restart_owed; then
     say "A restart is owed.  It will happen in the weekly window, or sooner if a person chooses."
   fi

@@ -120,6 +120,35 @@ class WordsCanBeRead(unittest.TestCase):
         self.assertEqual(kept["colors"], {"primary": "#16294a"})
         self.assertTrue(any('the host\'s colour for "error" could not be read on it' in line for line in said))
 
+    def test_primary_is_also_the_words_of_a_link_and_is_read_on_the_surface(self):
+        """White links on white paper passed when primary was only measured as a button's ground."""
+        kept, said = design_tokens.read(design('  primary: "#ffffff"\n  on-primary: "#1c2128"\n  secondary: "#445566"\n'))
+        self.assertEqual(kept["colors"], {"secondary": "#445566"})
+        self.assertTrue(any("primary on surface has a contrast of" in line and "neither was taken" in line for line in said))
+        _, dark = design_tokens.own_colours()
+        kept, said = design_tokens.read(design('  secondary: "#445566"\n', dark='    primary: "%s"\n    on-primary: "#ffffff"\n' % dark["surface"]))
+        self.assertEqual(kept["dark"], {})
+        self.assertTrue(any(line.startswith("dark primary on dark surface has a contrast of 1.0 to 1") for line in said))
+
+    def test_a_primary_that_can_be_read_both_ways_is_kept(self):
+        kept, said = design_tokens.read(design('  primary: "#16294a"\n  on-primary: "#ffffff"\n  surface: "#fbfaf7"\n  on-surface: "#1c2128"\n'))
+        self.assertEqual(sorted(kept["colors"]), ["on-primary", "on-surface", "primary", "surface"])
+        self.assertEqual(said, [])
+
+    def test_what_is_left_is_measured_again_after_a_drop(self):
+        """Dropping a surface puts the host's own under the file's words.  Words only readable on the file's surface go too."""
+        light, _ = design_tokens.own_colours()
+        kept, said = design_tokens.read(design('  surface: "#101418"\n  on-surface: "#f2f2f2"\n  primary: "#101418"\n  on-primary: "#ffffff"\n'))
+        for words, ground in design_tokens.PAIRS:
+            pair = (kept["colors"].get(words, light[words]), kept["colors"].get(ground, light[ground]))
+            self.assertGreaterEqual(design_tokens.contrast(*pair), design_tokens.READABLE, (words, ground))
+        self.assertNotIn("on-surface", kept["colors"])
+
+    def test_the_designs_in_the_repository_pass_whole(self):
+        for name in ("design/dash/DESIGN.md", "design/dash/themes/northwinds.DESIGN.md"):
+            kept, said = design_tokens.read((REPOSITORY / name).read_text(encoding="utf-8"))
+            self.assertFalse([line for line in said if "contrast" in line], name)
+
     def test_dark_is_judged_against_the_hosts_dark(self):
         kept, said = design_tokens.read(design('  primary: "#16294a"\n', dark='    primary: "#101010"\n    on-primary: "#111111"\n    surface: "#111715"\n'))
         self.assertEqual(kept["dark"], {"surface": "#111715"})

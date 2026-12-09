@@ -4,6 +4,28 @@ Each release is a tag.  If you run [your own copy](playbook/your-own-copy.md), t
 
 Every entry answers the same four questions: what is in it, what to run on a host after taking it, what has to be done by hand on a host that already exists, and what is not proven.
 
+## After 0.2.4 — on main, not yet tagged
+
+Two faults found by reading 0.2.4, both in things that release added.
+
+**What is in it**
+
+- **A design can no longer make every link on the desk invisible.**  A host's `DESIGN.md` sets `primary`, and 0.2.4 measured it only as the ground under `on-primary`.  The desk also draws its links, its folds and its quiet buttons in it, on `surface`.  A file with a white `primary` and dark `on-primary` passed, and every link was then white on white.  `primary` is now measured on `surface` as well, light and dark, and anything left is measured again after each colour that is dropped.
+- **A PHP service that will not restart after an update fails the night, and says whether sites are down.**  0.2.4 said "sites are running the old one" and ended as a success.  A restart that fails has usually left no PHP at all.  `host-patch` now looks, says which it is, and ends as failed, so the failure is sent like any other.  The night's updates are recorded before PHP's service is looked at.
+
+**After taking it**
+
+`sudo /opt/research-web-hosting/bin/host-prepare`, as for any release.
+
+**By hand**
+
+Only on a host that was given a design: give it the same file again, `sudo /opt/research-web-hosting/bin/host-prepare --design /path/to/DESIGN.md`.  The host keeps what it judged when the file was read, and does not judge it again by itself.  It says so if a colour it kept before is now not taken.
+
+**Not proven**
+
+- A real PHP update followed by a restart that fails.  Read and tested as text; never run.
+- A design that loses a colour to the new measurement, seen on a desk in a browser.
+
 ## 0.2.4 — 9 December 2026
 
 A person taken off a site is nobody on it, and three small pieces of hardening around PHP.  **Take this release if anyone has ever been taken off a site on your host:** on 0.2.3 and earlier their account stayed and could still sign in.

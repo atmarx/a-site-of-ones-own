@@ -32,7 +32,14 @@ not pass is dropped and said, and the host's own stands in its place.
 
 A pair that cannot be read is dropped as a pair: words on their ground need
 a contrast of 4.5 to 1, which is what the accessibility guidelines ask of
-body text.
+body text.  `primary` is a ground under `on-primary` and it is also words:
+the desk draws every link, every fold's "more" and its quiet buttons in it,
+on the surface.  So it is measured both ways.  A design that passed only the
+first could make every link on the desk the colour of the paper.
+
+Dropping one colour puts the host's own in its place, which changes what its
+partner is read against.  So the pairs are measured again until a whole pass
+drops nothing.
 
 This is not the mock's converter (design/dash/tools/design-to-css.py), which
 trusts its file and checks nothing.
@@ -53,8 +60,9 @@ COLOUR = re.compile(r"\A#[0-9a-fA-F]{6}\Z")
 NAME = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9 .&'-]{0,59}\Z")
 BRAND = ("primary", "on-primary", "secondary", "tertiary", "surface", "on-surface", "outline-variant")
 STATUS = ("error", "warning")
-# Words, and the ground they are read on.
-PAIRS = (("on-primary", "primary"), ("on-surface", "surface"))
+# Words, and the ground they are read on.  `primary` is in it twice: as the
+# ground of a button, and as the words of a link.
+PAIRS = (("on-primary", "primary"), ("on-surface", "surface"), ("primary", "surface"))
 READABLE = 4.5
 
 
@@ -156,27 +164,34 @@ def judged(asked, own, said, which):
             said.append("%s%s is not a colour written as # and six digits, and was not taken" % (which, key))
         else:
             kept[key] = value.lower()
-    for words, ground in PAIRS:
-        if words not in kept and ground not in kept:
-            continue
-        pair = (kept.get(words, own.get(words)), kept.get(ground, own.get(ground)))
-        if None in pair:
-            continue
-        measured = contrast(*pair)
-        if measured < READABLE:
-            said.append("%s%s on %s%s has a contrast of %.1f to 1, and words need %.1f: neither was taken"
-                        % (which, words, which, ground, measured, READABLE))
-            kept.pop(words, None)
-            kept.pop(ground, None)
-    # The host's own status colours are read on the surface.  A surface they cannot be read on is not taken.
-    if "surface" in kept:
-        for status in STATUS:
-            if status in own and contrast(own[status], kept["surface"]) < READABLE:
-                said.append("%ssurface was not taken, and %son-surface with it: the host's colour for \"%s\" could not be read on it (%.1f to 1)"
-                            % (which, which, status, contrast(own[status], kept["surface"])))
-                kept.pop("surface", None)
-                kept.pop("on-surface", None)
-                break
+    # Each drop puts the host's own colour where the file's was, so what is left is measured again.
+    # It ends: every pass that goes round again has dropped something, and there are seven colours.
+    dropped = True
+    while dropped:
+        dropped = False
+        # The host's own status colours are read on the surface.  A surface they cannot be read on is not taken.
+        # This is asked first: such a surface is at fault by itself, and nothing else should fall for being read on it.
+        if "surface" in kept:
+            for status in STATUS:
+                if status in own and contrast(own[status], kept["surface"]) < READABLE:
+                    said.append("%ssurface was not taken, and %son-surface with it: the host's colour for \"%s\" could not be read on it (%.1f to 1)"
+                                % (which, which, status, contrast(own[status], kept["surface"])))
+                    kept.pop("surface", None)
+                    kept.pop("on-surface", None)
+                    break
+        for words, ground in PAIRS:
+            if words not in kept and ground not in kept:
+                continue
+            pair = (kept.get(words, own.get(words)), kept.get(ground, own.get(ground)))
+            if None in pair:
+                continue
+            measured = contrast(*pair)
+            if measured < READABLE:
+                said.append("%s%s on %s%s has a contrast of %.1f to 1, and words need %.1f: neither was taken"
+                            % (which, words, which, ground, measured, READABLE))
+                kept.pop(words, None)
+                kept.pop(ground, None)
+                dropped = True
     return kept
 
 

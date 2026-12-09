@@ -62,8 +62,20 @@ class WhenPhpItselfIsUpdated(unittest.TestCase):
         self.assertIn("systemctl try-restart php-fpm", restart)
         self.assertEqual(len(re.findall(r"systemctl (?:try-)?re(?:start|load)", PATCH)), 1)
 
-    def test_a_service_that_will_not_restart_is_said(self):
-        self.assertIn("would not restart", self.body("restart_php_if_updated"))
+    def test_a_service_that_will_not_restart_fails_the_job_and_says_whether_sites_are_down(self):
+        """A restart that fails can leave no PHP at all.  The job ends as failed, so its failure is sent."""
+        restart = self.body("restart_php_if_updated")
+        after = restart[restart.index("systemctl try-restart php-fpm"):]
+        self.assertIn("return 0", after[:after.index("is-active")])
+        self.assertEqual(after.count('fail "PHP was updated and its service would not restart.'), 2)
+        self.assertLess(after.index("systemctl is-active --quiet php-fpm"), after.index("It is NOT running"))
+        self.assertIn("every WordPress site on this host is down", after)
+        self.assertNotIn("Sites are running the old one", PATCH)
+        self.assertIn('fail() { echo "$1" >&2; exit 1; }', PATCH)
+
+    def test_the_night_records_its_updates_before_it_looks_at_php(self):
+        night = self.body("nightly")
+        self.assertLess(night.index("last-security-update"), night.index('restart_php_if_updated "${php_before}"'))
 
     def test_the_header_no_longer_says_nothing_restarts_at_night(self):
         self.assertNotIn("No restart happens at night.", PATCH)

@@ -68,3 +68,4 @@ The platform is built by AI agents working for one person, who directs the work,
 | 9 Dec 2026 | `c897ad9` | F-31: a person taken off a site could still sign in.  SIGN-11, and SIGN-5 rewritten |
 | 9 Dec 2026 | `045690c` | Release 0.2.4.  RUL-14, RUL-15; WATCH-6 looks in session files.  The record's own pages stop fetching fonts from elsewhere |
 | 9 Dec 2026 | `77aeb4b` | For release 0.2.5.  RUL-16: a plugin the host keeps from its own file; GOV-20: an institution's design.  Findings F-32 to F-34, all closed.  RUL-L12 rewritten, RUL-L14 added |
+| 10 Dec 2026 | `a74e872` | Release 0.2.5 tagged at `e997a7b`.  ROOT-12: the host's own settings.  F-35, never in a release, closed |

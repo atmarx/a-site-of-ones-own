@@ -96,7 +96,8 @@
       "default": false,
       "version_checked": "1.6.0.2",
       "last_release": "2026-12-04",
-      "concern": "Offers its paid version and its starter templates in the dashboard, to Administrators only.  Re-examined at the next review; if that reaches a site's own people, it leaves the list."
+      "concern": "Offers its paid version and its starter templates in the dashboard, to Administrators only.  Re-examined at the next review; if that reaches a site's own people, it leaves the list.",
+      "styles_why": "At windows 1,520 pixels wide and up, the theme pulls a wide block that sits inside a full-width one off the left of the screen.  Every site on it is given two rules that put such a block back."
     }
   ],
   "plugins": [

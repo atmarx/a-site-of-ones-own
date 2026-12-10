@@ -4,6 +4,10 @@ Each release is a tag.  If you run [your own copy](playbook/your-own-copy.md), t
 
 Every entry answers the same four questions: what is in it, what to run on a host after taking it, what has to be done by hand on a host that already exists, and what is not proven.
 
+## After 0.2.5 — on main, not yet tagged
+
+- **A front page's opening band is no longer pushed off the left of a wide screen on Kadence.**  At 1,520 pixels and up the theme pulls every wide block outward, which is wrong for one inside a full-width block.  Every site on that theme is now given two rules that put such a block back; nothing is saved on the site.  The catalog says why beside the theme.  *After taking it:* `site-enforce --all`, which gives each site the new rules file.
+
 ## 0.2.5 — 9 December 2026
 
 Two faults found by reading 0.2.4, both in things that release added; a host can keep a plugin of its own from a file, on every new site; the directory grouped by the host's tree; and a guide whose front page says why the service exists.  **Take this release if you gave 0.2.4 an institution's design file, or want the people plugin on new sites.**

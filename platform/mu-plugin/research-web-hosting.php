@@ -203,6 +203,48 @@ add_action(
 );
 
 /*
+ * What a theme's own stylesheet gets wrong as it comes.  A theme is drawn for
+ * everyone, and now and then one of its rules is wrong for a page built from
+ * WordPress's own blocks.  The correction is printed here, on the pages of
+ * sites that are on that theme and on no others, so every such site has it
+ * and none has to be visited.  The catalog says why beside the theme
+ * (`styles_why`); a theme named here and not there fails a test.
+ *
+ * Kadence, at windows 1,520 pixels wide and up, pulls every wide block 115
+ * pixels out past the text on both sides.  That is right for a wide block
+ * among the text.  A wide block inside a full-width one, which is how a front
+ * page's opening band is usually built, is pulled off the left of the screen,
+ * and one inside that is pulled again.  The two rules below give those back
+ * their place and leave a wide block among the text as the theme draws it.
+ * The second has to come after the first.
+ *
+ * Only plain declarations: nothing here is fetched, and nothing comes from a
+ * site or a person.  Look again when the catalog's checked version of the
+ * theme moves.
+ */
+function research_web_hosting_theme_styles() {
+	return array(
+		'kadence' => '@media (min-width:1520px){'
+			. '.wp-site-blocks .content-container .alignfull .alignwide{margin-left:auto;margin-right:auto;width:auto;max-width:var(--global-content-wide-width)}'
+			. '.wp-site-blocks .content-container .alignwide .alignwide{margin-left:0;margin-right:0;width:auto;max-width:100%}'
+			. '}',
+	);
+}
+
+add_action(
+	'wp_head',
+	function () {
+		$styles = research_web_hosting_theme_styles();
+		// The parent's name, so a child theme of one named here is put right too.
+		$theme = (string) get_template();
+		if ( isset( $styles[ $theme ] ) ) {
+			echo '<style id="research-web-hosting-theme">' . $styles[ $theme ] . '</style>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput
+		}
+	},
+	99
+);
+
+/*
  * The central off-switch.  One file on the host lists plugins and themes the
  * hosting team has switched off everywhere, usually because a vulnerability
  * has been announced and no fixed version exists yet.  Nothing is removed and

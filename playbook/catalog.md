@@ -37,6 +37,8 @@ Seven generalist themes.  The first is the default a new site arrives with.
 
 **What a theme gets wrong as it comes.**  A theme is drawn for everyone, and some arrive with a page that is wrong for a research group: two of the core team's show a sample of someone else's site where a group's posts should be listed, and Extendable draws a page without its title.  In each case the theme ships a plain template that is right.  The catalog holds the pair (`templates` in `catalog.json`, with the reason beside it), and a site gets it put right when the theme goes on.  Look at a theme with a group's real pages before adding it, and add its pair with it.  Kadence lists only a site's first five pages in its menu until a menu is made for it; that is known and not yet put right.
 
+A theme's stylesheet can be wrong in the same way.  Kadence, on a window 1,520 pixels wide or more, pulls a wide block that sits inside a full-width one off the left of the screen, which is how a front page's opening band is usually built.  The correction is a few lines of CSS that every site on that theme is given by the platform's own rules, with the reason beside the theme in the catalog (`styles_why`).  Nothing is saved on the site, so there is nothing for a group to lose or to undo.
+
 **Left the list in December 2026:** Astra, which shows an offer of its paid version in the editor's sidebar to anyone who can edit a page; and GeneratePress, which had gone twelve months without a release.  No site was using either.  A site on a theme that leaves the list is moved to the default, and its owners are told first.
 
 No premium themes and no page builders.  The reasons are in the guide, written for the people who will ask.

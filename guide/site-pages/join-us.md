@@ -12,7 +12,9 @@ Explain the mechanics, because they are genuinely confusing from the outside: in
 
 ## Ask for a real email
 
-Tell prospective members exactly what to send you: a CV, a note on their background, and — this is the important one — a few sentences on which of your projects or papers interests them and why.
+Tell prospective members exactly what to send you: a note on their background and — this is the important one — a few sentences on which of your projects or papers interests them and why.
+
+Ask them to write first, through your contact page, and say you will tell them how to send a CV if you want one.  The contact form takes words, not files: a page that says "send your CV through our contact page" asks for something the form cannot carry.
 
 This one instruction transforms your inbox.  Mass-mailed "Dear Professor, I am deeply interested in your esteemed research" messages ignore the instruction and identify themselves on sight.  Genuine applicants follow it, and their emails arrive pre-sorted and easy to answer.  Everyone wins, including the genuine applicants.
 

@@ -25,6 +25,8 @@ Nobody appears on your People page until you have recorded that they agreed to b
 
 A photo has a box of its own: **They agreed to this photo being shown.**  Someone can be happy to be named and still not want their face online.
 
+The record is yours alone: a visitor sees the people, not the ticks.  So say it on the page too, in one sentence above or below the roster, such as "Everyone listed here agreed to be, and to their picture."  It tells a visitor, and anyone reviewing your site, that you asked.
+
 Ask first, then tick.  The yearly group photo is a good moment to ask everyone at once (see [images and photos](../how-it-works/images-and-media.md)).  If you want to add someone before they have answered, switch on **Hidden** under **More about them**.  They are saved, kept off the page, and shown to you in the editor marked "Hidden".  When they say yes, use **Edit** on their toolbar, open **More about them**, and switch **Hidden** off first.  The agreement boxes appear only then.  Tick them, choose how they agreed, and save.
 
 ## Sections

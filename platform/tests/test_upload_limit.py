@@ -17,7 +17,7 @@ class TheNumber(unittest.TestCase):
         self.assertIn("upload_limit=${UPLOAD_LIMIT_MB:-25}", PREPARE)
 
     def test_host_prepare_remembers_it(self):
-        self.assertIn("UPLOAD_LIMIT_MB=${upload_limit}", PREPARE)
+        self.assertIn("UPLOAD_LIMIT_MB='${upload_limit}'", PREPARE)
 
     def test_host_prepare_takes_megabytes_within_what_the_web_server_allows(self):
         check = PREPARE[PREPARE.index('if [[ ! "${upload_limit}" =~'):PREPARE.index('if [[ "${site_limit}" =~ ^[0-9]{1,4}[Gg]$ ]]')]

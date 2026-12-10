@@ -73,8 +73,54 @@ class TheSettingsFileIsReadByRootAsShell(unittest.TestCase):
     def test_and_this_reads_every_line_host_prepare_can_write(self):
         prepare = (PLATFORM / "bin" / "host-prepare").read_text(encoding="utf-8")
         written = prepare.split('cat > "${SETTINGS_FILE}" <<SETTINGS')[1].split("\nSETTINGS\n")[0]
-        filled = re.sub(r"\$\{[a-z_]+\}", "a.b:8080/c,d@e", written)
-        self.assertEqual(len(tool.settings_in(filled, hosts_own=True)), len(tool.KEYS) + 1)
+        honest = {"tls_mode": "edge", "front_door": "192.0.2.10", "never_ban": "10.0.0.0/8,192.0.2.7", "canary": "lab.chem.example.edu",
+                  "support_email": "web@example.edu", "staging": "1", "directory_site": "sites.example.edu", "desk_site": "desk.example.edu",
+                  "metrics_from": "192.0.2.20", "counting": "http://192.0.2.30:3000", "mail_relay": "relay.example.edu:587",
+                  "mail_from": "sites@example.edu", "mail_domains": "example.edu partner.example.org", "messages_kept": "90",
+                  "os_updates": "1", "reboot_window": "Sun *-*-* 05:30:00", "admin_networks": "10.20.0.0/16", "site_limit": "2048",
+                  "upload_limit": "25", "owners_may_invite": "example.edu", "asks_for_others": "desk@example.edu",
+                  "requests_at": "https://help.example.edu/request/site?form=3&x=1", "platform_at": "https://research.example.edu/web",
+                  "site_timezone": "America/New_York", "desk_open_to": "any", "service_name": "Research Group Sites",
+                  "institution": "Example University", "answer_within": "two working days", "suggested_generator": "Zensical",
+                  "other_generators": "Hugo, Jekyll", "map_sha": "ab" * 32}
+        filled = re.sub(r"\$\{([a-z_]+)\}", lambda match: honest[match.group(1)], written)
+        read = tool.settings_in(filled, hosts_own=True)
+        self.assertEqual(len(read), len(tool.KEYS) + 1)
+        self.assertEqual(tool.said(read["REQUESTS_AT"]), honest["requests_at"])
+
+    def test_host_prepare_writes_every_value_inside_single_quotes(self):
+        prepare = (PLATFORM / "bin" / "host-prepare").read_text(encoding="utf-8")
+        written = prepare.split('cat > "${SETTINGS_FILE}" <<SETTINGS')[1].split("\nSETTINGS\n")[0]
+        lines = [line for line in written.splitlines() if line and not line.startswith("#")]
+        self.assertEqual(len(lines), len(tool.KEYS) + 1)
+        for line in lines:
+            self.assertRegex(line, r"\A[A-Z0-9_]+='\$\{[a-z_]+\}'\Z")
+
+    def test_and_refuses_to_write_one_that_holds_a_quote(self):
+        prepare = (PLATFORM / "bin" / "host-prepare").read_text(encoding="utf-8")
+        before, written = prepare.split('cat > "${SETTINGS_FILE}" <<SETTINGS')
+        loop = before[before.rindex("for kept in "):]
+        for variable in re.findall(r"\$\{([a-z_]+)\}", written.split("\nSETTINGS\n")[0]):
+            self.assertIn('"${%s}"' % variable, loop, variable)
+        self.assertIn("""if [[ "${kept}" == *\\'* || "${kept}" == *$'\\n'* ]]; then""", loop)
+        self.assertIn("exit 2", loop)
+
+    def test_every_setting_has_a_shape(self):
+        self.assertEqual(set(tool.SHAPES), set(tool.KEYS + tool.HOSTS_OWN_KEYS))
+
+    def test_a_setting_says_only_what_it_can_say(self):
+        for never in ("CANARY='lab.example.edu ; /usr/bin/sh -c \"id > /root/x\"'", "CANARY='lab.example.edu --report-only'",
+                      "CANARY=Lab.example.edu", "DESK_SITE=desk", "DIRECTORY_SITE='a.example.edu b.example.edu'",
+                      "NEVER_BAN=0.0.0.0/0", "NEVER_BAN=::/0", "NEVER_BAN='10.0.0.1 ; id'", "ADMIN_NETWORKS=everyone", "FRONT_DOOR=proxy.example.edu",
+                      "SUPPORT_EMAIL='a@example.edu; id'", "SUPPORT_EMAIL=nobody", "STAGING=yes", "OS_UPDATES=on", "TLS_MODE=both",
+                      "COUNTING=http://counter.example.edu", "MAIL_RELAY=relay.example.edu", "MESSAGES_KEPT_DAYS=7d", "UPLOAD_LIMIT_MB=lots",
+                      "REBOOT_WINDOW='Sun; id'", "REQUESTS_AT=http://help.example.edu/", "REQUESTS_AT='https://help.example.edu/ ; id'",
+                      "SITE_TIMEZONE='../../etc/passwd'", "INSTITUTION='Example <script>'", "SERVICE_NAME='$HOME'", "INSTITUTION='" + "x" * 81 + "'"):
+            with self.assertRaises(tool.Refused, msg=never):
+                tool.settings_in(never)
+
+    def test_and_nothing_at_all_clears_any_of_them(self):
+        self.assertEqual(len(tool.settings_in("".join("%s=\n" % name for name in tool.KEYS))), len(tool.KEYS))
 
     def test_plain_and_quoted_values_are_taken(self):
         read = tool.settings_in("# a comment\n\nTLS_MODE=edge\nREBOOT_WINDOW='Sun *-*-* 04:00'\nADMIN_NETWORKS=10.0.0.0/8,192.0.2.0/24\nCANARY=\n")
@@ -96,26 +142,89 @@ class TheSettingsFileIsReadByRootAsShell(unittest.TestCase):
 
     def test_what_the_host_works_out_is_never_taken_from_an_overlay(self):
         with self.assertRaises(tool.Refused):
-            tool.settings_in("MAP_SHA256=abc")
-        self.assertEqual(tool.settings_in("MAP_SHA256=abc", hosts_own=True), {"MAP_SHA256": "abc"})
+            tool.settings_in("MAP_SHA256=abababababababababababababababababababababababababababababababab")
+        self.assertEqual(tool.settings_in("MAP_SHA256=abababababababababababababababababababababababababababababababab", hosts_own=True), {"MAP_SHA256": "abababababababababababababababababababababababababababababababab"})
 
     def test_a_setting_named_twice_is_refused(self):
         with self.assertRaises(tool.Refused):
             tool.settings_in("TLS_MODE=edge\nTLS_MODE=host")
 
     def test_the_overlays_values_go_over_the_hosts_and_the_rest_stay(self):
-        host = {"TLS_MODE": "host", "CANARY": "one.example.edu", "MAP_SHA256": "abc", "INSTITUTION": "'Example University'"}
+        host = {"TLS_MODE": "host", "CANARY": "one.example.edu", "MAP_SHA256": "abababababababababababababababababababababababababababababababab", "INSTITUTION": "'Example University'"}
         text, changed = tool.merged(host, {"TLS_MODE": "edge", "INSTITUTION": "Example University".join("''"), "DESK_SITE": ""})
         self.assertEqual(changed, ["TLS_MODE"])
         self.assertIn("TLS_MODE=edge\n", text)
         self.assertIn("CANARY=one.example.edu\n", text)
-        self.assertIn("MAP_SHA256=abc\n", text)
+        self.assertIn("MAP_SHA256=abababababababababababababababababababababababababababababababab\n", text)
         self.assertEqual(tool.settings_in(text, hosts_own=True)["DESK_SITE"], "")
 
     def test_a_setting_is_cleared_by_naming_it_with_nothing(self):
         text, changed = tool.merged({"CANARY": "one.example.edu"}, {"CANARY": ""})
         self.assertEqual(changed, ["CANARY"])
         self.assertIn("CANARY=\n", text)
+
+
+class HostPrepareChecksEverySettingItKeeps(unittest.TestCase):
+    """The fence itself.  The block of checks is run by bash, alone, with one setting at a time made hostile."""
+
+    QUIET = {"canary": "", "directory_site": "", "desk_site": "", "support_email": "", "mail_from": "", "staging": "", "os_updates": "",
+             "front_door": "", "never_ban": "", "admin_networks": "", "metrics_from": "", "reboot_window": "Sun *-*-* 05:30:00",
+             "mail_domains": "", "map_sha": ""}
+
+    @classmethod
+    def setUpClass(cls):
+        prepare = (PLATFORM / "bin" / "host-prepare").read_text(encoding="utf-8")
+        start = prepare.index("# Every setting this keeps is checked here")
+        cls.block = prepare[start:prepare.index('if [[ ! "${upload_limit}"', start)]
+        cls.before = prepare[:start]
+
+    def status(self, **settings):
+        import subprocess
+        values = dict(self.QUIET, **settings)
+        environment = dict(os.environ, **{"RWH_%s" % name: value for name, value in values.items()})
+        script = "".join('%s="${RWH_%s}"\n' % (name, name) for name in values) + self.block
+        return subprocess.run(["bash", "-c", script], env=environment, capture_output=True, text=True, stdin=subprocess.DEVNULL).returncode
+
+    def test_it_runs_before_anything_is_installed_or_written(self):
+        for first_deed in ("dnf install", "cat > /etc/", 'cat > "${SETTINGS_FILE}"', "install -m", "design-read"):
+            self.assertNotIn(first_deed, self.before.split("done\n\nif [[ ${EUID} -ne 0 ]]")[1], first_deed)
+
+    def test_honest_settings_pass(self):
+        self.assertEqual(self.status(), 0)
+        self.assertEqual(self.status(canary="lab.chem.example.edu", directory_site="sites.example.edu", desk_site="desk.example.edu",
+                                     support_email="Web.Team+sites@Example.edu", mail_from="sites@example.edu", staging="1", os_updates="1",
+                                     front_door="192.0.2.10", never_ban="10.0.0.0/8,192.0.2.7,2001:db8::/32", admin_networks="10.20.0.0/16",
+                                     metrics_from="192.0.2.20", mail_domains="example.edu partner.example.org", map_sha="ab" * 32), 0)
+
+    def test_a_command_after_a_site_name_stops_the_run(self):
+        for name in ("canary", "directory_site", "desk_site"):
+            for never in ('lab.example.edu ; /usr/bin/sh -c "id > /root/x"', "lab.example.edu --report-only", "$(id)", "`id`",
+                          "Lab.example.edu", "lab", "lab.example.edu\nx", "-lab.example.edu", "lab.example.edu'"):
+                self.assertEqual(self.status(**{name: never}), 2, (name, never))
+
+    def test_never_the_whole_internet_and_nothing_that_is_not_a_network(self):
+        for name in ("never_ban", "front_door", "admin_networks", "metrics_from"):
+            for never in ("0.0.0.0/0", "::/0", "10.0.0.1 ; id", "10.0.0.1,evil", "proxy.example.edu", "10.0.0.0/8,0.0.0.0/0", "$(id)"):
+                self.assertEqual(self.status(**{name: never}), 2, (name, never))
+
+    def test_an_address_is_one_address(self):
+        for name in ("support_email", "mail_from"):
+            for never in ("a@example.edu; id", "nobody", "a@example.edu,b@example.edu", "a b@example.edu", "a@example.edu'"):
+                self.assertEqual(self.status(**{name: never}), 2, (name, never))
+
+    def test_the_marks_are_one_or_nothing(self):
+        for name in ("staging", "os_updates"):
+            for never in ("yes", "on", "1; id", "0", " 1"):
+                self.assertEqual(self.status(**{name: never}), 2, (name, never))
+
+    def test_the_rest(self):
+        for name, never in (("reboot_window", "Sun'; id"), ("reboot_window", "$(id)"), ("reboot_window", "Sun\nExecStart=/bin/sh"),
+                            ("mail_domains", "example.edu; id"), ("map_sha", "abc"), ("map_sha", "ab" * 32 + ";id")):
+            self.assertEqual(self.status(**{name: never}), 2, (name, never))
+
+    def test_the_nightly_units_line_takes_the_canary_only_after_that_check(self):
+        prepare = (PLATFORM / "bin" / "host-prepare").read_text(encoding="utf-8")
+        self.assertLess(prepare.index("# Every setting this keeps is checked here"), prepare.index('canary_option=" --canary ${canary}"'))
 
 
 class WhatIsReadFromTheOverlay(Case):
@@ -179,6 +288,13 @@ class WhatIsReadFromTheOverlay(Case):
         found, refused = tool.read_overlay(self.overlay, ME)
         self.assertEqual(found, {})
         self.assertEqual(len(refused), 2)
+
+    def test_a_file_with_a_second_name_is_not_read(self):
+        path = self.put("PIN", "0.2.5\n")
+        os.link(str(path), str(self.folder / "another-name"))
+        found, refused = tool.read_overlay(self.overlay, ME)
+        self.assertEqual(found, {})
+        self.assertIn("second name", refused[0])
 
     def test_a_folder_that_is_a_link_is_refused(self):
         real = self.folder / "real-etc"
@@ -262,7 +378,7 @@ class Checking(Case):
         self.assertIn("Nothing was changed", self.host.text())
 
     def test_a_host_as_the_overlay_says_is_told_so(self):
-        (self.host.etc / tool.SETTINGS).write_text(CONF + "MAP_SHA256=abc\n", encoding="utf-8")
+        (self.host.etc / tool.SETTINGS).write_text(CONF + "MAP_SHA256=abababababababababababababababababababababababababababababababab\n", encoding="utf-8")
         (self.host.etc / "research-web-hosting-bar.json").write_bytes(BAR)
         status = self.host.work({"pin": b"0.2.5\n", "conf": CONF.encode(), "json:research-web-hosting-bar.json": BAR}, check=True)
         self.assertEqual(status, 0)
@@ -320,10 +436,10 @@ class Laying(Case):
         self.assertEqual(self.host.ran, [["host-prepare"]])
 
     def test_what_is_laid_is_what_host_prepare_can_read_back(self):
-        (self.host.etc / tool.SETTINGS).write_text("TLS_MODE=host\nCANARY=one.example.edu\nMAP_SHA256=abc\n", encoding="utf-8")
+        (self.host.etc / tool.SETTINGS).write_text("TLS_MODE=host\nCANARY=one.example.edu\nMAP_SHA256=abababababababababababababababababababababababababababababababab\n", encoding="utf-8")
         self.host.work({"conf": CONF.encode()})
         laid = tool.settings_in((self.host.etc / tool.SETTINGS).read_text(encoding="utf-8"), hosts_own=True)
-        self.assertEqual((laid["TLS_MODE"], laid["CANARY"], laid["MAP_SHA256"]), ("edge", "one.example.edu", "abc"))
+        self.assertEqual((laid["TLS_MODE"], laid["CANARY"], laid["MAP_SHA256"]), ("edge", "one.example.edu", "abababababababababababababababababababababababababababababababab"))
 
     def test_a_second_run_lays_nothing_and_does_not_prepare_again(self):
         found = {"conf": CONF.encode(), "json:research-web-hosting-bar.json": BAR}
@@ -379,8 +495,14 @@ class Laying(Case):
 class TheSkeleton(unittest.TestCase):
     def test_its_settings_file_reads_and_has_placeholders_so_it_is_never_laid_as_it_comes(self):
         raw = (SKELETON / "etc" / tool.SETTINGS).read_bytes()
-        self.assertIn("TLS_MODE", tool.settings_in(raw.decode("utf-8")))
         self.assertIn(tool.PLACEHOLDER, raw)
+        with self.assertRaises(tool.Refused) as refusal:
+            tool.settings_in(raw.decode("utf-8"))
+        self.assertIn("still has REPLACE_WITH_ where your own value goes", str(refusal.exception))
+        filled = re.sub(r"(?m)^([A-Z_]+)='?REPLACE_WITH_[A-Za-z_]+'?$",
+                        lambda line: {"TLS_MODE": "TLS_MODE=host", "SUPPORT_EMAIL": "SUPPORT_EMAIL=web@example.edu"}.get(
+                            line.group(1), "%s='Example'" % line.group(1)), raw.decode("utf-8"))
+        self.assertEqual(sorted(tool.settings_in(filled)), ["INSTITUTION", "SERVICE_NAME", "SUPPORT_EMAIL", "TLS_MODE"])
 
     def test_every_setting_is_named_in_it_so_nobody_has_to_guess_a_name(self):
         text = (SKELETON / "etc" / tool.SETTINGS).read_text(encoding="utf-8")

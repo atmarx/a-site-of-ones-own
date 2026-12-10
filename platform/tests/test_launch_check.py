@@ -393,7 +393,7 @@ class TheDiskLimit(unittest.TestCase):
 
     def test_host_prepare_remembers_the_limit_and_changes_no_site_that_has_one(self):
         script = (PLATFORM / "bin" / "host-prepare").read_text(encoding="utf-8")
-        self.assertIn("SITE_LIMIT_MB=${site_limit}", script)
+        self.assertIn("SITE_LIMIT_MB='${site_limit}'", script)
         self.assertNotIn("modify-domain --domain", script.replace('echo "  To change one:  virtualmin modify-domain --domain', ""))
         self.assertNotIn("--apply", script[script.index("virtualmin modify-plan"):script.index('cat > "${SETTINGS_FILE}"')])
 

@@ -229,7 +229,7 @@ class TheMap(unittest.TestCase):
         self.assertIn("grep -qi '</script'", block)
         for never in ("curl", "wget", "http"):
             self.assertNotIn(never, block)
-        self.assertIn("MAP_SHA256=${map_sha}", prepare)
+        self.assertIn("MAP_SHA256='${map_sha}'", prepare)
 
 
 class TheDoorToASitesDashboard(unittest.TestCase):

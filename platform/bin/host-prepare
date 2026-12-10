@@ -322,6 +322,65 @@ if [[ ! -f /var/lib/research-web-hosting/bootstrap-complete ]]; then
   echo 'This host has not completed the template bootstrap.' >&2
   exit 1
 fi
+# Every setting this keeps is checked here, before anything is done, wherever
+# it came from: an option just given, or the settings file, which a person or
+# an overlay may have laid.  Each one ends up in a file root reads as shell,
+# and some in a unit root runs or a rule the firewall loads.  So each has one
+# shape, and a value outside its shape stops the run with nothing changed.
+# The checks further down, beside where a setting is used, still stand; these
+# are the ones that had none, or had theirs too late.
+readonly site_name_shape='[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+'
+readonly address_shape='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,24}'
+networks_ok() {
+  # Addresses and networks with commas between, each one Python agrees is one.  Never the whole internet.
+  [[ "$1" =~ ^[0-9A-Fa-f.:/]+(,[0-9A-Fa-f.:/]+)*$ ]] || return 1
+  python3 -I -c '
+import ipaddress, sys
+for one in sys.argv[1].split(","):
+    if ipaddress.ip_network(one, strict=False).prefixlen == 0:
+        sys.exit(1)
+' "$1" 2>/dev/null
+}
+for named in "canary:--canary" "directory_site:--directory-site" "desk_site:--desk-site"; do
+  setting=${named%%:*}
+  value=${!setting}
+  if [[ -n "${value}" ]] && { (( ${#value} > 253 )) || [[ ! "${value}" =~ ^${site_name_shape}$ ]]; }; then
+    echo "Not a site's name for ${named#*:}: ${value:0:90}.  It is a name such as lab.example.edu, in small letters, and nothing else." >&2
+    exit 2
+  fi
+done
+for named in "support_email:--support-email" "mail_from:--mail-from"; do
+  setting=${named%%:*}
+  value=${!setting}
+  if [[ -n "${value}" ]] && { (( ${#value} > 254 )) || [[ ! "${value}" =~ ^${address_shape}$ ]]; }; then
+    echo "Not an address for ${named#*:}: ${value:0:90}.  It is one mail address, as in web@example.edu." >&2
+    exit 2
+  fi
+done
+if [[ -n "${staging}" && "${staging}" != 1 ]] || [[ -n "${os_updates}" && "${os_updates}" != 1 ]]; then
+  echo 'STAGING and OS_UPDATES in the settings file are each 1 or nothing.  Set them with --staging, --not-staging and --os-updates.' >&2
+  exit 2
+fi
+for named in "front_door:--front-door" "never_ban:--never-ban" "admin_networks:--admin-networks" "metrics_from:--metrics-from"; do
+  setting=${named%%:*}
+  value=${!setting}
+  if [[ -n "${value}" ]] && ! networks_ok "${value}"; then
+    echo "Not addresses or networks for ${named#*:}: ${value:0:90}.  Write them with commas between, as in 10.20.0.0/16,192.0.2.7.  A network that is every address there is, such as 0.0.0.0/0, is not taken." >&2
+    exit 2
+  fi
+done
+if [[ ! "${reboot_window}" =~ ^[A-Za-z0-9\ :*.,/~-]{1,80}$ ]]; then
+  echo "Not a time for --reboot-window: ${reboot_window:0:90}.  It is a systemd calendar time, such as \"Sun *-*-* 05:30:00\"." >&2
+  exit 2
+fi
+if [[ -n "${mail_domains}" && ! "${mail_domains}" =~ ^[A-Za-z0-9.,\ -]{1,400}$ ]]; then
+  echo "Not a list of domains for --mail-domains: ${mail_domains:0:90}." >&2
+  exit 2
+fi
+if [[ -n "${map_sha}" && ! "${map_sha}" =~ ^[0-9a-f]{64}$ ]]; then
+  echo 'MAP_SHA256 in the settings file is not a checksum.  Take the line out, and give the map again with --map.' >&2
+  exit 2
+fi
 if [[ ! "${upload_limit}" =~ ^[0-9]{1,2}$ ]] || (( 10#${upload_limit} < 2 || 10#${upload_limit} > 56 )); then
   echo "Not an upload limit: ${upload_limit}.  It is megabytes, from 2 to 56." >&2
   exit 2
@@ -1219,27 +1278,40 @@ if [[ -n "${site_limit}" ]]; then
     | awk -v want="${limit_blocks}" '/^[^ ]/ { name = $1 } /^ +Server block quota: / { if ($4 != want) print name }' | paste -sd' ' || true)
 fi
 
+# Root reads this file as shell, every time one of the tools starts.  So every
+# value goes in single quotes, where shell reads nothing but the words; and
+# before that, none may hold a quote, whatever the checks above let through.
+for kept in "${tls_mode}" "${front_door}" "${never_ban}" "${canary}" "${support_email}" "${staging}" "${directory_site}" "${desk_site}" \
+            "${metrics_from}" "${counting}" "${mail_relay}" "${mail_from}" "${mail_domains}" "${messages_kept}" "${os_updates}" \
+            "${reboot_window}" "${admin_networks}" "${site_limit}" "${upload_limit}" "${owners_may_invite}" "${asks_for_others}" \
+            "${requests_at}" "${platform_at}" "${site_timezone}" "${desk_open_to}" "${service_name}" "${institution}" \
+            "${answer_within}" "${suggested_generator}" "${other_generators}" "${map_sha}"; do
+  if [[ "${kept}" == *\'* || "${kept}" == *$'\n'* ]]; then
+    echo 'A setting holds a quote or a line break, so the settings file was not written.  Nothing it would have said is kept.' >&2
+    exit 2
+  fi
+done
 cat > "${SETTINGS_FILE}" <<SETTINGS
 # Written by host-prepare.  Read by new-site.
-TLS_MODE=${tls_mode}
-FRONT_DOOR=${front_door}
-NEVER_BAN=${never_ban}
-CANARY=${canary}
-SUPPORT_EMAIL=${support_email}
-STAGING=${staging}
-DIRECTORY_SITE=${directory_site}
-DESK_SITE=${desk_site}
-METRICS_FROM=${metrics_from}
-COUNTING=${counting}
-MAIL_RELAY=${mail_relay}
-MAIL_FROM=${mail_from}
+TLS_MODE='${tls_mode}'
+FRONT_DOOR='${front_door}'
+NEVER_BAN='${never_ban}'
+CANARY='${canary}'
+SUPPORT_EMAIL='${support_email}'
+STAGING='${staging}'
+DIRECTORY_SITE='${directory_site}'
+DESK_SITE='${desk_site}'
+METRICS_FROM='${metrics_from}'
+COUNTING='${counting}'
+MAIL_RELAY='${mail_relay}'
+MAIL_FROM='${mail_from}'
 MAIL_DOMAINS='${mail_domains}'
-MESSAGES_KEPT_DAYS=${messages_kept}
-OS_UPDATES=${os_updates}
+MESSAGES_KEPT_DAYS='${messages_kept}'
+OS_UPDATES='${os_updates}'
 REBOOT_WINDOW='${reboot_window}'
-ADMIN_NETWORKS=${admin_networks}
-SITE_LIMIT_MB=${site_limit}
-UPLOAD_LIMIT_MB=${upload_limit}
+ADMIN_NETWORKS='${admin_networks}'
+SITE_LIMIT_MB='${site_limit}'
+UPLOAD_LIMIT_MB='${upload_limit}'
 OWNERS_MAY_INVITE='${owners_may_invite}'
 ASKS_FOR_OTHERS='${asks_for_others}'
 REQUESTS_AT='${requests_at}'
@@ -1251,7 +1323,7 @@ INSTITUTION='${institution}'
 ANSWER_WITHIN='${answer_within}'
 SUGGESTED_GENERATOR='${suggested_generator}'
 OTHER_GENERATORS='${other_generators}'
-MAP_SHA256=${map_sha}
+MAP_SHA256='${map_sha}'
 SETTINGS
 chmod 0644 "${SETTINGS_FILE}"
 echo "Certificates: ${tls_mode}-terminated."

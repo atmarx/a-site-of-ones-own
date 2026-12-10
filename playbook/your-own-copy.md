@@ -105,7 +105,9 @@ Note what that means: the backup contains the secrets in the table above.  Whoev
 3. Put the overlay on the host and run `sudo overlay-apply OVERLAY`.  It checks every file before laying any, lays the settings into `/etc`, runs `host-prepare` with no settings on its command line, reads your units in, and reports on your kept plugins.
 4. Put the secrets in place, from your secret store.  `overlay-apply` never lays one, and refuses an overlay that holds one.
 
-`overlay-apply` is written to be run again: a host already as the overlay says is told so and left alone.  It takes its own copy of the overlay's files first, refuses a link, and refuses a file that anyone but root or the person who ran `sudo` could change.  The settings file is read by root as shell, so it takes only plain `NAME=value` lines whose names `host-prepare` knows.
+`overlay-apply` is written to be run again: a host already as the overlay says is told so and left alone.  It takes its own copy of the overlay's files first, refuses a link, and refuses a file that anyone but root or the person who ran `sudo` could change.  The settings file is read by root as shell, so it takes only plain `NAME=value` lines whose names `host-prepare` knows, each saying only what that setting can say.  `host-prepare` checks every setting again itself.
+
+**Who can write the overlay can change the host.**  Not everything: no line of it is run, and a setting can only say what that setting can say.  But the settings decide which networks reach the dashboard, where mail goes and which site carries the desk.  Give the repository the same care as the host's own `sudo` list: few people can push to it, and a change is read by a second person before it is applied.
 
 By hand, step 3 is: lay the overlay's files into `/etc`, then run `host-prepare` with no options.  That is how a host was rebuilt from its backups: the settings went back into `/etc`, `host-prepare` ran with nothing on its command line, and the host came up as it had been.  The first time, when there is no settings file yet, run `host-prepare` once with its options and copy the file it writes into the overlay.
 

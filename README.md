@@ -70,6 +70,8 @@ templates/
     README.md                  Bring-your-own-VM walkthrough: what Azure was doing and what does it here
     bootstrap/                 The same bootstrap, provider-neutral; settings file; backup to a mounted directory
     scripts/                   verify.sh (host checks, and port checks from inside and outside)
+  overlay/
+    README.md                  The shape of your own private repository of settings, to copy out and fill in
 platform/
   README.md                    What is here, what is tested, what is not built yet
   CHANGELOG.md                 Releases: what each holds, what to run after, what is by hand

@@ -1,0 +1,31 @@
+# An institution's own list of its units, in the shape `site-tree --load` reads.
+#
+#   sudo /opt/research-web-hosting/bin/site-tree --load units.yaml --dry-run
+#   sudo /opt/research-web-hosting/bin/site-tree --load units.yaml
+#
+# id      what other units call this one when they name it as their parent
+# abbr    its short code on the host: the first half of its sites' account
+#         names (chem_examplelab is in chem).  Lower-case letters and digits,
+#         starting with a letter, if account names are to reach it.  Left out,
+#         the id is the code.
+# name    what people call it
+# parent  the id of the unit it sits under; nothing, for a unit under no other
+#
+# Anything else a unit says (a type, who heads it, a registrar's code) is not
+# read, so a list your institution already keeps for another purpose can be
+# read as it stands.  Keep yours with your other settings, not in this
+# directory: it is yours, and an update of the platform replaces this one.
+#
+# The list says what the units are.  Who looks after each one is said on the
+# host, one logged change at a time: site-tree --staff EMAIL --on CODE.
+
+nodes:
+  - { id: university, abbr: uni, parent: null, name: "Example University" }
+  - { id: engineering, abbr: eng, parent: university, name: "College of Engineering" }
+  - { id: arts-sciences, abbr: cas, parent: university, name: "College of Arts and Sciences" }
+  - { id: electrical-computer, abbr: ece, parent: engineering, name: "Electrical and Computer Engineering" }
+  - { id: materials, abbr: mse, parent: engineering, name: "Materials Science and Engineering" }
+  - { id: chemistry, abbr: chem, parent: arts-sciences, name: "Chemistry" }
+  - { id: history, abbr: hist, parent: arts-sciences, name: "History" }
+  # A unit that reports to no college sits under the university.
+  - { id: library, abbr: lib, parent: university, name: "University Library" }

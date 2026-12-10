@@ -17,6 +17,8 @@ Keep the fork unmodified.  The moment it carries a local change, every upgrade b
 
 ## What the overlay holds
 
+**Start from the skeleton.**  [`templates/overlay`](../templates/overlay/README.md) is an overlay with nothing of anyone's in it: the folders, the settings file with every setting named, and the platform's example files where yours go.  Copy it out into a private repository of your own and fill it in.  One command, [`overlay-apply`](../platform/bin/overlay-apply), lays it on a host; the same command with `--check` says where a host differs from it and changes nothing.
+
 Settings for building the host:
 
 | File | What it says |
@@ -100,10 +102,14 @@ Note what that means: the backup contains the secrets in the table above.  Whoev
 
 1. Build the host from the fork, with the overlay's bootstrap settings.
 2. Put the tooling on it from the fork, as [First sites](first-sites.md) describes.
-3. Lay the overlay's files into `/etc`, and the secrets after them.
-4. Run `host-prepare` with no options.  It reads `research-web-hosting-platform.conf` and brings the host to match.
+3. Put the overlay on the host and run `sudo overlay-apply OVERLAY`.  It checks every file before laying any, lays the settings into `/etc`, runs `host-prepare` with no settings on its command line, reads your units in, and reports on your kept plugins.
+4. Put the secrets in place, from your secret store.  `overlay-apply` never lays one, and refuses an overlay that holds one.
 
-Step 4 is how a host was rebuilt from its backups: the settings went back into `/etc`, `host-prepare` ran with nothing on its command line, and the host came up as it had been.  The first time, when there is no settings file yet, run `host-prepare` once with its options and copy the file it writes into the overlay.
+`overlay-apply` is written to be run again: a host already as the overlay says is told so and left alone.  It takes its own copy of the overlay's files first, refuses a link, and refuses a file that anyone but root or the person who ran `sudo` could change.  The settings file is read by root as shell, so it takes only plain `NAME=value` lines whose names `host-prepare` knows.
+
+By hand, step 3 is: lay the overlay's files into `/etc`, then run `host-prepare` with no options.  That is how a host was rebuilt from its backups: the settings went back into `/etc`, `host-prepare` ran with nothing on its command line, and the host came up as it had been.  The first time, when there is no settings file yet, run `host-prepare` once with its options and copy the file it writes into the overlay.
+
+**The test that an overlay is whole** is to build a second host from it alone and compare the two.  That has not been done yet; see below.
 
 ## Moving the pin
 
@@ -120,9 +126,10 @@ Step 4 is how a host was rebuilt from its backups: the settings went back into `
 
 Said plainly, so nobody plans around something that does not exist:
 
-- **Releases.**  Upstream has not cut its first tag; [the list of releases](../CHANGELOG.md) says what the first will hold.  Until it exists, pin to a commit.
+- **A host built from an overlay alone.**  `overlay-apply` has been run against a host that was prepared by hand, to bring an overlay level with it.  Nobody has yet built a new host from nothing but a fork and an overlay.
+- **Icons and a logo from the overlay.**  The skeleton has a place for your icons.  Nothing reads it yet.
 - **Carrying a localized guide forward.**  Your copy of the guide is an edited copy.  When upstream improves a page you have changed, bringing the two together is done by hand.  On the site itself the loader is careful: it updates pages it loaded and leaves alone any that someone has edited there.
 - **Your sites as a list.**  Sites are made by command and remembered by the host and its backups.  Nothing builds a host's sites from a file in the overlay.
 - **Changing the catalog or the starter pages from the overlay.**  Both live in the tooling.  A different catalog today means a change to the fork, which this page has just told you not to make.  Tell upstream what you needed.
-- **A reference pipeline.**  The order of steps above is proven by hand.  Nobody has published the pipeline that runs them.
+- **A reference pipeline.**  The order of steps above is proven by hand.  Nobody has published the pipeline that runs them, or the step that puts the overlay on the host.
 - **One command that proves a restore.**  Step 5 of moving the pin is still several commands: fetch last night's copy of the test site (`backup-fetch`, where the backups are restic repositories; it prints the next command), restore it with the control panel's own restore, then `site-enforce`.  The template's notes on [rebuilding a host from its backups](../templates/proxmox/README.md#rebuilding-a-host-from-its-backups) give them in order.

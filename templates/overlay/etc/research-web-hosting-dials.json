@@ -1,0 +1,32 @@
+{
+  "dials": [
+    {"code": "security"},
+    {"code": "backups"},
+    {"code": "updates"},
+    {
+      "code": "freshness",
+      "name": "Content freshness",
+      "look_after_days": 180,
+      "needs_after_days": 365,
+      "look": "Nothing published on it has been edited for %d days.  Is it still current?",
+      "needs": "Nothing published on it has been edited for %d days.  Ask its owners whether it is still in use."
+    },
+    {
+      "code": "accessibility",
+      "name": "Accessibility",
+      "fine": "No open accessibility issues.",
+      "look": "%d accessibility issue(s) to look at.",
+      "needs": "%d accessibility issue(s) need someone.",
+      "stale_after_hours": 48,
+      "link_prefix": "https://checker.example.edu/sites/"
+    },
+    {
+      "code": "links",
+      "name": "Broken links",
+      "look": "%d broken link(s).",
+      "needs": "%d broken link(s), some on its front page.",
+      "link_prefix": "https://checker.example.edu/sites/"
+    },
+    {"code": "site"}
+  ]
+}

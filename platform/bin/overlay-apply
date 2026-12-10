@@ -1,0 +1,512 @@
+#!/usr/bin/env python3
+"""Bring this host to what your overlay says, or say where the two differ.
+
+    sudo overlay-apply OVERLAY            lay the overlay's settings on this host and prepare it
+    sudo overlay-apply OVERLAY --check    say where the host differs from the overlay, changing nothing
+
+OVERLAY is a folder: your institution's private repository of settings,
+checked out or copied onto this host.  templates/overlay in this repository
+is the shape of one, to copy out and fill in.  Everything in it is optional;
+what is there is used and what is not is left as the host has it.
+
+    PIN                       one line: the release this host should be running
+    etc/research-web-hosting-platform.conf
+                              the host's settings, as host-prepare keeps them
+    etc/research-web-hosting-NAME.json
+                              bar, directory, terms, analytics, dials, kept, cast
+    kept/SLUG.zip             the package of a plugin this host keeps from a file
+    brand/DESIGN.md           your institution's design; design-read keeps what passes
+    brand/refusal-page.html   the page someone off your network is shown
+    map/hierloom.js           the map of your units the desk draws, if you bring one
+    units.yaml                your institution's own list of its units (or units.json)
+
+What it does, in this order:
+
+  1. Takes its own copy of those files, as root, into a folder only root can
+     read, and works from the copy.  A link is refused, and so is a file or
+     folder that anyone but root or the person who ran sudo could change.
+  2. Reads the pin and says if this host runs another release.
+  3. Checks every settings file before any is laid: the settings file is read
+     by root as shell, so only plain NAME=value lines with names host-prepare
+     knows are taken, and a JSON file has to be one.  An overlay that still
+     has REPLACE_WITH_ in it has not been filled in, and nothing of it is laid.
+  4. Lays what differs into /etc, each file whole, root's, mode 0644.  A
+     setting your file does not name is left as the host has it; to clear
+     one, name it with nothing after the equals sign.
+  5. Runs host-prepare, with the design, the page and the map if you brought
+     them, when any of those or a setting changed.
+  6. Reads your units in (site-tree --load).
+  7. Says what the kept plugins' packages are (kept-plugins).
+
+It never lays a secret, and refuses an overlay that holds one: the sign-in
+service's secret, the counting account, the vulnerability feed's key, the
+failure notice's script, the backup key.  Those come from your secret store,
+after this.  It never lays a file the host keeps for itself either: holds,
+what is switched off, the tree, who may do what.  Those are in the backups.
+
+Sites are not made from an overlay.  A new package for a kept plugin is put
+on the sites that already have it by hand: kept-plugins --put SLUG --on SITE.
+
+Exit status: 0 the host is as the overlay says; 1 it differs (--check), or
+something could not be done; 2 it could not be run.
+"""
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+TOOLS = Path(os.path.realpath(__file__)).parent
+ETC = Path("/etc")
+VERSION_FILE = TOOLS.parent / "VERSION"
+SETTINGS = "research-web-hosting-platform.conf"
+KEPT_FOLDER = "research-web-hosting-kept"
+REFUSAL_PAGE = "research-web-hosting-refusal-page.html"
+DESIGN_FILE = "research-web-hosting-design.json"
+
+# The settings host-prepare keeps, in the order it writes them.  A test holds this to host-prepare itself.
+KEYS = ("TLS_MODE", "FRONT_DOOR", "NEVER_BAN", "CANARY", "SUPPORT_EMAIL", "STAGING", "DIRECTORY_SITE", "DESK_SITE", "METRICS_FROM",
+        "COUNTING", "MAIL_RELAY", "MAIL_FROM", "MAIL_DOMAINS", "MESSAGES_KEPT_DAYS", "OS_UPDATES", "REBOOT_WINDOW", "ADMIN_NETWORKS",
+        "SITE_LIMIT_MB", "UPLOAD_LIMIT_MB", "OWNERS_MAY_INVITE", "ASKS_FOR_OTHERS", "REQUESTS_AT", "PLATFORM_AT", "SITE_TIMEZONE",
+        "DESK_OPEN_TO", "SERVICE_NAME", "INSTITUTION", "ANSWER_WITHIN", "SUGGESTED_GENERATOR", "OTHER_GENERATORS")
+# What the host works out for itself and writes beside them.  Never taken from an overlay.
+HOSTS_OWN_KEYS = ("MAP_SHA256",)
+
+# The JSON files that are yours to write.  Each is one object.
+YOURS = ("bar", "directory", "terms", "analytics", "dials", "kept", "cast")
+SECRETS = {
+    "research-web-hosting-identity.conf": "the sign-in service's secret",
+    "research-web-hosting-counting.conf": "the host's account at the counting service",
+    "research-web-hosting-vulnerability-feed.conf": "the vulnerability feed's key",
+    "research-web-hosting-notify": "the script root runs when a job fails, which holds a webhook's address",
+    "rwh-backup.key": "the key the backups are encrypted with",
+}
+HOSTS_OWN = {
+    "research-web-hosting.conf": "the bootstrap writes it, from the bootstrap settings",
+    "research-web-hosting-held.json": "which sites are on hold is decided on the host",
+    "research-web-hosting-blocked.json": "what is switched off everywhere is decided on the host",
+    "research-web-hosting-tree.json": "the tree is made from your units and from what people said on the host; give units.yaml instead",
+    "research-web-hosting-access.json": "who may do what on a site is decided on the host",
+    "research-web-hosting-publish.json": "who may publish a site of files is decided on the host",
+    "research-web-hosting-desk.json": "host-prepare writes it, from DESK_SITE",
+    "research-web-hosting-design.json": "design-read writes it; give brand/DESIGN.md instead",
+    "research-web-hosting-refusal-page.html": "host-prepare checks it first; give brand/refusal-page.html instead",
+    "research-web-hosting-restore-proven": "a person writes it on the host, the day a restore is proven there",
+}
+
+LARGEST = {"conf": 16 * 1024, "json": 512 * 1024, "page": 64 * 1024, "design": 256 * 1024, "map": 2 * 1024 * 1024,
+           "units": 512 * 1024, "package": 20 * 1024 * 1024, "pin": 64}
+PLACEHOLDER = b"REPLACE_WITH_"
+PIN = re.compile(r"\A[0-9]+\.[0-9]+\.[0-9]+\Z")
+SLUG = re.compile(r"\A[a-z0-9][a-z0-9-]{0,63}\Z")
+LINE = re.compile(r"\A([A-Z][A-Z0-9_]*)=(.*)\Z")
+BARE = re.compile(r"\A[A-Za-z0-9._:/,@+=-]*\Z")
+QUOTED = re.compile(r"\A'[^'\\]*'\Z")
+
+
+class Refused(Exception):
+    """Something in the overlay that will not be used, as a sentence."""
+
+
+def may_write(status, trusted):
+    """Whether anyone but root, or the person who ran sudo, could change what this is."""
+    return status.st_uid not in trusted or bool(status.st_mode & (stat.S_IWGRP | stat.S_IWOTH))
+
+
+def trusted_owners(environment=None):
+    owners = {0}
+    asked = (os.environ if environment is None else environment).get("SUDO_UID", "")
+    if asked.isdigit():
+        owners.add(int(asked))
+    return owners
+
+
+def folder_checked(path, trusted):
+    """A folder of the overlay: a real folder that only someone trusted can change.  False if it is not there."""
+    try:
+        status = os.lstat(str(path))
+    except FileNotFoundError:
+        return False
+    if not stat.S_ISDIR(status.st_mode):
+        raise Refused("%s is not a folder" % path)
+    if may_write(status, trusted):
+        raise Refused("%s can be changed by someone other than root or you, so nothing in it was read (chmod -R go-w puts a copy right)" % path)
+    return True
+
+
+def taken(path, largest, trusted):
+    """One file's bytes: an ordinary file, not a link, that only someone trusted can change, and no larger than its kind is."""
+    try:
+        descriptor = os.open(str(path), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return None
+    except OSError as problem:
+        raise Refused("%s could not be read (%s); a link is never followed" % (path, problem.strerror or problem))
+    try:
+        status = os.fstat(descriptor)
+        if not stat.S_ISREG(status.st_mode):
+            raise Refused("%s is not an ordinary file" % path)
+        if may_write(status, trusted):
+            raise Refused("%s can be changed by someone other than root or you, so it was not read (chmod -R go-w puts a copy right)" % path)
+        if status.st_size > largest:
+            raise Refused("%s is larger than such a file is (%d bytes), so it was not read" % (path, status.st_size))
+        with os.fdopen(descriptor, "rb") as handle:
+            descriptor = None
+            return handle.read(largest + 1)
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
+
+
+def read_overlay(folder, trusted):
+    """Everything this will use, read once: ({what: bytes}, [what was refused, as sentences]).
+
+    Read into memory and later written to a folder of root's own, so nothing
+    is opened by its path in the overlay a second time.
+    """
+    folder = Path(folder)
+    found, refused = {}, []
+    if not folder_checked(folder, trusted):
+        raise Refused("There is no folder at %s" % folder)
+
+    def take(key, path, largest):
+        try:
+            raw = taken(path, largest, trusted)
+        except Refused as refusal:
+            refused.append(str(refusal))
+            return
+        if raw is not None:
+            found[key] = raw
+
+    take("pin", folder / "PIN", LARGEST["pin"])
+    try:
+        if folder_checked(folder / "etc", trusted):
+            for name in sorted(os.listdir(str(folder / "etc"))):
+                if name in ("README.md", ".gitkeep"):
+                    continue
+                if name in SECRETS:
+                    refused.append("etc/%s is a secret (%s).  It does not belong in an overlay, and was not laid.  Take it out, "
+                                   "and out of the repository's history; it comes from your secret store" % (name, SECRETS[name]))
+                elif name in HOSTS_OWN:
+                    refused.append("etc/%s is the host's own file (%s), and was not laid" % (name, HOSTS_OWN[name]))
+                elif name == SETTINGS:
+                    take("conf", folder / "etc" / name, LARGEST["conf"])
+                elif name.startswith("research-web-hosting-") and name.endswith(".json") and name[21:-5] in YOURS:
+                    take("json:" + name, folder / "etc" / name, LARGEST["json"])
+                else:
+                    refused.append("etc/%s is not a settings file this release knows, and was not laid" % name)
+        if folder_checked(folder / "kept", trusted):
+            for name in sorted(os.listdir(str(folder / "kept"))):
+                if name in ("README.md", ".gitkeep"):
+                    continue
+                if name.endswith(".zip") and SLUG.match(name[:-4]):
+                    take("package:" + name, folder / "kept" / name, LARGEST["package"])
+                else:
+                    refused.append("kept/%s is not a package named SLUG.zip, and was not laid" % name)
+        if folder_checked(folder / "brand", trusted):
+            take("design", folder / "brand" / "DESIGN.md", LARGEST["design"])
+            take("page", folder / "brand" / "refusal-page.html", LARGEST["page"])
+        if folder_checked(folder / "map", trusted):
+            take("map", folder / "map" / "hierloom.js", LARGEST["map"])
+    except Refused as refusal:
+        refused.append(str(refusal))
+    take("units.yaml", folder / "units.yaml", LARGEST["units"])
+    take("units.json", folder / "units.json", LARGEST["units"])
+    if "units.yaml" in found and "units.json" in found:
+        refused.append("There is a units.yaml and a units.json.  Keep one; neither was read in")
+        del found["units.yaml"], found["units.json"]
+    return found, refused
+
+
+def settings_in(text, hosts_own=False):
+    """{NAME: the value as written} from a settings file, or Refused with the line that is not a plain setting.
+
+    Root reads this file as shell.  So: a comment, a blank line, or NAME=value
+    where the value is bare (letters, digits and . _ : / , @ + = -) or inside
+    single quotes with no quote and no backslash in it.  Nothing else.
+    """
+    settings = {}
+    known = KEYS + (HOSTS_OWN_KEYS if hosts_own else ())
+    for number, line in enumerate(text.split("\n"), 1):
+        line = line.rstrip("\r")
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        match = LINE.match(line)
+        if not match:
+            raise Refused("line %d of the settings file is not NAME=value" % number)
+        name, value = match.groups()
+        if name in HOSTS_OWN_KEYS and not hosts_own:
+            raise Refused("line %d of the settings file sets %s, which the host works out for itself; take the line out" % (number, name))
+        if name not in known:
+            raise Refused("line %d of the settings file sets %s, which is not a setting this release knows" % (number, name))
+        if not (BARE.match(value) or QUOTED.match(value)):
+            raise Refused("line %d of the settings file (%s): the value has to be plain, or inside single quotes with no quote or "
+                          "backslash in it" % (number, name))
+        if name in settings:
+            raise Refused("line %d of the settings file sets %s a second time" % (number, name))
+        settings[name] = value
+    return settings
+
+
+def said(value):
+    """What a value as written means: without its quotes."""
+    return value[1:-1] if value.startswith("'") else value
+
+
+def merged(host, overlay):
+    """The settings file to lay: the overlay's values over the host's, in host-prepare's order, and the names that change."""
+    changed = [name for name in KEYS if name in overlay and said(overlay[name]) != said(host.get(name, ""))]
+    lines = ["# Laid by overlay-apply.  host-prepare reads it and writes it again."]
+    for name in KEYS + HOSTS_OWN_KEYS:
+        value = overlay.get(name, host.get(name)) if name in KEYS else host.get(name)
+        if value is not None:
+            lines.append("%s=%s" % (name, value))
+    return "\n".join(lines) + "\n", changed
+
+
+def print_of(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def on_host(path, largest=LARGEST["package"]):
+    try:
+        with open(str(path), "rb") as handle:
+            return handle.read(largest + 1)
+    except OSError:
+        return None
+
+
+def pin_line(raw, running):
+    """(a sentence or None, whether it counts as a difference) for the overlay's pin against the release this host runs."""
+    pin = raw.decode("utf-8", "replace").strip()
+    if not PIN.match(pin):
+        return "PIN is not one line naming a release, such as 0.2.5.  It was not used.", True
+    if running == pin:
+        return None, False
+    if running == pin + "+":
+        return "This host runs %s: the tooling as it stands after release %s, not a release.  The pin says %s." % (running, pin, pin), False
+    return "This host runs %s and the overlay's pin says %s.  Put the pinned release's tooling on the host, or move the pin." % (running or "an unnamed release", pin), True
+
+
+def lay(path, raw, mode=0o644):
+    """Write one file whole: beside itself first, root's, then moved into place."""
+    path = Path(path)
+    descriptor, beside = tempfile.mkstemp(prefix=".%s." % path.name, dir=str(path.parent))
+    try:
+        os.fchmod(descriptor, mode)
+        os.fchown(descriptor, 0, 0)
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write(raw)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(beside, str(path))
+    except BaseException:
+        try:
+            os.unlink(beside)
+        except OSError:
+            pass
+        raise
+
+
+def run_tool(arguments):
+    """Run one of the tools beside this, its words going straight to whoever is watching.  Returns its exit status."""
+    sys.stdout.flush()      # so this tool's own lines come before the other's, in a log as on a screen
+    return subprocess.run([str(TOOLS / arguments[0])] + list(arguments[1:]), stdin=subprocess.DEVNULL).returncode
+
+
+def kept_design_print(etc):
+    raw = on_host(Path(etc) / DESIGN_FILE, LARGEST["json"])
+    try:
+        return json.loads(raw.decode("utf-8"))["source"]["sha256"] if raw else None
+    except (ValueError, KeyError, TypeError, UnicodeDecodeError):
+        return None
+
+
+def work(found, refused, check, etc=ETC, running="", run=run_tool, say=print, write=lay, scratch=None):
+    """Compare, and unless only checking, lay and prepare.  Returns the exit status."""
+    etc = Path(etc)
+    problems = list(refused)
+    differs, plan = [], []          # sentences; and (what to do) in order
+    notes = []
+
+    if "pin" in found:
+        sentence, counts = pin_line(found["pin"], running)
+        if sentence:
+            (differs if counts else notes).append(sentence)
+
+    # --- every settings file is checked before any is laid
+    prepare = False
+    host_text = on_host(etc / SETTINGS, LARGEST["conf"])
+    try:
+        host_settings = settings_in(host_text.decode("utf-8"), hosts_own=True) if host_text is not None else {}
+    except (Refused, UnicodeDecodeError) as problem:
+        host_settings = None
+        problems.append("This host's own settings file could not be read as settings (%s), so it was left alone.  "
+                        "Run host-prepare with its options to write it again" % problem)
+    if "conf" in found and host_settings is not None:
+        try:
+            wanted = settings_in(found["conf"].decode("utf-8"))
+            text, changed = merged(host_settings, wanted)
+            if changed or host_text is None:
+                differs.append("settings: %s" % (", ".join(changed) if changed else "this host has no settings file yet"))
+                plan.append(("lay", etc / SETTINGS, text.encode("utf-8")))
+                prepare = True
+            unnamed = [name for name in KEYS if name not in wanted and said(host_settings.get(name, ""))]
+            if unnamed:
+                notes.append("Set on this host and not named in the overlay's settings file, so left as they are: %s." % ", ".join(unnamed))
+        except (Refused, UnicodeDecodeError) as problem:
+            problems.append("etc/%s: %s.  Nothing was taken from it" % (SETTINGS, problem))
+    elif host_text is None and "conf" not in found:
+        notes.append("This host has no settings file and the overlay brings none.  Run host-prepare once with its options, "
+                     "and copy the file it writes into the overlay.")
+
+    for key in sorted(found):
+        if not key.startswith("json:"):
+            continue
+        name = key[5:]
+        try:
+            if not isinstance(json.loads(found[key].decode("utf-8")), dict):
+                raise ValueError("it is not one object")
+        except (ValueError, UnicodeDecodeError) as problem:
+            problems.append("etc/%s is not JSON this can lay (%s), so it was not laid" % (name, str(problem)[:120]))
+            continue
+        if on_host(etc / name, LARGEST["json"]) != found[key]:
+            differs.append("etc/%s" % name)
+            plan.append(("lay", etc / name, found[key]))
+
+    packages = False
+    for key in sorted(found):
+        if not key.startswith("package:"):
+            continue
+        name = key[8:]
+        packages = True
+        there = on_host(etc / KEPT_FOLDER / name)
+        if there != found[key]:
+            differs.append("kept/%s (the overlay's is sha256 %s; this host %s)" % (
+                name, print_of(found[key]), "has %s" % print_of(there) if there is not None else "has none"))
+            plan.append(("package", etc / KEPT_FOLDER / name, found[key]))
+
+    # A skeleton nobody has filled in is not an overlay.  One placeholder anywhere and nothing at all is laid.
+    unfilled = sorted(key.split(":", 1)[-1] for key in found
+                      if (key == "conf" or key.startswith(("json:", "units."))) and PLACEHOLDER in found[key])
+    if unfilled:
+        problems.append("still to be filled in (%s is in %s)" % (PLACEHOLDER.decode(), ", ".join(
+            "the settings file" if name == "conf" else name for name in unfilled)))
+
+    options, given = [], []     # given: what host-prepare takes in that is not a file this lays
+    if "design" in found:
+        if kept_design_print(etc) != print_of(found["design"]):
+            differs.append("brand/DESIGN.md is not the file this host's design was read from")
+            given.append("brand/DESIGN.md")
+            prepare = True
+        options += ["--design", "DESIGN.md"]
+    if "page" in found:
+        if on_host(etc / REFUSAL_PAGE, LARGEST["page"]) != found["page"]:
+            differs.append("brand/refusal-page.html")
+            given.append("brand/refusal-page.html")
+            prepare = True
+        options += ["--refusal-page", "refusal-page.html"]
+    if "map" in found:
+        if host_settings is not None and said(host_settings.get("MAP_SHA256", "")) != print_of(found["map"]):
+            differs.append("map/hierloom.js is not the map this host has")
+            given.append("map/hierloom.js")
+            prepare = True
+        options += ["--map", "hierloom.js"]
+    units = next((key for key in ("units.yaml", "units.json") if key in found), None)
+
+    for sentence in problems:
+        say("NOT USED: %s." % sentence.rstrip("."))
+    for sentence in notes:
+        say("NOTE: %s" % sentence)
+
+    if check:
+        for sentence in differs:
+            say("DIFFERS: %s" % sentence)
+        status = 1 if differs or problems else 0
+        if scratch is not None:
+            if "design" in found:
+                say("--- the design, as design-read would take it:")
+                if run(["design-read", str(Path(scratch) / "DESIGN.md"), "--check"]) != 0:
+                    status = 1
+            if units:
+                say("--- your units, as site-tree would read them in:")
+                if run(["site-tree", "--load", str(Path(scratch) / units), "--dry-run"]) != 0:
+                    status = 1
+        say("Looked at only.  Nothing was changed.  %d thing(s) differ, %d could not be used." % (len(differs), len(problems)))
+        return status
+
+    # --- lay, then prepare, then the tree, then the packages' own report
+    if unfilled:
+        say("Nothing was laid.  Fill the overlay in, and run this again.")
+        return 1
+    status = 1 if problems else 0
+    if any(kind == "package" for kind, _, _ in plan):
+        os.makedirs(str(etc / KEPT_FOLDER), mode=0o755, exist_ok=True)
+    for kind, path, raw in plan:
+        write(path, raw)
+        say("Laid %s." % path)
+    if prepare:
+        say("--- host-prepare:")
+        if run(["host-prepare"] + [str(Path(scratch) / option) if index % 2 else option for index, option in enumerate(options)]) != 0:
+            say("host-prepare did not finish.  What was laid stays laid; put right what it said and run this again.")
+            return 1
+    else:
+        say("No setting, design, page or map changed, so host-prepare was not run.")
+    if units:
+        say("--- your units:")
+        if run(["site-tree", "--load", str(Path(scratch) / units)]) != 0:
+            status = 1
+    if packages:
+        say("--- the plugins this host keeps from a file:")
+        if run(["kept-plugins"]) != 0:
+            status = 1
+        if any(kind == "package" for kind, _, _ in plan):
+            say("A package changed.  Sites that already have that plugin keep their copy until it is put: kept-plugins --put SLUG --on SITE.")
+    say("%d file(s) laid%s%s." % (len(plan), "; host-prepare took in %s" % ", ".join(given) if given else "",
+                                 "" if status == 0 else "; something could not be used or done, see above"))
+    return status
+
+
+def main(argv=None):
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if not arguments or arguments[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0 if arguments else 2
+    check = "--check" in arguments
+    rest = [argument for argument in arguments if argument != "--check"]
+    if len(rest) != 1 or rest[0].startswith("-"):
+        print("Give one folder: the overlay.  See --help.", file=sys.stderr)
+        return 2
+    if os.geteuid() != 0:
+        print("Run this as root (sudo).", file=sys.stderr)
+        return 2
+    try:
+        found, refused = read_overlay(rest[0], trusted_owners())
+    except Refused as refusal:
+        print("%s." % refusal, file=sys.stderr)
+        return 2
+    try:
+        running = VERSION_FILE.read_text(encoding="utf-8").strip()
+    except OSError:
+        running = ""
+    # The tools that read a file are given root's own copy of it, in a folder nobody else can enter.
+    scratch = tempfile.mkdtemp(prefix="overlay-apply.")
+    try:
+        os.chmod(scratch, 0o700)
+        for key, name in (("design", "DESIGN.md"), ("page", "refusal-page.html"), ("map", "hierloom.js"),
+                          ("units.yaml", "units.yaml"), ("units.json", "units.json")):
+            if key in found:
+                lay(Path(scratch) / name, found[key], 0o600)
+        return work(found, refused, check, running=running, scratch=scratch)
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -17,7 +17,7 @@ Environment: <dev / test / prod>
 - Bootstrap host: `<azure-managed-fqdn>`
 - Approved management source: `<admin-cidrs>`
 
-Record any deployment attempts that failed and why — future operators inherit the lesson.  Two field notes from the deployment this template descends from, kept because they will save you an afternoon:
+Record any deployment attempts that failed and why — future operators inherit the lesson.  Two field notes from earlier deployments of this template, kept because they will save you an afternoon:
 
 - Referencing the Rocky Community Gallery image through the generic image ID field fails ARM validation; the deployment must use `communityGalleryImageId` (as this template's Bicep now does).
 - An unnecessary Agentless-scanning preview property on the VM resource failed the deployment; keep preview properties out of the baseline.

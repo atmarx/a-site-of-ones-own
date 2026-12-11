@@ -1,0 +1,18 @@
+A Site of One's Own
+Copyright 2026 Andrew Marx
+
+This repository is under three licences, by kind of work:
+
+- The PHP that runs inside WordPress -- everything under platform/mu-plugin/
+  and examples/ -- is under the GNU General Public License, version 2 or
+  (at your option) any later version.  See LICENSES/GPL-2.0-or-later.txt.
+
+- The writing and pictures -- every Markdown file, the questions/ corpus,
+  and the pictures in blog/ -- are under Creative Commons Attribution 4.0
+  International.  See LICENSES/CC-BY-4.0.txt.
+
+- Everything else -- the platform tools, templates, tests and drawings --
+  is under the Apache License, version 2.0.  See LICENSE.
+
+Much of this was written by AI agents under one person's direction.  See
+the README's Provenance section.

@@ -1,5 +1,7 @@
 <?php
 /*
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ *
  * Applies this example to the site it is run on: the styles and the four
  * templates the README lists.  Run as the site's own account:
  *

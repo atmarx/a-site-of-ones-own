@@ -2,7 +2,7 @@
 
 The [faculty guide](../guide/index.md) is one half of A Site of One's Own — the half your researchers read.  This playbook is the other half: what the campus team decides, deploys, and promises so those faculty sites have somewhere solid to live.
 
-It descends from a real deployment at a US university, de-identified for publication.  The technical details are kept intact; the institutional specifics are yours to fill in.  Treat it as a working starting point from people who have run this, not as compliance advice.
+It is written alongside a working host, built from the [Proxmox template](../templates/proxmox/README.md), that runs this project's own guide, build log and sample research-group sites.  It names no real institution: the technical details are kept intact, and the institutional specifics are yours to fill in.  Treat it as a working starting point from people who run this, not as compliance advice.
 
 One honest note before you build: you can also buy this.  There are commercial services that will run an institutional version of essentially this model: an annual fee, your own virtual machine, their management layer, and years of experience behind it.  If you can get that budget approved, that is the proven path, and this playbook will still help you understand exactly what you're buying.  This project exists for the other outcome: the year the line item didn't survive, and your team decided to take the onus on itself.
 

@@ -31,15 +31,14 @@ The full walkthrough, with prerequisites, is in [`templates/azure/README.md`](te
 As of December 2026:
 
 - **The faculty guide is complete.**  Nineteen pages, ready to localize.
-- **The playbook is written; the service offering is still a draft.**  [`service-offering.md`](playbook/service-offering.md) is marked "Draft for discussion", version 0.1, and ends with the list of approvals a service owner still owes before launch.  It now describes the service this project is actually about: two kinds of site, WordPress from a supported catalog and static files; updates applied centrally; the fleet managed from the host; and no other server-side applications.  It descends from a broader research web hosting offering and was narrowed in December 2026.  Where the offering and the guide still disagree, the guide is the intended design.
-- **The Azure template descends from a real deployment.**  Its host specification carries the status "Infrastructure baseline implemented; service not production-approved", and that is the honest reading of the whole package: the infrastructure is real, and opening a service on it means closing the launch gates yourself.  Nothing in this repository runs the template in continuous integration — run the what-if before you trust it.
+- **The playbook is written; the service offering is still a draft.**  [`service-offering.md`](playbook/service-offering.md) is marked "Draft for discussion", version 0.1, and ends with the list of approvals a service owner still owes before launch.  It now describes the service this project is actually about: two kinds of site, WordPress from a supported catalog and static files; updates applied centrally; the fleet managed from the host; and no other server-side applications.  Its first version covered research web hosting more broadly; it was narrowed in December 2026.  Where the offering and the guide still disagree, the guide is the intended design.
+- **The Azure template is a baseline, not a service.**  Its host specification carries the status "Infrastructure baseline implemented; service not production-approved", and that is the honest reading of the whole package: the infrastructure deploys, and opening a service on it means closing the launch gates yourself.  Nothing in this repository runs the template in continuous integration — run the what-if before you trust it.
 - **Rewritten to match, December 2026:** the service offering, the launch gates and the Azure host specification used to describe a private MainWP dashboard for managing the fleet.  The platform tooling does that work from the host itself — updates, inventory, the Administrator census, and the sweep for off-catalog and abandoned plugins — with nothing installed on the sites and no dashboard to guard, and those documents now say so.  The Azure specification's new acceptance steps for the tooling have not been run on Azure.
 - **Built, on one host:** the tooling that turns a host into a service, under [`platform/`](platform/README.md).  A site's whole life is one command per step: create, rename, remove.  Three jobs run each night with nobody watching: one puts every site back the way it should be, one applies updates a site at a time and reports on all of them, one keeps the directory of sites current.  Campus sign-in connects a site to an identity provider and switches its passwords off.  It has been walked in a real browser against a stand-in campus: one click for a site's owner, a plain sentence for anyone else.  [Running the host](playbook/running-the-host.md) explains the arrangement and what it costs; the platform notes say what each piece was proven with.  The starter pages exist as scaffolding and want a writer's pass.
 - **Built and waiting on things only an adopter has:** the nightly check for known vulnerabilities needs a feed key of your own, and telling a person when a nightly job fails needs you to say how.  Without them the first is skipped and the second is silent, and the tools say so.
 - **Proven once:** a second template under [`templates/proxmox/`](templates/proxmox/README.md) — the same host with the Azure-only parts removed, for Proxmox or any hypervisor that can hand you a Rocky VM with a second disk.  One host has been built from it and passes verification, reboot included.  Its backup script has copied a real backup of every site over SFTP to an account on another machine, and a copy fetched back was intact.  Nobody has restored from that copy yet, or rebuilt a host from it, and growing the data disk is untested.
 - **Changed and not yet run on Azure:** the Azure bootstrap's firewall step.  Virtualmin 8 replaced firewalld with nftables, and the step proven on the Proxmox template has been carried over.  Nobody has deployed the Azure template since; the [Azure README](templates/azure/README.md) says what to check on the first run.
 - **Proposed, not confirmed:** the [catalog](playbook/catalog.md) now names a contact form plugin and an accessibility checker.  The guide still describes both by role until those names are settled.
-- **Not here yet:** a license file.
 
 ## The build log
 - **[The security record](security/docs/index.md)** — what your security office reads: each control with a number, what enforces it, how it was tested, the faults found and the limits that are known.  Drafted by the AI agents that built and attacked the platform; not an audit.
@@ -178,6 +177,14 @@ The full operator documentation lives in [the playbook](playbook/index.md); the 
 - One paragraph per line (no hard wraps), so pages paste cleanly into the block editor.
 - Double spaces after periods, as is right and proper.
 - The service offering and the host specification are the exceptions: they keep the hard-wrapped, single-spaced form of the working documents they came from.
+
+## Licence
+
+Three licences, by kind of work.  [NOTICE](NOTICE) says which covers what.
+
+- **The PHP that runs inside WordPress** (`platform/mu-plugin/` and `examples/`): [GPL-2.0-or-later](LICENSES/GPL-2.0-or-later.txt), the same as WordPress.
+- **The writing and pictures** (every Markdown file, the questions corpus, the blog's pictures): [CC BY 4.0](LICENSES/CC-BY-4.0.txt).  Copy the playbook and the templates, change them for your institution, and say where they came from.
+- **Everything else** (the platform tools, templates and tests): [Apache 2.0](LICENSE).
 
 ## Provenance
 

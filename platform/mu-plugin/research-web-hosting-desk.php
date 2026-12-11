@@ -3,6 +3,7 @@
  * Plugin Name: Research Web Hosting desk
  * Description: The sites on this host, for the people who look after them.  Installed by the hosting team on one site only; it cannot be switched off from the dashboard.
  * Version: 3
+ * License: GPL-2.0-or-later
  *
  * This draws a page.  It has no power over any site, this one included.
  *

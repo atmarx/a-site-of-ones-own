@@ -26,7 +26,7 @@ So, against the three problems:
 
 - *Someone left — can they still edit?*  No.  Their campus account is closed, so they cannot sign in.  The site has no password for them to fall back on, and no application passwords exist on any site.
 - *Is there a password to guess?*  No.  A connected site has no password form and no password reset.
-- *I don't remember our site's address.*  The [directory](first-sites.md) lists every launched site.  A page that shows a signed-in person their own sites is not built.
+- *I don't remember our site's address.*  The [directory](first-sites.md) lists every launched site.  And on a host with a [desk](runbook.md#the-desk-for-people-without-a-shell), a signed-in person is shown their own sites and can open each one's dashboard from there; [the drawing](architecture.md#from-the-desk-into-a-site) shows why that needs no second sign-in.
 
 ## How a site is connected
 

@@ -271,6 +271,10 @@ add_action(
 			'nonce'         => wp_create_nonce( 'research_web_hosting_desk_request' ),
 			'asked'         => isset( $_GET['asked'] ) ? sanitize_key( wp_unslash( $_GET['asked'] ) ) : '', // phpcs:ignore
 			'invite_hint'   => 'name@' . substr( (string) strrchr( (string) wp_get_current_user()->user_email, '@' ), 1 ),
+			// The largest archive a site of files can be sent as from here, in bytes: what this site's PHP takes in
+			// one upload, and never more than the 64 MB the host copies.  The page says it and turns a larger one
+			// away before the wait; the limits themselves are PHP's and the host's, not the page's.
+			'upload'        => (int) min( wp_max_upload_size(), 64 * 1024 * 1024 ),
 		);
 		nocache_headers();
 		header( 'Content-Type: text/html; charset=utf-8' );

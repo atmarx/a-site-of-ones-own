@@ -345,12 +345,38 @@ class TheForm(unittest.TestCase):
 
     def test_what_it_replaces_is_said_before_the_button(self):
         self.assertLess(self.FORM.index("It replaces everything on the site now."), self.FORM.index('<button type="submit" class="button">Publish it</button>'))
-        self.assertLess(self.FORM.index("It replaces everything on the site now."), self.FORM.index("info( 'publishing a new version',"))
 
-    def test_a_refusal_is_said_on_the_card_and_opens_the_form(self):
+    def test_a_refusal_is_said_on_the_card_above_the_form(self):
         self.assertIn("<strong>Not published, ' + esc( day( last.at ) ) + '.</strong>", self.FORM)
-        self.assertIn("'<details class=\"invite publish\"' + ( no ? ' open' : '' )", self.FORM)
+        self.assertLess(self.FORM.index("<strong>Not published, "), self.FORM.index('<form class="publish"'))
         self.assertIn("const inPlace = [ 'invite', 'take-off', 'publish' ];", DASH)
+
+    def test_the_form_is_in_sight_and_not_folded(self):
+        """Publishing is what a card of files is for, and a place to drop a file has to be seen to be dropped on."""
+        self.assertNotIn("<details class=\"invite", self.FORM)
+        self.assertNotIn("<summary>", self.FORM.replace(self.FORM[self.FORM.index("info( 'publishing a new version',"):], ""))
+        self.assertIn("<strong>Drop your site’s zip here</strong> to publish a new version, or choose it", self.FORM)
+
+    def test_what_it_replaces_and_the_button_wait_for_a_file(self):
+        css = (PLATFORM / "desk" / "dash.css").read_text(encoding="utf-8")
+        self.assertIn(".rwh-dash form.publish:invalid .publish-note, .rwh-dash form.publish:invalid .send { display: none; }", css)
+        # The rules are not among what waits: they are read before a file is chosen.
+        zone = self.FORM[self.FORM.index('<div class="drop"'):self.FORM.index('<p class="small publish-note">')]
+        self.assertIn("info( 'publishing a new version',", zone)
+        self.assertNotIn("info(", self.FORM[self.FORM.index('<div class="send">'):])
+
+    def test_the_rules_are_not_inside_the_label(self):
+        """A press on anything inside a file field's label opens the file chooser, the (i) included."""
+        label = self.FORM[self.FORM.index('<label class="field">'):self.FORM.index("</label>")]
+        self.assertNotIn("info(", label)
+        self.assertIn('<input type="file"', label)
+
+    def test_the_largest_archive_is_said_and_comes_from_the_host(self):
+        self.assertIn("const limit = Math.floor( Number( page.upload ) ) || 0;", self.FORM)
+        self.assertIn("<span class=\"small\">One zip file' + ( limit ? ', up to ' + size( limit ) : '' ) + '.</span>'", self.FORM)
+        self.assertIn("'upload'        => (int) min( wp_max_upload_size(), 64 * 1024 * 1024 ),", PAGE)
+        # The page's 64 MB is the host's own, said once more: a larger archive is never copied.
+        self.assertIn("UPLOAD_LIMIT = 64 * 1024 * 1024", (PLATFORM / "bin" / "desk-refresh").read_text(encoding="utf-8"))
 
     def test_nobody_is_offered_as_a_proposer_on_a_site_of_files(self):
         offer = DASH[DASH.index("( files( site ) ? '<p class=\"small one-level\">"):DASH.index("'<fieldset class=\"levels\">")]
@@ -369,6 +395,27 @@ class TheForm(unittest.TestCase):
         self.assertIn("dash.querySelectorAll( 'form[data-ask]' ).forEach(", forms)
         self.assertNotIn("dash.querySelectorAll( 'form' )", forms)
         self.assertNotIn("data-ask", self.FORM)
+
+    def test_a_drop_chooses_the_file_and_sends_nothing(self):
+        drop = DASH[DASH.index("/* ---- a site of files: its archive is dropped on the card ---- */"):DASH.index("const loom = document.querySelector(")]
+        self.assertIn("field.files = event.dataTransfer.files;", drop)
+        for never in ("submit(", "fetch(", "XMLHttpRequest", "innerHTML", "FormData"):
+            self.assertNotIn(never, drop, never)
+        # What the reader is told is written as text: a file's name is theirs, and the page never writes it at all.
+        self.assertIn("got.textContent = words;", drop)
+        self.assertNotIn("file.name +", drop)
+
+    def test_what_the_host_would_refuse_is_turned_away_before_the_wait(self):
+        drop = DASH[DASH.index("/* ---- a site of files: its archive is dropped on the card ---- */"):DASH.index("const loom = document.querySelector(")]
+        self.assertIn("! /\\.zip$/i.test( file.name )", drop)
+        self.assertIn("limit && file.size > limit", drop)
+        self.assertIn("1 !== event.dataTransfer.files.length", drop)
+        # Each of them leaves nothing chosen, so the button goes away again.
+        self.assertEqual(drop.count("field.value = '';"), 3)
+
+    def test_an_archive_that_misses_the_zone_does_not_take_the_reader_off_the_page(self):
+        drop = DASH[DASH.index("/* ---- a site of files: its archive is dropped on the card ---- */"):DASH.index("const loom = document.querySelector(")]
+        self.assertIn("window.addEventListener( name, ( event ) => {\n\t\t\tif ( carries( event ) && ! ( event.target.closest && event.target.closest( '.drop' ) ) ) {\n\t\t\t\tevent.preventDefault();", drop)
 
     def test_the_rules_are_behind_the_i(self):
         self.assertIn("info( 'publishing a new version',", self.FORM)

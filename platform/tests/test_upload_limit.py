@@ -43,6 +43,44 @@ class TheNumber(unittest.TestCase):
         self.assertIn('"$((UPLOAD_LIMIT_MB + 8))M"', NEW_SITE)
 
 
+class TheDesk(unittest.TestCase):
+    """A group's whole site of files is sent to the desk as one archive, so the desk alone takes more."""
+
+    RULE = ENFORCE[ENFORCE.index("  # --- uploads: as large as the platform says"):ENFORCE.index("  # --- a site's PHP does not start programs on the host")]
+
+    def wanted(self, domain, desk, limit="25"):
+        script = ('UPLOAD_LIMIT_MB=%s\nDESK_UPLOAD_LIMIT_MB=56\nDESK_SITE="$2"\ndomain="$1"\npool_file=""\ncheck_only=1\n'
+                  'report() { :; }\nproblem() { :; }\nf() {\n%s\nprintf "%%s" "${wanted}"\n}\nf' % (limit, self.RULE))
+        done = subprocess.run(["bash", "-c", script, "bash", domain, desk], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout
+
+    def test_the_desk_takes_what_the_web_server_lets_a_request_carry(self):
+        self.assertEqual(self.wanted("desk.example.edu", "desk.example.edu"),
+                         "php_admin_value[post_max_size]=64M php_admin_value[upload_max_filesize]=56M")
+        self.assertIn("readonly DESK_UPLOAD_LIMIT_MB=56", ENFORCE)
+
+    def test_no_other_site_does_and_a_host_with_no_desk_has_none(self):
+        ordinary = "php_admin_value[post_max_size]=33M php_admin_value[upload_max_filesize]=25M"
+        self.assertEqual(self.wanted("lab.example.edu", "desk.example.edu"), ordinary)
+        self.assertEqual(self.wanted("desk.example.edu", ""), ordinary)
+        self.assertEqual(self.wanted("", ""), ordinary)
+        # A name that only begins or ends like the desk's is another site.
+        self.assertEqual(self.wanted("x-desk.example.edu", "desk.example.edu"), ordinary)
+        self.assertEqual(self.wanted("desk.example.edu.lab.example.edu", "desk.example.edu"), ordinary)
+
+    def test_a_host_whose_own_number_is_already_the_most_changes_nothing_for_the_desk(self):
+        self.assertEqual(self.wanted("desk.example.edu", "desk.example.edu", "56"),
+                         "php_admin_value[post_max_size]=64M php_admin_value[upload_max_filesize]=56M")
+
+    def test_the_desks_number_is_never_more_than_host_prepare_lets_anyone_set(self):
+        self.assertIn("megabytes, from 2 to 56.", PREPARE)
+
+    def test_which_site_is_the_desk_is_read_from_the_hosts_own_settings(self):
+        self.assertIn("DESK_SITE=$(sed -n 's/^DESK_SITE=//p' /etc/research-web-hosting-platform.conf", ENFORCE)
+        self.assertIn("DESK_SITE='${desk_site}'", PREPARE)
+
+
 class OnEverySite(unittest.TestCase):
     def test_a_new_site_is_given_it_after_its_php_pool_is_made(self):
         self.assertLess(NEW_SITE.index("--php-fpm-mode ondemand"), NEW_SITE.index("modify-php-ini"))

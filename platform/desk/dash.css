@@ -235,7 +235,7 @@
 .rwh-dash .link { font: inherit; font-size: var(--d-small); background: none; border: 0; padding: 0; color: var(--d-accent); text-decoration: underline; text-underline-offset: 0.15em; cursor: pointer; }
 .rwh-dash .field { display: grid; gap: var(--d-xs); width: 100%; max-width: 30rem; }
 .rwh-dash .field span { font-size: var(--d-label); font-weight: var(--d-label-weight); }
-.rwh-dash input[type="email"], .rwh-dash textarea { font: inherit; color: inherit; background: var(--d-surface); border: 1px solid var(--d-pencil); border-radius: var(--d-r); padding: 0.5rem 0.65rem; width: 100%; }
+.rwh-dash input[type="email"], .rwh-dash input[type="text"], .rwh-dash textarea { font: inherit; color: inherit; background: var(--d-surface); border: 1px solid var(--d-pencil); border-radius: var(--d-r); padding: 0.5rem 0.65rem; width: 100%; }
 .rwh-dash .invite { margin-top: var(--d-md); }
 .rwh-dash .invite > summary { cursor: pointer; width: max-content; font: var(--d-label-weight) var(--d-label) / 1.3 var(--d-body); padding: 0.5rem 0.85rem; border: 1px solid var(--d-accent); border-radius: var(--d-r); color: var(--d-accent); list-style: none; }
 .rwh-dash .invite > summary::-webkit-details-marker { display: none; }
@@ -251,6 +251,9 @@
 .rwh-dash .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: var(--d-md) var(--d-xl); padding: var(--d-md) var(--d-lg); }
 .rwh-dash .card-title { font: 700 calc(var(--d-h2) * 1.15) / 1.15 var(--d-display); }
 .rwh-dash .card .site-where { margin-top: 2px; }
+/* The site's address is the way to it, in the list as on a card.  In a row it keeps the row's quiet colour. */
+.rwh-dash .row .site-where a { color: inherit; }
+.rwh-dash .row .site-where a:hover, .rwh-dash .row .site-where a:focus-visible { color: var(--d-accent); }
 .rwh-dash .card-standing { margin-top: var(--d-xs); }
 .rwh-dash .card-go { display: flex; align-items: center; gap: var(--d-xs); max-width: 16rem; }
 .rwh-dash .card .sheet { padding: var(--d-md) var(--d-lg) var(--d-sm); }
@@ -259,7 +262,20 @@
 .rwh-dash .card-kind { align-items: start; }
 .rwh-dash .card-kind-name { display: block; font: var(--d-label-weight) var(--d-label) / 1.3 var(--d-body); }
 .rwh-dash .card-publish { flex-basis: 100%; min-width: 0; }
-.rwh-dash .card-publish .invite { margin-top: 0; }
+.rwh-dash .card-publish form.publish { display: grid; gap: var(--d-sm); justify-items: start; }
+/* The zone an archive is dropped on.  Dashed, since it is a place to put something and not yet a thing. */
+.rwh-dash .drop { display: grid; gap: var(--d-xs); width: 100%; max-width: 34rem; box-sizing: border-box; padding: var(--d-md); border: 1px dashed var(--d-pencil); border-radius: var(--d-r); background: var(--d-ground); }
+.rwh-dash .drop:hover, .rwh-dash .drop:focus-within { border-color: var(--d-accent); }
+.rwh-dash .drop.over { border-style: solid; border-color: var(--d-accent); background: color-mix(in srgb, var(--d-accent) 8%, var(--d-ground)); }
+.rwh-dash .drop .field { max-width: none; cursor: pointer; }
+.rwh-dash .drop .field span { font-weight: 400; }
+.rwh-dash .drop-rules { display: flex; align-items: center; gap: var(--d-xs); color: var(--d-ink-2); }
+.rwh-dash .drop-rules .info { margin-left: 0; }
+.rwh-dash .drop-got { margin: 0; font-weight: var(--d-label-weight); overflow-wrap: anywhere; }
+.rwh-dash .drop-got:empty { display: none; }
+.rwh-dash .drop-got.drop-no { font-weight: 400; padding: var(--d-xs) var(--d-sm); border: 1px solid var(--d-look); border-radius: var(--d-r); }
+/* What it replaces, and the button, once there is a file to send. */
+.rwh-dash form.publish:invalid .publish-note, .rwh-dash form.publish:invalid .send { display: none; }
 .rwh-dash .card-publish .refused { margin: 0 0 var(--d-sm); }
 .rwh-dash .publish-note, .rwh-dash .one-level { margin: 0; }
 .rwh-dash input[type="file"] { font: inherit; font-size: var(--d-small); color: inherit; max-width: 100%; }

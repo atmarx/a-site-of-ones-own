@@ -184,6 +184,8 @@
 			+ '</main>';
 	}
 
+	// The way to the site itself, as a visitor sees it.  On a host the address is the host's own word; the mock goes nowhere.
+	const visit = ( site ) => '<a href="' + esc( D.viewer && site.visit ? site.visit : '#' ) + '">' + esc( site.domain ) + '</a>';
 	const view = ( site ) => site.held ? '<span class="view view-held">On hold</span>'
 		: '<span class="view' + ( site.public ? '' : ' view-not' ) + '">' + ( site.public ? 'Public' : 'Not yet public' ) + '</span>';
 	const faculty = ( site ) => ( site.people.find( ( p ) => 'faculty' === p.standing ) || { name: 'nobody yet' } ).name;
@@ -236,7 +238,11 @@
 		if ( me.may_hold ) {
 			asks = site.held
 				? '<div class="asks"><button type="button" class="button button-quiet" data-ask="release" data-site="' + esc( site.domain ) + '">Ask for release</button>' + info( 'release', 'You asked for this hold, so you can ask for its release.' ) + '</div>'
-				: '<div class="asks"><button type="button" class="button button-quiet" data-ask="hold" data-site="' + esc( site.domain ) + '">Ask for a hold</button>' + info( 'a hold', 'A hold takes the site out of view until someone releases it.  It needs a reason.' ) + '</div>';
+				// Asked for here, with its reason, on the page the reader is on.
+				: '<details class="invite hold"><summary>Ask for a hold</summary><form data-ask="hold" data-site="' + esc( site.domain ) + '" onsubmit="return false">'
+					+ '<label class="field"><span>Why, in a sentence the site’s owners can act on</span><input type="text" name="reason" maxlength="500" required></label>'
+					+ '<div class="send"><button type="submit" class="button">Ask for the hold</button>'
+					+ info( 'a hold', 'On hold, visitors get a holding page.  The site’s own people can still sign in, are shown your reason, and can put things right.  Nothing is deleted.  A hold stays until someone releases it.' ) + '</div></form></details>';
 		}
 
 		const facts = '<dl class="facts">'
@@ -258,7 +264,7 @@
 
 	/* ---- a site as a row of the outline ---- */
 	const row = ( site ) => '<details id="site-' + esc( site.domain ) + '" class="site' + ( site.held ? ' site-held' : '' ) + '"><summary class="row">'
-		+ '<span class="cell-name"><span class="site-title">' + esc( site.title ) + ( site.held || ! site.public ? ' ' + view( site ) : '' ) + '</span><span class="site-where">' + esc( site.domain ) + '</span></span>'
+		+ '<span class="cell-name"><span class="site-title">' + esc( site.title ) + ( site.held || ! site.public ? ' ' + view( site ) : '' ) + '</span><span class="site-where">' + visit( site ) + '</span></span>'
 		+ '<span class="cell-who">' + esc( faculty( site ) ) + '</span>'
 		// A site of files is published, not edited: the column says which kind it is, never "Not yet".
 		+ '<span class="cell-edited">' + ( site.changed ? esc( site.ago ) : ( files( site ) ? 'Files' : 'Not yet' ) ) + '</span>'
@@ -354,6 +360,8 @@
 	// The host says which kind a site is.  A site of files has no dashboard to open, and nobody on it is a proposer.
 	const files = ( site ) => false === site.wordpress;
 	const day = ( when ) => String( when || '' ).slice( 0, 10 );
+	// A file's size as a person says it.
+	const size = ( bytes ) => ( bytes < 1048576 ? Math.max( 1, Math.round( bytes / 1024 ) ) + ' KB' : ( Math.round( bytes / 104857.6 ) / 10 ) + ' MB' );
 	// The reader's newest ask to publish here; with "done", the newest the host carried out.
 	const sent = ( site, done ) => asked.find( ( r ) => r.site === site.domain && 'publish' === r.action && ( ! done || 'done' === r.outcome ) );
 	// What is on the site now, in a line.  For a site the host fetches, that is the host's own record.  For one sent
@@ -365,7 +373,9 @@
 		const last = sent( site, true );
 		return last ? 'You last published on ' + esc( day( last.at ) ) + '.' : '';
 	};
-	// A plain form and no script: a file cannot be handed to the page's other requests, which are built and sent by forms.js.
+	// A plain form that sends itself: a file cannot be handed to the page's other requests, which are built and sent by
+	// forms.js.  The archive is dropped on the card or chosen from it; the form is in sight, since publishing is what this
+	// card is for.  What it replaces, and the button, appear once there is a file to send.
 	const publish = ( site ) => {
 		const page = window.RWH_PAGE || {};
 		if ( site.publish ) {
@@ -379,24 +389,28 @@
 		// A refusal is said here, where it was asked, and opens the form: a refusal nobody sees is a silence.
 		const last = sent( site );
 		const no = last && 'done' !== last.outcome;
+		const limit = Math.floor( Number( page.upload ) ) || 0;
 		return '<div class="card-publish">'
 			+ ( no ? '<p class="refused">' + mark( 'look', '' ) + '<span><strong>Not published, ' + esc( day( last.at ) ) + '.</strong>  ' + esc( last.detail || 'The host gave no reason.' ) + '  The site is as it was.</span></p>' : '' )
-			+ '<details class="invite publish"' + ( no ? ' open' : '' ) + '><summary>Publish a new version</summary>'
 			// The mock draws the form and sends nothing.
-			+ '<form method="post" enctype="multipart/form-data"' + ( D.viewer ? ' action="' + esc( String( page.post ) ) + '">'
+			+ '<form class="publish" method="post" enctype="multipart/form-data"' + ( D.viewer ? ' action="' + esc( String( page.post ) ) + '">'
 				+ '<input type="hidden" name="action" value="research_web_hosting_desk_request"><input type="hidden" name="_wpnonce" value="' + esc( String( page.nonce ) ) + '">'
 				+ '<input type="hidden" name="from" value="dash"><input type="hidden" name="what" value="publish"><input type="hidden" name="site" value="' + esc( site.domain ) + '">'
 				: ' onsubmit="return false">' )
-			+ '<label class="field"><span>Your site, as one zip file</span><input type="file" name="archive" accept=".zip,application/zip" required></label>'
-			+ '<p class="small publish-note">It replaces everything on the site now.</p>'
-			+ '<div class="send"><button type="submit" class="button">Publish it</button>'
+			// The largest archive this page takes, in bytes, where the host has said.  A larger one is turned away before it is sent.
+			+ '<div class="drop"' + ( limit ? ' data-limit="' + limit + '"' : '' ) + '>'
+			+ '<label class="field"><span><strong>Drop your site’s zip here</strong> to publish a new version, or choose it</span>'
+			+ '<input type="file" name="archive" accept=".zip,application/zip" required></label>'
+			+ '<div class="drop-rules"><span class="small">One zip file' + ( limit ? ', up to ' + size( limit ) : '' ) + '.</span>'
 			+ info( 'publishing a new version', 'Zip the folder your finished pages are in, with index.html at its top: that is the front page.  The host refuses an archive that holds PHP, or a shortcut to another file (a symbolic link): this site is files and runs nothing.  If the zip is too large for this page, the hosting team can publish it for you.  What became of it is said on this card, and under “What was asked here”, within a minute or two.' )
-			+ '</div></form></details></div>';
+			+ '</div><p class="small drop-got" role="status"></p></div>'
+			+ '<p class="small publish-note">It replaces everything on the site now.</p>'
+			+ '<div class="send"><button type="submit" class="button">Publish it</button></div></form></div>';
 	};
 
 	/* ---- a researcher's page: their sites, each a card ---- */
 	const card = ( site ) => '<article class="card' + ( site.held ? ' site-held' : '' ) + ( files( site ) ? ' card-files' : '' ) + '"><header class="card-head">'
-		+ '<div><h3 class="card-title">' + esc( site.title ) + '</h3><div class="site-where"><a href="#">' + esc( site.domain ) + '</a> ' + view( site ) + '</div>'
+		+ '<div><h3 class="card-title">' + esc( site.title ) + '</h3><div class="site-where">' + visit( site ) + ' ' + view( site ) + '</div>'
 		+ '<div class="small card-standing">You are ' + ( 'faculty' === standing( site ) ? 'its faculty member' : ( 'approver' === standing( site ) ? 'an approver' : 'a proposer' ) + ' here, invited by ' + esc( faculty( site ) ) ) + '.</div></div>'
 		// On a host the door is the site's own sign-in, which knows a reader who came from here.  A site that is files has
 		// none: where the door would be, the card says what the site is, and the next version is sent from under it.
@@ -674,6 +688,65 @@
 			at.querySelector( 'summary' ).focus();
 		}
 	} );
+
+	/* ---- a site of files: its archive is dropped on the card ---- */
+	// Dropping a file on a file field is the browser's own doing, and works with none of this.  This takes one dropped
+	// anywhere in the zone, says its name and size back, and turns away what the host would only refuse after the wait.
+	// Nothing is sent by a drop: the reader presses the button, since a new version replaces the whole site.
+	const carries = ( event ) => !! event.dataTransfer && Array.from( event.dataTransfer.types || [] ).includes( 'Files' );
+	dash.querySelectorAll( '.drop' ).forEach( ( zone ) => {
+		const field = zone.querySelector( 'input[type="file"]' ), got = zone.querySelector( '.drop-got' ), limit = Number( zone.dataset.limit ) || 0;
+		const say = ( words, no ) => {
+			// Written as text, never as markup.
+			got.textContent = words;
+			got.classList.toggle( 'drop-no', !! no );
+		};
+		const look = () => {
+			const file = field.files && field.files[ 0 ];
+			if ( ! file ) {
+				say( '' );
+			} else if ( ! /\.zip$/i.test( file.name ) ) {
+				field.value = '';
+				say( 'That is not a zip file, so nothing is chosen.  Zip the folder your finished pages are in, and drop the zip here.', true );
+			} else if ( limit && file.size > limit ) {
+				field.value = '';
+				say( 'That zip is ' + size( file.size ) + ', and this page takes up to ' + size( limit ) + ', so nothing is chosen.  The hosting team can publish a larger one for you.', true );
+			} else {
+				// The field says the file's name itself.
+				say( 'It is ' + size( file.size ) + '.  Nothing is sent until you press the button.' );
+			}
+		};
+		field.addEventListener( 'change', look );
+		[ 'dragenter', 'dragover' ].forEach( ( name ) => zone.addEventListener( name, ( event ) => {
+			if ( carries( event ) ) {
+				event.preventDefault();
+				zone.classList.add( 'over' );
+			}
+		} ) );
+		zone.addEventListener( 'dragleave', ( event ) => zone.contains( event.relatedTarget ) || zone.classList.remove( 'over' ) );
+		zone.addEventListener( 'drop', ( event ) => {
+			if ( ! carries( event ) ) {
+				return;
+			}
+			event.preventDefault();
+			zone.classList.remove( 'over' );
+			if ( 1 !== event.dataTransfer.files.length ) {
+				field.value = '';
+				say( 'One zip file at a time, so nothing is chosen.  To publish a folder, zip it first.', true );
+				return;
+			}
+			field.files = event.dataTransfer.files;
+			look();
+		} );
+	} );
+	// An archive that misses the zone would open in the browser and take the reader off the page.
+	if ( dash.querySelector( '.drop' ) ) {
+		[ 'dragover', 'drop' ].forEach( ( name ) => window.addEventListener( name, ( event ) => {
+			if ( carries( event ) && ! ( event.target.closest && event.target.closest( '.drop' ) ) ) {
+				event.preventDefault();
+			}
+		} ) );
+	}
 
 	const loom = document.querySelector( '.rwh-dash hier-loom' );
 	if ( loom ) {

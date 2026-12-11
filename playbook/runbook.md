@@ -167,7 +167,7 @@ Only a catalog theme can be given.  The pages and every word in them are unchang
 
 ## A site built from files: where its files come from
 
-A static site's group builds it somewhere of its own and leaves the finished site as one zip file at an https address.  The host fetches it.
+A static site's group builds it somewhere of its own and hands over the finished site as one zip file.  There are two ways, and a site uses one of them.  On a host with a desk the first is the ordinary one: its owner drops the zip on the site's card (see "Publishing from the desk", below).  The second is for a site that a pipeline or a server builds: the group leaves the zip at an https address and the host fetches it.
 
 ```bash
 sudo site-publish docs.unit.example.edu --from https://builds.example.edu/docs/site.zip   # name the address, fetch now
@@ -194,9 +194,9 @@ sudo site-access docs.unit.example.edu --owner pat@example.edu
 
 The owner can invite an approver from the desk.  Nobody is a proposer on a site of files; there are no drafts there to propose.
 
-**Publishing from the desk.**  On a host with a desk, a site of files' owner or an approver opens the site's card, chooses "Publish a new version" and sends one zip.  The host takes it from there: it checks in its own record that they are that site's owner or an approver, copies the archive out of the desk's reach, and publishes it through the same refusals as any other.  What became of it is shown to them on the desk, as the host's own sentence.  The zip may be as large as the host's upload limit (25 MB as it comes), and the whole host publishes thirty an hour this way.  A site that is fetched from an address is refused.
+**Publishing from the desk.**  On a host with a desk, this is the way most groups publish, and the group's guide leads with it: most have no https address of their own to leave a build at, since this site is to be that address.  A site of files' owner or an approver opens the site's card, drops one zip on it (or chooses the file), and presses "Publish it".  The host takes it from there: it checks in its own record that they are that site's owner or an approver, copies the archive out of the desk's reach, and publishes it through the same refusals as any other.  What became of it is shown to them on the desk, as the host's own sentence.  The zip may be up to 56 MB: the desk's own site is the one site whose upload limit is not the host's `--upload-limit`, and `site-enforce` gives it the most the web server lets a request carry.  The card says the number, and turns a larger file away before it is sent.  The whole host publishes thirty an hour this way.  A site that is fetched from an address is refused, and its card offers no place to drop one.
 
-**When a group has nowhere to leave an archive,** or the zip is larger than the desk takes: they send it to you, and you publish it.
+**When the zip is larger than the desk takes,** or the host has no desk: they send it to you, and you publish it.
 
 ```bash
 sudo site-publish docs.unit.example.edu --from-file /home/you/site.zip

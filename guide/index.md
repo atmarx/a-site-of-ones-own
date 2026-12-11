@@ -51,7 +51,7 @@ Both are fully supported, and neither is the beginner's version of the other.  T
 
 > [!CARDS]
 > - **[Written in your browser](start-here.md)**  You sign in and write your pages in WordPress, the way you would write a document.  Nothing to install, and nothing to learn beyond this guide.
-> - **[Built from files](publish-a-site-built-from-files.md)**  You write plain text files and a site generator such as Zensical turns them into a site.  The host fetches each new version by itself.  Nothing to sign in to, and almost nothing to break.
+> - **[Built from files](publish-a-site-built-from-files.md)**  You write plain text files and a site generator such as Zensical turns them into a site.  You publish by dropping one zip file on your site's card.  Almost nothing to break.
 
 Not sure which?  Say so when you ask, tell us a little about the group, and we will suggest one.
 

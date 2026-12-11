@@ -66,6 +66,8 @@
 				server: text( site.publish.server ), published: text( site.publish.published ), tried: text( site.publish.tried ),
 				said: text( site.publish.said ), ok: false !== site.publish.ok,
 			} : null,
+			// The site itself, as a visitor sees it.  Built here from the host's own name for the site, and only ever https.
+			visit: text( site.domain ) ? 'https://' + text( site.domain ) + '/' : '',
 			// The door to the site's own dashboard.  The address is the host's; from the dash, a site on the
 			// campus sign-in sends the reader straight on, already known.  A site that is files has no dashboard.
 			door: false !== site.wordpress && text( site.domain ) ? 'https://' + text( site.domain ) + '/wp-login.php' + ( 'campus' === site.sign_in ? '?from=dash' : '' ) : '',

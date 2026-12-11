@@ -9,7 +9,7 @@
  *
  * Connected: inviting someone to a site, taking someone off it, a unit's
  * welcome, asking for a new site, answering a question about that request,
- * asking for a hold and for its release.  A form that is not
+ * asking for a hold (with its reason, on this page) and for its release.  A form that is not
  * connected says so when pressed, beside its button.
  */
 ( function () {
@@ -82,6 +82,16 @@
 				send( { what: 'welcome', node: form.dataset.node, text: words ? words.value : '' } );
 				return;
 			}
+			if ( 'hold' === form.dataset.ask ) {
+				// A hold is asked for where the reader is, with its reason.  The host decides whether they may.
+				const why = form.querySelector( 'input[name="reason"]' );
+				if ( ! why || ! why.value.trim() ) {
+					note( button, 'Give the reason first.  The site’s owners are shown it.' );
+					return;
+				}
+				send( { what: 'hold', site: form.dataset.site, reason: why.value.trim() } );
+				return;
+			}
 			if ( 'invite' !== form.dataset.ask ) {
 				note( button, 'Nothing was sent.  This form is not connected to the host yet; the hosting team can do this for you today.' );
 				return;
@@ -111,9 +121,6 @@
 				}
 			} else if ( 'release' === ask ) {
 				send( { what: 'release', site: site } );
-			} else if ( 'hold' === ask ) {
-				// A hold needs a reason, and the page that asks for one is the list under Sites.
-				window.location.assign( String( page.list || '' ) + '&hold=' + encodeURIComponent( site ) );
 			}
 		} );
 	} );

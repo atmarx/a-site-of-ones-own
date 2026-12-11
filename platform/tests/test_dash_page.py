@@ -263,5 +263,54 @@ class TheDoorToASitesDashboard(unittest.TestCase):
         self.assertNotIn("Open its dashboard", SCRIPT[SCRIPT.index("( files( site ) ? '<div class=\"card-go card-kind\">"):SCRIPT.index(": '<div class=\"card-go\"><a class=\"button\"")])
 
 
+class TheWayToTheSiteItself(unittest.TestCase):
+    """Seen on a host: a list of twenty sites, and no way to visit one from it."""
+
+    def test_the_address_is_a_link_on_a_card_and_in_every_row_of_the_list(self):
+        self.assertIn("const visit = ( site ) => '<a href=\"' + esc( D.viewer && site.visit ? site.visit : '#' ) + '\">' + esc( site.domain ) + '</a>';", SCRIPT)
+        row = SCRIPT[SCRIPT.index("const row = ( site ) =>"):SCRIPT.index("function branch( node, depth )")]
+        self.assertIn("<span class=\"site-where\">' + visit( site ) + '</span>", row)
+        card = SCRIPT[SCRIPT.index("const card = ( site ) =>"):SCRIPT.index("/* ---- the reader's own sites, on a page that is a unit's")]
+        self.assertIn("<div class=\"site-where\">' + visit( site ) + ' '", card)
+        # No address that goes nowhere is left on a page a host serves.
+        self.assertNotIn('<a href="#">\' + esc( site.domain )', SCRIPT)
+
+    def test_the_address_is_built_from_the_hosts_own_name_for_the_site_and_is_only_ever_https(self):
+        self.assertIn("visit: text( site.domain ) ? 'https://' + text( site.domain ) + '/' : '',", ADAPT)
+        # Nothing the list carries is used as an address whole: a list that said "javascript:" would get nowhere.
+        self.assertNotIn("visit: text( site.visit", ADAPT)
+        self.assertNotIn("site.url", ADAPT)
+
+
+class AHoldIsAskedForWhereTheReaderIs(unittest.TestCase):
+    """Seen on a host: asking for a hold from the dash took the reader to the list inside WordPress's own dashboard."""
+
+    FORMS = (DESK / "forms.js").read_text(encoding="utf-8")
+
+    def test_the_reason_is_asked_for_on_the_dash(self):
+        sheet = SCRIPT[SCRIPT.index("function sheet( site ) {"):SCRIPT.index("const facts = '<dl class=\"facts\">'")]
+        self.assertIn("<form data-ask=\"hold\" data-site=\"' + esc( site.domain ) + '\" onsubmit=\"return false\">", sheet)
+        self.assertIn('<input type="text" name="reason" maxlength="500" required>', sheet)
+        self.assertIn("Why, in a sentence the site’s owners can act on", sheet)
+        # Only those the host says may hold are offered it, as before.
+        self.assertLess(sheet.index("if ( me.may_hold ) {"), sheet.index('data-ask="hold"'))
+
+    def test_it_is_sent_as_any_other_request_and_the_reader_stays_on_the_dash(self):
+        self.assertIn("send( { what: 'hold', site: form.dataset.site, reason: why.value.trim() } );", self.FORMS)
+        for never in ("window.location", "location.assign", "&hold=", "page.list"):
+            self.assertNotIn(never, self.FORMS, never)
+        # The page that takes it sends the reader back to where they asked.
+        self.assertIn("wp_safe_redirect( $dash ? add_query_arg( 'asked', $asked, home_url( '/' ) )", PAGE)
+
+    def test_a_hold_with_no_reason_is_not_sent_and_the_page_refuses_one_too(self):
+        self.assertIn("if ( ! why || ! why.value.trim() ) {", self.FORMS)
+        self.assertIn("( 'hold' === $what && '' === $reason )", PAGE)
+
+    def test_who_may_hold_is_still_not_the_pages_to_decide(self):
+        hold = self.FORMS[self.FORMS.index("if ( 'hold' === form.dataset.ask ) {"):self.FORMS.index("if ( 'invite' !== form.dataset.ask ) {")]
+        for never in ("may_hold", "standing", "kind"):
+            self.assertNotIn(never, hold, never)
+
+
 if __name__ == "__main__":
     unittest.main()

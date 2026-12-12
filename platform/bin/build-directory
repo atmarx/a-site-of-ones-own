@@ -4,10 +4,16 @@ group's site by unit, departments under their colleges, and a page per unit.
 
     sudo build-directory --output /home/directory/public_html [--settings FILE] [--include-unlisted]
 
-The directory is the site inventory, rendered.  Nothing is typed into it: the
-list of sites comes from Virtualmin, and each site's name, one-line
-description and address come from that site's own WordPress settings, so a
-group that renames itself is renamed here the next time this runs.
+The directory is the site inventory, rendered.  For a site on this host
+nothing is typed into it: the list of sites comes from Virtualmin, and each
+site's name, one-line description and address come from that site's own
+WordPress settings, so a group that renames itself is renamed here the next
+time this runs.
+
+A group's site that is hosted somewhere else is listed too, beside the
+others under its unit, with a small mark that it is not hosted here.  Those
+are the only entries a person wrote: the hosting team adds each one, having
+looked at it (see site-listings).  This does not fetch them.
 
 A site appears once it has been opened to search engines, which is what
 "launching" means on this platform (see site-launch).  A site still being written is left
@@ -45,6 +51,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import site_kind  # noqa: E402  (beside this file)
+import site_listings  # noqa: E402  (beside this file)
 import site_tree  # noqa: E402  (beside this file)
 import tenant_files  # noqa: E402  (beside this file)
 
@@ -82,6 +89,7 @@ li { margin: 0; padding: .75rem 0; }
 li + li { border-top: 1px solid var(--rule); }
 li a { color: var(--link); font-weight: 600; text-underline-offset: .15em; }
 li span { display: block; color: var(--quiet); }
+li small { font-size: .8125rem; font-weight: 400; color: var(--quiet); border: 1px solid var(--rule); border-radius: 999px; padding: .05rem .5rem; margin-left: .5rem; white-space: nowrap; }
 .note { font-size: .9375rem; color: var(--quiet); }
 footer { margin-top: 3.5rem; padding-top: 1rem; border-top: 1px solid var(--rule); font-size: .9375rem; color: var(--quiet); }
 footer a, p a { color: var(--link); }
@@ -207,8 +215,11 @@ def load_held(path=HOLD_FILE):
         return set()
 
 
-def arrange(sites, settings, include_unlisted, held=(), tree=None):
+def arrange(sites, settings, include_unlisted, held=(), tree=None, elsewhere=()):
     """Group probed sites into the units they sit under.  Returns (units, unassigned).
+
+    elsewhere is the listings of sites hosted somewhere else, each with the
+    unit it was listed under.  They sit among that unit's sites by name.
 
     Each unit is a node that has sites of its own, with the path down to it
     from the top of what is printed: [(code, name), ...], itself last.  They
@@ -231,6 +242,15 @@ def arrange(sites, settings, include_unlisted, held=(), tree=None):
             path = [(step, site_tree.name_of(tree, step, settings["units"])) for step in site_tree.path_to(tree, code)[1:]]
             units[code] = {"code": code, "name": path[-1][1], "path": path, "sites": []}
         units[code]["sites"].append(site)
+    for listing in elsewhere:
+        code = listing["unit"]
+        if code not in tree["nodes"] or listing["address"] in settings["exclude"]:
+            continue
+        if code not in units:
+            path = [(step, site_tree.name_of(tree, step, settings["units"])) for step in site_tree.path_to(tree, code)[1:]]
+            units[code] = {"code": code, "name": path[-1][1], "path": path, "sites": []}
+        units[code]["sites"].append({"address": listing["address"], "name": listing["name"], "description": listing["description"],
+                                     "listed": True, "elsewhere": True})
     ordered = sorted(units.values(), key=lambda unit: [(name.lower(), step) for step, name in unit["path"]])
     skipped = said_nothing(ordered, tree)
     for unit in ordered:
@@ -245,8 +265,11 @@ def site_item(site):
         description = "<span>%s</span>" % html.escape(site["description"])
     elif not site["listed"]:
         description = "<span>In preparation.</span>"
-    return '<li><a href="%s">%s</a>%s</li>' % (
-        html.escape(site["address"], quote=True), html.escape(site["name"]), description,
+    # The one thing said of a site hosted elsewhere: that it is.  A link to it is a link like any other,
+    # with no page in between; "you are leaving" is a redirect, and a redirect is a thing to be abused.
+    mark = "<small>hosted elsewhere</small>" if site.get("elsewhere") else ""
+    return '<li><a href="%s">%s</a>%s%s</li>' % (
+        html.escape(site["address"], quote=True), html.escape(site["name"]), mark, description,
     )
 
 
@@ -409,15 +432,29 @@ def main():
     tree, left_out = site_tree.load()
     for line in left_out:
         print("the tree of units: %s" % line)
-    units, unassigned = arrange(sites, settings, arguments.include_unlisted, load_held(), tree)
+    elsewhere, adrift = [], []
+    try:
+        listings, unread = site_listings.load()
+        for line in unread:
+            print("the listings of sites hosted elsewhere: %s" % line)
+        elsewhere, adrift = site_listings.for_the_directory(listings, tree)
+    except site_listings.Unreadable as problem:
+        # The sites on this host are still listed.  What cannot be read is said, and left out.
+        print("the listings of sites hosted elsewhere: %s" % problem)
+    units, unassigned = arrange(sites, settings, arguments.include_unlisted, load_held(), tree, elsewhere)
     settings["_bar"] = load_bar()
     pages = render(units, settings)
     write(pages, arguments.output)
     if arguments.owner:
         subprocess.run(["chown", "-R", "%s:%s" % (arguments.owner, arguments.owner), arguments.output], check=True)
 
-    listed = sum(len(unit["sites"]) for unit in units)
+    listed = sum(1 for unit in units for site in unit["sites"] if not site.get("elsewhere"))
     print("%d of %d sites listed, in %d units" % (listed, len(sites), len(units)))
+    if elsewhere:
+        print("%d listed that %s hosted elsewhere" % (len(elsewhere), "is" if len(elsewhere) == 1 else "are"))
+    for listing in adrift:
+        print("listed under a unit that is not in the tree any more, so left out: %s (%s); site-listings %s --unit CODE"
+              % (listing["id"], listing["address"], listing["id"]))
     for site in unassigned:
         print("not in any unit (not placed under one, and its account name has no unit prefix): %s" % site["domain"])
     return 0

@@ -271,6 +271,29 @@ sudo host-prepare --desk-open-to nobody               # shut again
 
 Someone who comes in this way is given a reader's account on the desk the first time they sign in, under the name the sign-in service gives.  They are shown a welcome, the form and their own requests, and nothing about anyone's site.  It is the one kind of account on this platform that you did not make: the sign-in service decides it.  Shutting the door again stops new ones; it removes nobody.
 
+## List a group's site that is hosted somewhere else
+
+A research group whose site lives elsewhere belongs in the directory beside the ones hosted here.  It is printed under its unit like any other, with a small mark, "hosted elsewhere", and a link that goes straight there.
+
+```
+sudo site-listings                       # every listing
+sudo site-listings --add https://group.example.org/ --name "Coastal Sediments Group" \
+                   --unit geo --owner pat@example.edu --line "How estuaries move sand." --ref HELP-20417
+sudo site-listings L3 --line "A new line under the name."
+sudo site-listings L3 --address https://new.example.org/
+sudo site-listings L3 --remove
+```
+
+**You are the check.**  This is the one place where something a person asked for becomes a link on your institution's own directory, and nothing on the host fetches the address, when you add it or afterwards.  Before you add one, open it: is it the group's site, is it theirs, and is the person you are naming as its owner at your institution and answering for it?  Look through the list now and then.  A name that lapses can be bought by anyone, and the directory will go on linking to it until you take it out.
+
+**What the address may be.**  `https`, at a name, and a plain path.  Not an address in numbers, not a port, not a question mark or anything after one.  Never a site on this host: those list themselves once launched.
+
+**What else it needs.**  A unit that is in the tree (`site-tree` shows them), so the directory has a heading to put it under; a host with no tree has nowhere to list one.  The owner is a person, by address, and one person has at most five.  The name and the one line are the group's own words; the directory prints them as plain text.
+
+**To leave one out without removing it,** put its address in the directory settings' `exclude` list, as you would a site's.
+
+Today a listing is asked for through your own service desk and added here by hand; `--ref` keeps the ticket's number.  The owner cannot yet change it from their own page.
+
 ## Give a site a new address
 
 Choice 4.  The new address has to reach this host first.  Say yes to keeping the old address unless it was never public: visitors arriving at the old one are sent on to the same page at the new one.

@@ -321,7 +321,7 @@ class DepartmentsUnderColleges(unittest.TestCase):
     def test_the_tree_is_read_by_the_command_and_what_it_left_out_is_said(self):
         source = (Path(__file__).resolve().parents[1] / "bin" / "build-directory").read_text(encoding="utf-8")
         self.assertIn("tree, left_out = site_tree.load()", source)
-        self.assertIn("load_held(), tree)", source)
+        self.assertIn("load_held(), tree, elsewhere)", source)
 
 
 if __name__ == "__main__":

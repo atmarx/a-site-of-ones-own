@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""Sites the directory lists that are hosted somewhere else: see them, add one, change one, take one out.
+
+    sudo site-listings                       every listing
+    sudo site-listings --of EMAIL            one person's
+
+    sudo site-listings --add https://group.example.org/ --name "Coastal Sediments Group" \\
+                       --unit geo --owner pat@example.edu [--line "How estuaries move sand."] [--ref HELP-20417]
+    sudo site-listings L3 --name "..." | --line "..." | --address https://... | --unit CODE | --owner EMAIL
+    sudo site-listings L3 --remove
+
+A research group whose site lives elsewhere belongs in the directory beside
+the ones hosted here.  The directory prints it under its unit, the same as
+any other, with a small mark that it is not hosted here.
+
+Look at the address before you add it.  This is the one place where
+something a person asked for becomes a link on the institution's own
+directory, and nothing on this host fetches it, now or afterwards.  You are
+the check: that it is the group's site, that it is theirs, and that the
+person named is at the institution and answers for it.  Look again now and
+then; a name that lapses can be bought by anyone.
+
+What a listing's address may be: https, at a name, and a plain path.  No
+address in numbers, no port, no question mark.  Never a site on this host:
+those list themselves once launched.  One person has at most five.
+
+--owner is whose it is: a person at the institution, by their address.
+--ref is your own service desk's name for the request this came from.
+
+Every change is logged, and the directory is rebuilt when one is made.
+
+Exit status: 0 done; 1 refused, or the listings could not be read; 2 it could not run.
+"""
+
+import argparse
+import datetime
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_listings  # noqa: E402  (beside this file)
+import site_tree  # noqa: E402  (beside this file)
+
+TOOLS = Path(__file__).resolve().parent
+LOG_DIR = Path("/var/log/research-web-hosting")
+LOG = LOG_DIR / "listings.log"
+
+
+def record(what, by, log=None):
+    """One line per change, kept where only root can read it: the lines name people."""
+    log = Path(log) if log else LOG
+    log.parent.mkdir(mode=0o750, exist_ok=True)
+    line = json.dumps({"time": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                       "by": by, "change": what}, sort_keys=True)
+    descriptor = os.open(str(log), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    with os.fdopen(descriptor, "a", encoding="utf-8") as handle:
+        handle.write(line + "\n")
+
+
+def hosted(run=subprocess.run):
+    """Every name a site on this host answers to, its other names included.  None when the host cannot say."""
+    listing = run(["virtualmin", "list-domains", "--name-only"], capture_output=True, text=True)
+    if listing.returncode != 0:
+        return None
+    return {line.strip().lower() for line in listing.stdout.splitlines() if line.strip()}
+
+
+def shown(listing, tree):
+    unit = site_tree.name_of(tree, listing["unit"]) if listing["unit"] in tree["nodes"] else "%s, which is not a unit any more" % listing["unit"]
+    lines = ["%-5s %s" % (listing["id"], listing["name"]),
+             "      %s" % listing["address"]]
+    if listing["line"]:
+        lines.append("      %s" % listing["line"])
+    lines.append("      under %s; %s's; listed %s%s%s" % (
+        unit, listing["owner"], listing["at"][:10],
+        " by %s" % listing["by"] if listing["by"] else "", " (%s)" % listing["ref"] if listing["ref"] else ""))
+    return "\n".join(lines)
+
+
+def rebuild(run=subprocess.run):
+    """Have the directory rebuilt.  Returns a sentence only when that did not work."""
+    built = run([str(TOOLS / "refresh-directory")], capture_output=True, text=True)
+    if built.returncode != 0:
+        return "The directory could not be rebuilt just now; it is rebuilt every hour, or run refresh-directory to see why."
+    return ""
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter,
+                                     epilog="\n\n".join(__doc__.split("\n\n")[1:]))
+    parser.add_argument("listing", nargs="?", metavar="ID")
+    parser.add_argument("--add", metavar="ADDRESS")
+    parser.add_argument("--address")
+    parser.add_argument("--name")
+    parser.add_argument("--line")
+    parser.add_argument("--unit")
+    parser.add_argument("--owner", metavar="EMAIL")
+    parser.add_argument("--ref", default="")
+    parser.add_argument("--remove", action="store_true")
+    parser.add_argument("--of", metavar="EMAIL")
+    parser.add_argument("--json", action="store_true")
+    arguments = parser.parse_args(argv)
+
+    if os.geteuid() != 0:
+        print("Run this as root (sudo).", file=sys.stderr)
+        return 2
+    changes = [name for name in ("address", "name", "line", "unit", "owner") if getattr(arguments, name) is not None]
+    if arguments.add and (arguments.listing or arguments.remove or arguments.address):
+        print("--add makes a new listing; it does not go with an ID, --address or --remove.", file=sys.stderr)
+        return 2
+    if arguments.remove and (changes or not arguments.listing):
+        print("Which one?  site-listings L3 --remove, and nothing else with it.", file=sys.stderr)
+        return 2
+    if changes and not arguments.add and not arguments.listing:
+        print("Which listing?  site-listings L3 --%s ..., or --add ADDRESS for a new one." % changes[0], file=sys.stderr)
+        return 2
+    by = os.environ.get("SUDO_USER") or "root"
+    try:
+        tree, left_out = site_tree.load()
+        if not (arguments.add or arguments.remove or (arguments.listing and changes)):
+            listings, dropped = site_listings.load()
+            for line in dropped:
+                print("Left out: %s." % line, file=sys.stderr)
+            chosen = listings["listings"]
+            if arguments.listing:
+                chosen = [site_listings.find(listings, arguments.listing.strip().upper())]
+            if arguments.of:
+                chosen = site_listings.of(listings, arguments.of)
+            if arguments.json:
+                print(json.dumps(chosen, indent=2, sort_keys=True))
+            elif not chosen:
+                print("Nothing is listed that is hosted elsewhere." if not arguments.of else "Nothing is listed as theirs.")
+            else:
+                print("\n\n".join(shown(one, tree) for one in chosen))
+            return 1 if dropped else 0
+
+        here = hosted()
+        if here is None and (arguments.add or arguments.address):
+            print("The host could not say which sites are its own, so nothing was listed: a listing is never one of them.", file=sys.stderr)
+            return 2
+        with site_listings.changing() as listings:
+            if arguments.add:
+                when = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                made = site_listings.add(listings, arguments.add, arguments.name, arguments.line or "", arguments.unit or "",
+                                         arguments.owner, "", when, tree, hosted=here or (), ref=arguments.ref)
+                said = ["Listed as %s: %s, at %s, under %s, %s's" % (made["id"], made["name"], made["address"], made["unit"], made["owner"])]
+            elif arguments.remove:
+                gone = site_listings.remove(listings, arguments.listing.strip().upper())
+                said = ["No longer listed: %s, %s, at %s" % (gone["id"], gone["name"], gone["address"])]
+            else:
+                identifier = arguments.listing.strip().upper()
+                said = ["%s: %s" % (identifier, one) for one in site_listings.change(
+                    listings, identifier, tree, hosted=here or (), where=arguments.address, name=arguments.name,
+                    line=arguments.line, unit=arguments.unit, owner=arguments.owner)]
+    except (site_listings.Refused, site_listings.Unreadable) as problem:
+        print(str(problem), file=sys.stderr)
+        return 1
+    if not said:
+        print("Nothing to change: it is that already.")
+        return 0
+    for line in said:
+        record(line, by)
+        # Never recapitalised: a line can begin with an address, and an address is not a sentence.
+        print(line if line.endswith(("/", ".")) else line + ".")
+    trouble = rebuild()
+    if trouble:
+        print(trouble)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

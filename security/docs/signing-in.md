@@ -1,6 +1,6 @@
 # SIGN · Signing in
 
-**State** built · **Checked against** `c897ad9` · 9 December 2026
+**State** built · **Checked against** `908f04d` · 12 December 2026
 
 ## Objective
 
@@ -21,6 +21,7 @@ A stranger is kept from every sign-in page.  One site's owners are kept from eve
 | SIGN-9 | **Someone refused at a sign-in page from outside the named networks is shown a page that says so,** the platform's own or one the institution supplies, checked before it is installed |
 | SIGN-10 | **Only the host sets the address on an account, on every site.**  An account's address is how the host knows whose it is.  Whatever way WordPress is asked to save an account, an existing one keeps the address it has; the host's own command line is the one hand let through.  A person's name on their group's site stays theirs to set |
 | SIGN-11 | **An account with no role is nobody, on every site.**  However it came by its cookie, WordPress is told there is no signed-in person.  A sign-in as such an account ends there: its sessions are destroyed, its cookies cleared, and it is shown one sentence saying the site's owner took it off.  The refusal is a signal the hosting team can watch for.  This is in every site's rules, not the sign-in plugin's, so it holds on a site with passwords too |
+| SIGN-12 | **Nobody signs in to a site as the host's own account, on every site.**  Every site is installed with one Administrator for the hosting team, whose password nobody holds, carrying the host's support address.  Through the web that account is never the current user, however it came by its cookie, and a sign-in as it ends there: sessions destroyed, cookies cleared, one sentence, and a signal.  The host's command line still acts as it.  The support address should be one nobody can sign in with as well, and the setup instructions say so |
 
 ## Tests
 
@@ -40,6 +41,7 @@ Made against a development stand-in for a campus sign-in service, in a real brow
 | A throwaway site taken through its whole life on a host set up for sign-in: created already connected, renamed, repaired after its sign-in plugin was switched off, removed | The hosting team | Run | At each step the sign-in service knew what it should and had forgotten what it should |
 | SIGN-10: a person changes their own address, seven ways: by name and by number, two verbs, capitals only, with another field beside it; an Administrator changes someone else's | P-9, P-2, the hosting team's own account | Run, by the attacking agent, in a throwaway site with the rules loaded.  Run in a real browser by the builder | The address stayed as it was every time; the other field was saved |
 | SIGN-11: a removed account, and one given a role that does not exist, present cookies made while they had one, at the REST interface and the dashboard; the removed one tries an application password and its own password.  An Editor's cookie alongside | P-9 | Run, by the attacking agent, in a throwaway site with the rules loaded | Both refused with their cookies; the application password refused; the password sign-in ended in the sentence with every cookie cleared and no session left; the Editor's cookie worked |
+| SIGN-12: a person whom the sign-in service vouches for under the host's support address signs in to a connected site.  Before `908f04d` and after.  An Editor on the same site signs in afterwards; the host's command line acts as the account | P-2 | Run, by the builder, in a throwaway site at home.  The rules read by the finder | Before: the site's dashboard as its Administrator, with users and plugins, which is [F-36](findings.md).  After: the sentence, a 403, no session and the signal; the Editor in as before; the command line unchanged |
 | SIGN-5: what counts as having written something, run with the removal's own count | The hosting team | Run, by the attacking agent | An account whose only traces were an empty draft from opening the dashboard and an agreement it had recorded counted as having written nothing, and was removed; see SIGN-L7 |
 
 ## Limits
@@ -51,6 +53,7 @@ Made against a development stand-in for a campus sign-in service, in a real brow
 - **SIGN-L5.  Whoever can register a site with the sign-in service holds a real key.**  That credential lives in one root-only file on the host.
 - **SIGN-L6.  A name on a group's own site is free text.**  A person can call themselves anything there, the hosting team's name included.  It is their byline; no list of the host's reads it back, and the desk does not show it.
 - **SIGN-L7.  Removing an account forgets which person it was.**  The count of what an account wrote looks at pages, posts, revisions, pictures and comments.  A plugin that records who did something by account number, such as who recorded a person's agreement to be listed, is not counted.  After removal that record names an account that no longer exists, and nothing on the site says whose it was.  The host's record of who stood where keeps the address; it does not keep the account number beside it.
+- **SIGN-L8.  The host's own account is known by its name.**  SIGN-12 looks for the account `new-site` makes.  An Administrator added to a site by hand under another name is not covered, though an Administrator appearing on a site is a signal the hosting team can watch for.
 
 ## Where to look
 

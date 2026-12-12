@@ -138,7 +138,7 @@ The wall between sites is the operating system's own accounts, not WordPress.  A
 | 10000 | The same networks | The control panel |
 | 9100 | The one address named for monitoring | Task metrics |
 
-**Within 443: every site's sign-in page and dashboard.**  `host-prepare --admin-networks` limits them to named networks, on every site at once; the public pages are untouched.  **The default is `any`: out of the box, every dashboard on the host can be reached from anywhere.**  Turning it on means editors need the campus network or its VPN.  Behind a front door, the list is only as good as the front door's word about who the visitor is.
+**Within 443: every site's sign-in page and dashboard.**  `host-prepare --admin-networks` limits them to named networks, on every site at once; the public pages are untouched.  **The default is `any`: out of the box, every dashboard on the host can be reached from anywhere.**  While it is, `launch-check` and the end of `host-prepare` say so as a warning, and `last-night` repeats it each morning; it stops nothing, because a campus with no VPN may choose it.  Turning it on means editors need the campus network or its VPN.  Behind a front door, the list is only as good as the front door's word about who the visitor is.
 
 **Out of the hosting VM:** the sign-in service, the mail relay (root only; no site can open a mail port at all), the counting service (the web server only), backup storage, the certificate authority, package mirrors, the WordPress directory and a vulnerability feed.  The full list, which account opens each, and what happens when each is unreachable, is in [The system, drawn](architecture.md#what-the-host-reaches-out-to) (Lens: [OUT](../security/docs/what-leaves-the-host.md), [NAME](../security/docs/names-certificates-front-door.md)).
 
@@ -240,6 +240,7 @@ Each section above names the Lens page behind it.  Every fault found in those co
 The platform cannot do these for itself.  Each one left undone means a control does not hold, and in most cases nothing on any site will say so.  The full list, with which control fails without each, is [What the adopter has to do](../security/docs/adopter-responsibilities.md).  The ones that fall to a systems team:
 
 - **Guard root:** named people, named networks, a second factor.
+- **Make the support address one nobody can sign in with:** a shared mailbox or a list, never a person's own.  Every site's hosting-team Administrator carries it.
 - **Decide whether dashboards are reachable from anywhere.**  Out of the box they are; `host-prepare --admin-networks` changes that.
 - **Patch past what the host does:** anything the weekly window only counted, and urgent kernel fixes out of window.
 - **Give the host an address to tell,** and have somebody read it, every working day.

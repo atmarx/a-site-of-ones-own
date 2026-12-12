@@ -130,5 +130,34 @@ class NobodyOnTheSite(unittest.TestCase):
         self.assertEqual(before.count("{") - before.count("}"), 0, "not inside another block")
 
 
+class TheHostsOwnAccount(unittest.TestCase):
+    """Seen on a throwaway site: a person whose campus address was the support account's arrived as its Administrator."""
+
+    BLOCK = RULES[RULES.index(" * The support account is nobody's to sign in as."):RULES.index(" * The way back")]
+
+    def test_it_is_never_the_current_user_through_the_web(self):
+        self.assertIn("'determine_current_user',", self.BLOCK)
+        self.assertIn("return research_web_hosting_is_support_account( get_userdata( (int) $user_id ) ) ? 0 : $user_id;", self.BLOCK)
+        self.assertIn("PHP_INT_MAX\n\t);", self.BLOCK, "after everything else that decides who is asking")
+
+    def test_it_is_known_by_its_name_and_by_nothing_a_site_can_change_from_a_dashboard(self):
+        self.assertIn("'platform-support' === $user->user_login", self.BLOCK)
+        self.assertIn("readonly SUPPORT_USER='platform-support'", (PLATFORM / "bin" / "new-site").read_text(encoding="utf-8"))
+
+    def test_a_sign_in_as_it_ends_there_with_no_session_a_sentence_and_a_line(self):
+        signed = self.BLOCK[self.BLOCK.index("'wp_login',"):]
+        for first in ("$sessions->destroy_all();", "wp_clear_auth_cookie();", "research_web_hosting_signal( 'signin_refused_support_account' );"):
+            self.assertLess(signed.index(first), signed.index("wp_die("), first)
+        self.assertIn("array( 'response' => 403 )", signed)
+        self.assertIn("nobody signs in as that one", signed)
+
+    def test_the_host_still_acts_as_it_from_its_own_command_line(self):
+        self.assertIn("if ( 'cli' !== PHP_SAPI ) {\n\tadd_filter(\n\t\t'determine_current_user',", self.BLOCK)
+
+    def test_it_holds_whether_or_not_the_site_uses_the_campus_sign_in(self):
+        before = RULES[:RULES.index(" * The support account is nobody's to sign in as.")]
+        self.assertEqual(before.count("{") - before.count("}"), 0, "not inside another block")
+
+
 if __name__ == "__main__":
     unittest.main()

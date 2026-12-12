@@ -1,0 +1,12 @@
+// Someone signed in at the campus sign-in under the address of the host's
+// own account, which is an Administrator on every site, and was turned away
+// at the site.  It should never happen: the support address is meant to be
+// one nobody can sign in with.  One line is worth finding out who holds it.
+Syslog
+| where Facility == "local5" and ProcessName == "research-web-hosting"
+| where SyslogMessage startswith "signal "
+| extend s = parse_json(substring(SyslogMessage, 7))
+| extend Event = tostring(s.event), Origin = tostring(s.origin), Site = tostring(s.site), Id = tostring(s.id)
+| where Event == "signin_refused_support_account"
+| project TimeGenerated, Computer, Site, Id
+| order by TimeGenerated desc

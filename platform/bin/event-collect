@@ -58,7 +58,9 @@ EVENTS = ("role_set", "role_added", "role_removed", "account_deleted",
           # A site's contact form reached its ceiling for the hour and is refusing messages.
           "form_closed",
           # Someone with an account and no role on a site signed in to it, and was turned away.
-          "signin_refused_no_role")
+          "signin_refused_no_role",
+          # Someone signed in at the campus sign-in under the address of the host's own account, and was turned away.
+          "signin_refused_support_account")
 # What each fact may look like.  Role names and the short names of plugins and
 # themes have no spaces and no "@", so nothing shaped like a person's name or
 # address passes as one.  A site that has been broken into can still tell

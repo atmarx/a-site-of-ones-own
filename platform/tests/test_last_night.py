@@ -92,5 +92,34 @@ class TheReport(unittest.TestCase):
         self.assertIn('if not arguments.report_only:\n        state.mkdir(parents=True, exist_ok=True)\n        (state / "fleet-report.json")', updater)
 
 
+class StillAsItWasSet(unittest.TestCase):
+    """What launch-check warns of is said every morning it is still so, to the person who reads this every day."""
+
+    def test_an_open_dashboard_is_said_with_the_line_to_run(self):
+        for settings in ("ADMIN_NETWORKS=''\n", "TLS_MODE='edge'\nADMIN_NETWORKS=\n", "TLS_MODE='edge'\n"):
+            said = tool.standing(settings)
+            self.assertEqual(said[0], "Still as it was set", settings)
+            self.assertIn("Anyone on the internet can reach every site's sign-in page and dashboard.", said[1])
+            self.assertIn("host-prepare --admin-networks 192.0.2.0/24,2001:db8::/32", said[2])
+
+    def test_a_host_with_its_networks_named_is_told_nothing(self):
+        self.assertEqual(tool.standing("ADMIN_NETWORKS='192.0.2.0/24,2001:db8::/32'\n"), [])
+
+    def test_settings_that_cannot_be_read_are_not_this_tools_to_find(self):
+        self.assertEqual(tool.standing(None), [])
+
+    def test_it_never_makes_the_morning_check_fail(self):
+        source = (PLATFORM / "bin" / "last-night").read_text(encoding="utf-8")
+        ending = source[source.index("    still = standing(settings)"):]
+        self.assertIn("return 1 if wrong or asks else 0", ending)
+        self.assertNotIn("still else", ending)
+
+    def test_it_says_what_launch_check_and_host_prepare_say(self):
+        words = "nyone on the internet can reach every site's sign-in page and dashboard"
+        for name in ("launch-check", "host-prepare", "last-night"):
+            self.assertIn(words, (PLATFORM / "bin" / name).read_text(encoding="utf-8"), name)
+        self.assertIn("WARNING: anyone on the internet", (PLATFORM / "bin" / "host-prepare").read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()

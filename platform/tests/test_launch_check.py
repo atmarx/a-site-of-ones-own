@@ -276,8 +276,30 @@ class ChoicesAreShownNotJudged(unittest.TestCase):
     def test_an_open_dashboard_passwords_and_outside_patching_are_notes(self):
         lines = tool.judge(ready_host(identity=False, settings={"ADMIN_NETWORKS": "", "OS_UPDATES": "", "DIRECTORY_SITE": ""}))
         self.assertNotIn(tool.NOT_READY, states(lines))
-        self.assertEqual(states(lines).count(tool.NOTE), 4)
+        self.assertEqual(states(lines).count(tool.NOTE), 3)
         self.assertTrue(about(lines, "--password-link"))
+
+    def test_a_dashboard_open_to_the_internet_is_a_warning_that_stops_nothing(self):
+        """The one choice here that keeps out the most; and a campus with no network to name is right to leave it."""
+        lines = tool.judge(ready_host(settings={"ADMIN_NETWORKS": ""}))
+        found = about(lines, "sign-in page and dashboard")
+        self.assertEqual([line[0] for line in found], [tool.WARNING])
+        self.assertIn("host-prepare --admin-networks 192.0.2.0/24,2001:db8::/32", found[0][2])
+        self.assertNotIn(tool.NOT_READY, states(lines))
+        said = tool.render(lines)
+        self.assertIn("Ready for somebody else's site.", said)
+        self.assertTrue(said.rstrip().endswith("1 warning above.  It does not stop a launch."), said[-120:])
+        self.assertIn("WARNING    Anyone on the internet", said)
+
+    def test_a_host_with_its_networks_named_has_no_warning_and_no_last_line_about_one(self):
+        lines = tool.judge(ready_host())
+        self.assertNotIn(tool.WARNING, states(lines))
+        self.assertTrue(tool.render(lines).rstrip().endswith("Ready for somebody else's site."))
+
+    def test_a_warning_is_said_by_roots_tools_and_by_no_site(self):
+        rules = "".join(path.read_text(encoding="utf-8") for path in (PLATFORM / "mu-plugin").glob("*.php"))
+        self.assertNotIn("admin-networks", rules)
+        self.assertNotIn("ADMIN_NETWORKS", rules)
 
     def test_a_platform_with_no_relay_of_its_own_is_a_note(self):
         lines = tool.judge(ready_host(settings={"MAIL_RELAY": ""}))

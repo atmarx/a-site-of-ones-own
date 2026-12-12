@@ -11,7 +11,7 @@ research-web-hosting: signal {"event": "role_set", "id": "0123456789abcdef", "or
 ```
 
 - It is written under the name `research-web-hosting`, to the `local5` facility, at Notice.
-- **`event`** is one of the eighteen below, and nothing else ever appears there.
+- **`event`** is one of the nineteen below, and nothing else ever appears there.
 - **`site`** is the site's address.  The host works it out from which account wrote the line; a site cannot write a line in another site's name.  Two events are about the whole host and carry no site.
 - **`origin`** says who acted, and it does most of the work of telling ordinary from alarming:
 
@@ -114,6 +114,13 @@ There is a gentler lever, a hold without `--closed`, where visitors get a holdin
 - **Ordinary:** once, from someone who had not heard they were taken off.
 - **Look when:** it repeats from one person, or one person does it on several sites.
 - **First move:** none for the host; they got nothing.  If it repeats, tell the site's owner who is trying.
+
+### Someone signed in as the host's own account: `signin_refused_support_account`
+
+- **Means:** a person signed in at the campus sign-in under the address the host's own account carries on every site (`host-prepare --support-email`), and was turned away at the site with no session.  That account is an Administrator, and the sign-in matches people to accounts by address.
+- **Ordinary:** never.  The support address should be one nobody can sign in with.
+- **Look when:** always.  Once is enough.
+- **First move:** find out who holds a sign-in under the support address, at your sign-in service; the site cannot tell you.  Then either take that sign-in away or set a support address nobody can sign in with.  They got nothing: the site refused them.
 
 ### Scripts among the uploads: `scripts_in_uploads`
 

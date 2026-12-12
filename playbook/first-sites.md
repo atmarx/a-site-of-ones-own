@@ -51,8 +51,8 @@ sudo /opt/research-web-hosting/bin/host-prepare --tls host \
 ```
 
 - **`--tls`** is `host` when this machine holds the certificates, `edge` with `--front-door ADDRESS` when a proxy in front of it does.
-- **`--support-email`** is where each site's support account sends its notices.
-- **`--admin-networks`** limits the sign-in page and the dashboard, on every site, to the networks you list.  Include the one you are sitting on.  Leave it off and they are reachable from anywhere.
+- **`--support-email`** is where each site's support account sends its notices.  Make it an address nobody can sign in with at your sign-in service: a shared mailbox or a list, not a person's own.  That account is an Administrator on every site.  A sign-in under its address is refused at the site, and you would rather it never came.
+- **`--admin-networks`** limits the sign-in page and the dashboard, on every site, to the networks you list.  Include the one you are sitting on.  Leave it off and they are reachable from anywhere, and `launch-check` and `last-night` go on saying so.
 - **`--never-ban`** lists addresses that are never shut out for failed sign-ins.  A whole building can arrive from one address.
 - **`--site-limit`** is how much disk a new site may use, in megabytes or with a `G`.  Choose your own number; `launch-check` holds the host "not ready" until there is one, because a rebuilt host would otherwise give sites whatever the control panel starts with.
 - **`--os-updates on`** makes the host patch itself nightly and restart in a weekly window.  Add it unless something outside the host already does this, such as a cloud provider's update service.

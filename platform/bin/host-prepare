@@ -23,6 +23,10 @@ set -Eeuo pipefail
 # --support-email is the hosting team's address.  Every new site's support
 # account is created with it, and it is where WordPress sends that account's
 # notices.  Without it, new sites get a placeholder at their own name.
+# Make it an address nobody can sign in with at the campus sign-in (a shared
+# mailbox, a list): the account is an Administrator on every site, and the
+# sign-in matches people to accounts by address.  The sites refuse a sign-in
+# as it all the same.
 #
 # --canary names the site the nightly update tries first.  If that site stops
 # answering after its update, no other site is touched.  Make it one the
@@ -1367,6 +1371,8 @@ if [[ -n "${limits_differ}" ]]; then
 fi
 if [[ -n "${admin_networks}" ]]; then
   echo "Sign-in and dashboard: reachable only from ${admin_networks}."
+else
+  echo "WARNING: anyone on the internet can reach every site's sign-in page and dashboard.  Name the networks your people work from: --admin-networks 192.0.2.0/24,2001:db8::/32"
 fi
 if [[ -n "${os_updates}" ]]; then
   echo "Host patching: security updates nightly; maintenance window ${reboot_window}."

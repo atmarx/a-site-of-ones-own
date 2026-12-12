@@ -11,12 +11,14 @@ group's.  This looks at each of those things and prints one line for it:
 
     ready      it is in place
     NOT READY  it is not, and the line says what to do
+    WARNING    it does not stop you, and you would be right to change it
     note       a choice that is yours to have made, shown so that you made it
 
 It changes nothing and sends nothing.  It cannot open a link, read a page or
 restore a backup, and it says so where that matters: a person still has to.
 
-Exit status: 0 nothing is NOT READY, 1 something is, 2 it could not be run.
+Exit status: 0 nothing is NOT READY (a WARNING does not count), 1 something
+is, 2 it could not be run.
 """
 
 import json
@@ -48,7 +50,7 @@ REPORT = STATE / "fleet-report.txt"
 SENDMAIL = "/usr/sbin/sendmail"
 SUPPORT_LOGIN = "platform-support"
 A_NIGHT = 36 * 3600
-READY, NOT_READY, NOTE = "ready", "NOT READY", "note"
+READY, NOT_READY, NOTE, WARNING = "ready", "NOT READY", "note", "WARNING"
 
 
 def read_settings(text):
@@ -417,7 +419,11 @@ def judge(facts):
     if settings.get("ADMIN_NETWORKS"):
         say(READY, "Sign-in and the dashboard answer only on the networks you named")
     else:
-        say(NOTE, "Sign-in and the dashboard can be reached from anywhere", "host-prepare --admin-networks limits them")
+        # Not a note: of everything here that is a choice, this one keeps out the most.  And not NOT READY:
+        # a campus with no network of its own to name is right to leave it.
+        say(WARNING, "Anyone on the internet can reach every site's sign-in page and dashboard",
+            "name the networks your people work from, and everyone else is turned away before WordPress is asked: "
+            "host-prepare --admin-networks 192.0.2.0/24,2001:db8::/32")
     if settings.get("OS_UPDATES"):
         say(READY, "The host patches itself", "window: %s" % (settings.get("REBOOT_WINDOW") or "the default"))
     else:
@@ -455,9 +461,12 @@ def render(lines):
         if more:
             out.append("%-10s   %s" % ("", more))
     waiting = sum(1 for state, _, _ in lines if state == NOT_READY)
+    warned = sum(1 for state, _, _ in lines if state == WARNING)
     out.append("")
     out.append("Ready for somebody else's site." if not waiting else
                "%d thing(s) to settle before a site that is not the hosting team's." % waiting)
+    if warned:
+        out.append("%d warning%s above.  %s not stop a launch." % (warned, "" if warned == 1 else "s", "It does" if warned == 1 else "They do"))
     return "\n".join(out)
 
 

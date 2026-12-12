@@ -10,6 +10,8 @@ site, and looks at each site's files.  This prints, in order:
   1. Each of those jobs: when it last ran, whether it worked, when it runs next.
   2. The report the nightly update wrote: every site, what was updated, and
      anything a person should look at.
+  3. Anything about how the host is set that launch-check warns of, for as
+     long as it stays that way.  These do not change the exit status.
 
 It changes nothing.  If a job failed, the line says which command shows why.
 
@@ -25,6 +27,7 @@ import sys
 from pathlib import Path
 
 REPORT = Path("/var/lib/research-web-hosting/fleet-report.txt")
+SETTINGS = Path("/etc/research-web-hosting-platform.conf")
 METRICS = Path("/var/lib/node_exporter/textfile_collector")
 # (what it is in plain words, its unit, the name task-metric records it under)
 JOBS = (
@@ -102,6 +105,28 @@ def report_part(text, written, now):
     return lines, asks
 
 
+def standing(text):
+    """What launch-check warns of, as lines for every morning it is still so.  text is the host's settings; None when they cannot be read.
+
+    A warning nobody sees after launch day is one nobody acts on.  Said here,
+    it is said to the one person who reads this every working day.  Nothing
+    is said when the settings cannot be read: this is not the place that
+    finds a host without them.
+    """
+    if text is None:
+        return []
+    networks = None
+    for line in text.splitlines():
+        name, _, value = line.partition("=")
+        if name.strip() == "ADMIN_NETWORKS":
+            networks = value.strip().strip("'\"")
+    if networks:
+        return []
+    return ["Still as it was set",
+            "  Anyone on the internet can reach every site's sign-in page and dashboard.",
+            "  To name the networks your people work from: host-prepare --admin-networks 192.0.2.0/24,2001:db8::/32"]
+
+
 def show(unit):
     return parse_show(subprocess.run(
         ["systemctl", "show", unit, "--property=LoadState,UnitFileState,Result,ExecMainStatus,ExecMainExitTimestamp,NextElapseUSecRealtime"],
@@ -135,6 +160,14 @@ def main():
         text, written = None, now
     lines, asks = report_part(text, written, now)
     print("\n".join(lines))
+    try:
+        settings = SETTINGS.read_text(encoding="utf-8")
+    except OSError:
+        settings = None
+    still = standing(settings)
+    if still:
+        print()
+        print("\n".join(still))
     return 1 if wrong or asks else 0
 
 

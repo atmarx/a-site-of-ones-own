@@ -23,7 +23,7 @@ FROM_THE_CHECK = set(re.findall(r'"event": "([a-z_]+)"', (BIN / "house-check").r
 FROM_THE_LIMIT = {load("shut-out-signal").EVENT}
 EVERY_EVENT = FROM_SITES | FROM_THE_CHECK | FROM_THE_LIMIT
 ORIGINS = {"host", "web", "check", "limit"}
-NUMBERS = {16: "sixteen", 17: "seventeen", 18: "eighteen"}
+NUMBERS = {16: "sixteen", 17: "seventeen", 18: "eighteen", 19: "nineteen"}
 
 
 class TheGuide(unittest.TestCase):

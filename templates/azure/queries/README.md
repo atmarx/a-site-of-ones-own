@@ -11,6 +11,7 @@ One query per alert worth having, for a Log Analytics workspace that receives th
 | `shut-outs-in-an-hour.kql` | Several addresses were shut out of signing in within an hour | Alert above the threshold in the query |
 | `contact-form-closed.kql` | A site's contact form reached its hourly ceiling | Daily digest |
 | `taken-off-and-trying.kql` | Someone taken off a site signed in to it and was turned away | Daily digest |
+| `signed-in-as-the-host-account.kql` | Someone signed in under the address of the host's own account and was turned away | Alert on any result |
 | `terms-accepted-by-version.kql` | Never; it counts | A report for whoever owns your terms |
 | `host-access.kql` | Someone signed in to the host itself over SSH, or used sudo | A report, or an alert outside working hours |
 

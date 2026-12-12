@@ -1122,6 +1122,59 @@ add_action(
 );
 
 /*
+ * The support account is nobody's to sign in as.
+ *
+ * Every site is installed with one Administrator, the host's own, whose
+ * password nobody holds.  The hosting team acts as it from the host; it was
+ * never a person.  But the campus sign-in matches a person to an account by
+ * email address, and that account has one.  Whoever the sign-in service
+ * vouches for under that address would arrive, on any site on the host, as
+ * its Administrator.  A shared mailbox that cannot sign in makes that
+ * nobody.  A person's own address, or a mailbox that is one day given a
+ * sign-in, makes it somebody, on every site at once and with nothing said.
+ *
+ * So through the web that account is never the current user, however it came
+ * by its cookie, and a sign-in as it ends there, with a sentence, no session
+ * and a line in the host's log.  From the host's command line nothing
+ * changes: that way in needs root already.
+ */
+function research_web_hosting_is_support_account( $user ) {
+	return ( $user instanceof WP_User ) && 'platform-support' === $user->user_login;
+}
+if ( 'cli' !== PHP_SAPI ) {
+	add_filter(
+		'determine_current_user',
+		function ( $user_id ) {
+			if ( ! $user_id ) {
+				return $user_id;
+			}
+			return research_web_hosting_is_support_account( get_userdata( (int) $user_id ) ) ? 0 : $user_id;
+		},
+		PHP_INT_MAX
+	);
+	add_action(
+		'wp_login',
+		function ( $login, $user = null ) {
+			$user = ( $user instanceof WP_User ) ? $user : get_user_by( 'login', $login );
+			if ( ! research_web_hosting_is_support_account( $user ) ) {
+				return;
+			}
+			$sessions = WP_Session_Tokens::get_instance( $user->ID );
+			$sessions->destroy_all();
+			wp_clear_auth_cookie();
+			research_web_hosting_signal( 'signin_refused_support_account' );
+			wp_die(
+				'<p>You have signed in, but as the host&#8217;s own account on this site, and nobody signs in as that one.</p><p>Tell the hosting team.  The address on that account should not be one a person can sign in with.</p>',
+				'Not an account for a person',
+				array( 'response' => 403 )
+			);
+		},
+		1,
+		2
+	);
+}
+
+/*
  * The way back.  On a host with a desk, a person comes to this dashboard from
  * the page that lists their sites, and WordPress offers no way back to it.
  * The host says where that page is, in one file; a site cannot read the

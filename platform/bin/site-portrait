@@ -18,8 +18,11 @@ that is not square is said to be, here, when you give it.  One of 512
 pixels a side or less is shown as the very file you gave, so anything
 written inside it, such as a record of how it was made, reaches whoever
 saves it; a larger one is shown as a smaller copy, which does not carry that.  Giving an account a new
-picture removes its old one from the media.  --none takes the picture away.
-With a site alone, it lists who has one.
+picture removes its old one from the media, unless something else on the
+site still shows it: a page, an entry or a person whose own picture it is,
+another account, or words that place it.  Then it is left, and this says so.
+--none takes the picture away, by the same rule.  With a site alone, it
+lists who has one.
 
 Exit status: 0 done; 1 it could not be done; 2 it could not be run.
 """
@@ -40,6 +43,16 @@ KEY = "research_web_hosting_portrait"
 LIMIT = 8 * 1024 * 1024
 DOMAIN = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 LOGIN = re.compile(r"^[a-z0-9][a-z0-9._-]{0,59}$")
+# How many things on the site still show a picture: anything whose own picture it is, in whatever state that
+# thing is (a person taken off a page and kept for a while is one), another account, and words that place it.
+# Asked after the account being changed has let go of it, so that account is not counted.
+STILL_SHOWN = """
+global $wpdb;
+$id = PICTURE;
+echo 'shown:' . ( (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key = '_thumbnail_id' AND meta_value = %s", (string) $id ) )
+	+ (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->usermeta} WHERE meta_key = %s AND meta_value = %s", 'KEY', (string) $id ) )
+	+ (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type <> 'revision' AND post_content REGEXP %s", 'wp-image-' . $id . '([^0-9]|$)' ) ) );
+""".replace("KEY", KEY)
 KINDS = {".jpg": (b"\xff\xd8\xff",), ".jpeg": (b"\xff\xd8\xff",), ".png": (b"\x89PNG\r\n\x1a\n",), ".webp": (b"RIFF",)}
 
 
@@ -106,8 +119,10 @@ def give(user, root, login, path, wp=as_site, say=print):
     if wp(user, root, "user", "meta", "update", login, KEY, str(picture)).returncode != 0:
         say("The picture is in the site's media (%d) and the account could not be pointed at it." % picture)
         return 1
-    forget(user, root, before, wp)
+    kept = forget(user, root, before, wp)
     say("%s has a picture on this site now." % login)
+    if kept:
+        say(kept)
     # It is drawn square wherever it is shown.  Say so if this one will be squashed, or is small.
     size = re.search(r'"width":(\d+),"height":(\d+)', wp(user, root, "post", "meta", "get", str(picture), "_wp_attachment_metadata", "--format=json").stdout or "")
     if size:
@@ -119,10 +134,29 @@ def give(user, root, login, path, wp=as_site, say=print):
     return 0
 
 
+def still_shown(user, root, picture, wp=as_site):
+    """How many other things on the site show this picture, or None if the site could not say."""
+    asked = wp(user, root, "--skip-plugins", "--skip-themes", "eval", STILL_SHOWN.replace("PICTURE", "%d" % picture))
+    found = re.search(r"shown:(\d+)\s*$", asked.stdout or "")
+    return int(found.group(1)) if asked.returncode == 0 and found else None
+
+
 def forget(user, root, picture, wp=as_site):
-    """Remove an earlier picture from the media, if it is still a picture there."""
-    if picture and wp(user, root, "post", "get", str(picture), "--field=post_type").stdout.strip() == "attachment":
-        wp(user, root, "post", "delete", str(picture), "--force")
+    """Remove an earlier picture from the media, if it is still a picture there and nothing else shows it.
+
+    Returns "" when it is gone or was never there, or a line saying why it was left.  A picture is one file
+    with one number, and a site may show the same one in two places: a writer's picture that is also their
+    photo on the page of people.  Removing it for one would take it from the other without a word."""
+    if not picture or wp(user, root, "post", "get", str(picture), "--field=post_type").stdout.strip() != "attachment":
+        return ""
+    shown = still_shown(user, root, picture, wp)
+    if shown is None:
+        return "The earlier picture was left in the site's media: the site could not say whether anything else still shows it."
+    if shown:
+        return ("The earlier picture was left in the site's media, because %d other thing(s) on this site still show it.  "
+                "They go on showing the earlier one until it is changed there." % shown)
+    wp(user, root, "post", "delete", str(picture), "--force")
+    return ""
 
 
 def take(user, root, login, wp=as_site, say=print):
@@ -133,8 +167,10 @@ def take(user, root, login, wp=as_site, say=print):
     if wp(user, root, "user", "meta", "delete", login, KEY).returncode != 0:
         say("The picture could not be taken away.")
         return 1
-    forget(user, root, before, wp)
+    kept = forget(user, root, before, wp)
     say("%s has no picture on this site now." % login)
+    if kept:
+        say(kept)
     return 0
 
 

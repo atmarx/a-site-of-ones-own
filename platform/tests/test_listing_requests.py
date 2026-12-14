@@ -163,6 +163,14 @@ class TheHostingTeamsCommand(unittest.TestCase):
         self.assertIn("sudo site-requests R1 --listed", shown)
         self.assertNotIn("--with-helper", shown)
 
+    def test_every_part_of_the_line_root_pastes_is_quoted_whatever_the_rules_let_through(self):
+        # The address and the owner cannot carry anything a shell reads today.  The line must not rest on that.
+        one = dict(asked()[1], address="https://x.example.org/$(id)", owner="pat@example.edu; id", id="R1`id`")
+        line = [text for text in command.in_full(one) if "site-listings --add" in text][0]
+        self.assertIn("--add 'https://x.example.org/$(id)' ", line)
+        self.assertIn("--owner 'pat@example.edu; id' ", line)
+        self.assertIn("--ref 'R1`id`'", line)
+
     def test_once_listed_it_says_listed_and_which(self):
         data, made = asked()
         site_requests.answer(data, "R1", site_requests.MADE, "", NOW, listing="L1")

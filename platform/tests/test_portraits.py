@@ -100,9 +100,12 @@ class GivingAPicture(unittest.TestCase):
                 return Ran("attachment\n")
             if arguments[:3] == ("post", "meta", "get"):
                 return Ran(self.shape)
+            if "eval" in arguments:
+                return Ran(self.shown, 0 if self.answers else 1)
             return Ran()
         return wp
 
+    shown, answers = "shown:0\n", True
     shape = '{"width":480,"height":480,"file":"2026/12/portrait-zoe.png"}'
 
     def test_a_picture_that_is_not_square_or_is_small_is_said_to_be(self):
@@ -126,6 +129,37 @@ class GivingAPicture(unittest.TestCase):
         portrait.give("press", "/r", "zoe", self.file, self.site(before="17\n"), self.said.append)
         self.assertIn(("post", "delete", "17", "--force"), self.calls)
         self.assertLess(self.calls.index(("user", "meta", "update", "zoe", portrait.KEY, "41")), self.calls.index(("post", "delete", "17", "--force")))
+
+    def test_an_old_picture_something_else_still_shows_is_left_and_this_says_so(self):
+        # A writer's picture that is also their photo on the page of people is one file.  Removing it for
+        # the one took it from the other, on a real site, without a word.
+        self.shown = "shown:1\n"
+        self.assertEqual(portrait.give("press", "/r", "zoe", self.file, self.site(before="17\n"), self.said.append), 0)
+        self.assertNotIn(("post", "delete", "17", "--force"), self.calls)
+        self.assertIn(("user", "meta", "update", "zoe", portrait.KEY, "41"), self.calls, "the new picture is still given")
+        self.assertIn("1 other thing(s) on this site still show it", self.said[1])
+        self.calls, self.said = [], []
+        self.assertEqual(portrait.take("press", "/r", "zoe", self.site(before="17"), self.said.append), 0)
+        self.assertNotIn(("post", "delete", "17", "--force"), self.calls)
+        self.assertIn("left in the site's media", self.said[1])
+
+    def test_a_site_that_cannot_say_keeps_the_old_picture(self):
+        for shown, answers in (("", True), ("shown:0\n", False), ("Warning: something\n", True), ("shown:two\n", True)):
+            self.shown, self.answers, self.calls, self.said = shown, answers, [], []
+            portrait.give("press", "/r", "zoe", self.file, self.site(before="17\n"), self.said.append)
+            self.assertNotIn(("post", "delete", "17", "--force"), self.calls, repr(shown))
+            self.assertIn("could not say", self.said[1])
+
+    def test_the_question_counts_every_way_a_site_shows_a_picture_and_asks_for_this_one_only(self):
+        portrait.give("press", "/r", "zoe", self.file, self.site(before="17\n"), self.said.append)
+        asked = [call for call in self.calls if "eval" in call][0]
+        code = asked[-1]
+        self.assertIn("$id = 17;", code)
+        for way in ("_thumbnail_id", portrait.KEY, "wp-image-", "usermeta", "post_type <> 'revision'"):
+            self.assertIn(way, code)
+        self.assertNotIn("post_status", code, "a person kept for a while after being taken off a page still counts")
+        self.assertLess(self.calls.index(("user", "meta", "update", "zoe", portrait.KEY, "41")), self.calls.index(asked),
+                        "asked after the account has let go of it, so the account itself is not counted")
 
     def test_nobody_of_that_name_and_a_site_that_will_not_take_it(self):
         self.assertEqual(portrait.give("press", "/r", "ghost", self.file, self.site(account=""), self.said.append), 1)

@@ -187,8 +187,10 @@ def listed_in_full(one):
                   "    look up the day its domain's registration runs out (an RDAP or whois lookup shows it).",
                   "  then list it, with the unit's code from site-tree and that day:",
                   "    sudo site-listings --add %s --name %s%s --unit CODE --owner %s --expires YYYY-MM-DD --ref %s" % (
-                      one["address"], shlex.quote(one["name"]), " --line %s" % shlex.quote(one["line"]) if one["line"] else "",
-                      one["owner"], one["id"]),
+                      # Root pastes this line.  The address and the owner have passed rules that leave nothing a
+                      # shell reads, and are quoted all the same, so the line does not depend on those rules.
+                      shlex.quote(one["address"]), shlex.quote(one["name"]), " --line %s" % shlex.quote(one["line"]) if one["line"] else "",
+                      shlex.quote(one["owner"]), shlex.quote(one["id"])),
                   "  and say which listing it became:",
                   "    sudo site-requests %s --listed L…" % one["id"]]
     if one["answer"]:

@@ -7,7 +7,11 @@
     sudo site-tree --remove-node CODE                remove a node with nothing under it
     sudo site-tree --place DOMAIN --under CODE       put a site under a node
     sudo site-tree --unplace DOMAIN                  back to where its account name puts it
-    sudo site-tree --staff EMAIL --on CODE           name someone on a node
+    sudo site-tree --staff EMAIL --on CODE [--label WORD]
+                                                     name someone on a node, or change what they are there for
+    sudo site-tree --lead EMAIL --on CODE [--label WORD]
+                                                     make them the lead there, or affirm again that they are
+    sudo site-tree --unlead EMAIL --on CODE          a lead no more; still named
     sudo site-tree --unstaff EMAIL [--on CODE]       take them off one node, or off all of them
     sudo site-tree --who EMAIL                       what one person is shown
     sudo site-tree --load FILE [--dry-run]           make the nodes match your institution's own list of its units
@@ -22,6 +26,18 @@ them.  They are shown nothing else.  Name the web team on "top".
 A site nobody has placed sits in the unit its account name starts with,
 which is where the directory of sites already lists it.  So --place is for
 the site that belongs somewhere its account name does not say.
+
+A label is one short word for what someone is there for: web, it, or
+whatever your institution calls its teams.  It is shown beside the name and
+changes nothing about what they see or may ask for.  --label "" takes one
+away.  The first use of a word on this host is said, since a slip of the
+keys would otherwise make a team of one.
+
+A lead is the person the people above have said looks after a unit.  --lead
+names them if they are not named there yet, and keeps the day; saying it
+again a year on is how you affirm that it is still them, and the tree says
+so when a year has gone by without it.  Being a lead changes nothing about
+what they see.
 
 Being named here gives nobody an account.  The desk is a site like any
 other and its own accounts decide who can sign in to it:
@@ -48,9 +64,14 @@ in.  --load reads that list and makes the nodes match it:
 out, the id is the code.  Anything else a unit says is not read.  The file
 is YAML or JSON.  --dry-run says what would change and changes nothing; run
 it first.  Nodes the file does not have are left as they are and listed,
-and so is everyone named on any node and every placed site: the file says
-what the units are, never who looks after them.  A file with anything wrong
-in it changes nothing at all.
+and so is everyone named on any node, every placed site and every unit's
+welcome: the file says what the units are, never who looks after them.  A
+file with anything wrong in it changes nothing at all.
+
+Each unit's id is kept beside its code.  When the file later gives a unit
+another code, nothing is renamed: the new code is made a node beside the old
+one, which keeps its sites and its people, and you are told the two are one
+unit so that a person can move what belongs.
 
 Once the tree has nodes, new-site refuses a site whose account names a unit
 that is not one of them, unless --under says where the site goes.
@@ -107,6 +128,13 @@ def unit_names(path=DIRECTORY_SETTINGS):
         return {}
 
 
+def named(tree, address, code):
+    """A person as the outline shows them: the address, then what is known, as "(lead, web)"."""
+    said = site_tree.about(tree, address, code)
+    known = [word for word in ("lead" if said.get("lead") else "", said.get("label", "")) if word]
+    return "%s (%s)" % (address, ", ".join(known)) if known else address
+
+
 def outline(tree, sites, names=None, address=None):
     """The tree as indented text."""
     entries = [{"domain": domain, "account": account} for domain, account in sorted(sites.items())]
@@ -121,7 +149,7 @@ def outline(tree, sites, names=None, address=None):
 
     def walk(node, depth):
         pad = "  " * depth
-        people = tree["staff"].get(node["code"], [])
+        people = [named(tree, address, node["code"]) for address in tree["staff"].get(node["code"], [])]
         lines.append("%s%s  (%s)%s" % (pad, node["name"], node["code"], "  staff: " + ", ".join(people) if people else ""))
         for domain in here.get(node["code"], []):
             lines.append("%s  - %s%s" % (pad, domain, "  (placed)" if domain in tree["sites"] else ""))
@@ -198,12 +226,19 @@ def load_units(tree, path, sites=None):
         for domain, unit in astray:
             lines.append("%s sits in the unit %s, which is not in the file.  Put it where it belongs: "
                          "site-tree --place %s --under CODE." % (domain, unit, domain))
+    for ident, old, new in site_tree.recoded(tree, wanted):
+        lines.append("The unit with the id %s is %s here and %s in the file.  Nothing is renamed: %s is a node beside %s, "
+                     "which keeps its sites and the people named on it.  Move what belongs, then `site-tree --remove-node %s`."
+                     % (ident, old, new, new, old, old))
     return wanted, lines, changes, fingerprint
 
 
-def checks(tree, sites, dropped):
-    """Things in the tree that no longer match the host."""
+def checks(tree, sites, dropped, today=None):
+    """Things in the tree that no longer match the host, or that a person was due to look at."""
     found = list(dropped)
+    for code, address, day in site_tree.leads_to_affirm(tree, today or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")):
+        found.append("%s leads %s and was %s.  If it is still them: site-tree --lead %s --on %s." % (
+            address, code, "last affirmed %s, over a year ago" % day if day else "never affirmed", address, code))
     for domain, unit in site_tree.strays(tree, [{"domain": domain, "account": account} for domain, account in sites.items()]):
         if domain not in tree["sites"]:
             found.append("%s sits in the unit %s, which nobody has made a node.  --place %s --under CODE puts it where it "
@@ -269,6 +304,9 @@ def main(argv=None):
     # For desk-refresh, which is already writing the desk's lists and will write them again when this returns.
     parser.add_argument("--from-desk", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--staff", metavar="EMAIL")
+    parser.add_argument("--lead", metavar="EMAIL")
+    parser.add_argument("--unlead", metavar="EMAIL")
+    parser.add_argument("--label", metavar="WORD", default=None, help="with --staff or --lead: what they are there for; \"\" takes it away")
     parser.add_argument("--unstaff", metavar="EMAIL")
     parser.add_argument("--on", metavar="CODE")
     parser.add_argument("--who", metavar="EMAIL")
@@ -279,10 +317,15 @@ def main(argv=None):
     if os.geteuid() != 0:
         print("Run this as root (sudo).", file=sys.stderr)
         return 2
-    asked = [name for name in ("node", "remove_node", "place", "unplace", "renamed", "removed", "staff", "unstaff", "welcome", "load")
+    asked = [name for name in ("node", "remove_node", "place", "unplace", "renamed", "removed", "staff", "lead", "unlead", "unstaff",
+                               "welcome", "load")
              if getattr(arguments, name)]
     if len(asked) > 1:
         print("One change at a time: %s were all asked for." % ", ".join("--" + name.replace("_", "-") for name in asked), file=sys.stderr)
+        return 2
+
+    if arguments.label is not None and not (arguments.staff or arguments.lead):
+        print("--label goes with --staff or --lead.", file=sys.stderr)
         return 2
 
     tree, dropped = site_tree.load()
@@ -339,6 +382,9 @@ def main(argv=None):
             print(line)
         return 0
 
+    by = arguments.by.strip() or os.environ.get("SUDO_USER") or "root"
+    today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+    known = site_tree.labels(tree)
     if asked:
         try:
             if arguments.node:
@@ -371,15 +417,27 @@ def main(argv=None):
             elif arguments.staff:
                 if not arguments.on:
                     raise ValueError("Say where: --staff %s --on CODE.  \"top\" is the whole host." % arguments.staff)
-                said = site_tree.add_staff(tree, arguments.staff, arguments.on)
+                said = site_tree.add_staff(tree, arguments.staff, arguments.on, label=arguments.label, by=by, day=today)
+            elif arguments.lead:
+                if not arguments.on:
+                    raise ValueError("Say where: --lead %s --on CODE." % arguments.lead)
+                said = site_tree.set_lead(tree, arguments.lead, arguments.on, by=by, day=today, label=arguments.label)
+            elif arguments.unlead:
+                if not arguments.on:
+                    raise ValueError("Say where: --unlead %s --on CODE." % arguments.unlead)
+                said = site_tree.unset_lead(tree, arguments.unlead, arguments.on)
             else:
                 said = site_tree.remove_staff(tree, arguments.unstaff, arguments.on)
         except (ValueError, RuntimeError) as refusal:
             print(refusal, file=sys.stderr)
             return 1
         site_tree.save(tree)
-        record(said, arguments.by.strip() or os.environ.get("SUDO_USER") or "root")
+        record(said, by)
         print(said)
+        for word in site_tree.labels(tree):
+            if word not in known:
+                print("\"%s\" is a label nobody on this host carried until now.  If that was a slip, give the one you meant: "
+                      "--label WORD on the same line again." % word)
         if not arguments.from_desk:
             cut_desk()
         return 0

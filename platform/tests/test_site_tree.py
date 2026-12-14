@@ -265,8 +265,8 @@ class AnInstitutionsOwnList(unittest.TestCase):
     def test_each_unit_becomes_a_node_under_its_parent(self):
         wanted, problems = site_tree.read_definition(UNITS)
         self.assertEqual(problems, [])
-        self.assertEqual(wanted["uni"], {"name": "Example University", "parent": ""})
-        self.assertEqual(wanted["eng"], {"name": "College of Engineering", "parent": "uni"})
+        self.assertEqual(wanted["uni"], {"name": "Example University", "parent": "", "id": "uni"})
+        self.assertEqual((wanted["eng"]["name"], wanted["eng"]["parent"]), ("College of Engineering", "uni"))
         self.assertEqual(wanted["ece"]["parent"], "eng", "a parent is named by id and kept by code")
         self.assertEqual(sorted(wanted), ["cas", "chem", "ece", "eng", "uni"])
 
@@ -279,7 +279,7 @@ class AnInstitutionsOwnList(unittest.TestCase):
 
     def test_what_else_a_unit_says_is_not_read(self):
         wanted, problems = site_tree.read_definition([{"id": "law", "name": "Law", "type": "school", "head": "single", "code": "0412"}])
-        self.assertEqual((wanted, problems), ({"law": {"name": "Law", "parent": ""}}, []))
+        self.assertEqual((wanted, problems), ({"law": {"name": "Law", "parent": "", "id": "law"}}, []))
 
     def test_one_fault_and_nothing_is_taken(self):
         for bad, said in (
@@ -519,7 +519,7 @@ class TheCommand(unittest.TestCase):
                 "  - id: chemistry\n    abbr: chem\n    parent: engineering\n    name: Chemistry\n")
         wanted, problems = site_tree.read_definition(command.read_units(self.units_file(text))[0])
         self.assertEqual(problems, [])
-        self.assertEqual(wanted["chem"], {"name": "Chemistry", "parent": "eng"})
+        self.assertEqual(wanted["chem"], {"name": "Chemistry", "parent": "eng", "id": "chemistry"})
 
     def test_yaml_that_asks_for_anything_but_plain_values_is_refused(self):
         try:
@@ -537,7 +537,7 @@ class TheCommand(unittest.TestCase):
             self.skipTest("this Python cannot read YAML")
         wanted, problems = site_tree.read_definition(command.read_units(PLATFORM / "units.example.yaml")[0])
         self.assertEqual(problems, [])
-        self.assertEqual(wanted["ece"], {"name": "Electrical and Computer Engineering", "parent": "eng"})
+        self.assertEqual((wanted["ece"]["name"], wanted["ece"]["parent"]), ("Electrical and Computer Engineering", "eng"))
         self.assertEqual(site_tree.codes_no_account_starts_with(wanted), [], "every code in the example can start an account name")
         self.assertEqual(site_tree.plan_definition(site_tree.empty(), wanted)[1], [])
 
@@ -605,6 +605,249 @@ class TheCommand(unittest.TestCase):
         self.assertIn('site-tree" --has-node "${under}"', (PLATFORM / "bin" / "new-site").read_text(encoding="utf-8"))
         self.assertIn('site-tree" --renamed "${old}" "${new}"', (PLATFORM / "bin" / "rename-site").read_text(encoding="utf-8"))
         self.assertIn('site-tree" --removed "${domain}"', (PLATFORM / "bin" / "remove-site").read_text(encoding="utf-8"))
+
+
+class WhatIsKeptAboutAPerson(unittest.TestCase):
+    """A label, a lead and its day, who named them and when: beside the name, changing nothing about what is seen."""
+
+    def named(self):
+        tree = campus()
+        site_tree.add_staff(tree, "Pat@Example.test", "eng", label="web", by="root", day="2026-12-14")
+        return tree
+
+    def test_naming_keeps_the_label_who_named_them_and_the_day(self):
+        tree = self.named()
+        self.assertEqual(tree["staff"]["eng"], ["pat@example.test"], "who is named is still a plain list of addresses")
+        self.assertEqual(site_tree.about(tree, "PAT@example.test", "eng"), {"label": "web", "by": "root", "on": "2026-12-14"})
+        self.assertEqual(site_tree.labels(tree), ["web"])
+
+    def test_someone_named_the_old_way_has_nothing_kept_and_is_no_lead(self):
+        tree = campus()
+        site_tree.add_staff(tree, "pat@example.test", "eng")
+        self.assertEqual(tree["about"], {})
+        self.assertEqual(site_tree.about(tree, "pat@example.test", "eng"), {})
+        self.assertFalse(site_tree.is_lead(tree, "pat@example.test", "eng"))
+
+    def test_a_label_is_one_short_plain_word(self):
+        tree = campus()
+        for bad in ("Web Team", "web_team", "9lives", "w" * 21, "<b>"):
+            with self.assertRaises(ValueError, msg=bad):
+                site_tree.add_staff(tree, "pat@example.test", "eng", label=bad)
+        self.assertEqual(tree["staff"], {}, "a refused label names nobody")
+
+    def test_a_label_is_changed_or_taken_away_by_naming_again_with_one(self):
+        tree = self.named()
+        self.assertIn("now marked it", site_tree.add_staff(tree, "pat@example.test", "eng", label="it"))
+        with self.assertRaises(ValueError):
+            site_tree.add_staff(tree, "pat@example.test", "eng", label="it")
+        self.assertIn("no longer carries a label", site_tree.add_staff(tree, "pat@example.test", "eng", label=""))
+        self.assertEqual(site_tree.about(tree, "pat@example.test", "eng"), {"by": "root", "on": "2026-12-14"})
+        with self.assertRaises(ValueError) as refused:
+            site_tree.add_staff(tree, "pat@example.test", "eng")
+        self.assertIn("already named", str(refused.exception))
+
+    def test_a_lead_is_made_with_a_day_and_affirmed_by_saying_it_again(self):
+        tree = self.named()
+        self.assertIn("now a lead on eng, affirmed 2026-12-14", site_tree.set_lead(tree, "pat@example.test", "eng", by="root", day="2026-12-14"))
+        self.assertTrue(site_tree.is_lead(tree, "pat@example.test", "eng"))
+        self.assertFalse(site_tree.is_lead(tree, "pat@example.test", "ece"), "a lead on a node, not on the ones beneath")
+        self.assertIn("affirmed again", site_tree.set_lead(tree, "pat@example.test", "eng", by="root", day="2027-12-01"))
+        self.assertEqual(site_tree.about(tree, "pat@example.test", "eng")["affirmed"], "2027-12-01")
+        self.assertEqual(site_tree.about(tree, "pat@example.test", "eng")["on"], "2026-12-14", "the day they were named is not the day they were affirmed")
+        with self.assertRaises(ValueError):
+            site_tree.set_lead(tree, "pat@example.test", "eng", day="tomorrow")
+
+    def test_making_a_lead_of_someone_not_named_there_names_them(self):
+        tree = campus()
+        said = site_tree.set_lead(tree, "sam@example.test", "chem", by="alex", day="2026-12-14", label="it")
+        self.assertIn("now named on chem (it) and leads there", said)
+        self.assertEqual(tree["staff"]["chem"], ["sam@example.test"])
+        self.assertEqual(site_tree.leads(tree, "chem"), ["sam@example.test"])
+        with self.assertRaises(ValueError):
+            site_tree.set_lead(tree, "sam@example.test", "nowhere", day="2026-12-14")
+
+    def test_a_lead_no_more_is_still_named(self):
+        tree = self.named()
+        site_tree.set_lead(tree, "pat@example.test", "eng", day="2026-12-14")
+        self.assertIn("still named", site_tree.unset_lead(tree, "pat@example.test", "eng"))
+        self.assertEqual(tree["staff"]["eng"], ["pat@example.test"])
+        self.assertNotIn("affirmed", site_tree.about(tree, "pat@example.test", "eng"))
+        with self.assertRaises(ValueError):
+            site_tree.unset_lead(tree, "pat@example.test", "eng")
+
+    def test_taking_someone_off_or_removing_the_node_takes_what_was_kept_with_them(self):
+        tree = self.named()
+        site_tree.set_lead(tree, "sam@example.test", "mse", day="2026-12-14")
+        site_tree.remove_staff(tree, "pat@example.test")
+        site_tree.remove_node(tree, "mse")
+        self.assertEqual(tree["about"], {})
+        self.assertEqual(site_tree.tidy(json.loads(json.dumps(tree))), (tree, []))
+
+    def test_a_lead_nobody_has_affirmed_for_a_year_is_said(self):
+        tree = self.named()
+        site_tree.set_lead(tree, "pat@example.test", "eng", day="2025-12-14")
+        site_tree.set_lead(tree, "sam@example.test", "chem", day="2026-06-01")
+        self.assertEqual(site_tree.leads_to_affirm(tree, "2026-12-14"), [])
+        self.assertEqual(site_tree.leads_to_affirm(tree, "2026-12-15"), [("eng", "pat@example.test", "2025-12-14")])
+        tree["about"]["chem"]["sam@example.test"].pop("affirmed")
+        self.assertIn(("chem", "sam@example.test", ""), site_tree.leads_to_affirm(tree, "2026-12-15"), "a lead with no day was never affirmed")
+        found = command.checks(tree, {}, [], today="2026-12-15")
+        self.assertTrue(any("pat@example.test leads eng" in line and "site-tree --lead pat@example.test --on eng" in line for line in found))
+
+    def test_what_is_kept_changes_nothing_about_what_anyone_is_shown(self):
+        plain, kept = campus(), campus()
+        site_tree.add_staff(plain, "pat@example.test", "eng")
+        site_tree.set_lead(kept, "pat@example.test", "eng", by="root", day="2026-12-14", label="web")
+        self.assertEqual(site_tree.view(kept, SITES, "pat@example.test"), site_tree.view(plain, SITES, "pat@example.test"))
+        self.assertEqual(site_tree.reach(kept, SITES), site_tree.reach(plain, SITES))
+
+    def test_the_outline_shows_a_lead_and_a_label_beside_the_address(self):
+        tree = self.named()
+        site_tree.set_lead(tree, "pat@example.test", "eng", day="2026-12-14")
+        site_tree.add_staff(tree, "sam@example.test", "eng")
+        text = "\n".join(command.outline(tree, {site["domain"]: site["account"] for site in SITES}))
+        self.assertIn("staff: pat@example.test (lead, web), sam@example.test", text)
+
+
+class TheFileKeepsWhatIsKnown(unittest.TestCase):
+    def test_a_file_from_before_reads_as_it_always_did(self):
+        tree, dropped = site_tree.tidy({"nodes": {"eng": {"name": "Eng"}}, "staff": {"eng": ["pat@example.test"]}})
+        self.assertEqual((tree["staff"], tree["about"], dropped), ({"eng": ["pat@example.test"]}, {}, []))
+
+    def test_what_is_kept_reads_back_and_a_field_this_does_not_know_is_left_unread(self):
+        raw = {"nodes": {"eng": {"name": "Eng", "id": "college-of-engineering"}}, "staff": {"eng": ["pat@example.test"]},
+               "about": {"eng": {"Pat@Example.test": {"lead": True, "label": "web", "by": "root", "on": "2026-12-14",
+                                                      "affirmed": "2026-12-14", "id": "a1b2", "shoe-size": 9}}}}
+        tree, dropped = site_tree.tidy(raw)
+        self.assertEqual(dropped, [])
+        self.assertEqual(tree["nodes"]["eng"]["id"], "college-of-engineering")
+        self.assertEqual(tree["about"]["eng"]["pat@example.test"],
+                         {"lead": True, "label": "web", "by": "root", "on": "2026-12-14", "affirmed": "2026-12-14", "id": "a1b2"})
+
+    def test_something_kept_about_a_person_the_file_does_not_name_is_said_and_gives_nothing(self):
+        tree, dropped = site_tree.tidy({"nodes": {"eng": {"name": "Eng"}}, "staff": {"eng": ["pat@example.test"]},
+                                        "about": {"eng": {"mallory@example.test": {"lead": True}}, "cas": {"pat@example.test": {"lead": True}}}})
+        self.assertEqual(tree["about"], {})
+        self.assertEqual(len(dropped), 2)
+        self.assertEqual(site_tree.leads(tree, "eng"), [])
+
+    def test_a_field_of_the_wrong_kind_is_not_guessed_at(self):
+        for said in ({"lead": "yes"}, {"lead": 1}, {"label": "Web Team"}, {"on": "last week"}, {"by": "a\nb"}, {"id": ""}, "lead", ["lead"]):
+            tree, dropped = site_tree.tidy({"nodes": {"eng": {"name": "Eng"}}, "staff": {"eng": ["pat@example.test"]},
+                                            "about": {"eng": {"pat@example.test": said}}})
+            self.assertEqual((tree["about"], len(dropped)), ({}, 1), said)
+            self.assertFalse(site_tree.is_lead(tree, "pat@example.test", "eng"))
+        tree, dropped = site_tree.tidy({"nodes": {}, "staff": {}, "about": ["pat"]})
+        self.assertTrue(dropped)
+
+    def test_an_id_on_a_node_that_is_not_plain_text_is_said(self):
+        tree, dropped = site_tree.tidy({"nodes": {"eng": {"name": "Eng", "id": 7}}})
+        self.assertNotIn("id", tree["nodes"]["eng"])
+        self.assertTrue(dropped)
+
+    def test_it_is_written_and_read_back_the_same(self):
+        tree = campus()
+        site_tree.set_lead(tree, "pat@example.test", "eng", by="root", day="2026-12-14", label="web")
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, "tree.json")
+        self.addCleanup(lambda: (os.path.exists(path) and os.remove(path), os.rmdir(folder)))
+        site_tree.save(tree, path)
+        self.assertEqual(site_tree.load(path), (tree, []))
+        with open(path, encoding="utf-8") as handle:
+            self.assertEqual(json.load(handle)["staff"], {"eng": ["pat@example.test"]}, "an earlier version reads who is named as it always did")
+
+
+class AUnitKeepsItsOwnId(unittest.TestCase):
+    """The plumbing a rename would need, and no rename."""
+
+    LIST = [{"id": "college-of-engineering", "abbr": "eng", "name": "College of Engineering"},
+            {"id": "chemistry", "abbr": "chem", "name": "Chemistry", "parent": "college-of-engineering"}]
+
+    def test_reading_the_list_in_keeps_each_units_id_beside_its_code(self):
+        tree = site_tree.empty()
+        wanted, problems = site_tree.read_definition(self.LIST)
+        self.assertEqual(problems, [])
+        site_tree.apply_definition(tree, wanted)
+        self.assertEqual(tree["nodes"]["chem"], {"name": "Chemistry", "parent": "eng", "id": "chemistry"})
+
+    def test_a_tree_made_before_ids_were_kept_has_them_noted_once(self):
+        tree = site_tree.empty()
+        site_tree.set_node(tree, "eng", "College of Engineering")
+        site_tree.set_node(tree, "chem", "Chemistry", "eng")
+        wanted, _ = site_tree.read_definition(self.LIST)
+        changes, _ = site_tree.plan_definition(tree, wanted)
+        self.assertEqual(len(changes), 1)
+        self.assertIn("id for 2 units", changes[0])
+        site_tree.apply_definition(tree, wanted)
+        self.assertEqual(site_tree.plan_definition(tree, wanted)[0], [], "and the second reading changes nothing")
+
+    def test_reading_the_list_in_keeps_a_units_welcome(self):
+        tree = site_tree.empty()
+        site_tree.set_node(tree, "eng", "Engineering")
+        site_tree.set_welcome(tree, "eng", "Hello from the college.", "pat@example.test", "2026-12-14")
+        wanted, _ = site_tree.read_definition(self.LIST)
+        site_tree.apply_definition(tree, wanted)
+        self.assertEqual(tree["nodes"]["eng"]["name"], "College of Engineering")
+        self.assertEqual(tree["nodes"]["eng"]["welcome"]["text"], "Hello from the college.")
+
+    def test_a_unit_given_another_code_is_said_and_nothing_is_renamed(self):
+        tree = site_tree.empty()
+        site_tree.apply_definition(tree, site_tree.read_definition(self.LIST)[0])
+        site_tree.add_staff(tree, "pat@example.test", "chem")
+        site_tree.place(tree, "bond.chem.example.test", "chem", {"bond.chem.example.test": "chem_bond"})
+        later = [dict(self.LIST[0]), dict(self.LIST[1], abbr="chm")]
+        wanted, problems = site_tree.read_definition(later)
+        self.assertEqual(problems, [])
+        self.assertEqual(site_tree.recoded(tree, wanted), [("chemistry", "chem", "chm")])
+        site_tree.apply_definition(tree, wanted)
+        self.assertEqual(tree["staff"], {"chem": ["pat@example.test"]}, "the people stay on the code they were named on")
+        self.assertEqual(tree["sites"], {"bond.chem.example.test": "chem"})
+        self.assertIn("chm", tree["nodes"])
+        self.assertIn("chem", tree["nodes"])
+
+    def test_two_units_that_swap_codes_are_not_called_recoded(self):
+        tree = site_tree.empty()
+        site_tree.apply_definition(tree, site_tree.read_definition(self.LIST)[0])
+        swapped = [dict(self.LIST[0], abbr="chem"), dict(self.LIST[1], abbr="eng", parent=None)]
+        wanted, _ = site_tree.read_definition(swapped)
+        self.assertEqual(site_tree.recoded(tree, wanted), [], "both codes are still in the list; there is no old node left beside a new one")
+
+    def test_an_id_that_is_not_plain_is_a_fault_in_the_list(self):
+        wanted, problems = site_tree.read_definition([{"id": "x" * 201, "abbr": "eng", "name": "Eng"}])
+        self.assertEqual(wanted, {})
+        self.assertTrue(problems)
+
+
+class TheCommandForLeadsAndLabels(unittest.TestCase):
+    def test_the_new_changes_are_one_at_a_time_like_the_rest_and_recorded_with_who_asked(self):
+        source = (PLATFORM / "bin" / "site-tree").read_text(encoding="utf-8")
+        asked = source[source.index("asked = ["):source.index("if len(asked) > 1")]
+        for name in ('"lead"', '"unlead"'):
+            self.assertIn(name, asked)
+        self.assertIn("site_tree.set_lead(tree, arguments.lead, arguments.on, by=by, day=today, label=arguments.label)", source)
+        self.assertIn("site_tree.add_staff(tree, arguments.staff, arguments.on, label=arguments.label, by=by, day=today)", source)
+        self.assertIn("record(said, by)", source)
+
+    def test_a_label_with_nothing_to_go_on_is_refused_before_anything_is_read(self):
+        source = (PLATFORM / "bin" / "site-tree").read_text(encoding="utf-8")
+        self.assertLess(source.index("--label goes with --staff or --lead."), source.index("tree, dropped = site_tree.load()"))
+
+    def test_the_first_use_of_a_label_on_a_host_is_said(self):
+        source = (PLATFORM / "bin" / "site-tree").read_text(encoding="utf-8")
+        self.assertLess(source.index("known = site_tree.labels(tree)"), source.index("site_tree.set_lead(tree, arguments.lead"))
+        self.assertIn("is a label nobody on this host carried until now", source)
+
+    def test_a_unit_whose_code_changed_is_told_to_the_person_reading_the_list_in(self):
+        tree = site_tree.empty()
+        site_tree.apply_definition(tree, site_tree.read_definition(AUnitKeepsItsOwnId.LIST)[0])
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, "units.json")
+        self.addCleanup(lambda: (os.remove(path), os.rmdir(folder)))
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump({"nodes": [AUnitKeepsItsOwnId.LIST[0], dict(AUnitKeepsItsOwnId.LIST[1], abbr="chm")]}, handle)
+        wanted, lines, changes, _ = command.load_units(tree, path)
+        self.assertTrue(any("id chemistry is chem here and chm in the file" in line and "Nothing is renamed" in line for line in lines))
+        self.assertTrue(any("Made node chm" in sentence for sentence in changes))
 
 
 if __name__ == "__main__":

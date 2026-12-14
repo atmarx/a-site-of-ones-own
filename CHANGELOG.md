@@ -6,7 +6,17 @@ Every entry answers the same four questions: what is in it, what to run on a hos
 
 ## After 0.2.7 — on main, not yet tagged
 
-Nothing yet.
+**After taking it:** nothing to run for what is below.  The tree file is read as it stands, and what is new is written only when you name a lead or give a label.
+
+**Going back a release** is safe for who is named and what they are shown: an earlier release reads the same list of names it always did.  It does not know what is kept beside them, and the first change it makes to the tree leaves that out, so leads go back to being names and labels are gone.
+
+**Not proven anywhere:** a lead naming anyone.  Nothing here lets a lead do that yet; being a lead and carrying a label change what the tree says about a person and nothing about what they see or may ask for.
+
+- **The tree keeps what a person named on a unit is there for, and who leads.**  `site-tree --staff pat@example.edu --on eng --label web` names someone with one short word for their part; the word is yours (`web`, `it`, whatever your teams are called), is shown beside the name in `site-tree`, and its first use on a host is said, so a slip of the keys does not quietly make a team of one.  `site-tree --lead pat@example.edu --on eng` makes them the unit's lead, naming them if need be, and keeps the day.  Saying it again is how the hosting team affirms the lead is still that person; `site-tree` lists, as a `CHECK` line, any lead nobody has affirmed for a year.  `--unlead` ends it and leaves them named.  Each name also keeps who named it and when.
+
+- **A unit keeps its institution's own id beside its code, and a person's entry has room for the sign-in service's own name for them.**  Nothing renames anything.  These are what a rename would need to find, kept now so that it need not be dug in later.  The first `site-tree --load` after this notes the id of each unit already on the host, as one change.  When your list later gives a unit another code, the new code is made a node beside the old one, which keeps its sites and people, and you are told the two are one unit.
+
+- **Fixed: reading your list of units in took away units' welcomes.**  Whenever `site-tree --load` changed anything at all, every unit in the list lost the welcome written for it.  It now changes a unit's name and place and leaves the rest.  A welcome already lost this way is not brought back; whoever wrote it writes it again from the desk.
 
 ## 0.2.7 — 14 December 2026
 

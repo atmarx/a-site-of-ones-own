@@ -1,17 +1,33 @@
 """The tree of units on this host: where each site sits, and who looks after each part.
 
-Three things are kept, in one root-only file:
+Four things are kept, in one root-only file:
 
     nodes   a short code, a name, and the node it sits under
     sites   a site's address and the node it has been placed under
     staff   for a node, the addresses of the people who look after everything under it
+    about   for a person named on a node, what else is known: whether they
+            lead there, what they are there for, who named them and when
 
     {
-      "nodes": {"eng": {"name": "College of Engineering", "parent": ""},
+      "nodes": {"eng": {"name": "College of Engineering", "parent": "", "id": "college-of-engineering"},
                 "ece": {"name": "Electrical and Computer Engineering", "parent": "eng"}},
       "sites": {"lab.example.edu": "ece"},
-      "staff": {"eng": ["pat@example.edu"], "top": ["webteam@example.edu"]}
+      "staff": {"eng": ["pat@example.edu"], "top": ["webteam@example.edu"]},
+      "about": {"eng": {"pat@example.edu": {"lead": true, "label": "web", "by": "root",
+                                            "on": "2026-12-14", "affirmed": "2026-12-14"}}}
     }
+
+"staff" says who.  "about" only ever describes someone "staff" names, and a
+file that describes anyone else is a file that was not read whole.  A person
+with nothing in "about" is named and nothing more, which is what everyone
+was before "about" existed.
+
+Two things are kept so that a later change of name need not be a loss.  A
+node keeps the id its institution's own list gave it, beside its code, so a
+unit whose code changes can be told from a new unit.  And what is known
+about a person has room for the sign-in service's own name for them
+("id"), so an address that changes need not orphan them.  Nothing here
+renames anything yet; these are what a rename would need to find.
 
 "top" is the whole host.  Every node without a parent hangs from it, and so
 does every site that belongs nowhere else.
@@ -39,10 +55,13 @@ DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?\Z")
 NAME_LIMIT = 120
 WELCOME_LIMIT = 600
 DAY = re.compile(r"^\d{4}-\d{2}-\d{2}\Z")
+LABEL = re.compile(r"^[a-z][a-z0-9-]{0,19}\Z")
+IDENT_LIMIT = 200
+AFFIRM_EVERY_DAYS = 365
 
 
 def empty():
-    return {"nodes": {}, "sites": {}, "staff": {}}
+    return {"nodes": {}, "sites": {}, "staff": {}, "about": {}}
 
 
 def tidy(raw):
@@ -66,6 +85,12 @@ def tidy(raw):
             "name": " ".join(str(name).split())[:NAME_LIMIT] if isinstance(name, str) and name.strip() else "",
             "parent": parent if isinstance(parent, str) else "",
         }
+        ident = node.get("id")
+        if ident is not None:
+            if isinstance(ident, str) and ident.strip() and plain(ident, IDENT_LIMIT) == ident:
+                tree["nodes"][code]["id"] = ident
+            else:
+                dropped.append("the id of %s could not be read" % code)
         welcome = node.get("welcome")
         if welcome is not None:
             kept = _welcome(welcome)
@@ -95,6 +120,22 @@ def tidy(raw):
             dropped.append("some of the staff of %s were not addresses" % code)
         if kept:
             tree["staff"][code] = kept
+    about = raw.get("about")
+    if about is not None and not isinstance(about, dict):
+        dropped.append("what is kept about the people named could not be read")
+    for code, people in (about if isinstance(about, dict) else {}).items():
+        if not isinstance(people, dict):
+            dropped.append("what is kept about the people on %r could not be read" % (code,))
+            continue
+        for address, said in people.items():
+            address = address.strip().lower() if isinstance(address, str) else address
+            kept = _about(said)
+            if kept is None:
+                dropped.append("what is kept about %r on %r could not be read" % (address, code))
+            elif address not in tree["staff"].get(code, []):
+                dropped.append("something is kept about %r on %r, and nobody of that address is named there" % (address, code))
+            elif kept:
+                tree["about"].setdefault(code, {})[address] = kept
     return tree, dropped
 
 
@@ -126,6 +167,78 @@ def plain(text, limit=WELCOME_LIMIT):
     if not isinstance(text, str):
         return ""
     return " ".join("".join(character if character.isprintable() or character.isspace() else " " for character in text).split())[:limit]
+
+
+def _about(raw):
+    """What is kept about one named person, or None if what was read is not that.
+
+    Only what is known is kept, so someone named and nothing more has no
+    entry at all.  A field this does not know is left unread, so a file a
+    later version wrote can still be read by this one.
+    """
+    if not isinstance(raw, dict):
+        return None
+    kept = {}
+    lead = raw.get("lead")
+    if lead is not None:
+        if not isinstance(lead, bool):
+            return None
+        if lead:
+            kept["lead"] = True
+    label = raw.get("label")
+    if label is not None:
+        if not isinstance(label, str) or not LABEL.match(label):
+            return None
+        kept["label"] = label
+    for field in ("on", "affirmed"):
+        day = raw.get(field)
+        if day is not None:
+            if not isinstance(day, str) or not DAY.match(day):
+                return None
+            kept[field] = day
+    for field, limit in (("by", NAME_LIMIT), ("id", IDENT_LIMIT)):
+        words = raw.get(field)
+        if words is not None:
+            if not isinstance(words, str) or not words.strip() or plain(words, limit) != words:
+                return None
+            kept[field] = words
+    return kept
+
+
+def about(tree, address, code):
+    """What is kept about this person on this node, as a copy.  Empty for someone named and nothing more, or not named."""
+    return dict(tree.get("about", {}).get(code, {}).get((address or "").strip().lower(), {}))
+
+
+def is_lead(tree, address, code):
+    """Whether this person leads on this very node.  Being a lead above it is the caller's to work out, with path_to."""
+    return bool(about(tree, address, code).get("lead"))
+
+
+def leads(tree, code):
+    """The leads on this node, in order."""
+    return sorted(address for address in tree["staff"].get(code, []) if is_lead(tree, address, code))
+
+
+def labels(tree):
+    """Every label in use on this host."""
+    return sorted({said["label"] for people in tree.get("about", {}).values() for said in people.values() if said.get("label")})
+
+
+def leads_to_affirm(tree, today, every=AFFIRM_EVERY_DAYS):
+    """Leads nobody has affirmed for a year, or ever: [(code, address, the day they last were, or "")]."""
+    import datetime
+    found = []
+    for code in sorted(tree["staff"]):
+        for address in leads(tree, code):
+            day = about(tree, address, code).get("affirmed", "")
+            try:
+                stale = (datetime.date.fromisoformat(today) - datetime.date.fromisoformat(day)).days > every
+            except ValueError:
+                stale = True
+            if stale:
+                found.append((code, address, day))
+    return found
 
 
 def _welcome(raw):
@@ -357,6 +470,7 @@ def remove_node(tree, code):
         raise ValueError("%s has sites placed under it (%s).  Place those elsewhere first." % (code, ", ".join(placed)))
     del tree["nodes"][code]
     had = tree["staff"].pop(code, [])
+    tree.setdefault("about", {}).pop(code, None)
     return "Removed node %s%s." % (code, ", and with it the %d staff named on it" % len(had) if had else "")
 
 
@@ -386,19 +500,96 @@ def renamed(tree, old, new):
     return "%s keeps its place under %s." % (new, tree["sites"][new])
 
 
-def add_staff(tree, address, on):
+def _person(tree, address, on):
     address = (address or "").strip().lower()
     if not EMAIL.match(address):
         raise ValueError("%r is not an address." % address)
     code = _code(on, None, allow_top=True)
     if code != TOP and code not in tree["nodes"]:
         raise ValueError("There is no node %s.  Make it first: site-tree --node %s --name \"...\"." % (code, code))
+    return address, code
+
+
+def _label(label):
+    label = (label or "").strip().lower()
+    if label and not LABEL.match(label):
+        raise ValueError("%r cannot be a label.  A label is one short word for what someone is there for, such as web or "
+                         "it: lower-case letters, digits and hyphens, up to 20, starting with a letter." % label)
+    return label
+
+
+def _note(tree, address, code, **fields):
+    """Keep these things about a named person.  An empty value forgets the field."""
+    said = tree.setdefault("about", {}).setdefault(code, {}).setdefault(address, {})
+    for field, value in fields.items():
+        if value:
+            said[field] = value
+        else:
+            said.pop(field, None)
+    if not said:
+        del tree["about"][code][address]
+    if not tree["about"][code]:
+        del tree["about"][code]
+
+
+def add_staff(tree, address, on, label=None, by="", day=""):
+    """Name someone on a node, or change what a person already named there is for.
+
+    label is one short word for what they are there for; "" takes a label
+    away, and None leaves it alone.  by and day are who named them and
+    when, kept beside the name.
+    """
+    address, code = _person(tree, address, on)
+    wanted = None if label is None else _label(label)
     people = set(tree["staff"].get(code, []))
     if address in people:
-        raise ValueError("%s is already named on %s." % (address, code))
+        if wanted is None:
+            raise ValueError("%s is already named on %s." % (address, code))
+        had = about(tree, address, code).get("label", "")
+        if wanted == had:
+            raise ValueError("%s on %s %s." % (address, code, "is marked %s already" % had if had else "carries no label already"))
+        _note(tree, address, code, label=wanted)
+        return "%s on %s %s." % (address, code, "is now marked %s" % wanted if wanted else "no longer carries a label")
     people.add(address)
     tree["staff"][code] = sorted(people)
-    return "%s is now named on %s, and is shown every site under it." % (address, code)
+    _note(tree, address, code, label=wanted or "", by=plain(by, NAME_LIMIT), on=day if DAY.match(day or "") else "")
+    return "%s is now named on %s%s, and is shown every site under it." % (address, code, " (%s)" % wanted if wanted else "")
+
+
+def set_lead(tree, address, on, by="", day="", label=None):
+    """Make someone the lead on a node, or affirm again that they are.
+
+    A lead is named from above.  Saying it again is how the people above
+    affirm, on a day, that this is still the person; the day is kept.
+    Someone not yet named there is named by this.
+    """
+    address, code = _person(tree, address, on)
+    if not DAY.match(day or ""):
+        raise ValueError("A lead is affirmed on a day, as YYYY-MM-DD.")
+    wanted = None if label is None else _label(label)
+    fresh = address not in tree["staff"].get(code, [])
+    if fresh:
+        tree["staff"][code] = sorted(set(tree["staff"].get(code, [])) | {address})
+        _note(tree, address, code, by=plain(by, NAME_LIMIT), on=day)
+    was = is_lead(tree, address, code)
+    _note(tree, address, code, lead=True, affirmed=day)
+    if wanted is not None:
+        _note(tree, address, code, label=wanted)
+    marked = about(tree, address, code).get("label", "")
+    if fresh:
+        return "%s is now named on %s%s and leads there, affirmed %s." % (address, code, " (%s)" % marked if marked else "", day)
+    if was:
+        return "%s is affirmed again as a lead on %s, %s." % (address, code, day)
+    return "%s is now a lead on %s, affirmed %s." % (address, code, day)
+
+
+def unset_lead(tree, address, on):
+    """A lead no more.  They stay named."""
+    address, code = _person(tree, address, on)
+    if not is_lead(tree, address, code):
+        raise ValueError("%s is not a lead on %s." % (address, code))
+    _note(tree, address, code, lead=False, affirmed="")
+    return "%s is no longer a lead on %s, and is still named there." % (address, code)
 
 
 def remove_staff(tree, address, on=None):
@@ -413,6 +604,10 @@ def remove_staff(tree, address, on=None):
                 tree["staff"][code] = people
             else:
                 tree["staff"].pop(code, None)
+            if address in tree.get("about", {}).get(code, {}):
+                del tree["about"][code][address]
+                if not tree["about"][code]:
+                    del tree["about"][code]
     if not gone:
         raise ValueError("%s is not named on %s." % (address, on or "any node"))
     return "%s is no longer named on %s." % (address, ", ".join(gone))
@@ -476,8 +671,11 @@ def read_definition(raw):
         if code in wanted:
             problems.append("two units have the code %s" % code)
             continue
+        if plain(ident, IDENT_LIMIT) != ident:
+            problems.append("unit %d: its id is plain text of up to %d characters" % (place, IDENT_LIMIT))
+            continue
         codes[ident] = code
-        wanted[code] = {"name": name, "parent": ""}
+        wanted[code] = {"name": name, "parent": "", "id": ident}
         parents[code] = unit.get("parent")
     for code, parent in parents.items():
         if parent is None or parent == "":
@@ -507,18 +705,38 @@ def plan_definition(tree, wanted):
             changes.append("Renamed node %s: %s is now %s." % (code, old["name"] or "a node with no name", new["name"]))
         if (old["parent"] or TOP) != where:
             changes.append("Moved node %s from under %s to under %s." % (code, old["parent"] or TOP, where))
+    noted = sum(1 for code, new in wanted.items() if code in tree["nodes"] and new.get("id") and tree["nodes"][code].get("id") != new["id"])
+    if noted:
+        changes.append("Noted the list's own id for %d unit%s already here, so that one whose code changes later can be told "
+                       "from a new one." % (noted, "" if noted == 1 else "s"))
     return changes, sorted(code for code in tree["nodes"] if code not in wanted)
 
 
+def recoded(tree, wanted):
+    """Units the list now gives another code: [(id, the code here, the code in the list)].
+
+    Nothing renames them.  Reading the list in makes the new code a node
+    beside the old one, which keeps its sites and the people named on it,
+    and this is how a person is told that the two are one unit.
+    """
+    here = {node["id"]: code for code, node in tree["nodes"].items() if node.get("id")}
+    return sorted((new["id"], here[new["id"]], code) for code, new in wanted.items()
+                  if new.get("id") in here and here[new["id"]] != code and here[new["id"]] not in wanted)
+
+
 def apply_definition(tree, wanted):
-    """Make the tree's nodes say what the list says.  Nodes the list does not have, staff and placed sites are left alone.
+    """Make the tree's nodes say what the list says.  Nodes the list does not have, staff, placed sites and a unit's welcome are left alone.
 
     The list has no loop in it and names no parent outside itself, and a
     node it does not have keeps the parent it had, so no loop can come of
     this whatever order the nodes were in before.
     """
     for code, node in wanted.items():
-        tree["nodes"][code] = {"name": node["name"], "parent": node["parent"]}
+        # In place: a node keeps whatever else it holds, such as its unit's welcome.
+        kept = tree["nodes"].setdefault(code, {})
+        kept["name"], kept["parent"] = node["name"], node["parent"]
+        if node.get("id"):
+            kept["id"] = node["id"]
 
 
 def strays(tree, entries):

@@ -396,6 +396,8 @@ Giving someone that page is two steps.
    sudo /opt/research-web-hosting/bin/site-tree --staff pat@example.edu --on eng
    ```
 
+   Add `--label web` or `--label it`, or whatever one word your institution uses, to say what the person is there for.  When a unit has one person who answers for it, say so with `sudo site-tree --lead pat@example.edu --on eng`, and say it again each year: the tree keeps the day and reminds you when a year has passed.  A label and a lead are shown beside the name and change nothing about what anyone sees.
+
    Use the same address in both steps.  `eng` is a node: a college, a department, any level with someone responsible for the sites under it.  `top` is the whole host; put your own web team there.  `sudo site-tree` on its own shows the tree, every site under each node, and who is named where.  `sudo site-tree --who pat@example.edu` shows exactly what one person sees.
 
 Until you name the first person, everyone with a desk account sees every site, as on a host with no tree.  **From the moment you name one person, everyone on the desk sees only what names them**, and a desk account named nowhere sees nothing.  So name your own team on `top` first.

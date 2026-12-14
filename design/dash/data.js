@@ -260,6 +260,9 @@ window.DASH = {
 	 * everything still open, with addresses and the note.
 	 */
 	site_requests: [
+		{ id: 'R16', on: '2026-12-09', kind: 'listed', name: 'Harrow Estuary Sediment Archive', unit: 'geo', status: 'waiting', answer: '', answered: '', site: '', for: 'Tamsin Orrell', asked_by: 'Tamsin Orrell',
+			address: 'https://harrow-sediments.example.org/', line: 'Forty years of cores from the Harrow estuary, open to anyone.', listing: '',
+			by: 'tamsin.orrell@northwinds.example', owner: 'tamsin.orrell@northwinds.example', helper: '', note: 'It has been on the consortium’s server since 2011 and will stay there.' },
 		{ id: 'R15', on: '2026-12-08', kind: 'static', name: 'Solvation Methods Handbook', unit: 'chem', status: 'waiting', answer: '', answered: '', site: '', for: 'Ines Pallish', asked_by: 'Ines Pallish',
 			by: 'ines.pallish@northwinds.example', owner: 'ines.pallish@northwinds.example', helper: 'dara.mbeki@northwinds.example', note: 'We keep the methods in a git repository already.  Would like it up before the January school.' },
 		{ id: 'R14', on: '2026-12-07', kind: 'unsure', name: 'Aldersey Soil Carbon Group', unit: 'Biology', status: 'question', answer: 'Do you already keep the group’s pages anywhere, such as a GitHub repository or a shared folder?  If so, a site built from files may be less work than it sounds.', answered: '2026-12-08', site: '', for: 'Corin Aldersey', asked_by: 'Corin Aldersey',

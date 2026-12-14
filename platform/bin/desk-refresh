@@ -549,12 +549,17 @@ def judge_welcome(request, tree, accounts, results, now):
     return [str(TOOLS / "site-tree"), "--welcome", code, "--text=%s" % site_tree.plain(text), "--by", by, "--from-desk"], ""
 
 
-def take_site_request(request, tree, accounts, now, path=None, for_others=False, elsewhere=""):
+def take_site_request(request, tree, accounts, now, path=None, for_others=False, elsewhere="", hosted=()):
     """Write down a request for a new site.  Returns (the request, "") or (None, why it was refused).
 
     Nothing is made.  The request goes on the hosting team's list and waits
     for a person.  Who is asking is an address with an account on the desk;
     everything else in it is that person's words, kept plain and short.
+
+    One kind asks for a site hosted somewhere else to be listed in the
+    directory.  Its address is read by the rules a listing's is and is
+    never opened here: a person on the hosting team opens it.  hosted is
+    the names of the sites on this host, which list themselves.
 
     elsewhere is the address of the institution's own form, on a host where
     sites are asked for there.  On such a host only someone who asks for
@@ -577,7 +582,8 @@ def take_site_request(request, tree, accounts, now, path=None, for_others=False,
         with site_requests.changing(path or site_requests.REQUESTS_FILE) as data:
             made = site_requests.ask(data, by, request.get("kind"), request.get("name"), unit, request.get("owner") or "",
                                      request.get("helper") or "", request.get("note"), now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                                     ref=request.get("ref") or "", for_others=for_others)
+                                     ref=request.get("ref") or "", for_others=for_others,
+                                     address=request.get("address") or "", line=request.get("line") or "", hosted=hosted)
     except site_requests.Refused as refusal:
         return None, str(refusal)
     except site_requests.Unreadable:
@@ -619,6 +625,9 @@ def asks_of(address, on_top, accounts, path=None):
                  "for": named(one["owner"], accounts), "asked_by": named(one["by"], accounts),
                  # Whoever is to manage the site with its owner, by name.
                  "with": named(one["helper"], accounts) if one["helper"] else ""}
+        if one["kind"] == site_requests.LISTED:
+            # The address is the asker's words until a person has opened it: the page prints it, and links nothing.
+            entry.update(address=one["address"], line=one["line"], listing=one["listing"])
         if with_addresses:
             entry.update(by=one["by"], owner=one["owner"], helper=one["helper"], note=one["note"])
         return entry
@@ -1769,7 +1778,7 @@ def main():
             if about_site:
                 asking = clean(shown.get("by")).strip().lower()
                 asked_for, refusal = take_site_request(
-                    request, tree, accounts, now, elsewhere=requests_at(),
+                    request, tree, accounts, now, elsewhere=requests_at(), hosted=sites,
                     for_others=asking in set(tree["staff"].get(site_tree.TOP, [])) or asking in asks_for_others())
                 results.append({"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "action": "site", "site": "", "by": clean(shown.get("by"))[:254],
                                 "outcome": "done" if asked_for else "refused",
@@ -1779,10 +1788,13 @@ def main():
                 if asked_for:
                     tell("[%s] A site was asked for from the desk: %s" % (os.uname().nodename, asked_for["id"]),
                          "Asked for by %s through the desk at %s.\n\nThe group: %s\nWhich kind: %s\nWill belong to: %s\n"
-                         "To manage it with them, by the asker's word: %s\n\n"
+                         "%s\n\n"
                          "Read it and answer it at the host: site-requests %s\n" % (
                              asked_for["by"], desk, asked_for["name"], site_requests.KIND_WORDS[asked_for["kind"]], asked_for["owner"],
-                             asked_for["helper"] or "nobody named", asked_for["id"]))
+                             ("Its address, by the asker's word, which nothing here has opened: %s" % asked_for["address"])
+                             if asked_for["kind"] == site_requests.LISTED
+                             else "To manage it with them, by the asker's word: %s" % (asked_for["helper"] or "nobody named"),
+                             asked_for["id"]))
                 continue
             if about_welcome:
                 # The tree as it is now: an earlier request in this run may have changed who is named.

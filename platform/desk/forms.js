@@ -64,8 +64,15 @@
 					note( button, 'Choose which kind of site, and give the group’s name.' );
 					return;
 				}
+				// A site hosted somewhere else, to be listed.  The host reads the address by its own rules; this only saves a wait.
+				// Nobody manages a listing with its owner: the desk and the host both drop that field for this kind.
+				const listed = 'listed' === value( 'kind' );
+				if ( listed && ! /^https:\/\/[^\s/]+\.[^\s/]+/i.test( value( 'address' ) ) ) {
+					note( button, 'Give the site’s address, starting with https://' );
+					return;
+				}
 				const me = form.querySelector( '[name="helper_me"]' );
-				send( { what: 'site', kind: value( 'kind' ), group: value( 'group' ), unit: value( 'unit' ), owner: value( 'owner' ), helper: me && me.checked ? '' : value( 'helper' ), helper_me: me && me.checked ? '1' : '', note: value( 'note' ), ref: value( 'ref' ) } );
+				send( { what: 'site', kind: value( 'kind' ), group: value( 'group' ), unit: value( 'unit' ), owner: value( 'owner' ), helper: me && me.checked ? '' : value( 'helper' ), helper_me: me && me.checked ? '1' : '', note: value( 'note' ), ref: value( 'ref' ), address: listed ? value( 'address' ) : '', line: listed ? value( 'line' ) : '' } );
 				return;
 			}
 			if ( 'reply' === form.dataset.ask ) {

@@ -9,6 +9,7 @@
     sudo site-requests R12 --approve [--say "..."]
     sudo site-requests R12 --made lab.example.edu      [--with-helper]
     sudo site-requests R12 --decline --say "This service is for research groups."
+    sudo site-requests R14 --listed L3                 a request to list a site hosted elsewhere
 
 People ask for a site from the desk.  Nothing is made when they ask: the
 request waits here until one of you has read it.  That is the gate.
@@ -37,6 +38,16 @@ in unless you say so: --made alone marks the site made, and --made with
 publish and approve, and cannot invite.  Left out, the owner can invite
 them from the desk.
 
+One kind of request asks for no site.  A group whose site is hosted
+somewhere else can ask for it to be listed in the directory.  You are the
+check, because nothing on this host ever fetches that address: open it in
+your own browser and see that it is that group's own site; check the person
+it is said to belong to, as for any request; look up the day its domain's
+registration runs out.  Then list it with site-listings (the request shows
+the line, filled in), and come back and say which listing it became with
+--listed.  That is refused unless the listing has the request's address
+and the request's owner.
+
 Exit status: 0 done, 1 refused or the file could not be read, 2 it could not run.
 """
 
@@ -44,12 +55,14 @@ import argparse
 import datetime
 import json
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import site_access  # noqa: E402  (beside this file)
+import site_listings  # noqa: E402  (beside this file)
 import site_requests  # noqa: E402  (beside this file)
 
 TOOLS = Path(__file__).resolve().parent
@@ -98,6 +111,8 @@ def let_in(domain, helper, run=subprocess.run):
 
 
 def in_full(one):
+    if one["kind"] == site_requests.LISTED:
+        return listed_in_full(one)
     lines = ["%s  %s  %s" % (one["id"], site_requests.STATUS_WORDS[one["status"]], one["at"][:10]),
              "  the group     %s" % one["name"],
              "  which kind    %s" % site_requests.KIND_WORDS[one["kind"]],
@@ -122,8 +137,67 @@ def in_full(one):
 
 
 def in_brief(one):
-    return "%-5s %-19s %s  %-34.34s  %s%s" % (one["id"], site_requests.STATUS_WORDS[one["status"]], one["at"][:10], one["name"], one["by"],
-                                              "  (names someone to manage it)" if one["helper"] else "")
+    return "%-5s %-19s %s  %-34.34s  %s%s%s" % (one["id"], site_requests.STATUS_WORDS[one["status"]], one["at"][:10], one["name"], one["by"],
+                                                "  (names someone to manage it)" if one["helper"] else "",
+                                                "  (to be listed: hosted elsewhere)" if one["kind"] == site_requests.LISTED else "")
+
+
+def listing_for(one, identifier, path=None):
+    """The listing a request to list a site is being answered with.  Raises Refused unless it is that request's."""
+    try:
+        listings, dropped = site_listings.load(path or site_listings.LISTINGS_FILE)
+    except site_listings.Unreadable as problem:
+        raise site_requests.Refused(str(problem)) from None
+    if dropped:
+        raise site_requests.Refused("The listings have entries that could not be read.  site-listings says which.  Nothing was changed.")
+    try:
+        listing = site_listings.find(listings, identifier)
+    except site_listings.Refused as problem:
+        raise site_requests.Refused("%s  List the site first, with site-listings; the request shows the line." % problem) from None
+    if listing["address"] != one.get("address"):
+        raise site_requests.Refused("%s is %s, and %s asks for %s.  Nothing was changed." % (
+            listing["id"], listing["address"], one["id"], one.get("address") or "no listing"))
+    if listing["owner"] != one["owner"]:
+        raise site_requests.Refused(
+            "%s belongs to someone other than the person %s names (%s).  Nothing was changed.  "
+            "If that is right, say so on the listing first: site-listings %s --owner %s"
+            % (listing["id"], one["id"], one["owner"], listing["id"], one["owner"]))
+    return listing
+
+
+def listed_in_full(one):
+    """A request to list a site hosted elsewhere, with what to check and the line that lists it."""
+    lines = ["%s  %s  %s" % (one["id"], "Listed" if one["status"] == site_requests.MADE else site_requests.STATUS_WORDS[one["status"]],
+                              one["at"][:10]),
+             "  the group     %s" % one["name"],
+             "  which kind    %s" % site_requests.KIND_WORDS[one["kind"]],
+             "  its address   %s  (their words: nothing here has opened it)" % one["address"],
+             "  one line      %s" % (one["line"] or "none given"),
+             "  where it sits %s" % (one["unit"] or "not said"),
+             "  asked for by  %s" % one["by"],
+             "  will belong to %s%s" % (one["owner"], "" if one["owner"] != one["by"] else "  (the person asking)")]
+    if one.get("ref"):
+        lines.append("  reference     %s  (their words: the request this came from, at your own service desk)" % one["ref"])
+    if one["note"]:
+        lines.append("  they wrote    %s" % one["note"])
+    if one["status"] in site_requests.OPEN:
+        lines += ["  before it is listed:",
+                  "    open the address in your own browser, and see that it is this group's own site;",
+                  "    check that %s is faculty or staff, and knows they have been named;" % one["owner"],
+                  "    look up the day its domain's registration runs out (an RDAP or whois lookup shows it).",
+                  "  then list it, with the unit's code from site-tree and that day:",
+                  "    sudo site-listings --add %s --name %s%s --unit CODE --owner %s --expires YYYY-MM-DD --ref %s" % (
+                      one["address"], shlex.quote(one["name"]), " --line %s" % shlex.quote(one["line"]) if one["line"] else "",
+                      one["owner"], one["id"]),
+                  "  and say which listing it became:",
+                  "    sudo site-requests %s --listed L…" % one["id"]]
+    if one["answer"]:
+        lines.append("  you answered  %s  (%s)" % (one["answer"], one["answered"][:10]))
+    if one.get("reply"):
+        lines.append("  they replied  %s  (%s)" % (one["reply"], one["replied"][:10]))
+    if one.get("listing"):
+        lines.append("  the listing   %s  (site-listings %s shows it)" % (one["listing"], one["listing"]))
+    return lines
 
 
 def main(argv=None):
@@ -135,6 +209,7 @@ def main(argv=None):
     parser.add_argument("--approve", action="store_true")
     parser.add_argument("--decline", action="store_true")
     parser.add_argument("--made", metavar="DOMAIN")
+    parser.add_argument("--listed", metavar="LISTING")
     parser.add_argument("--with-helper", action="store_true")
     parser.add_argument("--say", default="")
     parser.add_argument("--json", action="store_true")
@@ -144,7 +219,8 @@ def main(argv=None):
         print("Run this as root (sudo).", file=sys.stderr)
         return 2
     answers = [status for flag, status in ((arguments.question, site_requests.QUESTION), (arguments.approve, site_requests.APPROVED),
-                                           (arguments.decline, site_requests.DECLINED), (bool(arguments.made), site_requests.MADE)) if flag]
+                                           (arguments.decline, site_requests.DECLINED), (bool(arguments.made), site_requests.MADE),
+                                           (bool(arguments.listed), site_requests.MADE)) if flag]
     if len(answers) > 1:
         print("One answer at a time.", file=sys.stderr)
         return 2
@@ -156,9 +232,14 @@ def main(argv=None):
         if answers:
             now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             made_at = (arguments.made or "").strip().lower()
+            listed_as = (arguments.listed or "").strip().upper()
             on_record = None
             with site_requests.changing() as data:
-                if made_at:
+                if listed_as:
+                    asked = site_requests.find(data, identifier)
+                    if asked["kind"] == site_requests.LISTED:
+                        listing_for(asked, listed_as)
+                if made_at and site_requests.find(data, identifier)["kind"] != site_requests.LISTED:
                     on_record = owner_on_record(made_at)
                     wanted = site_requests.find(data, identifier)["owner"]
                     if on_record and on_record != wanted:
@@ -166,7 +247,7 @@ def main(argv=None):
                             "%s belongs, on record, to someone other than the person %s names (%s).  Nothing was changed.  "
                             "If this is the right site, name its owner first: site-access %s --owner %s"
                             % (made_at, identifier, wanted, made_at, wanted))
-                said = site_requests.answer(data, identifier, answers[0], arguments.say, now, made_at)
+                said = site_requests.answer(data, identifier, answers[0], arguments.say, now, made_at, listing=listed_as)
                 helper = site_requests.find(data, identifier)["helper"] if made_at else ""
             record(said, os.environ.get("SUDO_USER") or "root")
             print(said)

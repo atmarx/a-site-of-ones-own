@@ -21,6 +21,13 @@ stands on their own page of the desk.
 came from, where it came from one: a ticket's number, kept as the asker's
 words.  Most requests have none.
 
+One kind asks for no site at all.  "listed" is a group whose site is hosted
+somewhere else and wants it in the directory.  Such a request also carries
+"address" (the site's front page, read by the same rules a listing is),
+"line" (one line to print under its name) and, once it is answered,
+"listing" (the listing made for it).  The hosting team opens the address
+and lists it with site-listings; nothing here fetches it, or lists it.
+
 Kept where only root can read it: it names people.  Every word in it that a
 person typed is kept as plain text of a bounded length, and is shown to
 anyone else only as that person's words.
@@ -33,10 +40,13 @@ import os
 import re
 
 import site_access
+import site_listings
 
 REQUESTS_FILE = "/var/lib/research-web-hosting/site-requests.json"
-KINDS = ("static", "wordpress", "unsure")
-KIND_WORDS = {"static": "a site built from files", "wordpress": "a site written in the browser", "unsure": "not sure which kind yet"}
+LISTED = "listed"
+KINDS = ("static", "wordpress", "unsure", LISTED)
+KIND_WORDS = {"static": "a site built from files", "wordpress": "a site written in the browser", "unsure": "not sure which kind yet",
+              LISTED: "a site hosted somewhere else, to be listed in the directory"}
 WAITING, QUESTION, APPROVED, MADE, DECLINED = "waiting", "question", "approved", "made", "declined"
 STATUSES = (WAITING, QUESTION, APPROVED, MADE, DECLINED)
 OPEN = (WAITING, QUESTION, APPROVED)
@@ -88,10 +98,20 @@ def _one(raw):
     site = raw.get("site") if isinstance(raw.get("site"), str) and site_access.DOMAIN.match(raw.get("site")) else ""
     answered = raw.get("answered") if isinstance(raw.get("answered"), str) and MOMENT.match(raw.get("answered")) else ""
     replied = raw.get("replied") if isinstance(raw.get("replied"), str) and MOMENT.match(raw.get("replied")) else ""
-    return {"id": raw["id"], "at": raw["at"], "by": by, "kind": raw["kind"], "name": name, "unit": plain(raw.get("unit"), UNIT_LIMIT),
+    kept = {"id": raw["id"], "at": raw["at"], "by": by, "kind": raw["kind"], "name": name, "unit": plain(raw.get("unit"), UNIT_LIMIT),
             "owner": owner, "helper": helper, "note": plain(raw.get("note"), NOTE_LIMIT), "status": raw["status"],
             "answer": plain(raw.get("answer"), ANSWER_LIMIT), "answered": answered, "site": site,
             "reply": plain(raw.get("reply"), REPLY_LIMIT), "replied": replied, "ref": plain(raw.get("ref"), REF_LIMIT)}
+    if raw["kind"] == LISTED:
+        # A request to list a site is nothing without the address it is about.
+        try:
+            kept["address"] = site_listings.address(raw.get("address"))[0]
+        except site_listings.Refused:
+            return None
+        kept["line"] = plain(raw.get("line"), site_listings.LINE_LIMIT)
+        listing = raw.get("listing")
+        kept["listing"] = listing if isinstance(listing, str) and site_listings.ID.match(listing) else ""
+    return kept
 
 
 def tidy(raw):
@@ -157,12 +177,18 @@ def changing(path=REQUESTS_FILE):
         os.close(descriptor)
 
 
-def ask(data, by, kind, name, unit, owner, helper, note, now, ref="", for_others=False):
+def ask(data, by, kind, name, unit, owner, helper, note, now, ref="", for_others=False, address="", line="", hosted=()):
     """Write a request down.  now is "YYYY-MM-DDTHH:MM:SSZ".  Returns the request; raises Refused with why not.
 
     for_others is for someone whose work is asking on other people's behalf,
     as the host names them: they are not held to a few open requests of
     their own.  The count for the whole day holds for everyone.
+
+    address and line are for the one kind that asks for no site: a site
+    hosted somewhere else, to be listed.  The address is read by the rules a
+    listing's is, here, so that what the hosting team is asked to open is
+    already one a listing could have.  hosted is the names of the sites on
+    this host, which list themselves.
     """
     who = site_access.person(by)
     if who is None:
@@ -183,6 +209,22 @@ def ask(data, by, kind, name, unit, owner, helper, note, now, ref="", for_others
     if helping == whose:
         # The owner is already everything a second person could be.
         helping = ""
+    where = about = ""
+    if kind == LISTED:
+        try:
+            where, host = site_listings.address(address)
+        except site_listings.Refused as refusal:
+            raise Refused(str(refusal)) from None
+        if host in {str(one).strip().lower() for one in hosted}:
+            raise Refused("%s is a site on this host.  It lists itself, from its own settings, once it is launched." % host)
+        if isinstance(line, str) and len(" ".join(line.split())) > site_listings.LINE_LIMIT:
+            raise Refused("That line is longer than %d characters.  It is one line under the name, not a paragraph."
+                          % site_listings.LINE_LIMIT)
+        about = plain(line, site_listings.LINE_LIMIT)
+        if any(one["kind"] == LISTED and one["status"] in OPEN and one["address"] == where for one in data["requests"]):
+            raise Refused("%s has been asked for already, and is waiting for the hosting team." % where)
+        # Nobody manages a listing with its owner: there is nothing here to sign in to.
+        helping = ""
     if not for_others and len([one for one in data["requests"] if one["by"] == who and one["status"] in OPEN]) >= OPEN_PER_PERSON:
         raise Refused("You have %d requests waiting already.  The hosting team will answer those first." % OPEN_PER_PERSON)
     if len([one for one in data["requests"] if one["at"][:10] == now[:10]]) >= PER_DAY:
@@ -190,6 +232,8 @@ def ask(data, by, kind, name, unit, owner, helper, note, now, ref="", for_others
     made = {"id": "R%d" % data["next"], "at": now, "by": who, "kind": kind, "name": name, "unit": plain(unit, UNIT_LIMIT),
             "owner": whose, "helper": helping, "note": plain(note, NOTE_LIMIT), "status": WAITING, "answer": "", "answered": "", "site": "",
             "reply": "", "replied": "", "ref": plain(ref, REF_LIMIT)}
+    if kind == LISTED:
+        made.update(address=where, line=about, listing="")
     data["next"] += 1
     data["requests"].append(made)
     # The oldest answered ones go first when the file is full; one still open is never dropped.
@@ -208,8 +252,12 @@ def find(data, identifier):
     raise Refused("There is no request %s." % (identifier,))
 
 
-def answer(data, identifier, status, say, now, site=""):
-    """The hosting team's answer.  Returns a sentence saying what changed."""
+def answer(data, identifier, status, say, now, site="", listing=""):
+    """The hosting team's answer.  Returns a sentence saying what changed.
+
+    A request for a site is ended by naming the site that was made for it;
+    a request to list one, by naming the listing.  Neither takes the other.
+    """
     one = find(data, identifier)
     if status not in (QUESTION, APPROVED, MADE, DECLINED):
         raise Refused("An answer is a question, an approval, a site that was made, or a no.")
@@ -218,7 +266,15 @@ def answer(data, identifier, status, say, now, site=""):
     say = plain(say, ANSWER_LIMIT)
     if status in (QUESTION, DECLINED) and not say:
         raise Refused("Say it in words the person can act on: --say \"...\".")
-    if status == MADE:
+    if status == MADE and one["kind"] == LISTED:
+        if site:
+            raise Refused("%s asks for a listing, not a site: list it with site-listings, then say --listed with the listing's id." % one["id"])
+        if not isinstance(listing, str) or not site_listings.ID.match(listing):
+            raise Refused("Say which listing was made for it: its id, as site-listings printed it.")
+        one["listing"] = listing
+    elif status == MADE:
+        if listing:
+            raise Refused("%s asks for a site, not a listing: --made with the site's address." % one["id"])
         if not isinstance(site, str) or not site_access.DOMAIN.match(site):
             raise Refused("Say which site was made for it: its address.")
         one["site"] = site
@@ -226,6 +282,8 @@ def answer(data, identifier, status, say, now, site=""):
         # A new question; what was said to the last one is in the log, and no longer the answer to this.
         one["reply"], one["replied"] = "", ""
     one["status"], one["answer"], one["answered"] = status, say, now
+    if status == MADE and one["kind"] == LISTED:
+        return "%s (%s, asked for by %s) is now: listed, as %s" % (one["id"], one["name"], one["by"], listing)
     return "%s (%s, asked for by %s) is now: %s%s" % (one["id"], one["name"], one["by"], STATUS_WORDS[status].lower(),
                                                       ", at %s" % site if status == MADE else "")
 

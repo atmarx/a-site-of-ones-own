@@ -357,6 +357,9 @@
 .rwh-dash .kind-about { font-size: var(--d-small); line-height: 1.5; color: var(--d-ink-2); }
 .rwh-dash .kind-unsure { margin-top: var(--d-md); display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--d-xs) var(--d-lg); }
 .rwh-dash .kind-unsure .kind-head label { font-size: calc(var(--d-h2) * 0.86); }
+/* A site hosted elsewhere, to be listed: its two fields show only when it is chosen, and the one about who manages a site goes. */
+.rwh-dash form:not(:has(#kind-listed:checked)) .field-listed { display: none; }
+.rwh-dash form:has(#kind-listed:checked) .field-site { display: none; }
 .rwh-dash .versus { margin-top: var(--d-md); }
 .rwh-dash .versus table { width: 100%; margin: var(--d-sm) 0; border-collapse: collapse; table-layout: fixed; background: var(--d-surface); border: 1px solid var(--d-rule); font-size: var(--d-small); line-height: 1.5; }
 .rwh-dash .versus th, .rwh-dash .versus td { text-align: left; vertical-align: top; padding: 0.5rem var(--d-md); border-top: 1px solid var(--d-rule); }

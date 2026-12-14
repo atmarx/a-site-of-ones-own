@@ -307,7 +307,20 @@ A name written in `xn--` form is shown to you as a reader's browser shows it.  R
 
 **To leave one out without removing it,** put its address in the directory settings' `exclude` list, as you would a site's.
 
-Today a listing is asked for through your own service desk and added here by hand; `--ref` keeps the ticket's number.  The owner cannot yet change it from their own page.
+**Asked for from the desk.**  The request form has a third choice beside the two kinds of site: "Our site is hosted somewhere else: list it".  It asks for the group's name, the site's address, one line, where the group sits and whose it is.  Asking lists nothing.  It goes on the same list as requests for a site, and `site-requests` marks it:
+
+```
+sudo site-requests            # "(to be listed: hosted elsewhere)" beside it
+sudo site-requests R14        # the request, what to check, and the site-listings line filled in
+sudo site-requests R14 --listed L3
+```
+
+- **You are the check.**  The address in a request is the asker's words: the host has read that it is shaped like one a listing takes, and nothing has opened it.  Open it yourself, see that it is that group's own site, check the person it is said to belong to as for any request, and look up the domain's date.
+- **Then list it** with the line `site-requests R14` prints, adding the unit's code and the date.  `--ref R14` keeps the request's number on the listing.
+- **`--listed L3` closes the request.**  It is refused unless L3 has the request's address and the request's owner, so a slip between two requests cannot close the wrong one.  The asker's page then says Listed, with the day.
+- `--question` and `--decline` work as for any request.  The same address cannot be asked for twice while one request for it is open, and a site on this host is refused: it lists itself.
+
+Where your institution takes requests on a form of its own (`host-prepare --requests-at`), this follows the same rule as a request for a site: only the people named with `--asks-for-others` have the form.  `--ref` keeps the ticket's number either way.  The owner cannot yet change a listing from their own page.
 
 ## Give a site a new address
 

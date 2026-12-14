@@ -389,7 +389,14 @@ add_action(
 		$note   = isset( $_POST['note'] ) ? sanitize_textarea_field( wp_unslash( $_POST['note'] ) ) : '';
 		// The number of the request this came from at the institution's own service desk, where there is one.
 		$ref    = isset( $_POST['ref'] ) ? substr( sanitize_text_field( wp_unslash( $_POST['ref'] ) ), 0, 40 ) : '';
-		if ( $wanted && ( '' === $group || ! in_array( $kind, array( 'static', 'wordpress', 'unsure' ), true ) || strlen( $note ) > 2400 ) ) {
+		// A site hosted somewhere else, to be listed in the directory.  Its address goes to the host as the asker's words:
+		// the host reads it by a listing's rules, and nothing on this site or the host ever opens it.
+		$address = isset( $_POST['address'] ) ? substr( sanitize_text_field( wp_unslash( $_POST['address'] ) ), 0, 300 ) : '';
+		$line    = isset( $_POST['line'] ) ? substr( sanitize_text_field( wp_unslash( $_POST['line'] ) ), 0, 640 ) : '';
+		if ( $wanted && ( '' === $group || ! in_array( $kind, array( 'static', 'wordpress', 'unsure', 'listed' ), true ) || strlen( $note ) > 2400 ) ) {
+			$back( 'incomplete' );
+		}
+		if ( $wanted && 'listed' === $kind && '' === $address ) {
 			$back( 'incomplete' );
 		}
 		// An answer to the hosting team's question about a request.  The host checks whose request it is.
@@ -449,6 +456,11 @@ add_action(
 				'by'     => wp_get_current_user()->user_email,
 				'at'     => gmdate( 'Y-m-d\TH:i:s\Z' ),
 			);
+			if ( 'listed' === $kind ) {
+				$request['address'] = $address;
+				$request['line']    = $line;
+				$request['helper']  = '';
+			}
 		}
 		if ( $reply ) {
 			$request = array(

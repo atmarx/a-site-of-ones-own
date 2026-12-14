@@ -504,7 +504,7 @@
 	}
 
 	/* ---- asking for a site: the reader's requests, the hosting team's list, and the form ---- */
-	const KIND = { 'static': 'A site built from files', wordpress: 'A site written in the browser', unsure: 'Kind not chosen yet' };
+	const KIND = { 'static': 'A site built from files', wordpress: 'A site written in the browser', unsure: 'Kind not chosen yet', listed: 'A site hosted somewhere else, to be listed in the directory' };
 	const STATUS = { waiting: 'Waiting', question: 'We have a question', approved: 'Approved', made: 'Made', declined: 'Declined' };
 	const unitName = ( unit ) => ( D.nodes.find( ( n ) => n.code === unit ) || { name: unit } ).name;
 	function request( a, team ) {
@@ -513,14 +513,21 @@
 			+ ( a.with ? '  ' + esc( a.with ) + ' is to manage it with them.' : '' )
 			+ ( a.ref ? '  Reference ' + esc( a.ref ) + '.' : '' );
 		let then = '', more = '';
+		// A request to list a site hosted elsewhere.  Its address is the asker's words until a person has opened it:
+		// it is printed, and never made a link.
+		const listed = 'listed' === a.kind;
 		if ( team ) {
 			// The hosting team answers at the host; the page only shows what is waiting and what to type.
 			then = '<dl class="facts ask-facts"><div><dt>Whose it will be</dt><dd>' + esc( a.for || '' ) + ' <span class="small">' + esc( a.owner || '' ) + '</span></dd></div>'
 				+ '<div><dt>Asked by</dt><dd>' + esc( a.asked_by || '' ) + ' <span class="small">' + esc( a.by || '' ) + '</span></dd></div>'
+				+ ( listed ? '<div><dt>Its address</dt><dd class="ask-note">' + esc( a.address || '' ) + ' <span class="small">their words; nothing here has opened it</span></dd></div>' : '' )
+				+ ( listed && a.line ? '<div><dt>One line about it</dt><dd class="ask-note">' + esc( a.line ) + '</dd></div>' : '' )
 				+ ( a.helper ? '<div><dt>Day-to-day work</dt><dd>' + esc( a.helper ) + '</dd></div>' : '' )
 				+ ( a.ref ? '<div><dt>Reference</dt><dd>' + esc( a.ref ) + '</dd></div>' : '' )
 				+ ( a.note ? '<div><dt>Their note</dt><dd class="ask-note">' + esc( a.note ) + '</dd></div>' : '' ) + '</dl>'
-				+ '<p class="small">Answered at the host: <code>site-requests ' + esc( a.id ) + ' ' + ( 'approved' === a.status ? '--made ADDRESS' : '--approve' ) + '</code>, or <code>--question --say "…"</code>, or <code>--decline --say "…"</code>.</p>';
+				+ ( listed
+					? '<p class="small">Answered at the host: <code>site-requests ' + esc( a.id ) + '</code> says what to check and prints the line that lists it; then <code>--listed L…</code>, or <code>--question --say "…"</code>, or <code>--decline --say "…"</code>.</p>'
+					: '<p class="small">Answered at the host: <code>site-requests ' + esc( a.id ) + ' ' + ( 'approved' === a.status ? '--made ADDRESS' : '--approve' ) + '</code>, or <code>--question --say "…"</code>, or <code>--decline --say "…"</code>.</p>' );
 		} else if ( 'waiting' === a.status ) {
 			// Waiting again after a question: show what the hosting team asked and what was said back, each as its own.
 			then = a.reply ? '<p class="small">The hosting team asked: “' + esc( a.answer ) + '”  You answered, ' + esc( a.replied ) + ': “' + esc( a.reply ) + '”</p>' : '';
@@ -531,13 +538,16 @@
 				+ '<div class="send"><button type="submit" class="button">Send the answer</button>'
 				+ info( 'answering', 'Up to 600 characters, in plain words.  It goes to the hosting team, and the request waits for them again.' ) + '</div></form>';
 		} else if ( 'approved' === a.status ) {
-			more = info( 'an approved request', 'The hosting team is making it.  It appears under “Your sites” when it is ready.' );
+			more = info( 'an approved request', listed ? 'The hosting team is listing it.  It appears in the directory when that is done.' : 'The hosting team is making it.  It appears under “Your sites” when it is ready.' );
+		} else if ( 'made' === a.status && listed ) {
+			// What was done and when, and never "it is there now": a listing can be taken out again after this was answered.
+			then = '<p class="small">The hosting team listed it in the directory' + ( a.answered ? ' on ' + esc( a.answered ) : '' ) + ', marked as hosted elsewhere.  To change its name or its line, or to take it out, ask them.</p>';
 		} else if ( 'made' === a.status && a.site ) {
 			then = '<p class="small">It is ' + esc( a.site ) + ', under “Your sites”.</p>';
 		}
-		return '<li class="ask ask-' + esc( a.status ) + '"><div class="ask-head">' + ( 'question' === a.status ? mark( 'look', '' ) : '' ) + '<span class="ask-status">' + STATUS[ a.status ] + '</span>'
+		return '<li class="ask ask-' + esc( a.status ) + '"><div class="ask-head">' + ( 'question' === a.status ? mark( 'look', '' ) : '' ) + '<span class="ask-status">' + ( listed && 'made' === a.status ? 'Listed' : STATUS[ a.status ] ) + '</span>'
 			+ '<span class="ask-name">' + esc( a.name ) + '</span>' + more + '<span class="small ask-id">Request ' + esc( a.id ) + '</span></div>'
-			+ '<p class="small ask-what">' + KIND[ a.kind ] + ( a.unit ? ', in ' + esc( unitName( a.unit ) ) : '' ) + '.  Asked ' + esc( a.on ) + '.' + ( team ? '' : whose ) + '</p>'
+			+ '<p class="small ask-what">' + KIND[ a.kind ] + ( a.unit ? ', in ' + esc( unitName( a.unit ) ) : '' ) + '.  Asked ' + esc( a.on ) + '.' + ( team ? '' : whose ) + ( listed && ! team && a.address ? '  ' + esc( a.address ) : '' ) + '</p>'
 			+ said + then + '</li>';
 	}
 	function yourAsks() {
@@ -570,7 +580,7 @@
 			+ '<label for="kind-' + value + '">' + name + '</label></span><span class="kind-about" id="about-' + value + '">' + lead + '</span></div>';
 	};
 	// A field of the form: its name, the words about it behind a button, and the box.
-	const field = ( id, name, about, box, wide ) => '<div class="field' + ( wide ? ' field-wide' : '' ) + '"><div class="field-name"><label for="ask-' + id + '">' + name + '</label>' + info( 'this field', about ) + '</div>' + box + '</div>';
+	const field = ( id, name, about, box, wide, only ) => '<div class="field' + ( wide ? ' field-wide' : '' ) + ( only ? ' ' + only : '' ) + '"><div class="field-name"><label for="ask-' + id + '">' + name + '</label>' + info( 'this field', about ) + '</div>' + box + '</div>';
 	function askForm() {
 		const head = fresh && ! asks.length ? 'Ask for a site' : sites.length || mine.length ? 'Ask for another site' : 'Ask for a site';
 		// Someone whose work is asking for other people (the hosting team, or whoever the host names) always has the form.
@@ -603,17 +613,21 @@
 			+ '<fieldset class="kinds"><legend>Which kind of site?</legend><p class="small kinds-say">Both are fully supported here, and neither is the beginner’s version of the other.  The difference is where you do the writing.</p><div class="kinds-two">' + two + '</div>'
 			+ '<div class="kind kind-unsure"><span class="kind-head"><input type="radio" name="kind" value="unsure" id="kind-unsure" aria-describedby="about-unsure"><label for="kind-unsure">Not sure yet: suggest one</label></span>'
 			+ '<span class="kind-about" id="about-unsure">Tell us a little about the group in the note below, and we will suggest one.</span></div>'
+			+ '<div class="kind kind-unsure kind-listed"><span class="kind-head"><input type="radio" name="kind" value="listed" id="kind-listed" aria-describedby="about-listed"><label for="kind-listed">Our site is hosted somewhere else: list it</label></span>'
+			+ '<span class="kind-about" id="about-listed">It stays where it is.  We add it to the directory with the others, marked as hosted elsewhere.</span></div>'
 			+ '<details class="versus"><summary>Compare the two, side by side</summary><table><thead><tr><td></td><th scope="col">Built from files</th><th scope="col">Written in the browser</th></tr></thead><tbody>'
 			+ versus.static.map( ( p, i ) => '<tr><th scope="row">' + versus.wordpress[ i ].name + '</th><td data-kind="From files">' + p.text + '</td><td data-kind="In the browser">' + versus.wordpress[ i ].text + '</td></tr>' ).join( '' )
 			+ '</tbody></table><p class="small">Whichever you choose, you can take a full copy of your site away at any time.</p></details></fieldset>'
 			+ '<div class="ask-fields">'
 			+ field( 'group', 'The group’s name', 'As it should appear on the site.  For example, “The Allard Lab” or “Coastal Sediments Group”.', '<input type="text" name="group" id="ask-group" minlength="3" maxlength="120" required>' )
+			+ field( 'address', 'The site’s address', 'Its front page, starting with https://.  A person on the hosting team opens it before it is listed, and looks at it again each year.  Nothing is listed by asking.', '<input type="text" inputmode="url" autocapitalize="off" spellcheck="false" name="address" id="ask-address" maxlength="300" placeholder="https://">', false, 'field-listed' )
+			+ field( 'line', 'One line about it <em>optional</em>', 'Printed under the group’s name in the directory.  Up to 160 characters.', '<input type="text" name="line" id="ask-line" maxlength="160">', false, 'field-listed' )
 			+ field( 'unit', 'Where the group sits', units.length ? 'If it is somewhere else, leave this and say where in the note.' : 'The college and department.', where )
 			+ field( 'owner', 'The faculty or staff member responsible', 'The person who leads the group.  The site will be theirs: they decide what goes on it and who may help.  A site here belongs to a member of the faculty or staff.  Leave this empty only if that is you.  If you are asking for someone else, as students often do, give their campus address, and the hosting team will check with them before the site is made.',
 				'<input type="email" name="owner" id="ask-owner" placeholder="' + hint + '"><span class="small">Leave this empty only if that is you.</span>' )
 			+ field( 'helper', 'Someone to manage the site with them <em>optional</em>', 'One person who can act for them on this site: write, publish and approve.  Often the person filling in this form.  The hosting team checks with the site’s owner first, and that person is let in when the site is made.  The owner can add more people from this page afterwards.',
 				'<label class="check"><input type="checkbox" name="helper_me" value="1" onchange="this.form.querySelector(\'[name=helper]\').disabled = this.checked"> That is me: I will be setting the site up.</label>'
-				+ '<input type="email" name="helper" id="ask-helper" placeholder="' + hint + '">' )
+				+ '<input type="email" name="helper" id="ask-helper" placeholder="' + hint + '">', false, 'field-site' )
 			+ ( forOthers ? field( 'ref', 'Ticket or reference <em>optional</em>', 'The number of the request this came from, if it came through a service desk.  It is kept with the request and shown beside it.', '<input type="text" name="ref" id="ask-ref" maxlength="40">' ) : '' )
 			+ field( 'note', 'Anything we should know <em>optional</em>', 'An old site you are replacing, a date you are working towards, or why you are not sure which kind to choose.  Up to 600 characters.', '<textarea name="note" id="ask-note" rows="3" maxlength="600"></textarea>', true )
 			+ '</div><div class="send ask-send"><button type="submit" class="button">Ask for the site</button><span class="small">A person on the hosting team reads every request.</span>'

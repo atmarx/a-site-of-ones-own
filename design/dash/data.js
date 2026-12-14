@@ -272,6 +272,16 @@ window.DASH = {
 	],
 
 	/*
+	 * NEW  site_people: what someone named on a unit sees of the people on a
+	 *      site that is not their own.  'count': the owner by name and everyone
+	 *      else as roles and a number.  'names': everyone by name.  Which one is
+	 *      the institution's to choose (questions/q-people-unit-staff-see-site-
+	 *      people.md); the mock shows either.  The hosting team and a site's own
+	 *      people always see names.
+	 */
+	site_people: 'count',
+
+	/*
 	 * NEW  viewer: who the page was cut for, and what kind of cut it is.  In the
 	 * mock all three are here and a control picks one; on the host, root writes
 	 * one list per person and the page never sees another's.
@@ -297,7 +307,43 @@ window.DASH = {
 				address: 'https://orrell-fieldnotes.example.org/', line: 'What the lab saw on each field season, since 2009.', listing: 'L4',
 				by: 'tamsin.orrell@northwinds.example', owner: 'tamsin.orrell@northwinds.example', helper: '', note: '' },
 		] },
-		college: { name: 'Marta Lindqvist', kind: 'college', root: 'cas', above: ['Northwinds University'], may_welcome: true },
+		/*
+		 * NEW  team: the reader's place among the people named on units.  The
+		 *      tree knows addresses; a name is shown only when the host has one.
+		 *      label is the institution's own word for what someone is there
+		 *      for, shown as it is kept.
+		 *        lead     the reader leads here, and the day they were last affirmed.
+		 *        named    for a lead only: everyone named on their unit and on
+		 *                 each beneath it, with who named them and the day.
+		 *        waiting  for a lead only: each naming that counts a day after
+		 *                 it was asked, until a lead over it or the hosting team
+		 *                 takes it back.  counts is when, in UTC.
+		 *        leads    for someone named who does not lead: the nearest lead
+		 *                 over them, so they know whom to ask.
+		 *        labels   every label in use on the host, to choose from.
+		 */
+		college: { name: 'Marta Lindqvist', address: 'marta.lindqvist@northwinds.example', kind: 'college', root: 'cas', above: ['Northwinds University'], may_welcome: true,
+			team: {
+				lead: { on: 'cas', affirmed: '2026-03-02' },
+				labels: [ 'marketing', 'tech' ],
+				named: [
+					{ on: 'cas', address: 'marta.lindqvist@northwinds.example', name: 'Marta Lindqvist', label: 'marketing', lead: true, by: 'the hosting team', day: '2025-09-01' },
+					{ on: 'cas', address: 'olu.adeyemi@northwinds.example', name: 'Olu Adeyemi', label: 'tech', by: 'the hosting team', day: '2025-09-01' },
+					{ on: 'chem', address: 'priya.ramdas@northwinds.example', name: 'Priya Ramdas', label: 'tech', by: 'marta.lindqvist@northwinds.example', day: '2026-11-20', via: 'desk' },
+					{ on: 'hist', address: 'jonah.feld@northwinds.example', name: 'Jonah Feld', label: 'marketing', by: 'marta.lindqvist@northwinds.example', day: '2026-10-04', via: 'desk' },
+				],
+				waiting: [
+					{ on: 'bio', address: 'sabine.oyelaran@northwinds.example', label: 'tech', by: 'marta.lindqvist@northwinds.example', asked: '2026-12-14 09:40', counts: '2026-12-15 09:40' },
+					// Asked by a lead over the reader's unit, not by the reader: it is shown, and the reader can take it back.
+					{ on: 'chem', address: 'kit.moran@northwinds.example', by: 'eamon.voss@northwinds.example', asked: '2026-12-14 16:05', counts: '2026-12-15 16:05' },
+				],
+			} },
+		// Someone named on a unit who does not lead it: the lead over them, and nothing to change.
+		named: { name: 'Priya Ramdas', address: 'priya.ramdas@northwinds.example', kind: 'college', root: 'chem', above: [ 'Northwinds University', 'College of Arts and Sciences' ],
+			team: {
+				me: { on: 'chem', label: 'tech', by: 'marta.lindqvist@northwinds.example', day: '2026-11-20' },
+				leads: [ { on: 'cas', address: 'marta.lindqvist@northwinds.example', name: 'Marta Lindqvist' } ],
+			} },
 		whole: { name: 'Devon Achterberg', kind: 'whole', root: 'nu', may_hold: true },
 	},
 };

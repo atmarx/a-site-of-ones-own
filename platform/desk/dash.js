@@ -208,8 +208,18 @@
 		return out ? '<ul class="says">' + out + '</ul>' : '<p class="all-fine">' + mark( 'fine', '' ) + 'Every dial fine.</p>';
 	}
 
+	// What someone named on a unit sees of the people on a site that is not their own: the institution chooses.
+	const sitePeople = D.viewer ? D.site_people : ( ask.get( 'people' ) || D.site_people );
 	function people( site ) {
 		const own = 'faculty' === standing( site );
+		if ( 'college' === me.kind && ! standing( site ) && 'names' !== sitePeople ) {
+			// The owner by name, and everyone else as their roles and a number.  Names stay with the site and the hosting team.
+			const n = ( level ) => site.people.filter( ( p ) => level === p.standing ).length;
+			const rest = [ [ 'approver', 'approvers' ], [ 'proposer', 'proposers' ] ].filter( ( [ one ] ) => n( one ) ).map( ( [ one, many ] ) => plural( n( one ), one, many ) );
+			return '<ul class="people"><li><span class="person">' + esc( faculty( site ) ) + '</span><span class="standing">Faculty member</span></li>'
+				+ ( rest.length ? '<li><span class="standing">and ' + rest.join( ', ' ) + '</span></li>' : '' ) + '</ul>'
+				+ '<div class="small">The others’ names are kept by the site and the hosting team.' + info( 'who is shown', 'Some of the people on a site are students, and the host cannot tell who.  So you are shown the faculty member and a count.  If you need a name to sort something out, ask the hosting team: they look it up and record that they did.' ) + '</div>';
+		}
 		let out = '<ul class="people">' + site.people.map( ( p ) => '<li><span class="person">' + esc( p.name ) + '</span>'
 			+ '<span class="standing">' + STANDING[ p.standing ] + ( p.since ? ', invited ' + esc( p.since ) : '' ) + '</span>'
 			+ ( own && 'faculty' !== p.standing ? '<button type="button" class="link" data-ask="take-off" data-site="' + esc( site.domain ) + '" data-who="' + esc( p.address || '' ) + '" data-name="' + esc( p.name ) + '">Remove</button>' : '' ) + '</li>' ).join( '' ) + '</ul>';
@@ -354,6 +364,62 @@
 			+ ( me.may_welcome ? '<details class="welcome-edit"><summary>' + ( w.text ? 'Change the welcome' : 'Write the welcome' ) + '</summary><form data-ask="welcome" data-node="' + esc( unit.code ) + '" onsubmit="return false">'
 				+ '<label class="field"><span>The welcome, in plain text</span><textarea name="text" rows="4" maxlength="600">' + esc( w.text ) + '</textarea></label>'
 				+ '<div class="send"><button type="submit" class="button">Save the welcome</button>' + info( 'writing the welcome', 'Up to 600 characters.  No links or formatting.  It is shown above this list with your name and the day.' ) + '</div></form></details>' : '' ) + '</section>';
+	}
+
+	/* ---- the people named on a unit: for a lead, who they are and how to change it; for anyone else named, whom to ask ---- */
+	function team() {
+		const t = me.team;
+		if ( ! t || 'researcher' === me.kind ) {
+			return '';
+		}
+		const unitName = ( code ) => ( D.nodes.find( ( n ) => n.code === code ) || { name: code } ).name;
+		// The tree knows an address.  A name is shown when the host has one, with the address beside it.
+		const person = ( p ) => '<span class="person">' + esc( p.name || p.address ) + '</span>' + ( p.name ? '<span class="small team-at">' + esc( p.address ) + '</span>' : '' );
+		const tag = ( label ) => label ? '<span class="team-tag">' + esc( label ) + '</span>' : '';
+		const whom = ( by ) => by === me.address ? 'you' : esc( by );
+		const utc = ( moment ) => esc( moment ) + ' UTC';
+
+		if ( ! t.lead ) {
+			// Named, not a lead: where, as what, and whom to ask.  Nothing to change here.
+			const lead = ( t.leads || [] )[ 0 ];
+			return '<section class="team team-named"><div>You are named on ' + esc( unitName( t.me.on ) ) + ( t.me.label ? ' for ' + tag( t.me.label ) : '' ) + ', since ' + esc( t.me.day ) + '.'
+				+ ( lead ? '  Your lead is <span class="person">' + esc( lead.name || lead.address ) + '</span>' + ( lead.on !== t.me.on ? ', of ' + esc( unitName( lead.on ) ) : '' ) + '.' : '' )
+				+ info( 'being named', 'It lets you read every site under ' + esc( unitName( t.me.on ) ) + ' here.  Nothing on a site can be changed from this page.  '
+					+ ( lead ? esc( lead.name || lead.address ) + ' (' + esc( lead.address ) + ') leads over you: ask them if something about being named is wrong.  ' : '' )
+					+ 'A lead over ' + esc( unitName( t.me.on ) ) + ' or the hosting team can take you off.', true ) + '</div></section>';
+		}
+
+		const named = t.named || [], waiting = t.waiting || [];
+		const order = under( me.root );
+		// A naming asked by someone else is the one the reader would not expect, so the part opens by itself for it.
+		const surprise = waiting.some( ( w ) => w.by !== me.address );
+		const wait = waiting.length ? '<h3>Waiting a day' + info( 'waiting', 'A naming counts a day after it is asked.  Until then any lead over that unit, or the hosting team, can take it back.  The person is shown nothing while it waits.' ) + '</h3>'
+			+ '<ul class="team-list">' + waiting.map( ( w ) => '<li' + ( w.by !== me.address ? ' class="team-other"' : '' ) + '><span class="team-who">' + person( w ) + tag( w.label ) + '</span>'
+				+ '<span class="small team-when">' + ( w.by !== me.address ? mark( 'look', 'Not asked by you.' ) : '' ) + 'On ' + esc( unitName( w.on ) ) + '.  Asked by ' + whom( w.by ) + ' ' + utc( w.asked ) + '; counts from ' + utc( w.counts ) + '.</span>'
+				+ '<button type="button" class="link" data-ask="cancel-naming" data-on="' + esc( w.on ) + '" data-who="' + esc( w.address ) + '">Take back</button></li>' ).join( '' ) + '</ul>' : '';
+		const units = order.map( ( code ) => {
+			const here = named.filter( ( p ) => p.on === code );
+			return '<li class="team-unit"><h3>' + esc( unitName( code ) ) + '</h3>'
+				+ ( here.length ? '<ul class="team-list">' + here.map( ( p ) => '<li><span class="team-who">' + person( p ) + tag( p.label ) + ( p.lead ? '<span class="team-lead">Lead</span>' : '' ) + '</span>'
+					+ '<span class="small team-when">Named by ' + whom( p.by ) + ', ' + esc( p.day ) + '</span>'
+					// A lead is taken off by the hosting team only, and the reader is never offered themselves.
+					+ ( p.lead ? '' : '<button type="button" class="link" data-ask="unname" data-on="' + esc( p.on ) + '" data-who="' + esc( p.address ) + '">Take off</button>' ) + '</li>' ).join( '' ) + '</ul>'
+					: '<p class="small">Nobody is named here.  Those named above it read it too.</p>' ) + '</li>';
+		} ).join( '' );
+		const depth = ( code ) => code === me.root ? 0 : 1 + depth( ( D.nodes.find( ( n ) => n.code === code ) || { parent: me.root } ).parent );
+		const hint = esc( D.invite_hint || 'name@northwinds.example' );
+		const form = '<details class="invite"><summary>Name someone</summary><form data-ask="name" onsubmit="return false">'
+			+ '<label class="field"><span>On</span><select name="on" required>' + order.map( ( code ) => '<option value="' + esc( code ) + '">' + '  '.repeat( depth( code ) ) + esc( unitName( code ) ) + '</option>' ).join( '' ) + '</select></label>'
+			+ '<label class="field"><span>Their campus address</span><input type="email" name="who" required placeholder="' + hint + '"></label>'
+			+ '<label class="field"><span>What they are there for <em>optional</em></span><input type="text" name="label" maxlength="20" list="team-labels" autocapitalize="off" spellcheck="false"></label>'
+			+ '<datalist id="team-labels">' + ( t.labels || [] ).map( ( l ) => '<option value="' + esc( l ) + '">' ).join( '' ) + '</datalist>'
+			+ '<div class="send"><button type="submit" class="button">Ask to name them</button>'
+			+ info( 'naming someone', 'It counts a day from now.  Until then you, any lead over that unit, or the hosting team can take it back.  Only an address your institution’s sign-in gives out can be named.  Once named they read every site under that unit, and can change none.' ) + '</div></form></details>';
+		const count = plural( named.length, 'person named', 'people named' ) + ( waiting.length ? ', ' + waiting.length + ' waiting' : '' );
+		return '<section class="team">' + fold( 'People named here', esc( count ),
+			'<div class="team-you">You lead ' + esc( unitName( t.lead.on ) ) + ', affirmed ' + esc( t.lead.affirmed ) + '.'
+				+ info( 'leading', 'The hosting team makes a lead, and asks once a year whether they still are.  You can name people on ' + esc( unitName( t.lead.on ) ) + ' and every unit beneath it, and take off anyone there who is not a lead.  A lead, you included, is taken off only by the hosting team.' ) + '</div>'
+			+ wait + '<ul class="team-units">' + units + '</ul>' + form, surprise ) + '</section>';
 	}
 
 	/* ---- a site of files: its owner or an approver sends the next version, as one archive ---- */
@@ -697,7 +763,7 @@
 		: fresh
 		? '<main class="page page-fresh">' + top + early + late + askForm() + results() + '</main>'
 		: '<main class="page' + ( 'researcher' === me.kind ? ' page-own' : '' ) + '">' + top + early + theQueue()
-			+ yours() + welcome() + tiles() + map()
+			+ yours() + welcome() + team() + tiles() + map()
 			+ '<div class="main">'
 			+ ( 'researcher' === me.kind ? sites.map( card ).join( '' ) : '<div class="outline">' + columns + branch( root, 0 ) + '</div>' )
 			+ late + askForm() + results() + '</div>' + aside() + '</main>' );

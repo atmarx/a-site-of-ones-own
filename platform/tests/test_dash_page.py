@@ -57,7 +57,21 @@ class TheReaderIsWhoTheHostSays(unittest.TestCase):
         # The host gives such a person their sites outside the unit, marked `yours`; the outline draws only the unit.
         self.assertIn("const mine = 'researcher' === me.kind ? [] : D.sites.filter( standing );", SCRIPT)
         self.assertIn("const apart = mine.filter( ( s ) => ! sites.includes( s ) );", SCRIPT)
-        self.assertIn("+ yours() + welcome() + tiles() + map()", SCRIPT)
+        self.assertIn("+ yours() + welcome() + team() + tiles() + map()", SCRIPT)
+
+    def test_the_people_named_on_a_unit_are_drawn_only_from_what_the_host_gives_the_reader(self):
+        # Nothing about who is named is worked out on the page: with no `team` in the reader's list, there is no part.
+        self.assertIn("const t = me.team;\n\t\tif ( ! t || 'researcher' === me.kind ) {\n\t\t\treturn '';", SCRIPT)
+
+    def test_a_lead_is_never_offered_taking_off_a_lead(self):
+        # The host refuses it, so the page does not offer it: a lead, the reader included, is taken off by the hosting team.
+        self.assertIn("+ ( p.lead ? '' : '<button type=\"button\" class=\"link\" data-ask=\"unname\"", SCRIPT)
+
+    def test_a_naming_the_reader_did_not_ask_for_opens_the_part_by_itself(self):
+        self.assertIn("const surprise = waiting.some( ( w ) => w.by !== me.address );", SCRIPT)
+
+    def test_a_units_staff_see_a_sites_owner_and_a_count_unless_the_host_says_names(self):
+        self.assertIn("if ( 'college' === me.kind && ! standing( site ) && 'names' !== sitePeople ) {", SCRIPT)
 
     def test_a_refusal_is_said_where_it_was_asked_and_only_to_the_sites_faculty_member(self):
         self.assertIn("if ( own && last && 'done' !== last.outcome ) {", SCRIPT)

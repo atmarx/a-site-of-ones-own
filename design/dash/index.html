@@ -19,7 +19,8 @@ html, body { margin: 0; }
 <body>
 <nav class="mock" aria-label="Mock controls, not part of the page">
 	<span><b>Mock.</b> <span class="note">Invented data.  Northwinds does not exist.</span></span>
-	<span>Who is looking <a data-k="who" data-v="fresh">someone new</a><a data-k="who" data-v="asked">…who has asked</a><a data-k="who" data-v="researcher">a researcher</a><a data-k="who" data-v="college">a college's admin</a><a data-k="who" data-v="whole">the web team</a></span>
+	<span>Who is looking <a data-k="who" data-v="fresh">someone new</a><a data-k="who" data-v="asked">…who has asked</a><a data-k="who" data-v="researcher">a researcher</a><a data-k="who" data-v="college">a college's lead</a><a data-k="who" data-v="named">someone named on a unit</a><a data-k="who" data-v="whole">the web team</a></span>
+	<span>A site's people, to a unit <a data-k="people" data-v="count">owner and a count</a><a data-k="people" data-v="names">every name</a></span>
 	<span>Theme <a data-k="theme" data-v="neutral">Neutral</a><a data-k="theme" data-v="northwinds">Northwinds (invented)</a></span>
 	<span>Page <a data-k="scheme" data-v="light">light</a><a data-k="scheme" data-v="dark">dark</a></span>
 </nav>
@@ -27,7 +28,7 @@ html, body { margin: 0; }
 <script>
 ( function () {
 	const ask = new URLSearchParams( location.search );
-	const now = { who: ask.get( 'who' ) || 'whole', theme: ask.get( 'theme' ) || 'neutral', scheme: ask.get( 'scheme' ) || 'light' };
+	const now = { who: ask.get( 'who' ) || 'whole', people: ask.get( 'people' ) || 'count', theme: ask.get( 'theme' ) || 'neutral', scheme: ask.get( 'scheme' ) || 'light' };
 	document.getElementById( 'theme' ).href = 'northwinds' === now.theme ? 'themes/northwinds.css' : 'theme-neutral.css';
 	document.getElementById( 'dash' ).dataset.scheme = now.scheme;
 	document.querySelectorAll( '.mock a' ).forEach( ( a ) => {

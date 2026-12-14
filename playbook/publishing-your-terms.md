@@ -23,7 +23,7 @@ The same decisions are the open cards in [`questions/`](../questions/), one ques
 
 ## The meeting: which questions come first
 
-There are 46 cards in [`questions/`](../questions/).  Not all of them stand between you and the first sign-in.  Three people can settle what does in one sitting: counsel, the service owner, and someone from the security office.  Card ids are in `questions/q-<category>-<slug>.md`.  For what finished answers look like, read [a worked example](worked-example-northwinds.md): one fictional university's answers to the 16 and the first 11 (it predates the two newest: whose words a site carries, and the owner's name on a card).
+There are 48 cards in [`questions/`](../questions/).  Not all of them stand between you and the first sign-in.  Three people can settle what does in one sitting: counsel, the service owner, and someone from the security office.  Card ids are in `questions/q-<category>-<slug>.md`.  For what finished answers look like, read [a worked example](worked-example-northwinds.md): one fictional university's answers to the 16 and the first 11 (it predates the two newest: whose words a site carries, and the owner's name on a card).
 
 **Must be answered before the pages can be published (16).**  Four are lookups: a named document, a named person, or a number someone already knows.
 
@@ -34,9 +34,9 @@ There are 46 cards in [`questions/`](../questions/).  Not all of them stand betw
 | Service owner | the three notice periods (a non-emergency hold, an ownerless site, a closed site's grace); whether owners may embed outside content |
 | Hosting team and service owner | how long page-view counts are kept; the counter's salt period; how long contact-form messages are kept |
 
-**Read aloud and agree, or change (13).**  Each has a written recommendation; the meeting only says yes or edits it.  The security office's yes on *which events go to it* is the one that matters most.
+**Read aloud and agree, or change (15).**  Each has a written recommendation; the meeting only says yes or edits it.  The security office's yes on *which events go to it* is the one that matters most.
 
-*delegate binding by click-through; the acceptance record; the signal tiers; backup retention; the access-log number; the thirty-day change record; the maintenance window; unsupported plugins; a departed delegate's name; a student's takedown; the hold record; how a visitor learns the group's site is the group's voice; whether the owner's name goes on the directory's card.*
+*delegate binding by click-through; the acceptance record; the signal tiers; backup retention; the access-log number; the thirty-day change record; the maintenance window; unsupported plugins; a departed delegate's name; a student's takedown; the hold record; how a visitor learns the group's site is the group's voice; whether the owner's name goes on the directory's card; whether named unit staff see the names of the people on a site; how long the record of who named whom is kept.*
 
 **Waits until the feature exists (17).**  None of it applies to a first cohort of research-group sites.  Do not publish language for these until they are built: the eleven student-listing cards, the five who-can-see-a-site cards, and the owner who can no longer act.  Do not hold the launch for them.
 

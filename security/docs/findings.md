@@ -49,7 +49,7 @@ None of these was used by anybody.  Every site on every host they were found on 
 
 ## Open
 
-Nothing of the platform's own is known to be open at `4f855cc`, which release 0.2.6 is cut from.  That is a statement about what has been looked for.  The limits on each page are what is known not to hold and has been left that way on purpose.
+Nothing of the platform's own is known to be open at `5e779bb`, which release 0.2.7 is cut from.  That is a statement about what has been looked for.  The limits on each page are what is known not to hold and has been left that way on purpose.
 
 **A host on release 0.2.5 or earlier has F-36.**  Until it takes a later one: check that nobody can sign in to the campus sign-in service under the address the host was given as `--support-email`, and give it one nobody can if somebody could.
 

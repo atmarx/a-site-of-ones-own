@@ -4,6 +4,10 @@ Each release is a tag.  If you run [your own copy](playbook/your-own-copy.md), t
 
 Every entry answers the same four questions: what is in it, what to run on a host after taking it, what has to be done by hand on a host that already exists, and what is not proven.
 
+## After 0.2.7 — on main, not yet tagged
+
+Nothing yet.
+
 ## 0.2.7 — 14 December 2026
 
 Listings for sites hosted elsewhere, finished enough to use: each carries the day its domain runs out, and a group can ask for one from the desk.  And one fault in `site-portrait`, which removed a picture a page was still showing.

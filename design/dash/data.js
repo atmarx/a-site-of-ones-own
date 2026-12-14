@@ -260,7 +260,7 @@ window.DASH = {
 	 * everything still open, with addresses and the note.
 	 */
 	site_requests: [
-		{ id: 'R16', on: '2026-12-09', kind: 'listed', name: 'Harrow Estuary Sediment Archive', unit: 'geo', status: 'waiting', answer: '', answered: '', site: '', for: 'Tamsin Orrell', asked_by: 'Tamsin Orrell',
+		{ id: 'R16', on: '2026-12-09', kind: 'listed', name: 'Harrow Estuary Sediment Archive', unit: 'bio', status: 'waiting', answer: '', answered: '', site: '', for: 'Tamsin Orrell', asked_by: 'Tamsin Orrell',
 			address: 'https://harrow-sediments.example.org/', line: 'Forty years of cores from the Harrow estuary, open to anyone.', listing: '',
 			by: 'tamsin.orrell@northwinds.example', owner: 'tamsin.orrell@northwinds.example', helper: '', note: 'It has been on the consortium’s server since 2011 and will stay there.' },
 		{ id: 'R15', on: '2026-12-08', kind: 'static', name: 'Solvation Methods Handbook', unit: 'chem', status: 'waiting', answer: '', answered: '', site: '', for: 'Ines Pallish', asked_by: 'Ines Pallish',
@@ -287,6 +287,15 @@ window.DASH = {
 			{ id: 'R15', on: '2026-12-08', kind: 'static', name: 'Solvation Methods Handbook', unit: 'chem', status: 'waiting', answer: '', answered: '', site: '', for: 'Ines Pallish', asked_by: 'Ines Pallish' },
 			{ id: 'R9', on: '2026-08-11', kind: 'wordpress', name: 'Solvation Summer School', unit: 'chem', status: 'made', answer: '', answered: '2026-08-13', site: 'solvation-school.chem.northwinds.example', for: 'Ines Pallish', asked_by: 'Rafael Quist' },
 			{ id: 'R6', on: '2026-06-02', kind: 'wordpress', name: 'Pallish Group Alumni', unit: 'chem', status: 'declined', answer: 'Alumni can have a page on the group’s own site.  A second site would be one more thing to keep true.', answered: '2026-06-03', site: '', for: 'Ines Pallish', asked_by: 'Ines Pallish' },
+		] },
+		// A group whose site lives elsewhere: one listing asked for and waiting, one already listed.
+		listed: { name: 'Tamsin Orrell', kind: 'researcher', asks: [
+			{ id: 'R16', on: '2026-12-09', kind: 'listed', name: 'Harrow Estuary Sediment Archive', unit: 'bio', status: 'waiting', answer: '', answered: '', site: '', for: 'Tamsin Orrell', asked_by: 'Tamsin Orrell',
+				address: 'https://harrow-sediments.example.org/', line: 'Forty years of cores from the Harrow estuary, open to anyone.', listing: '',
+				by: 'tamsin.orrell@northwinds.example', owner: 'tamsin.orrell@northwinds.example', helper: '', note: 'It has been on the consortium’s server since 2011 and will stay there.' },
+			{ id: 'R11', on: '2026-10-02', kind: 'listed', name: 'Orrell Lab Field Notes', unit: 'bio', status: 'made', answer: '', answered: '2026-10-03', site: '', for: 'Tamsin Orrell', asked_by: 'Tamsin Orrell',
+				address: 'https://orrell-fieldnotes.example.org/', line: 'What the lab saw on each field season, since 2009.', listing: 'L4',
+				by: 'tamsin.orrell@northwinds.example', owner: 'tamsin.orrell@northwinds.example', helper: '', note: '' },
 		] },
 		college: { name: 'Marta Lindqvist', kind: 'college', root: 'cas', above: ['Northwinds University'], may_welcome: true },
 		whole: { name: 'Devon Achterberg', kind: 'whole', root: 'nu', may_hold: true },

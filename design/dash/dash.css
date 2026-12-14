@@ -360,6 +360,17 @@
 /* A site hosted elsewhere, to be listed: its two fields show only when it is chosen, and the one about who manages a site goes. */
 .rwh-dash form:not(:has(#kind-listed:checked)) .field-listed { display: none; }
 .rwh-dash form:has(#kind-listed:checked) .field-site { display: none; }
+/* The listing is its own choice: the same panel as "Not sure", under a legend of its own, a step below the two kinds. */
+.rwh-dash .kinds-elsewhere legend { font-size: var(--d-label); font-family: var(--d-body); font-weight: var(--d-label-weight); color: var(--d-ink-2); }
+.rwh-dash .kinds-elsewhere .kind-listed { margin-top: var(--d-sm); }
+/* Once listed: the directory's entry as it was listed.  The address is words. */
+.rwh-dash .ask-listing { display: grid; gap: 2px; margin: var(--d-sm) 0; padding: var(--d-sm) var(--d-md); max-width: 34rem; background: var(--d-surface); border: 1px solid var(--d-rule); border-radius: var(--d-r-lg); }
+.rwh-dash .ask-listing-name { font: 700 var(--d-label) / 1.3 var(--d-display); }
+.rwh-dash .ask-listing-line { font-size: var(--d-small); line-height: 1.45; }
+.rwh-dash .ask-listing-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--d-xs) var(--d-md); margin-top: var(--d-xs); padding-top: var(--d-xs); border-top: 1px solid var(--d-rule); font-size: var(--d-small); color: var(--d-ink-2); }
+.rwh-dash .ask-listing-at { overflow-wrap: anywhere; }
+.rwh-dash .ask-listing-mark { font-weight: var(--d-label-weight); }
+.rwh-dash .ask-listing-say { display: flex; align-items: center; gap: var(--d-xs); }
 .rwh-dash .versus { margin-top: var(--d-md); }
 .rwh-dash .versus table { width: 100%; margin: var(--d-sm) 0; border-collapse: collapse; table-layout: fixed; background: var(--d-surface); border: 1px solid var(--d-rule); font-size: var(--d-small); line-height: 1.5; }
 .rwh-dash .versus th, .rwh-dash .versus td { text-align: left; vertical-align: top; padding: 0.5rem var(--d-md); border-top: 1px solid var(--d-rule); }

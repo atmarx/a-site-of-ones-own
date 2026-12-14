@@ -278,13 +278,28 @@ A research group whose site lives elsewhere belongs in the directory beside the 
 ```
 sudo site-listings                       # every listing
 sudo site-listings --add https://group.example.org/ --name "Coastal Sediments Group" \
-                   --unit geo --owner pat@example.edu --line "How estuaries move sand." --ref HELP-20417
+                   --unit geo --owner pat@example.edu --expires 2027-08-30 \
+                   --line "How estuaries move sand." --ref HELP-20417
 sudo site-listings L3 --line "A new line under the name."
-sudo site-listings L3 --address https://new.example.org/
+sudo site-listings L3 --address https://new.example.org/ --expires 2028-01-15
+sudo site-listings L3 --expires 2028-08-30   # its domain was renewed, and you looked it up again
+sudo site-listings L3 --confirmed            # you opened it today and it is still the group's
+sudo site-listings --due                     # what the dates ask of you today
 sudo site-listings L3 --remove
 ```
 
-**You are the check.**  This is the one place where something a person asked for becomes a link on your institution's own directory, and nothing on the host fetches the address, when you add it or afterwards.  Before you add one, open it: is it the group's site, is it theirs, and is the person you are naming as its owner at your institution and answering for it?  Look through the list now and then.  A name that lapses can be bought by anyone, and the directory will go on linking to it until you take it out.
+**You are the check.**  This is the one place where something a person asked for becomes a link on your institution's own directory, and nothing on the host fetches the address, when you add it or afterwards.  Before you add one, open it: is it the group's site, is it theirs, and is the person you are naming as its owner at your institution and answering for it?  
+
+**The two dates, and why.**  What goes wrong with a listing is seldom the address on the day you add it.  It is a good address whose name lapses and is bought by somebody else, while your directory goes on linking to it.  Nothing on the host may look, so a listing carries two dates that you write down, and the host reads them back to you in time:
+
+- `--expires` is the day the registration of the address's domain runs out.  Look it up while you have the site open: the registry for the name's ending shows it, through an RDAP or whois lookup of the registered name (for `group.example.org`, that is `example.org`).  It is needed to add a listing, and again when the address moves to another name.
+- `last-night` says so thirty days before that day, and every morning after.  **Past the day, the listing is left out of the directory.**  It is kept, not removed.  Open it; if it is still the group's and the name was renewed, give it the new day and it is back within the hour.
+- A year after you last looked at one, `last-night` asks you to open it again.  `--confirmed` says you did, and that it is still the group's own.
+- A listing made on 0.2.6, before listings had dates, stays in the directory and is asked for every morning until it has one.
+
+These are a person's dates, not a check.  A name can change hands without lapsing, and a site can go bad on a name that is paid up.  Until something outside the host does the looking, the yearly look is the only one there is.
+
+A name written in `xn--` form is shown to you as a reader's browser shows it.  Read it letter by letter: such a name can be made to look like another.
 
 **What the address may be.**  `https`, at a name, and a plain path.  Not an address in numbers, not a port, not a question mark or anything after one.  Never a site on this host: those list themselves once launched.
 

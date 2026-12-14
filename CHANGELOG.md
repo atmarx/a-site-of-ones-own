@@ -4,6 +4,10 @@ Each release is a tag.  If you run [your own copy](playbook/your-own-copy.md), t
 
 Every entry answers the same four questions: what is in it, what to run on a host after taking it, what has to be done by hand on a host that already exists, and what is not proven.
 
+## After 0.2.6 — on main, not yet tagged
+
+- **A listing carries the day its domain runs out, and the day a person last looked at it.**  Nothing on the host fetches a listed address, so a good address whose name later lapses, and is bought by somebody else, would have stayed in the directory until someone happened to notice.  Now `site-listings --add` needs `--expires YYYY-MM-DD`, the day the domain's registration runs out, looked up by the person adding it; so does a move to another name.  `last-night` says so thirty days ahead and every morning after, and a listing past its day is left out of the directory, kept, until someone who has looked gives it a new one.  A year after a listing was last looked at, `last-night` asks for it to be opened again, and `site-listings L3 --confirmed` says it was.  `site-listings --due` prints the same at any hour.  A name in `xn--` form is shown as a reader's browser shows it.  None of this changes `last-night`'s exit status.  **A listing made on 0.2.6 has no date:** it stays in the directory and is asked for each morning until `site-listings L3 --expires YYYY-MM-DD`.  **These are dates a person wrote down, not a check:** a name can change hands without lapsing.  Asked for by the security reviewer.  **Not built yet:** saying when a listing's owner has left; asking for a listing from the desk; the owner's own card.
+
 ## 0.2.6 — 14 December 2026
 
 One fault closed, in how a site's built-in account could be reached; a site of files published by dropping its zip on its card; the directory listing a group's site that is hosted somewhere else; and an overlay to keep an institution's settings in.  **Take this release whatever you run: it closes the way in through the support address.**

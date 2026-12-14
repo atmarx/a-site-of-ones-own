@@ -466,7 +466,8 @@ It is being built in the open, one piece at a time.  What is here works and is t
 - **`bin/site-listings`** and `bin/site_listings.py` — the sites the directory lists that are hosted somewhere else.  A group with a site of its own elsewhere is listed under its unit beside the ones hosted here, with a small mark, "hosted elsewhere", and a link that goes straight there, with no page in between.  The hosting team adds each one by hand, having looked at it: an address (https, at a name, a plain path; never numbers, a port or a question mark; never a site on this host), the name, one line, the unit and whose it is.  One person has at most five.  The host fetches none of them, ever; a person is the check, and the runbook says so.  The file names people and is root's alone; every change is logged and rebuilds the directory.
 
   ```
-  sudo /opt/research-web-hosting/bin/site-listings --add https://group.example.org/ --name "Coastal Sediments Group" --unit geo --owner pat@example.edu
+  sudo /opt/research-web-hosting/bin/site-listings --add https://group.example.org/ --name "Coastal Sediments Group" --unit geo --owner pat@example.edu --expires 2027-08-30
+  sudo /opt/research-web-hosting/bin/site-listings --due
   sudo /opt/research-web-hosting/bin/site-listings
   ```
 

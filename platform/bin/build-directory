@@ -41,6 +41,7 @@ is nothing in it to patch.
 """
 
 import argparse
+import datetime
 import html
 import json
 import os
@@ -432,12 +433,13 @@ def main():
     tree, left_out = site_tree.load()
     for line in left_out:
         print("the tree of units: %s" % line)
-    elsewhere, adrift = [], []
+    elsewhere, adrift, lapsed = [], [], []
     try:
         listings, unread = site_listings.load()
         for line in unread:
             print("the listings of sites hosted elsewhere: %s" % line)
-        elsewhere, adrift = site_listings.for_the_directory(listings, tree)
+        today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+        elsewhere, adrift, lapsed = site_listings.for_the_directory(listings, tree, today)
     except site_listings.Unreadable as problem:
         # The sites on this host are still listed.  What cannot be read is said, and left out.
         print("the listings of sites hosted elsewhere: %s" % problem)
@@ -452,6 +454,9 @@ def main():
     print("%d of %d sites listed, in %d units" % (listed, len(sites), len(units)))
     if elsewhere:
         print("%d listed that %s hosted elsewhere" % (len(elsewhere), "is" if len(elsewhere) == 1 else "are"))
+    for listing in lapsed:
+        print("listed, and left out because its domain's registration ran out on %s: %s (%s); site-listings %s --expires YYYY-MM-DD once someone has looked"
+              % (listing["expires"], listing["id"], listing["address"], listing["id"]))
     for listing in adrift:
         print("listed under a unit that is not in the tree any more, so left out: %s (%s); site-listings %s --unit CODE"
               % (listing["id"], listing["address"], listing["id"]))

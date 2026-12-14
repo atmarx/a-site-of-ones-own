@@ -39,9 +39,12 @@ def tree():
     return made
 
 
-def listed(record=None, where=THERE, name="Coastal Sediments Group", line="How estuaries move sand.", unit="geo", owner=PAT, hosted=()):
+TODAY, UNTIL = WHEN[:10], "2027-08-30"
+
+
+def listed(record=None, where=THERE, name="Coastal Sediments Group", line="How estuaries move sand.", unit="geo", owner=PAT, hosted=(), expires=UNTIL):
     record = site_listings.empty() if record is None else record
-    return record, site_listings.add(record, where, name, line, unit, owner, TEAM, WHEN, tree(), hosted=hosted)
+    return record, site_listings.add(record, where, name, line, unit, owner, TEAM, WHEN, tree(), hosted=hosted, expires=expires)
 
 
 class TheAddress(unittest.TestCase):
@@ -88,7 +91,8 @@ class AListing(unittest.TestCase):
     def test_it_is_kept_with_whose_it_is_and_who_listed_it(self):
         record, made = listed()
         self.assertEqual(made, {"id": "L1", "address": THERE, "name": "Coastal Sediments Group", "line": "How estuaries move sand.",
-                                "unit": "geo", "owner": PAT, "at": WHEN, "by": TEAM, "ref": ""})
+                                "unit": "geo", "owner": PAT, "at": WHEN, "by": TEAM, "ref": "",
+                                "expires": UNTIL, "seen": TODAY})
         self.assertEqual(record["next"], 2)
         self.assertEqual(site_listings.of(record, " Pat@Example.edu"), [made])
 
@@ -153,9 +157,11 @@ class ChangingOne(unittest.TestCase):
         listed(record, where="https://other.example.org/", owner=SAM)
         for where, hosted in (("http://moved.example.org/", ()), ("https://moved.example.org/", {"moved.example.org"}), ("https://other.example.org/", ())):
             with self.assertRaises(site_listings.Refused, msg=where):
-                site_listings.change(record, "L1", tree(), hosted=hosted, where=where)
+                site_listings.change(record, "L1", tree(), hosted=hosted, where=where, expires="2028-01-01", today=TODAY)
         self.assertEqual(made["address"], THERE)
-        self.assertEqual(site_listings.change(record, "L1", tree(), where="https://moved.example.org"), ["its address is now https://moved.example.org/"])
+        self.assertEqual(site_listings.change(record, "L1", tree(), where="https://moved.example.org", expires="2028-01-01", today=TODAY),
+                         ["its address is now https://moved.example.org/",
+                          "its domain's registration is now written down as running out on 2028-01-01"])
 
     def test_several_changes_are_all_made_or_none(self):
         record, made = listed()
@@ -175,6 +181,133 @@ class ChangingOne(unittest.TestCase):
             site_listings.remove(record, "L1")
         _, again = listed(record)
         self.assertEqual(again["id"], "L2", "a number is not used twice")
+
+
+class TheDates(unittest.TestCase):
+    """Nothing on the host may look at a listing, so a listing carries the dates a person wrote down, and they are read back in time."""
+
+    def test_a_listing_needs_the_day_its_domain_runs_out(self):
+        with self.assertRaises(site_listings.Refused) as refusal:
+            listed(expires=None)
+        self.assertIn("--expires YYYY-MM-DD", str(refusal.exception))
+        _, made = listed()
+        self.assertEqual((made["expires"], made["seen"]), (UNTIL, TODAY))
+
+    def test_a_day_that_is_not_one_or_is_past_or_is_too_far_off_is_refused(self):
+        for given in ("30/08/2027", "2027-02-30", "soon", "", TODAY, "2026-01-01", "2040-01-01"):
+            with self.assertRaises(site_listings.Refused, msg=given):
+                listed(expires=given)
+
+    def test_another_name_needs_its_own_date_and_counts_as_looked_at(self):
+        record, made = listed()
+        with self.assertRaises(site_listings.Refused) as refusal:
+            site_listings.change(record, "L1", tree(), where="https://moved.example.org/", today="2027-03-01")
+        self.assertIn("another name", str(refusal.exception))
+        self.assertEqual((made["address"], made["seen"]), (THERE, TODAY))
+        site_listings.change(record, "L1", tree(), where="https://moved.example.org/", expires="2028-01-01", today="2027-03-01")
+        self.assertEqual((made["address"], made["expires"], made["seen"]), ("https://moved.example.org/", "2028-01-01", "2027-03-01"))
+
+    def test_another_page_at_the_same_name_keeps_its_date(self):
+        record, made = listed()
+        self.assertEqual(site_listings.change(record, "L1", tree(), where=THERE + "lab", today="2027-03-01"), ["its address is now %slab/" % THERE])
+        self.assertEqual((made["expires"], made["seen"]), (UNTIL, TODAY))
+
+    def test_a_renewal_is_written_down_and_is_not_the_same_as_having_looked(self):
+        record, made = listed()
+        said = site_listings.change(record, "L1", tree(), expires="2028-08-30", today="2027-08-01")
+        self.assertEqual(said, ["its domain's registration is now written down as running out on 2028-08-30"])
+        self.assertEqual(made["seen"], TODAY)
+        site_listings.confirm(record, "L1", "2027-08-02")
+        self.assertEqual(made["seen"], "2027-08-02")
+
+    def test_nothing_is_asked_while_the_dates_are_far_off(self):
+        record, _ = listed()
+        self.assertEqual(site_listings.due(record, TODAY), [])
+        self.assertEqual(site_listings.due(record, "2027-07-30"), [])
+
+    def test_thirty_days_ahead_it_is_said_and_still_listed(self):
+        record, made = listed()
+        (one, sentence), = site_listings.due(record, "2027-07-31")
+        self.assertIs(one, made)
+        self.assertIn("runs out on 2027-08-30, in 30 days", sentence)
+        self.assertIn("runs out on 2027-08-30, today", site_listings.due(record, UNTIL)[0][1])
+        printed, _, out = site_listings.for_the_directory(record, tree(), UNTIL)
+        self.assertEqual((len(printed), out), (1, []))
+
+    def test_past_its_date_it_is_left_out_of_the_directory_and_kept(self):
+        record, made = listed()
+        printed, adrift, out = site_listings.for_the_directory(record, tree(), "2027-08-31")
+        self.assertEqual((printed, adrift, out), ([], [], [made]))
+        self.assertEqual(len(record["listings"]), 1)
+        (_, sentence), = site_listings.due(record, "2027-08-31")
+        self.assertIn("ran out on 2027-08-30, so it is left out of the directory", sentence)
+        self.assertIn("site-listings L1 --expires", sentence)
+        self.assertIn("site-listings L1 --remove", sentence)
+        site_listings.change(record, "L1", tree(), expires="2028-08-30", today="2027-09-02")
+        self.assertEqual(len(site_listings.for_the_directory(record, tree(), "2027-09-02")[0]), 1)
+
+    def test_a_year_after_someone_last_looked_it_asks_to_be_looked_at_again(self):
+        record, _ = listed(expires="2030-01-01")
+        self.assertEqual(site_listings.due(record, "2027-12-11"), [])
+        (_, sentence), = site_listings.due(record, "2027-12-12")
+        self.assertIn("nobody has looked at it since 2026-12-12", sentence)
+        self.assertIn("site-listings L1 --confirmed", sentence)
+        site_listings.confirm(record, "L1", "2027-12-12")
+        self.assertEqual(site_listings.due(record, "2027-12-13"), [])
+
+    def test_one_listed_before_listings_had_dates_is_kept_listed_and_asked_for(self):
+        record, made = listed()
+        raw = json.loads(json.dumps(record))
+        del raw["listings"][0]["expires"], raw["listings"][0]["seen"]
+        kept, dropped = site_listings.tidy(raw)
+        self.assertEqual(dropped, [])
+        self.assertEqual((kept["listings"][0]["expires"], kept["listings"][0]["seen"]), ("", TODAY))
+        self.assertEqual(len(site_listings.for_the_directory(kept, tree(), "2027-01-01")[0]), 1)
+        (_, sentence), = site_listings.due(kept, "2027-01-01")
+        self.assertIn("has no date for its domain", sentence)
+
+    def test_the_most_pressing_is_said_first(self):
+        record, _ = listed()
+        listed(record, where="https://other.example.org/", owner=SAM, expires="2027-01-05")
+        said = [one["id"] for one, _ in site_listings.due(record, "2027-01-10")]
+        self.assertEqual(said, ["L2"])
+        said = [(one["id"], sentence.split(".")[0][:24]) for one, sentence in site_listings.due(record, "2027-08-15")]
+        self.assertEqual([identifier for identifier, _ in said], ["L2", "L1"])
+
+    def test_a_date_edited_into_something_else_is_not_a_listing(self):
+        record, _ = listed()
+        for spoil in ({"expires": "next year"}, {"expires": 20270830}, {"seen": "2026-13-01"}):
+            raw = json.loads(json.dumps(record))
+            raw["listings"][0].update(spoil)
+            self.assertEqual(len(site_listings.tidy(raw)[1]), 1, spoil)
+
+    def test_a_name_in_xn_form_is_shown_as_a_reader_sees_it(self):
+        self.assertEqual(site_listings.as_letters("xn--bcher-kva.example.org"), "b\u00fccher.example.org")
+        self.assertEqual(site_listings.as_letters("books.example.org"), "")
+        _, made = listed(where="https://xn--bcher-kva.example.org/")
+        self.assertIn("which a reader's browser shows as b\u00fccher.example.org", command.shown(made, tree(), TODAY))
+
+    def test_the_tool_shows_the_dates_and_says_when_one_is_out(self):
+        _, made = listed()
+        self.assertIn("its domain is registered until 2027-08-30; last looked at 2026-12-12", command.shown(made, tree(), TODAY))
+        self.assertIn("OUT OF THE DIRECTORY: its domain's registration ran out on 2027-08-30", command.shown(made, tree(), "2027-09-01"))
+        self.assertIn("NO DATE for its domain", command.shown(dict(made, expires=""), tree(), TODAY))
+
+    def test_the_morning_report_reads_them_back_and_never_fails_the_morning(self):
+        night = load("last-night")
+        record, made = listed()
+        self.assertEqual(night.listings_part(site_listings.due(record, TODAY)), [])
+        lines = night.listings_part(site_listings.due(record, "2027-08-31"))
+        self.assertEqual(lines[0], "Sites listed that are hosted elsewhere")
+        self.assertIn("  L1 Coastal Sediments Group (%s): its domain's registration ran out on 2027-08-30" % THERE, lines[1])
+        self.assertEqual(night.listings_part([], "The listings cannot be read.")[1], "  The listings cannot be read.")
+        source = (PLATFORM / "bin" / "last-night").read_text(encoding="utf-8")
+        self.assertIn("return 1 if wrong or asks else 0", source[source.index("listed = listings_part("):])
+
+    def test_the_directory_says_which_it_left_out_and_why(self):
+        source = (PLATFORM / "bin" / "build-directory").read_text(encoding="utf-8")
+        self.assertIn("left out because its domain's registration ran out on %s", source)
+        self.assertIn("site_listings.for_the_directory(listings, tree, today)", source)
 
 
 class TheFile(unittest.TestCase):
@@ -226,7 +359,7 @@ class InTheDirectory(unittest.TestCase):
     def pages(self, sites, record, kept=None, **changes):
         kept = kept or tree()
         settings = dict(directory.DEFAULT_SETTINGS, **changes)
-        elsewhere, adrift = site_listings.for_the_directory(record, kept)
+        elsewhere, adrift, _ = site_listings.for_the_directory(record, kept, TODAY)
         units, _ = directory.arrange(sites, settings, False, tree=kept, elsewhere=elsewhere)
         return directory.render(units, settings), adrift
 
@@ -326,7 +459,7 @@ class TheTool(unittest.TestCase):
         """Seen on the first real one: a line that began with the address was given a capital H."""
         source = (PLATFORM / "bin" / "site-listings").read_text(encoding="utf-8")
         self.assertNotIn(".upper() + line", source)
-        self.assertIn('said = ["Listed as %s: %s, at %s, under %s, %s\'s"', source)
+        self.assertIn('said = ["Listed as %s: %s, at %s, under %s, %s\'s, its domain registered until %s"', source)
 
     def test_nothing_here_fetches_an_address(self):
         for name in ("site-listings", "site_listings.py"):

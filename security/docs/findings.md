@@ -4,7 +4,7 @@
 
 Every fault found in the platform's own controls, in the order found.  A finding is never removed from this page.  When one is closed, the change that closed it is named, and so is how the closing was checked, because "fixed" and "fixed, and somebody tried it again" are different claims.
 
-**A host pinned to a commit earlier than the one in the "Closed by" column still has that fault.**  Release 0.1.0 (`ae07c1a`) has F-01 to F-06, F-09, F-10 and F-19 closed.  Release 0.2.0 (`477b3e9`) has everything to F-26, and F-29, closed.  Release 0.2.1 (`7cfb73a`) closes F-27.  Release 0.2.2 (`6c3018d`) closes F-28.  Release 0.2.3 (`9b5d853`) closes F-30.  Release 0.2.4 (`045690c`) closes F-31.  Release 0.2.5 (`e997a7b`) closes F-32 and F-33; F-34 and F-35 were never in a release.  Release 0.2.6 closes F-36.  Each release named here by the commit its tag points at; this line is worked out from the tags, not remembered.
+**A host pinned to a commit earlier than the one in the "Closed by" column still has that fault.**  Release 0.1.0 (`ae07c1a`) has F-01 to F-06, F-09, F-10 and F-19 closed.  Release 0.2.0 (`477b3e9`) has everything to F-26, and F-29, closed.  Release 0.2.1 (`7cfb73a`) closes F-27.  Release 0.2.2 (`6c3018d`) closes F-28.  Release 0.2.3 (`9b5d853`) closes F-30.  Release 0.2.4 (`045690c`) closes F-31.  Release 0.2.5 (`e997a7b`) closes F-32 and F-33; F-34 and F-35 were never in a release.  Release 0.2.6 (`c1afc44`) closes F-36.  Each release named here by the commit its tag points at; this line is worked out from the tags, not remembered.
 
 None of these was used by anybody.  Every site on every host they were found on was the platform's own.
 

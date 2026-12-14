@@ -11,7 +11,13 @@ site, and looks at each site's files.  This prints, in order:
   2. The report the nightly update wrote: every site, what was updated, and
      anything a person should look at.
   3. Anything about how the host is set that launch-check warns of, for as
-     long as it stays that way.  These do not change the exit status.
+     long as it stays that way.
+  4. What the sites listed in the directory and hosted elsewhere ask of a
+     person today: a domain whose registration runs out within thirty days
+     or has run out, one with no date, one nobody has looked at in a year.
+     Nothing looked at any of them; these are the dates people wrote down.
+
+Neither of the last two changes the exit status.
 
 It changes nothing.  If a job failed, the line says which command shows why.
 
@@ -25,6 +31,9 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import site_listings  # noqa: E402  (beside this file)
 
 REPORT = Path("/var/lib/research-web-hosting/fleet-report.txt")
 SETTINGS = Path("/etc/research-web-hosting-platform.conf")
@@ -127,6 +136,16 @@ def standing(text):
             "  To name the networks your people work from: host-prepare --admin-networks 192.0.2.0/24,2001:db8::/32"]
 
 
+def listings_part(asked, problem=""):
+    """What the listings' dates ask of a person today, as lines.  asked is site_listings.due()'s answer; problem is why they could not be read."""
+    if problem:
+        return ["Sites listed that are hosted elsewhere", "  " + problem]
+    if not asked:
+        return []
+    return ["Sites listed that are hosted elsewhere"] + [
+        "  %s %s (%s): %s" % (one["id"], one["name"], one["address"], sentence) for one, sentence in asked]
+
+
 def show(unit):
     return parse_show(subprocess.run(
         ["systemctl", "show", unit, "--property=LoadState,UnitFileState,Result,ExecMainStatus,ExecMainExitTimestamp,NextElapseUSecRealtime"],
@@ -168,6 +187,14 @@ def main():
     if still:
         print()
         print("\n".join(still))
+    try:
+        listings, _ = site_listings.load()
+        listed = listings_part(site_listings.due(listings, datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")))
+    except site_listings.Unreadable as problem:
+        listed = listings_part([], str(problem))
+    if listed:
+        print()
+        print("\n".join(listed))
     return 1 if wrong or asks else 0
 
 

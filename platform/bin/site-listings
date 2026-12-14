@@ -5,9 +5,14 @@
     sudo site-listings --of EMAIL            one person's
 
     sudo site-listings --add https://group.example.org/ --name "Coastal Sediments Group" \\
-                       --unit geo --owner pat@example.edu [--line "How estuaries move sand."] [--ref HELP-20417]
-    sudo site-listings L3 --name "..." | --line "..." | --address https://... | --unit CODE | --owner EMAIL
+                       --unit geo --owner pat@example.edu --expires 2027-08-30 \\
+                       [--line "How estuaries move sand."] [--ref HELP-20417]
+    sudo site-listings L3 --name "..." | --line "..." | --unit CODE | --owner EMAIL
+    sudo site-listings L3 --address https://... --expires YYYY-MM-DD
+    sudo site-listings L3 --expires YYYY-MM-DD       its domain was renewed; you looked it up again
+    sudo site-listings L3 --confirmed                you opened it today and it is still the group's
     sudo site-listings L3 --remove
+    sudo site-listings --due                         what the dates ask of you today
 
 A research group whose site lives elsewhere belongs in the directory beside
 the ones hosted here.  The directory prints it under its unit, the same as
@@ -17,8 +22,16 @@ Look at the address before you add it.  This is the one place where
 something a person asked for becomes a link on the institution's own
 directory, and nothing on this host fetches it, now or afterwards.  You are
 the check: that it is the group's site, that it is theirs, and that the
-person named is at the institution and answers for it.  Look again now and
-then; a name that lapses can be bought by anyone.
+person named is at the institution and answers for it.
+
+--expires is the day the registration of the address's domain runs out.
+Look it up while you have the site open: the registry of the name's ending
+shows it (an RDAP or whois lookup, of group.example.org's example.org).
+A name that lapses can be bought by anyone, and the directory would go on
+linking to it.  So a listing past that day is left out of the directory,
+and kept, until you have looked and given it a new day.  last-night says so
+thirty days ahead, and every morning after.  A year after you last looked
+at one, it asks you to open it again: --confirmed says you did.
 
 What a listing's address may be: https, at a name, and a plain path.  No
 address in numbers, no port, no question mark.  Never a site on this host:
@@ -68,10 +81,19 @@ def hosted(run=subprocess.run):
     return {line.strip().lower() for line in listing.stdout.splitlines() if line.strip()}
 
 
-def shown(listing, tree):
+def shown(listing, tree, today=None):
     unit = site_tree.name_of(tree, listing["unit"]) if listing["unit"] in tree["nodes"] else "%s, which is not a unit any more" % listing["unit"]
     lines = ["%-5s %s" % (listing["id"], listing["name"]),
              "      %s" % listing["address"]]
+    read_as = site_listings.as_letters(site_listings.address(listing["address"])[1])
+    if read_as:
+        lines.append("      which a reader's browser shows as %s" % read_as)
+    if not listing.get("expires"):
+        lines.append("      NO DATE for its domain: site-listings %s --expires YYYY-MM-DD" % listing["id"])
+    elif today and site_listings.lapsed(listing, today):
+        lines.append("      OUT OF THE DIRECTORY: its domain's registration ran out on %s" % listing["expires"])
+    else:
+        lines.append("      its domain is registered until %s; last looked at %s" % (listing["expires"], listing.get("seen", "")))
     if listing["line"]:
         lines.append("      %s" % listing["line"])
     lines.append("      under %s; %s's; listed %s%s%s" % (
@@ -99,6 +121,9 @@ def main(argv=None):
     parser.add_argument("--unit")
     parser.add_argument("--owner", metavar="EMAIL")
     parser.add_argument("--ref", default="")
+    parser.add_argument("--expires", metavar="YYYY-MM-DD")
+    parser.add_argument("--confirmed", action="store_true")
+    parser.add_argument("--due", action="store_true")
     parser.add_argument("--remove", action="store_true")
     parser.add_argument("--of", metavar="EMAIL")
     parser.add_argument("--json", action="store_true")
@@ -107,12 +132,18 @@ def main(argv=None):
     if os.geteuid() != 0:
         print("Run this as root (sudo).", file=sys.stderr)
         return 2
-    changes = [name for name in ("address", "name", "line", "unit", "owner") if getattr(arguments, name) is not None]
-    if arguments.add and (arguments.listing or arguments.remove or arguments.address):
-        print("--add makes a new listing; it does not go with an ID, --address or --remove.", file=sys.stderr)
+    changes = [name for name in ("address", "name", "line", "unit", "owner", "expires") if getattr(arguments, name) is not None]
+    if arguments.add and (arguments.listing or arguments.remove or arguments.address or arguments.confirmed):
+        print("--add makes a new listing; it does not go with an ID, --address, --confirmed or --remove.", file=sys.stderr)
         return 2
-    if arguments.remove and (changes or not arguments.listing):
+    if arguments.remove and (changes or arguments.confirmed or not arguments.listing):
         print("Which one?  site-listings L3 --remove, and nothing else with it.", file=sys.stderr)
+        return 2
+    if arguments.confirmed and (changes or not arguments.listing):
+        print("Which one?  site-listings L3 --confirmed, and nothing else with it: it says you opened that one today.", file=sys.stderr)
+        return 2
+    if arguments.due and (changes or arguments.listing or arguments.add or arguments.remove or arguments.confirmed):
+        print("--due goes alone.", file=sys.stderr)
         return 2
     if changes and not arguments.add and not arguments.listing:
         print("Which listing?  site-listings L3 --%s ..., or --add ADDRESS for a new one." % changes[0], file=sys.stderr)
@@ -120,10 +151,18 @@ def main(argv=None):
     by = os.environ.get("SUDO_USER") or "root"
     try:
         tree, left_out = site_tree.load()
-        if not (arguments.add or arguments.remove or (arguments.listing and changes)):
+        today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+        if not (arguments.add or arguments.remove or arguments.confirmed or (arguments.listing and changes)):
             listings, dropped = site_listings.load()
             for line in dropped:
                 print("Left out: %s." % line, file=sys.stderr)
+            if arguments.due:
+                asked = site_listings.due(listings, today)
+                for one, sentence in asked:
+                    print("%s %s (%s): %s" % (one["id"], one["name"], one["address"], sentence))
+                if not asked:
+                    print("Nothing is asked of you today." if listings["listings"] else "Nothing is listed that is hosted elsewhere.")
+                return 1 if dropped else 0
             chosen = listings["listings"]
             if arguments.listing:
                 chosen = [site_listings.find(listings, arguments.listing.strip().upper())]
@@ -134,7 +173,7 @@ def main(argv=None):
             elif not chosen:
                 print("Nothing is listed that is hosted elsewhere." if not arguments.of else "Nothing is listed as theirs.")
             else:
-                print("\n\n".join(shown(one, tree) for one in chosen))
+                print("\n\n".join(shown(one, tree, today) for one in chosen))
             return 1 if dropped else 0
 
         here = hosted()
@@ -145,8 +184,16 @@ def main(argv=None):
             if arguments.add:
                 when = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
                 made = site_listings.add(listings, arguments.add, arguments.name, arguments.line or "", arguments.unit or "",
-                                         arguments.owner, "", when, tree, hosted=here or (), ref=arguments.ref)
-                said = ["Listed as %s: %s, at %s, under %s, %s's" % (made["id"], made["name"], made["address"], made["unit"], made["owner"])]
+                                         arguments.owner, "", when, tree, hosted=here or (), ref=arguments.ref, expires=arguments.expires)
+                said = ["Listed as %s: %s, at %s, under %s, %s's, its domain registered until %s"
+                        % (made["id"], made["name"], made["address"], made["unit"], made["owner"], made["expires"])]
+                read_as = site_listings.as_letters(site_listings.address(made["address"])[1])
+                if read_as:
+                    said.append("%s: a reader's browser shows that name as %s .  Read it letter by letter: a name can be made to look like another"
+                                % (made["id"], read_as))
+            elif arguments.confirmed:
+                looked = site_listings.confirm(listings, arguments.listing.strip().upper(), today)
+                said = ["%s: looked at on %s and found to be the group's own, at %s" % (looked["id"], today, looked["address"])]
             elif arguments.remove:
                 gone = site_listings.remove(listings, arguments.listing.strip().upper())
                 said = ["No longer listed: %s, %s, at %s" % (gone["id"], gone["name"], gone["address"])]
@@ -154,7 +201,7 @@ def main(argv=None):
                 identifier = arguments.listing.strip().upper()
                 said = ["%s: %s" % (identifier, one) for one in site_listings.change(
                     listings, identifier, tree, hosted=here or (), where=arguments.address, name=arguments.name,
-                    line=arguments.line, unit=arguments.unit, owner=arguments.owner)]
+                    line=arguments.line, unit=arguments.unit, owner=arguments.owner, expires=arguments.expires, today=today)]
     except (site_listings.Refused, site_listings.Unreadable) as problem:
         print(str(problem), file=sys.stderr)
         return 1

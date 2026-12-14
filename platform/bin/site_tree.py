@@ -1,12 +1,14 @@
 """The tree of units on this host: where each site sits, and who looks after each part.
 
-Four things are kept, in one root-only file:
+Five things are kept, in one root-only file:
 
     nodes   a short code, a name, and the node it sits under
     sites   a site's address and the node it has been placed under
     staff   for a node, the addresses of the people who look after everything under it
     about   for a person named on a node, what else is known: whether they
             lead there, what they are there for, who named them and when
+    pending people a lead has asked, from the desk, to have named: each waits
+            a day before it counts, and can be cancelled meanwhile
 
     {
       "nodes": {"eng": {"name": "College of Engineering", "parent": "", "id": "college-of-engineering"},
@@ -58,10 +60,14 @@ DAY = re.compile(r"^\d{4}-\d{2}-\d{2}\Z")
 LABEL = re.compile(r"^[a-z][a-z0-9-]{0,19}\Z")
 IDENT_LIMIT = 200
 AFFIRM_EVERY_DAYS = 365
+MOMENT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\Z")
+MOMENT_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+WAIT_HOURS = 24
+PENDING_LIMIT = 500
 
 
 def empty():
-    return {"nodes": {}, "sites": {}, "staff": {}, "about": {}}
+    return {"nodes": {}, "sites": {}, "staff": {}, "about": {}, "pending": []}
 
 
 def tidy(raw):
@@ -136,6 +142,19 @@ def tidy(raw):
                 dropped.append("something is kept about %r on %r, and nobody of that address is named there" % (address, code))
             elif kept:
                 tree["about"].setdefault(code, {})[address] = kept
+    pending = raw.get("pending")
+    if pending is not None and not isinstance(pending, list):
+        dropped.append("the people waiting to be named could not be read")
+    seen = set()
+    for one in (pending if isinstance(pending, list) else [])[:PENDING_LIMIT]:
+        kept = _pending(one)
+        if kept is None or (kept["node"] != TOP and kept["node"] not in tree["nodes"]) or (kept["address"], kept["node"]) in seen:
+            dropped.append("someone waiting to be named could not be read")
+            continue
+        seen.add((kept["address"], kept["node"]))
+        tree["pending"].append(kept)
+    if isinstance(pending, list) and len(pending) > PENDING_LIMIT:
+        dropped.append("more than %d people are waiting to be named" % PENDING_LIMIT)
     return tree, dropped
 
 
@@ -202,6 +221,30 @@ def _about(raw):
             if not isinstance(words, str) or not words.strip() or plain(words, limit) != words:
                 return None
             kept[field] = words
+    via = raw.get("via")
+    if via is not None:
+        if via != "desk":
+            return None
+        kept["via"] = via
+    return kept
+
+
+def _pending(raw):
+    """One person waiting to be named, as kept, or None if what was read is not one."""
+    if not isinstance(raw, dict):
+        return None
+    address, node, by, asked, label = (raw.get(field) for field in ("address", "node", "by", "asked", "label"))
+    if not all(isinstance(value, str) for value in (address, node, by, asked)):
+        return None
+    if not EMAIL.match(address) or address != address.lower() or not EMAIL.match(by) or by != by.lower():
+        return None
+    if not (node == TOP or CODE.match(node)) or not MOMENT.match(asked):
+        return None
+    kept = {"address": address, "node": node, "by": by, "asked": asked}
+    if label is not None:
+        if not isinstance(label, str) or not LABEL.match(label):
+            return None
+        kept["label"] = label
     return kept
 
 
@@ -471,6 +514,7 @@ def remove_node(tree, code):
     del tree["nodes"][code]
     had = tree["staff"].pop(code, [])
     tree.setdefault("about", {}).pop(code, None)
+    tree["pending"] = [one for one in tree.get("pending", []) if one["node"] != code]
     return "Removed node %s%s." % (code, ", and with it the %d staff named on it" % len(had) if had else "")
 
 
@@ -611,6 +655,154 @@ def remove_staff(tree, address, on=None):
     if not gone:
         raise ValueError("%s is not named on %s." % (address, on or "any node"))
     return "%s is no longer named on %s." % (address, ", ".join(gone))
+
+
+# A lead naming people, asked from the desk.
+#
+# Nothing here knows who is asking except by an address someone else vouches
+# for.  From the desk that someone is the desk, and a desk that has been
+# taken over can say it is any lead on the tree.  So what is asked from there
+# is bounded in other ways: it never makes a lead; the person must have an
+# address the institution's own sign-in gives out; and a naming waits a day,
+# in view of the other leads and the hosting team, before it counts.  How
+# many may be asked in an hour is the caller's to count.
+
+def may_name(tree, lead, code):
+    """Whether this person leads on this node or on any node above it."""
+    lead = (lead or "").strip().lower()
+    return any(is_lead(tree, lead, step) for step in path_to(tree, code))
+
+
+def _moment(text):
+    import datetime
+    return datetime.datetime.strptime(text, MOMENT_FORMAT).replace(tzinfo=datetime.timezone.utc)
+
+
+def counts_from(one, wait_hours=WAIT_HOURS):
+    """The moment a waiting naming counts, as text."""
+    import datetime
+    return (_moment(one["asked"]) + datetime.timedelta(hours=wait_hours)).strftime(MOMENT_FORMAT)
+
+
+def ask_to_name(tree, lead, address, on, now, domains, label=None):
+    """A lead asks for someone to be named on their node or one beneath it.  Nobody is named yet.
+
+    domains is the host's list of the domains its institution's sign-in
+    gives addresses in.  With none set nobody can be named this way: the
+    host has not said whose addresses are its own.
+    """
+    lead = (lead or "").strip().lower()
+    address, code = _person(tree, address, on)
+    if not EMAIL.match(lead) or not may_name(tree, lead, code):
+        raise ValueError("Only a lead of %s, or of a unit over it, names people on it." % code)
+    if not MOMENT.match(now or ""):
+        raise ValueError("The time of asking could not be read.")
+    domains = {domain.strip().lower() for domain in (domains or []) if isinstance(domain, str) and domain.strip()}
+    if not domains:
+        raise ValueError("This host has not been told which addresses are its institution's own, so nobody can be named "
+                         "from the desk.  The hosting team names people at the host.")
+    if address.rpartition("@")[2] not in domains:
+        raise ValueError("%s is not an address your institution's sign-in gives out, so that person could not sign in "
+                         "to see anything.  The hosting team can name someone else's address at the host." % address)
+    if address in tree["staff"].get(code, []):
+        raise ValueError("%s is already named on %s." % (address, code))
+    if any(one["address"] == address and one["node"] == code for one in tree["pending"]):
+        raise ValueError("%s is already waiting to be named on %s." % (address, code))
+    if len(tree["pending"]) >= PENDING_LIMIT:
+        raise ValueError("Too many people are waiting to be named on this host.  The hosting team has to look.")
+    one = {"address": address, "node": code, "by": lead, "asked": now}
+    wanted = None if label is None else _label(label)
+    if wanted:
+        one["label"] = wanted
+    tree["pending"].append(one)
+    return "%s asked for %s to be named on %s%s.  It counts from %s unless a lead over %s or the hosting team cancels it." % (
+        lead, address, code, " (%s)" % wanted if wanted else "", counts_from(one), code)
+
+
+def cancel_naming(tree, address, on, by=None):
+    """Take back a naming that is still waiting.  by is a lead asking from the desk; None is the hosting team."""
+    address, code = _person(tree, address, on)
+    waiting = [one for one in tree["pending"] if one["address"] == address and one["node"] == code]
+    if not waiting:
+        raise ValueError("%s is not waiting to be named on %s." % (address, code))
+    if by is not None and not may_name(tree, by, code):
+        raise ValueError("Only a lead of %s, or of a unit over it, cancels a naming there." % code)
+    tree["pending"] = [one for one in tree["pending"] if one is not waiting[0]]
+    return "The naming of %s on %s, asked for by %s, was cancelled." % (address, code, waiting[0]["by"])
+
+
+def name_those_due(tree, now, wait_hours=WAIT_HOURS):
+    """Name everyone whose day of waiting is over: [a sentence for each one named or let go].
+
+    Whoever asked has to be a lead over that node still.  A lead who was
+    taken off, or is a lead no more, while their naming waited has named
+    nobody.
+    """
+    said, still = [], []
+    for one in tree["pending"]:
+        if counts_from(one, wait_hours) > now:
+            still.append(one)
+            continue
+        address, code, lead = one["address"], one["node"], one["by"]
+        if code != TOP and code not in tree["nodes"]:
+            said.append("%s was not named on %s: there is no such unit any more." % (address, code))
+        elif not may_name(tree, lead, code):
+            said.append("%s was not named on %s: %s, who asked, no longer leads it or a unit over it." % (address, code, lead))
+        elif address in tree["staff"].get(code, []):
+            said.append("%s was named on %s by someone else while a naming by %s waited." % (address, code, lead))
+        else:
+            tree["staff"][code] = sorted(set(tree["staff"].get(code, [])) | {address})
+            _note(tree, address, code, label=one.get("label", ""), by=lead, on=now[:10], via="desk")
+            said.append("%s is now named on %s%s, asked for by %s from the desk on %s." % (
+                address, code, " (%s)" % one["label"] if one.get("label") else "", lead, one["asked"][:10]))
+    tree["pending"] = still
+    return said
+
+
+def unname_from_desk(tree, lead, address, on):
+    """A lead takes someone off their node or one beneath it.  At once: taking away is the cautious direction.
+
+    A lead is made by the hosting team and is taken off only by it, so one
+    lead cannot remove another, or themselves, from the desk.
+    """
+    lead = (lead or "").strip().lower()
+    address, code = _person(tree, address, on)
+    if not may_name(tree, lead, code):
+        raise ValueError("Only a lead of %s, or of a unit over it, takes people off it." % code)
+    if address not in tree["staff"].get(code, []):
+        raise ValueError("%s is not named on %s." % (address, code))
+    if is_lead(tree, address, code):
+        raise ValueError("%s leads %s.  A lead is taken off by the hosting team." % (address, code))
+    remove_staff(tree, address, code)
+    return "%s is no longer named on %s, taken off by %s from the desk." % (address, code, lead)
+
+
+def named_from_desk(tree, since):
+    """Everyone named from the desk on or after a day, and everyone still waiting: [(code, address, who asked, the day, "named" or "waiting")]."""
+    if not isinstance(since, str) or not DAY.match(since):
+        raise ValueError("Since which day, as YYYY-MM-DD?")
+    found = []
+    for code, people in sorted(tree.get("about", {}).items()):
+        for address, said in sorted(people.items()):
+            if said.get("via") == "desk" and said.get("on", "") >= since:
+                found.append((code, address, said.get("by", ""), said.get("on", ""), "named"))
+    for one in tree["pending"]:
+        if one["asked"][:10] >= since:
+            found.append((one["node"], one["address"], one["by"], one["asked"][:10], "waiting"))
+    return found
+
+
+def undo_from_desk(tree, since):
+    """Take off everyone named from the desk on or after a day, and let go everyone still waiting.  For after a break-in."""
+    said = []
+    for code, address, lead, day, state in named_from_desk(tree, since):
+        if state == "named":
+            remove_staff(tree, address, code)
+            said.append("%s is no longer named on %s: named from the desk on %s by %s, undone." % (address, code, day, lead))
+        else:
+            tree["pending"] = [one for one in tree["pending"] if not (one["address"] == address and one["node"] == code)]
+            said.append("The naming of %s on %s, asked for from the desk on %s by %s, was let go." % (address, code, day, lead))
+    return said
 
 
 # An institution's own list of its units, read into the tree.

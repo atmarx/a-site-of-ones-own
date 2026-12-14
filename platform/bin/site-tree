@@ -13,6 +13,9 @@
                                                      make them the lead there, or affirm again that they are
     sudo site-tree --unlead EMAIL --on CODE          a lead no more; still named
     sudo site-tree --unstaff EMAIL [--on CODE]       take them off one node, or off all of them
+    sudo site-tree --cancel EMAIL --on CODE          take back a naming a lead asked for that is still waiting
+    sudo site-tree --named-from-desk --since DAY [--undo]
+                                                     everyone named from the desk since a day; with --undo, take them off
     sudo site-tree --who EMAIL                       what one person is shown
     sudo site-tree --load FILE [--dry-run]           make the nodes match your institution's own list of its units
     sudo site-tree --json                            all of it, for another program
@@ -38,6 +41,15 @@ names them if they are not named there yet, and keeps the day; saying it
 again a year on is how you affirm that it is still them, and the tree says
 so when a year has gone by without it.  Being a lead changes nothing about
 what they see.
+
+A lead can ask, from the desk, for someone to be named on their unit or one
+beneath it.  Such a naming waits a day before it counts; until then the tree
+shows it as waiting, and you or any lead over that unit can cancel it.  It
+is only ever a name: the desk never makes a lead.  The person must have an
+address your institution's own sign-in gives out (SIGN_IN_DOMAINS in the
+platform's settings); with none set, nobody is named from the desk at all.
+If the desk site is ever taken over, --named-from-desk --since the day it
+began lists everyone named through it since, and --undo takes them off.
 
 Being named here gives nobody an account.  The desk is a site like any
 other and its own accounts decide who can sign in to it:
@@ -151,6 +163,11 @@ def outline(tree, sites, names=None, address=None):
         pad = "  " * depth
         people = [named(tree, address, node["code"]) for address in tree["staff"].get(node["code"], [])]
         lines.append("%s%s  (%s)%s" % (pad, node["name"], node["code"], "  staff: " + ", ".join(people) if people else ""))
+        for one in tree.get("pending", []):
+            if one["node"] == node["code"]:
+                lines.append("%s  waiting: %s%s, asked for by %s, counts from %s" % (
+                    pad, one["address"], " (%s)" % one["label"] if one.get("label") else "", one["by"],
+                    site_tree.counts_from(one).replace("T", " ").replace("Z", " UTC")))
         for domain in here.get(node["code"], []):
             lines.append("%s  - %s%s" % (pad, domain, "  (placed)" if domain in tree["sites"] else ""))
         for child in below.get(node["code"], []):
@@ -264,6 +281,18 @@ def record(what, by):
         handle.write(line + "\n")
 
 
+def sign_in_domains(path=SETTINGS):
+    """The domains this institution's own sign-in gives addresses in, as the host was told.  None set is none."""
+    try:
+        for line in Path(path).read_text(encoding="utf-8").splitlines():
+            if line.startswith("SIGN_IN_DOMAINS="):
+                return [word.lower() for word in line.partition("=")[2].strip().strip("'\"").replace(",", " ").split()
+                        if site_tree.DOMAIN.match(word.lower())]
+    except OSError:
+        pass
+    return []
+
+
 def desk_named():
     try:
         for line in SETTINGS.read_text(encoding="utf-8").splitlines():
@@ -308,6 +337,15 @@ def main(argv=None):
     parser.add_argument("--unlead", metavar="EMAIL")
     parser.add_argument("--label", metavar="WORD", default=None, help="with --staff or --lead: what they are there for; \"\" takes it away")
     parser.add_argument("--unstaff", metavar="EMAIL")
+    parser.add_argument("--cancel", metavar="EMAIL")
+    parser.add_argument("--named-from-desk", action="store_true")
+    parser.add_argument("--since", metavar="DAY")
+    parser.add_argument("--undo", action="store_true")
+    # For desk-refresh, carrying what a lead asked from the desk.  --by is the lead, and the desk's word for it.
+    parser.add_argument("--ask-name", metavar="EMAIL", help=argparse.SUPPRESS)
+    parser.add_argument("--ask-unname", metavar="EMAIL", help=argparse.SUPPRESS)
+    parser.add_argument("--ask-cancel", metavar="EMAIL", help=argparse.SUPPRESS)
+    parser.add_argument("--name-due", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--on", metavar="CODE")
     parser.add_argument("--who", metavar="EMAIL")
     parser.add_argument("--json", action="store_true")
@@ -318,14 +356,23 @@ def main(argv=None):
         print("Run this as root (sudo).", file=sys.stderr)
         return 2
     asked = [name for name in ("node", "remove_node", "place", "unplace", "renamed", "removed", "staff", "lead", "unlead", "unstaff",
-                               "welcome", "load")
+                               "cancel", "undo", "ask_name", "ask_unname", "ask_cancel", "name_due", "welcome", "load")
              if getattr(arguments, name)]
     if len(asked) > 1:
         print("One change at a time: %s were all asked for." % ", ".join("--" + name.replace("_", "-") for name in asked), file=sys.stderr)
         return 2
 
-    if arguments.label is not None and not (arguments.staff or arguments.lead):
+    if arguments.label is not None and not (arguments.staff or arguments.lead or arguments.ask_name):
         print("--label goes with --staff or --lead.", file=sys.stderr)
+        return 2
+    if (arguments.undo or arguments.since) and not arguments.named_from_desk:
+        print("--since and --undo go with --named-from-desk.", file=sys.stderr)
+        return 2
+    if arguments.named_from_desk and not arguments.since:
+        print("Since which day?  --named-from-desk --since YYYY-MM-DD.", file=sys.stderr)
+        return 2
+    if (arguments.ask_name or arguments.ask_unname or arguments.ask_cancel) and not (arguments.by.strip() and arguments.on):
+        print("What is asked from the desk says who asked and where: --by EMAIL --on CODE.", file=sys.stderr)
         return 2
 
     tree, dropped = site_tree.load()
@@ -384,7 +431,19 @@ def main(argv=None):
 
     by = arguments.by.strip() or os.environ.get("SUDO_USER") or "root"
     today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+    now = datetime.datetime.now(datetime.timezone.utc).strftime(site_tree.MOMENT_FORMAT)
     known = site_tree.labels(tree)
+    if arguments.named_from_desk and not arguments.undo:
+        try:
+            found = site_tree.named_from_desk(tree, arguments.since.strip())
+        except ValueError as refusal:
+            print(refusal, file=sys.stderr)
+            return 1
+        for code, address, lead, day, state in found:
+            print("%s  %s on %s, asked for by %s on %s" % (state, address, code, lead, day))
+        print("%d named from the desk or waiting, since %s.%s" % (
+            len(found), arguments.since.strip(), "  --undo takes them off and lets the waiting go." if found else ""))
+        return 0
     if asked:
         try:
             if arguments.node:
@@ -426,14 +485,33 @@ def main(argv=None):
                 if not arguments.on:
                     raise ValueError("Say where: --unlead %s --on CODE." % arguments.unlead)
                 said = site_tree.unset_lead(tree, arguments.unlead, arguments.on)
+            elif arguments.cancel:
+                if not arguments.on:
+                    raise ValueError("Say where: --cancel %s --on CODE." % arguments.cancel)
+                said = site_tree.cancel_naming(tree, arguments.cancel, arguments.on)
+            elif arguments.undo:
+                said = site_tree.undo_from_desk(tree, arguments.since.strip())
+            elif arguments.ask_name:
+                said = site_tree.ask_to_name(tree, arguments.by, arguments.ask_name, arguments.on, now, sign_in_domains(),
+                                             label=arguments.label)
+            elif arguments.ask_unname:
+                said = site_tree.unname_from_desk(tree, arguments.by, arguments.ask_unname, arguments.on)
+            elif arguments.ask_cancel:
+                said = site_tree.cancel_naming(tree, arguments.ask_cancel, arguments.on, by=arguments.by.strip().lower())
+            elif arguments.name_due:
+                said = site_tree.name_those_due(tree, now)
             else:
                 said = site_tree.remove_staff(tree, arguments.unstaff, arguments.on)
         except (ValueError, RuntimeError) as refusal:
             print(refusal, file=sys.stderr)
             return 1
+        sentences = said if isinstance(said, list) else [said]
+        if not sentences:
+            return 0
         site_tree.save(tree)
-        record(said, by)
-        print(said)
+        for sentence in sentences:
+            record(sentence, by)
+            print(sentence)
         for word in site_tree.labels(tree):
             if word not in known:
                 print("\"%s\" is a label nobody on this host carried until now.  If that was a slip, give the one you meant: "

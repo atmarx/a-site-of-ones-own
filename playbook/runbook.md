@@ -433,6 +433,8 @@ The desk picks both up within the hour.  If a dial stops being filled, the rows 
 
 **If the head of your own desk page says an account's address changed**, and nobody on the hosting team changed it, treat the desk site as broken into: close it (choice 5) and look.  Nothing on the desk site is able to change an address.
 
+**After a desk site was broken into, look at who was named through it.**  A hold placed by an intruder ends when you release it.  A person they had named on a unit would go on seeing that unit's sites after the desk was clean.  `sudo site-tree --named-from-desk --since 2026-12-01`, with the day the trouble began, lists everyone named from the desk since and everyone still waiting; the same line with `--undo` takes them all off.  The rightful ones are named again by their leads, or by you.  People you named at the host, and every lead, are left alone: the desk can never make a lead.
+
 Setting a desk up in the first place is in the [platform notes](../platform/README.md).
 
 ## Launch a site

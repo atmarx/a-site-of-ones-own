@@ -10,9 +10,18 @@ Every entry answers the same four questions: what is in it, what to run on a hos
 
 **Going back a release** is safe for who is named and what they are shown: an earlier release reads the same list of names it always did.  It does not know what is kept beside them, and the first change it makes to the tree leaves that out, so leads go back to being names and labels are gone.
 
-**Not proven anywhere:** a lead naming anyone.  Nothing here lets a lead do that yet; being a lead and carrying a label change what the tree says about a person and nothing about what they see or may ask for.
+**Not proven anywhere:** a lead naming anyone.  The host's side of it is written and tested, and no page on the desk can ask for it yet, so being a lead and carrying a label change what the tree says about a person and nothing about what anyone sees or may ask for.
 
 - **The tree keeps what a person named on a unit is there for, and who leads.**  `site-tree --staff pat@example.edu --on eng --label web` names someone with one short word for their part; the word is yours (`web`, `it`, whatever your teams are called), is shown beside the name in `site-tree`, and its first use on a host is said, so a slip of the keys does not quietly make a team of one.  `site-tree --lead pat@example.edu --on eng` makes them the unit's lead, naming them if need be, and keeps the day.  Saying it again is how the hosting team affirms the lead is still that person; `site-tree` lists, as a `CHECK` line, any lead nobody has affirmed for a year.  `--unlead` ends it and leaves them named.  Each name also keeps who named it and when.
+
+- **The host's side of a lead naming people, with nothing yet able to ask.**  A lead of a unit, or of one over it, will be able to ask from the desk for someone to be named there, and to take them off.  What the host holds to is built first, because the desk's word for who is asking is all the host has, and a desk that has been taken over can say it is anyone:
+  - the desk never makes a lead; only `site-tree --lead`, at the host, does;
+  - a naming waits a day before it counts, and `site-tree` shows it as waiting; the hosting team (`--cancel EMAIL --on CODE`) or any lead over that unit can take it back, and a lead who stops being one while it waits has named nobody;
+  - the person's address has to be in a domain your institution's own sign-in gives out, read from `SIGN_IN_DOMAINS` in the platform's settings; with none set, nobody is named from the desk;
+  - a lead takes off people they or others named, at once, and never another lead;
+  - `site-tree --named-from-desk --since DAY` lists everyone named through the desk since a day, and `--undo` takes them off: the step for after a desk site has been broken into, now in the runbook.
+
+  Not built: the page a lead asks from, the limit on how many may be asked in an hour, the line in the nightly report, and a way to set `SIGN_IN_DOMAINS` other than by hand.
 
 - **A unit keeps its institution's own id beside its code, and a person's entry has room for the sign-in service's own name for them.**  Nothing renames anything.  These are what a rename would need to find, kept now so that it need not be dug in later.  The first `site-tree --load` after this notes the id of each unit already on the host, as one change.  When your list later gives a unit another code, the new code is made a node beside the old one, which keeps its sites and people, and you are told the two are one unit.
 

@@ -487,7 +487,7 @@ class TheCommand(unittest.TestCase):
     def test_every_change_is_recorded_and_the_desk_is_cut_again(self):
         source = (PLATFORM / "bin" / "site-tree").read_text(encoding="utf-8")
         change = source[source.index("site_tree.save(tree)"):]
-        self.assertIn("record(said,", change)
+        self.assertIn("record(sentence, by)", change, "every sentence of a change is written down")
         self.assertEqual(change.count("cut_desk()"), 2, "once after reading a list in, once after any other change")
         self.assertIn('"desk-refresh"), "--cut"]', source[source.index("def cut_desk("):source.index("def main(")])
         self.assertIn("0o600", source[source.index("def record("):source.index("def desk_named")])
@@ -826,7 +826,7 @@ class TheCommandForLeadsAndLabels(unittest.TestCase):
             self.assertIn(name, asked)
         self.assertIn("site_tree.set_lead(tree, arguments.lead, arguments.on, by=by, day=today, label=arguments.label)", source)
         self.assertIn("site_tree.add_staff(tree, arguments.staff, arguments.on, label=arguments.label, by=by, day=today)", source)
-        self.assertIn("record(said, by)", source)
+        self.assertIn("record(sentence, by)", source)
 
     def test_a_label_with_nothing_to_go_on_is_refused_before_anything_is_read(self):
         source = (PLATFORM / "bin" / "site-tree").read_text(encoding="utf-8")
@@ -848,6 +848,199 @@ class TheCommandForLeadsAndLabels(unittest.TestCase):
         wanted, lines, changes, _ = command.load_units(tree, path)
         self.assertTrue(any("id chemistry is chem here and chm in the file" in line and "Nothing is renamed" in line for line in lines))
         self.assertTrue(any("Made node chm" in sentence for sentence in changes))
+
+
+class ALeadNamesPeople(unittest.TestCase):
+    """What a lead asks from the desk: a name and never a lead, an address of the institution's, a day's wait."""
+
+    NOW = "2026-12-14T21:00:00Z"
+    OURS = ["example.test"]
+
+    def led(self):
+        tree = campus()
+        site_tree.set_lead(tree, "pat@example.test", "eng", by="root", day="2026-12-14")
+        return tree
+
+    def test_a_lead_asks_for_their_own_unit_or_one_beneath_and_nobody_is_named_yet(self):
+        tree = self.led()
+        said = site_tree.ask_to_name(tree, "Pat@Example.test", "Sam@Example.test", "ece", self.NOW, self.OURS, label="tech")
+        self.assertIn("counts from 2026-12-15T21:00:00Z", said)
+        self.assertNotIn("ece", tree["staff"])
+        self.assertEqual(tree["pending"], [{"address": "sam@example.test", "node": "ece", "by": "pat@example.test",
+                                            "asked": self.NOW, "label": "tech"}])
+        site_tree.ask_to_name(tree, "pat@example.test", "kim@example.test", "eng", self.NOW, self.OURS)
+        self.assertEqual(site_tree.view(tree, SITES, "sam@example.test")["sites"], [], "waiting shows a person nothing")
+
+    def test_only_a_lead_over_the_unit_may_ask(self):
+        tree = self.led()
+        site_tree.add_staff(tree, "kim@example.test", "eng")
+        for asker, where in (("kim@example.test", "eng"),          # named on it, and not its lead
+                             ("pat@example.test", "chem"),         # a lead, of another college
+                             ("pat@example.test", "top"),          # a lead, beneath the node asked about
+                             ("nobody@example.test", "ece"), ("", "ece")):
+            with self.assertRaises(ValueError, msg=(asker, where)):
+                site_tree.ask_to_name(tree, asker, "sam@example.test", where, self.NOW, self.OURS)
+        self.assertEqual(tree["pending"], [])
+
+    def test_the_address_has_to_be_one_the_institutions_sign_in_gives_out(self):
+        tree = self.led()
+        for address, ours in (("sam@elsewhere.test", self.OURS), ("sam@sub.example.test", self.OURS),
+                              ("sam@example.test.evil.test", self.OURS), ("sam@example.test", []), ("sam@example.test", None)):
+            with self.assertRaises(ValueError, msg=(address, ours)):
+                site_tree.ask_to_name(tree, "pat@example.test", address, "ece", self.NOW, ours)
+        self.assertEqual(tree["pending"], [])
+        site_tree.ask_to_name(tree, "pat@example.test", "sam@Sub.Example.test", "ece", self.NOW, ["Sub.Example.test"])
+
+    def test_nobody_already_named_or_already_waiting_is_asked_for_again(self):
+        tree = self.led()
+        site_tree.add_staff(tree, "kim@example.test", "ece")
+        with self.assertRaises(ValueError):
+            site_tree.ask_to_name(tree, "pat@example.test", "kim@example.test", "ece", self.NOW, self.OURS)
+        site_tree.ask_to_name(tree, "pat@example.test", "sam@example.test", "ece", self.NOW, self.OURS)
+        with self.assertRaises(ValueError):
+            site_tree.ask_to_name(tree, "pat@example.test", "sam@example.test", "ece", self.NOW, self.OURS)
+
+    def test_a_naming_counts_a_day_after_it_was_asked_and_not_a_second_before(self):
+        tree = self.led()
+        site_tree.ask_to_name(tree, "pat@example.test", "sam@example.test", "ece", self.NOW, self.OURS, label="tech")
+        self.assertEqual(site_tree.name_those_due(tree, "2026-12-15T20:59:59Z"), [])
+        self.assertNotIn("ece", tree["staff"])
+        said = site_tree.name_those_due(tree, "2026-12-15T21:00:00Z")
+        self.assertEqual(len(said), 1)
+        self.assertEqual(tree["staff"]["ece"], ["sam@example.test"])
+        self.assertEqual(site_tree.about(tree, "sam@example.test", "ece"),
+                         {"label": "tech", "by": "pat@example.test", "on": "2026-12-15", "via": "desk"})
+        self.assertEqual(tree["pending"], [])
+        self.assertFalse(site_tree.is_lead(tree, "sam@example.test", "ece"), "the desk never makes a lead")
+        self.assertEqual(site_tree.name_those_due(tree, "2026-12-16T21:00:00Z"), [], "and once is once")
+
+    def test_a_lead_who_stopped_being_one_while_it_waited_has_named_nobody(self):
+        for undo in (lambda tree: site_tree.unset_lead(tree, "pat@example.test", "eng"),
+                     lambda tree: site_tree.remove_staff(tree, "pat@example.test")):
+            tree = self.led()
+            site_tree.ask_to_name(tree, "pat@example.test", "sam@example.test", "ece", self.NOW, self.OURS)
+            undo(tree)
+            said = site_tree.name_those_due(tree, "2026-12-16T00:00:00Z")
+            self.assertIn("no longer leads", said[0])
+            self.assertNotIn("ece", tree["staff"])
+            self.assertEqual(tree["pending"], [])
+
+    def test_a_unit_removed_while_a_naming_waited_takes_the_naming_with_it(self):
+        tree = self.led()
+        site_tree.ask_to_name(tree, "pat@example.test", "sam@example.test", "mse", self.NOW, self.OURS)
+        site_tree.remove_node(tree, "mse")
+        self.assertEqual(tree["pending"], [])
+
+    def test_a_waiting_naming_is_cancelled_by_any_lead_over_it_or_by_the_hosting_team(self):
+        tree = self.led()
+        site_tree.set_lead(tree, "lee@example.test", "ece", day="2026-12-14")
+        site_tree.set_lead(tree, "cas@example.test", "cas", day="2026-12-14")
+        site_tree.ask_to_name(tree, "lee@example.test", "sam@example.test", "ece", self.NOW, self.OURS)
+        with self.assertRaises(ValueError):
+            site_tree.cancel_naming(tree, "sam@example.test", "ece", by="cas@example.test")
+        self.assertIn("cancelled", site_tree.cancel_naming(tree, "sam@example.test", "ece", by="pat@example.test"))
+        site_tree.ask_to_name(tree, "lee@example.test", "sam@example.test", "ece", self.NOW, self.OURS)
+        self.assertIn("asked for by lee@example.test", site_tree.cancel_naming(tree, "sam@example.test", "ece"))
+        with self.assertRaises(ValueError):
+            site_tree.cancel_naming(tree, "sam@example.test", "ece")
+        self.assertEqual(site_tree.name_those_due(tree, "2027-01-01T00:00:00Z"), [])
+
+    def test_a_lead_takes_people_off_at_once_and_never_another_lead(self):
+        tree = self.led()
+        site_tree.add_staff(tree, "kim@example.test", "ece")
+        site_tree.set_lead(tree, "lee@example.test", "ece", day="2026-12-14")
+        site_tree.add_staff(tree, "top@example.test", "top")
+        self.assertIn("taken off by pat@example.test", site_tree.unname_from_desk(tree, "pat@example.test", "kim@example.test", "ece"))
+        self.assertEqual(tree["staff"]["ece"], ["lee@example.test"])
+        for lead, address, where in (("pat@example.test", "lee@example.test", "ece"),      # a lead, even one beneath
+                                     ("pat@example.test", "pat@example.test", "eng"),      # themselves
+                                     ("lee@example.test", "pat@example.test", "eng"),      # someone over them
+                                     ("pat@example.test", "top@example.test", "top"),
+                                     ("kim@example.test", "lee@example.test", "ece")):
+            with self.assertRaises(ValueError, msg=(lead, address, where)):
+                site_tree.unname_from_desk(tree, lead, address, where)
+
+    def test_everything_named_from_the_desk_since_a_day_is_listed_and_can_be_undone(self):
+        tree = self.led()
+        site_tree.add_staff(tree, "root-named@example.test", "ece", by="root", day="2026-12-14")
+        site_tree.ask_to_name(tree, "pat@example.test", "sam@example.test", "ece", "2026-12-10T09:00:00Z", self.OURS)
+        site_tree.name_those_due(tree, "2026-12-11T09:00:00Z")
+        site_tree.ask_to_name(tree, "pat@example.test", "kim@example.test", "mse", self.NOW, self.OURS)
+        self.assertEqual(site_tree.named_from_desk(tree, "2026-12-12"), [("mse", "kim@example.test", "pat@example.test", "2026-12-14", "waiting")])
+        found = site_tree.named_from_desk(tree, "2026-12-01")
+        self.assertEqual([(one[1], one[4]) for one in found], [("sam@example.test", "named"), ("kim@example.test", "waiting")])
+        said = site_tree.undo_from_desk(tree, "2026-12-01")
+        self.assertEqual(len(said), 2)
+        self.assertEqual(tree["staff"], {"eng": ["pat@example.test"], "ece": ["root-named@example.test"]},
+                         "people the hosting team named, and the lead, are left")
+        self.assertEqual(tree["pending"], [])
+        with self.assertRaises(ValueError):
+            site_tree.named_from_desk(tree, "last week")
+
+    def test_what_is_waiting_is_kept_in_the_file_and_a_wrong_entry_is_said(self):
+        tree = self.led()
+        site_tree.ask_to_name(tree, "pat@example.test", "sam@example.test", "ece", self.NOW, self.OURS, label="tech")
+        self.assertEqual(site_tree.tidy(json.loads(json.dumps(tree))), (tree, []))
+        for wrong in ({"address": "sam", "node": "ece", "by": "pat@example.test", "asked": self.NOW},
+                      {"address": "sam@example.test", "node": "nowhere", "by": "pat@example.test", "asked": self.NOW},
+                      {"address": "sam@example.test", "node": "ece", "by": "pat@example.test", "asked": "yesterday"},
+                      {"address": "Sam@Example.test", "node": "ece", "by": "pat@example.test", "asked": self.NOW},
+                      {"address": "sam@example.test", "node": "ece", "by": "pat@example.test", "asked": self.NOW, "label": "Tech Team"},
+                      "sam@example.test"):
+            raw = json.loads(json.dumps(self.led()))
+            raw["pending"] = [wrong]
+            kept, dropped = site_tree.tidy(raw)
+            self.assertEqual((kept["pending"], len(dropped)), ([], 1), wrong)
+        raw = json.loads(json.dumps(self.led()))
+        raw["about"]["eng"]["pat@example.test"]["via"] = "the back door"
+        self.assertEqual(len(site_tree.tidy(raw)[1]), 1)
+
+    def test_the_outline_shows_who_is_waiting_and_from_when_it_counts(self):
+        tree = self.led()
+        site_tree.ask_to_name(tree, "pat@example.test", "sam@example.test", "ece", self.NOW, self.OURS, label="tech")
+        text = "\n".join(command.outline(tree, {site["domain"]: site["account"] for site in SITES}))
+        self.assertIn("waiting: sam@example.test (tech), asked for by pat@example.test, counts from 2026-12-15 21:00:00 UTC", text)
+
+
+class TheCommandForWhatALeadAsks(unittest.TestCase):
+    SOURCE = (PLATFORM / "bin" / "site-tree").read_text(encoding="utf-8")
+
+    def test_the_host_reads_whose_addresses_are_its_own_from_its_settings(self):
+        folder = tempfile.mkdtemp()
+        path = os.path.join(folder, "platform.conf")
+        self.addCleanup(lambda: (os.remove(path), os.rmdir(folder)))
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("DESK_SITE='desk.example.test'\nSIGN_IN_DOMAINS='Example.test, staff.example.test not_a_domain!'\n")
+        self.assertEqual(command.sign_in_domains(path), ["example.test", "staff.example.test"])
+        self.assertEqual(command.sign_in_domains(os.path.join(folder, "none")), [], "no setting is no domains, and nobody is named from the desk")
+
+    def test_what_comes_from_the_desk_says_who_asked_and_where(self):
+        self.assertIn("What is asked from the desk says who asked and where", self.SOURCE)
+        self.assertIn("site_tree.ask_to_name(tree, arguments.by, arguments.ask_name, arguments.on, now, sign_in_domains(),", self.SOURCE)
+        self.assertIn("site_tree.unname_from_desk(tree, arguments.by, arguments.ask_unname, arguments.on)", self.SOURCE)
+        self.assertIn("site_tree.cancel_naming(tree, arguments.ask_cancel, arguments.on, by=arguments.by.strip().lower())", self.SOURCE)
+
+    def test_nothing_the_desk_can_ask_makes_a_lead(self):
+        desk = self.SOURCE[self.SOURCE.index("elif arguments.ask_name:"):self.SOURCE.index("elif arguments.name_due:")]
+        self.assertNotIn("set_lead", desk)
+        library = (PLATFORM / "bin" / "site_tree.py").read_text(encoding="utf-8")
+        asked = library[library.index("def may_name("):library.index("# An institution's own list of its units")]
+        self.assertNotIn("set_lead(", asked)
+        self.assertNotIn("lead=True", asked)
+
+    def test_each_is_one_change_at_a_time_and_refused_over_a_file_not_read_whole(self):
+        asked = self.SOURCE[self.SOURCE.index("asked = ["):self.SOURCE.index("if len(asked) > 1")]
+        for name in ('"cancel"', '"undo"', '"ask_name"', '"ask_unname"', '"ask_cancel"', '"name_due"'):
+            self.assertIn(name, asked)
+
+    def test_listing_what_was_named_from_the_desk_changes_nothing_and_undoing_needs_the_day(self):
+        listing = self.SOURCE[self.SOURCE.index("if arguments.named_from_desk and not arguments.undo:"):self.SOURCE.index("    if asked:\n        try:")]
+        self.assertNotIn("save(", listing)
+        self.assertIn("--since and --undo go with --named-from-desk.", self.SOURCE)
+        self.assertIn("Since which day?", self.SOURCE)
+
+    def test_when_nobody_is_due_nothing_is_saved_or_written_down(self):
+        self.assertLess(self.SOURCE.index("if not sentences:\n            return 0"), self.SOURCE.index("site_tree.save(tree)\n        for sentence in sentences:"))
 
 
 if __name__ == "__main__":

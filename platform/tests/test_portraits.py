@@ -155,11 +155,15 @@ class GivingAPicture(unittest.TestCase):
         asked = [call for call in self.calls if "eval" in call][0]
         code = asked[-1]
         self.assertIn("$id = 17;", code)
-        for way in ("_thumbnail_id", portrait.KEY, "wp-image-", "usermeta", "post_type <> 'revision'"):
+        for way in ("_thumbnail_id", portrait.KEY, "wp-image-", "usermeta", "post_type <> 'revision'", "get_option( 'site_icon' )", "get_theme_mod( 'custom_logo' )"):
             self.assertIn(way, code)
         self.assertNotIn("post_status", code, "a person kept for a while after being taken off a page still counts")
         self.assertLess(self.calls.index(("user", "meta", "update", "zoe", portrait.KEY, "41")), self.calls.index(asked),
                         "asked after the account has let go of it, so the account itself is not counted")
+
+    def test_a_number_is_plain_digits_and_nothing_that_only_looks_like_one(self):
+        self.assertEqual([portrait.number(text) for text in ("17", " 17\n", "0", "", "-3", "1.5", "\u00b2", "\u0663", "12 13", "9" * 30)],
+                         [17, 17, 0, 0, 0, 0, 0, 0, 0, 0])
 
     def test_nobody_of_that_name_and_a_site_that_will_not_take_it(self):
         self.assertEqual(portrait.give("press", "/r", "ghost", self.file, self.site(account=""), self.said.append), 1)

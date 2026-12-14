@@ -295,6 +295,7 @@ sudo site-listings L3 --remove
 - `--expires` is the day the registration of the address's domain runs out.  Look it up while you have the site open: the registry for the name's ending shows it, through an RDAP or whois lookup of the registered name (for `group.example.org`, that is `example.org`).  It is needed to add a listing, and again when the address moves to another name.
 - `last-night` says so thirty days before that day, and every morning after.  **Past the day, the listing is left out of the directory.**  It is kept, not removed.  Open it; if it is still the group's and the name was renewed, give it the new day and it is back within the hour.
 - A year after you last looked at one, `last-night` asks you to open it again.  `--confirmed` says you did, and that it is still the group's own.
+- **Only the date takes a listing out; the yearly look never does.**  A name that changes hands while it is still registered stays listed until a person opens it and sees.  Nothing on the host opens a listed address, so that look is the only check there is.
 - A listing made on 0.2.6, before listings had dates, stays in the directory and is asked for every morning until it has one.
 
 These are a person's dates, not a check.  A name can change hands without lapsing, and a site can go bad on a name that is paid up.  Until something outside the host does the looking, the yearly look is the only one there is.

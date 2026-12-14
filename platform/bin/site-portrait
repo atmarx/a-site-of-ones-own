@@ -20,7 +20,9 @@ written inside it, such as a record of how it was made, reaches whoever
 saves it; a larger one is shown as a smaller copy, which does not carry that.  Giving an account a new
 picture removes its old one from the media, unless something else on the
 site still shows it: a page, an entry or a person whose own picture it is,
-another account, or words that place it.  Then it is left, and this says so.
+another account, words that place it, or the site's own icon or logo.  Then
+it is left, and this says so.  A picture that only a plugin's own settings
+name is not seen by this, and is removed.
 --none takes the picture away, by the same rule.  With a site alone, it
 lists who has one.
 
@@ -44,14 +46,17 @@ LIMIT = 8 * 1024 * 1024
 DOMAIN = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 LOGIN = re.compile(r"^[a-z0-9][a-z0-9._-]{0,59}$")
 # How many things on the site still show a picture: anything whose own picture it is, in whatever state that
-# thing is (a person taken off a page and kept for a while is one), another account, and words that place it.
-# Asked after the account being changed has let go of it, so that account is not counted.
+# thing is (a person taken off a page and kept for a while is one), another account, words that place it, and
+# the site's icon and its theme's logo.  Asked after the account being changed has let go of it, so that
+# account is not counted.  What a plugin keeps in its own settings cannot be counted in general, and is not.
 STILL_SHOWN = """
 global $wpdb;
 $id = PICTURE;
 echo 'shown:' . ( (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key = '_thumbnail_id' AND meta_value = %s", (string) $id ) )
 	+ (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->usermeta} WHERE meta_key = %s AND meta_value = %s", 'KEY', (string) $id ) )
-	+ (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type <> 'revision' AND post_content REGEXP %s", 'wp-image-' . $id . '([^0-9]|$)' ) ) );
+	+ (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type <> 'revision' AND post_content REGEXP %s", 'wp-image-' . $id . '([^0-9]|$)' ) )
+	+ ( (int) get_option( 'site_icon' ) === $id ? 1 : 0 )
+	+ ( (int) get_theme_mod( 'custom_logo' ) === $id ? 1 : 0 ) );
 """.replace("KEY", KEY)
 KINDS = {".jpg": (b"\xff\xd8\xff",), ".jpeg": (b"\xff\xd8\xff",), ".png": (b"\x89PNG\r\n\x1a\n",), ".webp": (b"RIFF",)}
 
@@ -95,7 +100,7 @@ def a_picture(path):
 
 def number(text):
     text = (text or "").strip()
-    return int(text) if text.isdigit() and int(text) > 0 else 0
+    return int(text) if re.fullmatch(r"[0-9]{1,18}", text) and int(text) > 0 else 0
 
 
 def give(user, root, login, path, wp=as_site, say=print):

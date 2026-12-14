@@ -61,7 +61,7 @@
 					return field ? field.value.trim() : '';
 				};
 				if ( ! value( 'kind' ) || value( 'group' ).length < 3 ) {
-					note( button, 'Choose which kind of site, and give the group’s name.' );
+					note( button, 'Choose what you are asking for, and give the group’s name.' );
 					return;
 				}
 				// A site hosted somewhere else, to be listed.  The host reads the address by its own rules; this only saves a wait.

@@ -8,6 +8,8 @@ Every entry answers the same four questions: what is in it, what to run on a hos
 
 **After taking it:** nothing to run for what is below.  The tree file is read as it stands, and what is new is written only when you name a lead or give a label.
 
+**One thing behaves differently on a host with a mail relay:** `site-tree --staff` and `site-tree --lead` now send the person a letter when they name someone new.  Until this release no tool sent mail on its own.  The letter goes through `send-mail`, so only through your relay and only to the domains the host may write to; on a host with no relay nothing is sent and the tool says so.
+
 **Going back a release** is safe for who is named and what they are shown: an earlier release reads the same list of names it always did.  It does not know what is kept beside them, and the first change it makes to the tree leaves that out, so leads go back to being names and labels are gone.
 
 **Not proven anywhere:** a lead naming anyone.  The host's side of it is written and tested, and no page on the desk can ask for it yet, so being a lead and carrying a label change what the tree says about a person and nothing about what anyone sees or may ask for.
@@ -22,6 +24,12 @@ Every entry answers the same four questions: what is in it, what to run on a hos
   - `site-tree --named-from-desk --since DAY` lists everyone named through the desk since a day, and `--undo` takes them off: the step for after a desk site has been broken into, now in the runbook.
 
   Not built: the page a lead asks from, the limit on how many may be asked in an hour, the line in the nightly report, and a way to set `SIGN_IN_DOMAINS` other than by hand.
+
+  Two faults in the first writing of this were found on a read and fixed before anything could reach them.  The undo took off someone the desk had named and the hosting team had since made a lead; a person the hosting team makes or affirms a lead is now the hosting team's, and the undo never takes off a lead at all, it says `LOOK:` and leaves them.  And a person a lead took off left no trace; who was taken off, from where, by whom and when is now kept (the newest 500), listed by `--named-from-desk --since DAY`, and `--undo` prints the line that names each one again, for a person to read and run.  A naming taken back from the desk is kept the same way.
+
+- **Whoever is named on a unit is told by mail, and so are the leads over it.**  A person is named by their sign-in address alone, and nothing on the host can ask a directory whether an address is the person meant.  So the letter is the check: the person it reaches, or a lead who knows the unit, is who notices a wrong address, and the day a naming from the desk waits is the time they have to say so.  The letter to the person says who asked, the unit, the moment it counts, and that either the lead or the hosting team can take it back.  A naming taken back, and a person a lead takes off, are told the same way.  Your own `--staff` and `--lead` count at once and the letter says so.  Each letter goes to one person; every word of it is the host's own, with nothing a page sent carried into it but an address, a unit and a label.  A letter that cannot be sent never undoes the change: `site-tree` says who was not told and writes it in the tree's log.  A reply is promised only where the host has a support address to read one.
+
+  Not built: a letter when you take someone off at the host with `--unstaff`, and one when a waiting naming lapses because its lead stopped being one.  Not proven: a letter leaving a host through a real relay to a real person.  It has been seen arriving in a mail catcher on a test host.
 
 - **A unit keeps its institution's own id beside its code, and a person's entry has room for the sign-in service's own name for them.**  Nothing renames anything.  These are what a rename would need to find, kept now so that it need not be dug in later.  The first `site-tree --load` after this notes the id of each unit already on the host, as one change.  When your list later gives a unit another code, the new code is made a node beside the old one, which keeps its sites and people, and you are told the two are one unit.
 

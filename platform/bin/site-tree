@@ -49,7 +49,16 @@ is only ever a name: the desk never makes a lead.  The person must have an
 address your institution's own sign-in gives out (SIGN_IN_DOMAINS in the
 platform's settings); with none set, nobody is named from the desk at all.
 If the desk site is ever taken over, --named-from-desk --since the day it
-began lists everyone named through it since, and --undo takes them off.
+began lists everyone named through it since, everyone taken off through it
+and every naming taken back; --undo takes off those it named, never a lead,
+and says the line that names again each one it took off.
+
+Whoever is named is told by mail, if this host has a mail relay, and so are
+the leads over that unit: a name is an address, nothing here can look one
+up in a directory, and a letter to it is how a wrong address is noticed.
+That is what the day's wait is for.  Your own --staff and --lead count at
+once and tell the person so.  A letter that could not be sent is said and
+never undoes the change; with no relay nobody is told, and that is said too.
 
 Being named here gives nobody an account.  The desk is a site like any
 other and its own accounts decide who can sign in to it:
@@ -97,12 +106,14 @@ import datetime
 import hashlib
 import json
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import site_tree  # noqa: E402  (beside this file)
+import tree_letters  # noqa: E402
 
 TOOLS = Path(__file__).resolve().parent
 LOG_DIR = Path("/var/log/research-web-hosting")
@@ -293,6 +304,54 @@ def sign_in_domains(path=SETTINGS):
     return []
 
 
+def host_settings(path=SETTINGS):
+    """The host's settings as host-prepare wrote them: NAME=value lines.  None that can be read is none."""
+    settings = {}
+    try:
+        for line in Path(path).read_text(encoding="utf-8").splitlines():
+            if "=" not in line or line.lstrip().startswith("#"):
+                continue
+            name, _, value = line.partition("=")
+            try:
+                settings[name.strip()] = " ".join(shlex.split(value))
+            except ValueError:
+                settings[name.strip()] = value.strip()
+    except OSError:
+        pass
+    return settings
+
+
+def tell(letters, send=None):
+    """Hand each letter to send-mail, one person at a time: [what to say about it].
+
+    A letter that could not be sent never undoes the change it is about;
+    it is said, and written down, so whoever made the change can tell the
+    person themselves.  A host with no mail relay tells nobody.
+    """
+    send = send or (lambda to, subject, words: subprocess.run(
+        [str(TOOLS / "send-mail"), "--to=" + to, "--subject=" + subject], input=words, capture_output=True, text=True))
+    told, failed = [], []
+    for to, subject, words in letters:
+        sent = send(to, subject, words)
+        if sent.returncode == 0:
+            told.append(to)
+        elif sent.returncode == 3:
+            return ["Nobody was told by mail: this host has no mail relay.  Tell them yourself."]
+        else:
+            failed.append("%s (%s)" % (to, (sent.stderr.strip().splitlines() or ["no reason given"])[-1]))
+    said = []
+    if told:
+        said.append("Told by mail: %s." % ", ".join(told))
+    if failed:
+        said.append("NOT told by mail, so tell them yourself: %s." % "; ".join(failed))
+    return said
+
+
+def waiting_by(tree, address, code):
+    """Who asked for this person to be named on this node, while it still waits; "" when nobody did."""
+    return next((one["by"] for one in tree["pending"] if one["address"] == address and one["node"] == code), "")
+
+
 def desk_named():
     try:
         for line in SETTINGS.read_text(encoding="utf-8").splitlines():
@@ -433,6 +492,9 @@ def main(argv=None):
     today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
     now = datetime.datetime.now(datetime.timezone.utc).strftime(site_tree.MOMENT_FORMAT)
     known = site_tree.labels(tree)
+    person = (arguments.staff or arguments.lead or arguments.cancel or arguments.ask_name or arguments.ask_unname
+              or arguments.ask_cancel or "").strip().lower()
+    where = (arguments.on or "").strip().lower()
     if arguments.named_from_desk and not arguments.undo:
         try:
             found = site_tree.named_from_desk(tree, arguments.since.strip())
@@ -444,6 +506,7 @@ def main(argv=None):
         print("%d named from the desk or waiting, since %s.%s" % (
             len(found), arguments.since.strip(), "  --undo takes them off and lets the waiting go." if found else ""))
         return 0
+    letters = []
     if asked:
         try:
             if arguments.node:
@@ -476,11 +539,18 @@ def main(argv=None):
             elif arguments.staff:
                 if not arguments.on:
                     raise ValueError("Say where: --staff %s --on CODE.  \"top\" is the whole host." % arguments.staff)
+                fresh = person not in tree["staff"].get(where, [])
                 said = site_tree.add_staff(tree, arguments.staff, arguments.on, label=arguments.label, by=by, day=today)
+                if fresh:
+                    letters = tree_letters.named(tree, host_settings(), person, where, site_tree.about(tree, person, where).get("label", ""))
             elif arguments.lead:
                 if not arguments.on:
                     raise ValueError("Say where: --lead %s --on CODE." % arguments.lead)
+                fresh = person not in tree["staff"].get(where, [])
                 said = site_tree.set_lead(tree, arguments.lead, arguments.on, by=by, day=today, label=arguments.label)
+                if fresh:
+                    letters = tree_letters.named(tree, host_settings(), person, where,
+                                                 site_tree.about(tree, person, where).get("label", ""), leads_too=True)
             elif arguments.unlead:
                 if not arguments.on:
                     raise ValueError("Say where: --unlead %s --on CODE." % arguments.unlead)
@@ -488,16 +558,24 @@ def main(argv=None):
             elif arguments.cancel:
                 if not arguments.on:
                     raise ValueError("Say where: --cancel %s --on CODE." % arguments.cancel)
+                asker = waiting_by(tree, person, where)
                 said = site_tree.cancel_naming(tree, arguments.cancel, arguments.on)
+                letters = tree_letters.taken_back(tree, host_settings(), person, where, asker, "")
             elif arguments.undo:
                 said = site_tree.undo_from_desk(tree, arguments.since.strip())
             elif arguments.ask_name:
                 said = site_tree.ask_to_name(tree, arguments.by, arguments.ask_name, arguments.on, now, sign_in_domains(),
                                              label=arguments.label)
+                one = [one for one in tree["pending"] if one["address"] == person and one["node"] == where][0]
+                letters = tree_letters.asked(tree, host_settings(), one["by"], person, where, one.get("label", ""),
+                                             site_tree.counts_from(one))
             elif arguments.ask_unname:
-                said = site_tree.unname_from_desk(tree, arguments.by, arguments.ask_unname, arguments.on)
+                said = site_tree.unname_from_desk(tree, arguments.by, arguments.ask_unname, arguments.on, now)
+                letters = tree_letters.taken_off(tree, host_settings(), person, where, arguments.by.strip().lower())
             elif arguments.ask_cancel:
-                said = site_tree.cancel_naming(tree, arguments.ask_cancel, arguments.on, by=arguments.by.strip().lower())
+                asker = waiting_by(tree, person, where)
+                said = site_tree.cancel_naming(tree, arguments.ask_cancel, arguments.on, by=arguments.by.strip().lower(), now=now)
+                letters = tree_letters.taken_back(tree, host_settings(), person, where, asker, arguments.by.strip().lower())
             elif arguments.name_due:
                 said = site_tree.name_those_due(tree, now)
             else:
@@ -510,6 +588,11 @@ def main(argv=None):
             return 0
         site_tree.save(tree)
         for sentence in sentences:
+            record(sentence, by)
+            print(sentence)
+        # The person named, and the leads over that unit, are told: a name is an
+        # address nobody can check against a directory, so being told is the check.
+        for sentence in tell(letters):
             record(sentence, by)
             print(sentence)
         for word in site_tree.labels(tree):

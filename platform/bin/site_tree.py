@@ -1,6 +1,6 @@
 """The tree of units on this host: where each site sits, and who looks after each part.
 
-Five things are kept, in one root-only file:
+Six things are kept, in one root-only file:
 
     nodes   a short code, a name, and the node it sits under
     sites   a site's address and the node it has been placed under
@@ -9,6 +9,8 @@ Five things are kept, in one root-only file:
             lead there, what they are there for, who named them and when
     pending people a lead has asked, from the desk, to have named: each waits
             a day before it counts, and can be cancelled meanwhile
+    taken   what a lead took off or took back from the desk: who, where,
+            by whom and when, so a team can be put back by hand
 
     {
       "nodes": {"eng": {"name": "College of Engineering", "parent": "", "id": "college-of-engineering"},
@@ -64,10 +66,11 @@ MOMENT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\Z")
 MOMENT_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 WAIT_HOURS = 24
 PENDING_LIMIT = 500
+TAKEN_LIMIT = 500
 
 
 def empty():
-    return {"nodes": {}, "sites": {}, "staff": {}, "about": {}, "pending": []}
+    return {"nodes": {}, "sites": {}, "staff": {}, "about": {}, "pending": [], "taken": []}
 
 
 def tidy(raw):
@@ -155,6 +158,15 @@ def tidy(raw):
         tree["pending"].append(kept)
     if isinstance(pending, list) and len(pending) > PENDING_LIMIT:
         dropped.append("more than %d people are waiting to be named" % PENDING_LIMIT)
+    taken = raw.get("taken")
+    if taken is not None and not isinstance(taken, list):
+        dropped.append("what was taken off from the desk could not be read")
+    for one in (taken if isinstance(taken, list) else [])[-TAKEN_LIMIT:]:
+        kept = _taken(one)
+        if kept is None:
+            dropped.append("something taken off from the desk could not be read")
+            continue
+        tree["taken"].append(kept)
     return tree, dropped
 
 
@@ -241,6 +253,25 @@ def _pending(raw):
     if not (node == TOP or CODE.match(node)) or not MOMENT.match(asked):
         return None
     kept = {"address": address, "node": node, "by": by, "asked": asked}
+    if label is not None:
+        if not isinstance(label, str) or not LABEL.match(label):
+            return None
+        kept["label"] = label
+    return kept
+
+
+def _taken(raw):
+    """One thing taken off or taken back from the desk, as kept, or None if what was read is not one."""
+    if not isinstance(raw, dict):
+        return None
+    address, node, by, when, what, label = (raw.get(field) for field in ("address", "node", "by", "when", "what", "label"))
+    if not all(isinstance(value, str) for value in (address, node, by, when, what)):
+        return None
+    if not EMAIL.match(address) or address != address.lower() or not EMAIL.match(by) or by != by.lower():
+        return None
+    if not (node == TOP or CODE.match(node)) or not MOMENT.match(when) or what not in ("off", "back"):
+        return None
+    kept = {"address": address, "node": node, "by": by, "when": when, "what": what}
     if label is not None:
         if not isinstance(label, str) or not LABEL.match(label):
             return None
@@ -616,7 +647,9 @@ def set_lead(tree, address, on, by="", day="", label=None):
         tree["staff"][code] = sorted(set(tree["staff"].get(code, [])) | {address})
         _note(tree, address, code, by=plain(by, NAME_LIMIT), on=day)
     was = is_lead(tree, address, code)
-    _note(tree, address, code, lead=True, affirmed=day)
+    # Whoever the hosting team makes or affirms a lead is theirs from then on,
+    # however the name first arrived: the undo for the desk's namings leaves them.
+    _note(tree, address, code, lead=True, affirmed=day, via="")
     if wanted is not None:
         _note(tree, address, code, label=wanted)
     marked = about(tree, address, code).get("label", "")
@@ -719,14 +752,32 @@ def ask_to_name(tree, lead, address, on, now, domains, label=None):
         lead, address, code, " (%s)" % wanted if wanted else "", counts_from(one), code)
 
 
-def cancel_naming(tree, address, on, by=None):
-    """Take back a naming that is still waiting.  by is a lead asking from the desk; None is the hosting team."""
+def _took(tree, address, code, by, now, what, label=""):
+    """Keep one line about something a lead took off or took back from the desk."""
+    one = {"address": address, "node": code, "by": by, "when": now, "what": what}
+    if label:
+        one["label"] = label
+    tree["taken"] = (tree.setdefault("taken", []) + [one])[-TAKEN_LIMIT:]
+
+
+def cancel_naming(tree, address, on, by=None, now=None):
+    """Take back a naming that is still waiting.  by is a lead asking from the desk; None is the hosting team.
+
+    What a lead takes back from the desk leaves a line, with the moment:
+    after a desk was broken into, that is how the hosting team sees whose
+    honest asking was undone.
+    """
     address, code = _person(tree, address, on)
     waiting = [one for one in tree["pending"] if one["address"] == address and one["node"] == code]
     if not waiting:
         raise ValueError("%s is not waiting to be named on %s." % (address, code))
-    if by is not None and not may_name(tree, by, code):
-        raise ValueError("Only a lead of %s, or of a unit over it, cancels a naming there." % code)
+    if by is not None:
+        by = (by or "").strip().lower()
+        if not EMAIL.match(by) or not may_name(tree, by, code):
+            raise ValueError("Only a lead of %s, or of a unit over it, cancels a naming there." % code)
+        if not MOMENT.match(now or ""):
+            raise ValueError("The time of asking could not be read.")
+        _took(tree, address, code, by, now, "back", waiting[0].get("label", ""))
     tree["pending"] = [one for one in tree["pending"] if one is not waiting[0]]
     return "The naming of %s on %s, asked for by %s, was cancelled." % (address, code, waiting[0]["by"])
 
@@ -759,26 +810,36 @@ def name_those_due(tree, now, wait_hours=WAIT_HOURS):
     return said
 
 
-def unname_from_desk(tree, lead, address, on):
+def unname_from_desk(tree, lead, address, on, now):
     """A lead takes someone off their node or one beneath it.  At once: taking away is the cautious direction.
 
     A lead is made by the hosting team and is taken off only by it, so one
-    lead cannot remove another, or themselves, from the desk.
+    lead cannot remove another, or themselves, from the desk.  Who was
+    taken off, by whom and when is kept, so the hosting team can put a
+    team back after a desk was broken into.
     """
     lead = (lead or "").strip().lower()
     address, code = _person(tree, address, on)
-    if not may_name(tree, lead, code):
+    if not MOMENT.match(now or ""):
+        raise ValueError("The time of asking could not be read.")
+    if not EMAIL.match(lead) or not may_name(tree, lead, code):
         raise ValueError("Only a lead of %s, or of a unit over it, takes people off it." % code)
     if address not in tree["staff"].get(code, []):
         raise ValueError("%s is not named on %s." % (address, code))
     if is_lead(tree, address, code):
         raise ValueError("%s leads %s.  A lead is taken off by the hosting team." % (address, code))
+    _took(tree, address, code, lead, now, "off", about(tree, address, code).get("label", ""))
     remove_staff(tree, address, code)
     return "%s is no longer named on %s, taken off by %s from the desk." % (address, code, lead)
 
 
 def named_from_desk(tree, since):
-    """Everyone named from the desk on or after a day, and everyone still waiting: [(code, address, who asked, the day, "named" or "waiting")]."""
+    """What came from the desk on or after a day: [(code, address, who asked, the day, what)].
+
+    what is "named", "waiting", "taken off" or "taken back".  Someone the
+    hosting team has since made or affirmed a lead is not here: they are
+    the hosting team's.
+    """
     if not isinstance(since, str) or not DAY.match(since):
         raise ValueError("Since which day, as YYYY-MM-DD?")
     found = []
@@ -789,19 +850,42 @@ def named_from_desk(tree, since):
     for one in tree["pending"]:
         if one["asked"][:10] >= since:
             found.append((one["node"], one["address"], one["by"], one["asked"][:10], "waiting"))
+    for one in tree.get("taken", []):
+        if one["when"][:10] >= since:
+            found.append((one["node"], one["address"], one["by"], one["when"][:10],
+                          "taken off" if one["what"] == "off" else "taken back"))
     return found
 
 
 def undo_from_desk(tree, since):
-    """Take off everyone named from the desk on or after a day, and let go everyone still waiting.  For after a break-in."""
+    """Take off everyone named from the desk on or after a day, and let go everyone still waiting.  For after a break-in.
+
+    It never takes off a lead, and it puts nobody back: whoever was taken
+    off from the desk in that time is said, with the line that names them
+    again, for a person to read and run.
+    """
     said = []
     for code, address, lead, day, state in named_from_desk(tree, since):
-        if state == "named":
+        if state == "named" and is_lead(tree, address, code):
+            said.append("LOOK: %s on %s was named from the desk on %s by %s and leads there now.  Left as they are." % (
+                address, code, day, lead))
+        elif state == "named":
             remove_staff(tree, address, code)
             said.append("%s is no longer named on %s: named from the desk on %s by %s, undone." % (address, code, day, lead))
-        else:
+        elif state == "waiting":
             tree["pending"] = [one for one in tree["pending"] if not (one["address"] == address and one["node"] == code)]
             said.append("The naming of %s on %s, asked for from the desk on %s by %s, was let go." % (address, code, day, lead))
+    for one in tree.get("taken", []):
+        if one["when"][:10] < since:
+            continue
+        address, code, mark = one["address"], one["node"], one.get("label", "")
+        if one["what"] == "back":
+            said.append("LOOK: a naming of %s on %s was taken back from the desk on %s by %s.  Nothing is put back; "
+                        "a lead can ask again." % (address, code, one["when"][:10], one["by"]))
+        elif address not in tree["staff"].get(code, []):
+            said.append("LOOK: %s was taken off %s from the desk on %s by %s.  Nothing is put back.  To name them again: "
+                        "site-tree --staff %s --on %s%s" % (address, code, one["when"][:10], one["by"], address, code,
+                                                           " --label %s" % mark if mark else ""))
     return said
 
 

@@ -1667,7 +1667,7 @@ class AskingForANewSite(unittest.TestCase):
 
     def test_the_page_shows_the_way_and_keeps_the_form_for_those_who_ask_for_others(self):
         dash = (PLATFORM / "desk" / "dash.js").read_text(encoding="utf-8")
-        ask = dash[dash.index("function askForm()"):dash.index("function results()")]
+        ask = dash[dash.index("function askForm( openIt )"):dash.index("function helpForm()")]
         way = ask.index("if ( D.ask_at && ! forOthers )")
         self.assertLess(way, ask.index("data-ask=\"site\""), "the way is shown in place of the form, not beside it")
         self.assertIn("href=\"' + esc( D.ask_at ) + '\"", ask)

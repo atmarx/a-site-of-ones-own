@@ -260,7 +260,7 @@ class ThePage(unittest.TestCase):
         self.assertNotIn("href", request)
 
     def test_a_listed_request_says_listed_and_not_made(self):
-        self.assertIn("( listed && 'made' === a.status ? 'Listed' : STATUS[ a.status ] )", self.DASH)
+        self.assertIn("( listed && 'made' === a.status ? 'Listed' : 'help' === a.kind && 'made' === a.status ? 'Named' : STATUS[ a.status ] )", self.DASH)
 
     def test_the_script_sends_the_address_only_for_that_kind_and_asks_for_https_first(self):
         self.assertIn("address: listed ? value( 'address' ) : ''", self.FORMS)

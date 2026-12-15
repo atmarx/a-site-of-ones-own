@@ -67,11 +67,20 @@ class TheReaderIsWhoTheHostSays(unittest.TestCase):
         # The host refuses it, so the page does not offer it: a lead, the reader included, is taken off by the hosting team.
         self.assertIn("+ ( p.lead ? '' : '<button type=\"button\" class=\"link\" data-ask=\"unname\"", SCRIPT)
 
-    def test_naming_someone_says_whether_they_are_told_and_never_that_they_change_nothing(self):
-        # Someone named can ask for a hold, so "change none" was not true; and the host says whether it mails them.
-        self.assertNotIn("and can change none", SCRIPT)
-        self.assertIn("( t.mail ? 'They are told by mail now", SCRIPT)
-        self.assertIn("'This host sends no mail, so tell them yourself.  '", SCRIPT)
+    def test_nobody_is_named_by_a_typed_address_at_the_desk(self):
+        # xram, 2026-12-14: sign in first, then be assigned.  A lead answers people who asked; nobody types an address.
+        self.assertNotIn('data-ask="name"', SCRIPT)
+        self.assertIn('data-ask="help-answer"', SCRIPT)
+        for answer in ("yes", "no", "other"):
+            self.assertIn('name="answer" value="%s"' % answer, SCRIPT)
+
+    def test_someone_with_nothing_chooses_a_door_and_one_sent_back_gets_the_site_form(self):
+        self.assertIn("? '<main class=\"page page-fresh\">' + top + early + late + doors() + results() + '</main>'", SCRIPT)
+        self.assertIn("if ( sentBack ) {\n\t\t\treturn askForm( true );", SCRIPT)
+
+    def test_the_answers_say_whether_the_host_mails_them_and_no_page_words_go_in_a_letter(self):
+        self.assertIn("( t.mail ? 'Each answer is sent to them by mail", SCRIPT)
+        self.assertIn("and is never put in an email.", SCRIPT)
 
     def test_a_naming_the_reader_did_not_ask_for_opens_the_part_by_itself(self):
         self.assertIn("const surprise = waiting.some( ( w ) => w.by !== me.address );", SCRIPT)

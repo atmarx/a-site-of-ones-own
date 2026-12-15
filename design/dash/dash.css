@@ -161,6 +161,18 @@
 .rwh-dash .team .invite { margin: var(--d-sm) 0 var(--d-md); }
 .rwh-dash .team-you { margin: var(--d-xs) 0 0; }
 .rwh-dash .team-who, .rwh-dash .team-when { overflow-wrap: anywhere; }
+/* Someone asking to help: who, for what, their note, and three answers in one row. */
+.rwh-dash .team-asking > li { grid-template-columns: minmax(0, 1fr); padding: var(--d-sm); background: color-mix(in srgb, var(--d-look) 6%, var(--d-surface)); border: 1px solid var(--d-rule); }
+.rwh-dash .team-asking > li + li { margin-top: var(--d-xs); }
+.rwh-dash .team-note { grid-column: 1; color: var(--d-ink-2); font-style: italic; overflow-wrap: anywhere; }
+.rwh-dash .team-answer { grid-column: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--d-sm) var(--d-md); margin-top: var(--d-sm); }
+.rwh-dash .team-as { display: flex; align-items: center; gap: var(--d-xs); }
+.rwh-dash .team-as input { width: 9rem; }
+/* The two doors: neither form shows until one is chosen. */
+.rwh-dash .doors { display: grid; gap: var(--d-lg); margin-top: var(--d-lg); }
+.rwh-dash .doors > .ask-site { margin-top: 0; }
+.rwh-dash .doors:not(:has(#door-site:checked)) > #ask-for-a-site, .rwh-dash .doors:not(:has(#door-help:checked)) > #ask-to-help { display: none; }
+.rwh-dash .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 40rem) {
 	.rwh-dash .team { padding: 0 var(--d-md); }
 	.rwh-dash .team-list > li { grid-template-columns: minmax(0, 1fr); }

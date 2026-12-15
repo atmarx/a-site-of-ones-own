@@ -279,6 +279,8 @@ window.DASH = {
 	 *      people.md); the mock shows either.  The hosting team and a site's own
 	 *      people always see names.
 	 */
+	// NEW: every label in use on the host, offered to someone asking to help.
+	team_labels: [ 'marketing', 'tech' ],
 	site_people: 'count',
 
 	/*
@@ -292,6 +294,14 @@ window.DASH = {
 		// The same person a day later: one request, and the hosting team has asked something.
 		asked: { name: 'Corin Aldersey', kind: 'researcher', asks: [
 			{ id: 'R14', on: '2026-12-07', kind: 'unsure', name: 'Aldersey Soil Carbon Group', unit: 'Biology', status: 'question', answer: 'Do you already keep the group’s pages anywhere, such as a GitHub repository or a shared folder?  If so, a site built from files may be less work than it sounds.', answered: '2026-12-08', site: '', for: 'Corin Aldersey', asked_by: 'Corin Aldersey' },
+		] },
+		// NEW: someone who chose the second door and is waiting for an answer.
+		helping: { name: 'Dana Whitfield', kind: 'researcher', asks: [
+			{ id: 'H3', on: '2026-12-14', kind: 'help', name: 'History', unit: 'hist', label: 'marketing', status: 'waiting' },
+		] },
+		// NEW: someone a lead sent back to the first door: their ask is closed, and the site form is open.
+		sentback: { name: 'Ben Okafor', kind: 'researcher', asks: [
+			{ id: 'H2', on: '2026-12-12', kind: 'help', name: 'Biology', unit: 'bio', status: 'other', answered: '2026-12-13', answered_by: 'Marta Lindqvist' },
 		] },
 		researcher: { name: 'Ines Pallish', kind: 'researcher', asks: [
 			{ id: 'R15', on: '2026-12-08', kind: 'static', name: 'Solvation Methods Handbook', unit: 'chem', status: 'waiting', answer: '', answered: '', site: '', for: 'Ines Pallish', asked_by: 'Ines Pallish' },
@@ -315,9 +325,14 @@ window.DASH = {
 		 *        lead     the reader leads here, and the day they were last affirmed.
 		 *        named    for a lead only: everyone named on their unit and on
 		 *                 each beneath it, with who named them and the day.
-		 *        waiting  for a lead only: each naming that counts a day after
-		 *                 it was asked, until a lead over it or the hosting team
-		 *                 takes it back.  counts is when, in UTC.
+		 *        asking   NEW, for a lead only: each person who signed in and
+		 *                 asked to be named on a unit the reader leads over.
+		 *                 Name and address are the sign-in's; label and note
+		 *                 are theirs.  Answered yes, no, or other (a site of
+		 *                 their own instead).
+		 *        waiting  for a lead only: each yes that counts a day after
+		 *                 it was given (asked), until a lead over it or the
+		 *                 hosting team takes it back.  counts is when, in UTC.
 		 *        leads    for someone named who does not lead: the nearest lead
 		 *                 over them, so they know whom to ask.
 		 *        labels   every label in use on the host, to choose from.
@@ -328,6 +343,10 @@ window.DASH = {
 				labels: [ 'marketing', 'tech' ],
 				// NEW: true when this host sends mail (it has a relay), so a naming tells the person and the leads over the unit.
 				mail: true,
+				asking: [
+					{ id: 'H3', on: 'hist', address: 'dana.whitfield@northwinds.example', name: 'Dana Whitfield', label: 'marketing', asked: '2026-12-14', note: 'I started as the college’s communications coordinator in November.' },
+					{ id: 'H5', on: 'bio', address: 'theo.marchetti@northwinds.example', name: 'Theo Marchetti', label: '', asked: '2026-12-14', note: '' },
+				],
 				named: [
 					{ on: 'cas', address: 'marta.lindqvist@northwinds.example', name: 'Marta Lindqvist', label: 'marketing', lead: true, by: 'the hosting team', day: '2025-09-01' },
 					{ on: 'cas', address: 'olu.adeyemi@northwinds.example', name: 'Olu Adeyemi', label: 'tech', by: 'the hosting team', day: '2025-09-01' },
@@ -336,7 +355,7 @@ window.DASH = {
 				],
 				waiting: [
 					{ on: 'bio', address: 'sabine.oyelaran@northwinds.example', label: 'tech', by: 'marta.lindqvist@northwinds.example', asked: '2026-12-14 09:40', counts: '2026-12-15 09:40' },
-					// Asked by a lead over the reader's unit, not by the reader: it is shown, and the reader can take it back.
+					// A yes from a lead over the reader's unit, not from the reader: it is shown, and the reader can take it back.
 					{ on: 'chem', address: 'kit.moran@northwinds.example', by: 'eamon.voss@northwinds.example', asked: '2026-12-14 16:05', counts: '2026-12-15 16:05' },
 				],
 			} },

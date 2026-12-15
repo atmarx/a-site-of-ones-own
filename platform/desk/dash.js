@@ -299,6 +299,10 @@
 	function headline() {
 		const q = asks.some( ( a ) => 'question' === a.status );
 		if ( fresh ) {
+			// Asking to help is answered by a lead over the unit, or by the hosting team where it has none.
+			if ( helping ) {
+				return 'approved' === helping.status ? 'You have a yes.  It counts tomorrow.' : 'Your request is waiting for an answer.';
+			}
 			return q ? 'The hosting team has a question for you.'
 				: asks.some( ( a ) => 'approved' === a.status ) ? 'Your site is approved, and being made.'
 					: open.length ? 'Your request is with the hosting team.' : 'Every research group can have a website of its own here.';
@@ -393,9 +397,9 @@
 		const order = under( me.root );
 		// A naming asked by someone else is the one the reader would not expect, so the part opens by itself for it.
 		const surprise = waiting.some( ( w ) => w.by !== me.address );
-		const wait = waiting.length ? '<h3>Waiting a day' + info( 'waiting', 'A naming counts a day after it is asked.  The day is a cool-off: nothing here can look an address up, so a wrong one has a day to be noticed.  Until then any lead over that unit, or the hosting team, can take it back.  The person is shown nothing on this page while it waits.' ) + '</h3>'
+		const wait = waiting.length ? '<h3>Waiting a day' + info( 'waiting', 'A yes counts a day after it is given, so the other leads over that unit and the hosting team can still say no.  Until then any of them can take it back.' ) + '</h3>'
 			+ '<ul class="team-list">' + waiting.map( ( w ) => '<li' + ( w.by !== me.address ? ' class="team-other"' : '' ) + '><span class="team-who">' + person( w ) + tag( w.label ) + '</span>'
-				+ '<span class="small team-when">' + ( w.by !== me.address ? mark( 'look', 'Not asked by you.' ) : '' ) + 'On ' + esc( unitName( w.on ) ) + '.  Asked by ' + whom( w.by ) + ' ' + utc( w.asked ) + '; counts from ' + utc( w.counts ) + '.</span>'
+				+ '<span class="small team-when">' + ( w.by !== me.address ? mark( 'look', 'Not your yes.' ) : '' ) + 'On ' + esc( unitName( w.on ) ) + '.  Yes from ' + whom( w.by ) + ' ' + utc( w.asked ) + '; counts from ' + utc( w.counts ) + '.</span>'
 				+ '<button type="button" class="link" data-ask="cancel-naming" data-on="' + esc( w.on ) + '" data-who="' + esc( w.address ) + '">Take back</button></li>' ).join( '' ) + '</ul>' : '';
 		const units = order.map( ( code ) => {
 			const here = named.filter( ( p ) => p.on === code );
@@ -406,22 +410,26 @@
 					+ ( p.lead ? '' : '<button type="button" class="link" data-ask="unname" data-on="' + esc( p.on ) + '" data-who="' + esc( p.address ) + '">Take off</button>' ) + '</li>' ).join( '' ) + '</ul>'
 					: '<p class="small">Nobody is named here.  Those named above it read it too.</p>' ) + '</li>';
 		} ).join( '' );
-		const depth = ( code ) => code === me.root ? 0 : 1 + depth( ( D.nodes.find( ( n ) => n.code === code ) || { parent: me.root } ).parent );
-		const hint = esc( D.invite_hint || 'name@northwinds.example' );
-		const form = '<details class="invite"><summary>Name someone</summary><form data-ask="name" onsubmit="return false">'
-			+ '<label class="field"><span>On</span><select name="on" required>' + order.map( ( code ) => '<option value="' + esc( code ) + '">' + '  '.repeat( depth( code ) ) + esc( unitName( code ) ) + '</option>' ).join( '' ) + '</select></label>'
-			+ '<label class="field"><span>Their campus address</span><input type="email" name="who" required placeholder="' + hint + '"></label>'
-			+ '<label class="field"><span>What they are there for <em>optional</em></span><input type="text" name="label" maxlength="20" list="team-labels" autocapitalize="off" spellcheck="false"></label>'
-			+ '<datalist id="team-labels">' + ( t.labels || [] ).map( ( l ) => '<option value="' + esc( l ) + '">' ).join( '' ) + '</datalist>'
-			+ '<div class="send"><button type="submit" class="button">Ask to name them</button>'
-			+ info( 'naming someone', 'It counts a day from now.  The day is a cool-off: nothing here can look an address up in a directory, so a mistyped or wrong address has a day to be noticed.  '
-				+ ( t.mail ? 'They are told by mail now, and so are the other leads over that unit.  ' : 'This host sends no mail, so tell them yourself.  ' )
-				+ 'Until it counts, you, any lead over that unit, or the hosting team can take it back.  Only an address your institution’s sign-in gives out can be named.  Once named they read every site under that unit and can ask for a hold on one; they change nothing on a site.' ) + '</div></form></details>';
-		const count = plural( named.length, 'person named', 'people named' ) + ( waiting.length ? ', ' + waiting.length + ' waiting' : '' );
+		// Each asked to help, after signing in.  The first answer from a lead over that unit, or from the hosting team, stands.
+		const askers = t.asking || [];
+		const answers = askers.length ? '<h3>Asking to help' + info( 'answering', 'Each signed in here and asked to be named on a unit you lead over.  Their name and address are what the sign-in gave.  '
+				+ '<strong>Name them</strong>: it counts a day later, so the other leads over that unit and the hosting team can still say no.  <strong>No</strong>: they are told no.  '
+				+ '<strong>A site of their own</strong>: for someone who chose the wrong door.  Their ask is closed and they are shown the form for a site.  '
+				+ ( t.mail ? 'Each answer is sent to them by mail, and a yes to the other leads over that unit.' : 'This host sends no mail: they see the answer when they next sign in.' ) ) + '</h3>'
+			+ '<ul class="team-list team-asking">' + askers.map( ( a ) => '<li><span class="team-who">' + person( a ) + tag( a.label ) + '</span>'
+				+ '<span class="small team-when">For ' + esc( unitName( a.on ) ) + '.  Asked ' + esc( a.asked ) + '.</span>'
+				+ ( a.note ? '<span class="small team-note">“' + esc( a.note ) + '”</span>' : '' )
+				+ '<form class="team-answer" data-ask="help-answer" data-request="' + esc( a.id ) + '" onsubmit="return false">'
+				+ '<label class="team-as"><span class="small">As</span><input type="text" name="label" maxlength="20" list="team-labels" value="' + esc( a.label || '' ) + '" autocapitalize="off" spellcheck="false" aria-label="What they are there for"></label>'
+				+ '<button type="submit" name="answer" value="yes" class="button">Name them</button>'
+				+ '<button type="submit" name="answer" value="no" class="link">No</button>'
+				+ '<button type="submit" name="answer" value="other" class="link">A site of their own</button></form></li>' ).join( '' ) + '</ul>'
+			+ '<datalist id="team-labels">' + ( t.labels || [] ).map( ( l ) => '<option value="' + esc( l ) + '">' ).join( '' ) + '</datalist>' : '';
+		const count = plural( named.length, 'person named', 'people named' ) + ( askers.length ? ', ' + askers.length + ' asking' : '' ) + ( waiting.length ? ', ' + waiting.length + ' waiting' : '' );
 		return '<section class="team">' + fold( 'People named here', esc( count ),
 			'<div class="team-you">You lead ' + esc( unitName( t.lead.on ) ) + ', affirmed ' + esc( t.lead.affirmed ) + '.'
 				+ info( 'leading', 'The hosting team makes a lead, and asks once a year whether they still are.  You can name people on ' + esc( unitName( t.lead.on ) ) + ' and every unit beneath it, and take off anyone there who is not a lead.  A lead, you included, is taken off only by the hosting team.' ) + '</div>'
-			+ wait + '<ul class="team-units">' + units + '</ul>' + form, surprise ) + '</section>';
+			+ answers + wait + '<ul class="team-units">' + units + '</ul>', surprise || askers.length > 0 ) + '</section>';
 	}
 
 	/* ---- a site of files: its owner or an approver sends the next version, as one archive ---- */
@@ -572,8 +580,8 @@
 	}
 
 	/* ---- asking for a site: the reader's requests, the hosting team's list, and the form ---- */
-	const KIND = { 'static': 'A site built from files', wordpress: 'A site written in the browser', unsure: 'Kind not chosen yet', listed: 'A site hosted somewhere else, to be listed in the directory' };
-	const STATUS = { waiting: 'Waiting', question: 'We have a question', approved: 'Approved', made: 'Made', declined: 'Declined' };
+	const KIND = { 'static': 'A site built from files', wordpress: 'A site written in the browser', unsure: 'Kind not chosen yet', listed: 'A site hosted somewhere else, to be listed in the directory', help: 'To help look after a unit’s sites' };
+	const STATUS = { waiting: 'Waiting', question: 'We have a question', approved: 'Approved', made: 'Made', declined: 'Declined', other: 'A site instead' };
 	const unitName = ( unit ) => ( D.nodes.find( ( n ) => n.code === unit ) || { name: unit } ).name;
 	function request( a, team ) {
 		const said = a.answer ? '<p class="ask-answer"><span class="small">The hosting team' + ( a.answered ? ', ' + esc( a.answered ) : '' ) + '</span>' + esc( a.answer ) + '</p>' : '';
@@ -614,12 +622,20 @@
 				+ '<span class="ask-listing-foot"><span class="ask-listing-at">' + esc( a.address || '' ) + '</span><span class="ask-listing-mark">Hosted elsewhere</span></span></div>'
 				+ '<div class="small ask-listing-say">To change its name, its line or its address, or to take it out, ask the hosting team.'
 				+ info( 'a listing', 'The hosting team opens the address again once a year, and takes the listing out if it no longer leads to the group.  If the address’s registration runs out, the listing leaves the directory until it is renewed.' ) + '</div>';
+		} else if ( 'help' === a.kind ) {
+			// Answered by a lead over the unit or by the hosting team, with one of three buttons: no words of theirs reach the asker.
+			const who = esc( a.answered_by || 'The hosting team' );
+			then = { approved: '<p class="small">' + who + ' said yes on ' + esc( a.answered ) + '.  It counts from ' + esc( a.counts ) + ' UTC, unless another lead over it or the hosting team says no before then.</p>',
+				made: '<p class="small">You are named on ' + esc( unitName( a.unit ) ) + '.  Its sites are on this page.</p>',
+				declined: '<p class="small">' + who + ' said no on ' + esc( a.answered ) + '.  To ask why, write to the hosting team.</p>',
+				other: '<p class="small">' + who + ' thought you meant to ask for a site of your own, so that form is below.</p>' }[ a.status ] || '';
+			more = 'waiting' === a.status ? info( 'waiting', 'A lead over ' + esc( unitName( a.unit ) ) + ', or the hosting team, answers.  They see your name and campus address from your sign-in.  The answer appears on this page.' ) : '';
 		} else if ( 'made' === a.status && a.site ) {
 			then = '<p class="small">It is ' + esc( a.site ) + ', under “Your sites”.</p>';
 		}
-		return '<li class="ask ask-' + esc( a.status ) + '"><div class="ask-head">' + ( 'question' === a.status ? mark( 'look', '' ) : '' ) + '<span class="ask-status">' + ( listed && 'made' === a.status ? 'Listed' : STATUS[ a.status ] ) + '</span>'
+		return '<li class="ask ask-' + esc( a.status ) + '"><div class="ask-head">' + ( 'question' === a.status ? mark( 'look', '' ) : '' ) + '<span class="ask-status">' + ( listed && 'made' === a.status ? 'Listed' : 'help' === a.kind && 'made' === a.status ? 'Named' : STATUS[ a.status ] ) + '</span>'
 			+ '<span class="ask-name">' + esc( a.name ) + '</span>' + more + '<span class="small ask-id">Request ' + esc( a.id ) + '</span></div>'
-			+ '<p class="small ask-what">' + KIND[ a.kind ] + ( a.unit ? ', in ' + esc( unitName( a.unit ) ) : '' ) + '.  Asked ' + esc( a.on ) + '.' + ( team ? '' : whose ) + ( listed && ! team && a.address && 'made' !== a.status ? '  ' + esc( a.address ) : '' ) + '</p>'
+			+ '<p class="small ask-what">' + KIND[ a.kind ] + ( a.unit ? ', in ' + esc( unitName( a.unit ) ) : '' ) + ( a.label ? ', for ' + esc( a.label ) : '' ) + '.  Asked ' + esc( a.on ) + '.' + ( team ? '' : whose ) + ( listed && ! team && a.address && 'made' !== a.status ? '  ' + esc( a.address ) : '' ) + '</p>'
 			+ said + then + '</li>';
 	}
 	function yourAsks() {
@@ -655,7 +671,7 @@
 	const either = ( site, listing ) => '<span class="field-site">' + site + '</span><span class="field-listed">' + listing + '</span>';
 	// A field of the form: its name, the words about it behind a button, and the box.
 	const field = ( id, name, about, box, wide, only ) => '<div class="field' + ( wide ? ' field-wide' : '' ) + ( only ? ' ' + only : '' ) + '"><div class="field-name"><label for="ask-' + id + '">' + name + '</label>' + info( 'this field', about ) + '</div>' + box + '</div>';
-	function askForm() {
+	function askForm( openIt ) {
 		const head = fresh && ! asks.length ? 'Ask for a site' : sites.length || mine.length ? 'Ask for another site' : 'Ask for a site';
 		// Someone whose work is asking for other people (the hosting team, or whoever the host names) always has the form.
 		const forOthers = true === me.asks_for_others;
@@ -713,8 +729,41 @@
 				'Nothing is listed by asking.  A person on the hosting team opens the address and checks it is the group’s, then lists it by hand.  The request appears on this page as Waiting, then Listed or We have a question.' ) ) + '</div></form>';
 		// On someone's first visit the form is the page.  Anywhere else it is one folded line.
 		return '<section class="ask-site" id="ask-for-a-site">'
-			+ ( fresh && ! asks.length ? '<h2>' + head + '</h2>' + form
+			+ ( fresh && ( ! asks.length || openIt ) ? '<h2>' + head + '</h2>' + form
 				: '<details class="ask-fold"><summary><span class="fold-name">' + head + '</span><span class="chev" aria-hidden="true"></span></summary>' + form + '</details>' ) + '</section>';
+	}
+
+	/* ---- the second door: someone who looks after a unit's sites asks to be named on its team ---- */
+	// Nobody types an address: the asker has signed in, so the sign-in has said who they are.
+	const helping = asks.find( ( a ) => 'help' === a.kind && OPEN.includes( a.status ) );
+	const sentBack = asks.some( ( a ) => 'help' === a.kind && 'other' === a.status );
+	function helpForm() {
+		const top = D.nodes.find( ( n ) => ! n.parent ) || D.nodes[ 0 ];
+		const depth = ( n ) => n.parent ? 1 + depth( D.nodes.find( ( up ) => up.code === n.parent ) || {} ) : 0;
+		const units = under( top.code ).map( ( code ) => D.nodes.find( ( n ) => n.code === code ) ).filter( ( n ) => n && n.parent );
+		return '<section class="ask-site help-ask" id="ask-to-help"><h2>Ask to help look after a unit’s sites</h2><form data-ask="help" onsubmit="return false"><div class="ask-fields">'
+			+ field( 'help-unit', 'Which unit', 'The college or department whose sites you help with.  Being named on a unit lets you read every site under it, and ask for a hold on one.', '<select name="unit" id="ask-help-unit" required><option value="">Choose one</option>'
+				+ units.map( ( n ) => '<option value="' + esc( n.code ) + '">' + '  '.repeat( depth( n ) - 1 ) + esc( n.name ) + '</option>' ).join( '' ) + '</select>' )
+			+ field( 'help-label', 'What you do there <em>optional</em>', 'One short word, the way your institution says it.  The ones already in use are offered.', '<input type="text" name="label" id="ask-help-label" maxlength="20" list="help-labels" autocapitalize="off" spellcheck="false">'
+				+ '<datalist id="help-labels">' + ( D.team_labels || [] ).map( ( l ) => '<option value="' + esc( l ) + '">' ).join( '' ) + '</datalist>' )
+			+ field( 'help-note', 'Anything the lead should know <em>optional</em>', 'Your role, or who asked you to help.  Up to 300 characters.  It is shown on this page to whoever answers, and is never put in an email.', '<textarea name="note" id="ask-help-note" rows="2" maxlength="300"></textarea>', true )
+			+ '</div><div class="send ask-send"><button type="submit" class="button">Ask to help</button><span class="small">A lead over that unit, or the hosting team, answers.</span>'
+			+ info( 'what happens next', 'They see your name and campus address as your sign-in gave them.  Nothing changes until one of them says yes.  If they think you meant to ask for a site of your own, they can send you back to that form instead.  The answer appears on this page.' ) + '</div></form></section>';
+	}
+	// Someone with nothing chooses first: a site of their own, or helping with other people's.
+	function doors() {
+		if ( helping ) {
+			return '';
+		}
+		if ( sentBack ) {
+			return askForm( true );
+		}
+		const door = ( value, name, about ) => '<div class="kind"><span class="kind-head"><input type="radio" name="door" value="' + value + '" id="door-' + value + '" aria-describedby="door-about-' + value + '">'
+			+ '<label for="door-' + value + '">' + name + '</label></span><span class="kind-about" id="door-about-' + value + '">' + about + '</span></div>';
+		return '<div class="doors"><fieldset class="kinds doors-two"><legend class="visually-hidden">What brings you here</legend><div class="kinds-two">'
+			+ door( 'site', 'A site for me or my group', 'Ask for a new site for a lab, group, project or center, or list one your group already has elsewhere.' )
+			+ door( 'help', 'I look after sites for a department or college', 'Ask to be named on its team, so you can see its sites and help the people who run them.' )
+			+ '</div></fieldset>' + askForm() + helpForm() + '</div>';
 	}
 
 	function results() {
@@ -745,7 +794,7 @@
 		+ '  What the host has to say comes from its nightly check of every site, last run ' + D.night + '.  '
 		+ ( D.rehearsed ? 'Rebuilding this host from its backups was last rehearsed on ' + D.rehearsed + '.' : 'Nobody has recorded a rehearsal of rebuilding this host from its backups.' );
 	// Someone with no site: two sentences, and the rest of the welcome one press away.
-	const hello = '<div class="lede">' + ( asks.length ? '' : 'You do not have a site yet.  To get one, ask below.'
+	const hello = '<div class="lede">' + ( asks.length ? '' : 'You do not have a site here yet.  Which brings you here?'
 		+ info( 'asking', 'A person on the hosting team reads every request, so it is not instant: expect an answer within ' + esc( SAYS.within ) + '.  The answer appears on this page.  Nothing is sent by email.' ) ) + '</div>'
 		+ '<details class="more"><summary>What this service is</summary><p>This is the university’s service for research websites: one site for each lab, group, project or center, on a university address, kept up to date and backed up every night by the hosting team.  The site belongs to the group.  The faculty member who leads the group decides what goes on it and who else may work on it.</p></details>';
 
@@ -763,7 +812,7 @@
 
 	document.getElementById( 'dash' ).innerHTML = bar + ( ask.get( 'views' ) ? viewsPage( ask.get( 'views' ), title )
 		: fresh
-		? '<main class="page page-fresh">' + top + early + late + askForm() + results() + '</main>'
+		? '<main class="page page-fresh">' + top + early + late + doors() + results() + '</main>'
 		: '<main class="page' + ( 'researcher' === me.kind ? ' page-own' : '' ) + '">' + top + early + theQueue()
 			+ yours() + welcome() + team() + tiles() + map()
 			+ '<div class="main">'

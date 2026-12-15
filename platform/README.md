@@ -103,6 +103,10 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   Proven on the reference host, through the front door: created with no database and PHP off; the placeholder served; then, with a group's files in place, the front page, a folder, a page asked for with and without `.html`, and an archive all served; a PHP file and a dotfile answered 404 and the generator's own not-found page was shown; a folder with no index was refused, not listed.  It joined the directory, left it when closed, answered 503 in plain text for every path while closed, and came back on release.  Removed with its final backup.
 
+- **`bin/site-examples`** — places a finished example site, as plain files, in a folder of another site: `https://guide.example.edu/examples/KIND/NAME/`.  For a guide that shows what a group's site can look like without giving each example a name in DNS, a certificate and an account.  It takes the archive a site of files publishes, with the same refusals read by the same code (`site_publish.inspect`) and smaller limits, and unpacks it with the same script, as the site's own account.  The folders on the way down are made by that account too, following no link; root writes nothing in the site.  Refused on a site of files, whose next publish would take the example away.  `/examples/` itself answers 403, since a folder is there and no page.
+
+  Seen on the reference host on a throwaway copy of the guide: two built skins from `skins/zensical/` placed, opened page by page in a browser from another machine, replaced, removed and listed.
+
 - **`bin/site-enforce`** — puts a site back the way the platform wants it, or with `--check` reports where it has drifted and changes nothing.  It covers the PHP worker settings, the webmail and CGI defaults, the certificates served above a site's own, the Nginx rules, the permissions on `wp-config.php`, the platform rules file and who owns it, and the ban on installing code from the dashboard.  It only ever tightens, and never touches content, accounts, themes or plugins.
 
   ```bash

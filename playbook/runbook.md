@@ -206,6 +206,23 @@ It is the same kind of archive and meets the same refusals: the folder their gen
 
 **The site as it was** is kept once, in `.previous-DATE` inside the site's folder, where nothing serves it.  To go back, the group publishes the older build again; there is no undo command.
 
+## Show an example site under the guide
+
+A guide that says what a group's site can look like wants somewhere to show one.  An example is a finished site as plain files, and it goes in a folder of the guide's own site, not on a site of its own:
+
+```bash
+sudo site-examples guide.example.edu                                        # what is placed
+sudo site-examples guide.example.edu zensical/paper --from-file built.zip   # https://guide.example.edu/examples/zensical/paper/
+sudo site-examples guide.example.edu zensical/paper --remove
+```
+
+- **The archive** is the folder a generator builds, zipped, with `index.html` at its top: the same kind a site of files publishes, with the same refusals and smaller limits (50 MB).  Its links have to be relative, since it lives in a folder; most generators build that way unless told the site's address.
+- **The place** is two short words of yours, always under `/examples/`.  Placing one again replaces it, and the one before is kept once where nothing serves it.
+- **Link to each example** from the guide's pages.  `/examples/` itself has no page, and a page of the guide's called `examples` would be hidden by the folder, so call that page something else.
+- **Only on a site written in the browser.**  A site of files carries its examples in its own build.
+
+Nothing here builds an example.  The skins in `skins/zensical/` build one with `bin/preview`; zip the folder it prints.
+
 ## Requests for a new site
 
 People ask for a site from the desk: which kind, the group's name, where it sits, whose it will be.  Nothing is made when they ask.  The request waits for one of you, and you are told it arrived the way you are told about anything else (see "Who gets told").
@@ -327,7 +344,7 @@ sudo site-requests R16 --made sediments.example.edu
 
 Everything in it is the asker's word.  Open the address in your own browser before you plan anything: nothing on the host does.  The page tells the group that their old site keeps running until its owner says the copy here is right, and that links to the old address are pointed here only then; `--made` says the copy is at its new address, and nothing more.  If the old address is not the institution's own, only its owner can point it here, and they will want to be told what to ask for.
 
-**Someone who asks to look after a unit's sites.**  This is a request about a person, not a site: a department's web person, a college's communications office.  It is for people whose work is supporting a unit.  Someone helping one group is invited onto that group's site by its owner.
+**Someone who asks to look after a unit's sites.**  This is a request about a person, not a site: a department's web person, a college's communications office.  It is for people whose work is supporting a unit.  Someone helping one group is invited onto that group's site by its owner.  The desk's door for this is for people who have nothing here yet: the host refuses the ask from anyone already on a site, and a support person who also has a site of their own is named by you, with `site-tree --staff`.
 
 ```
 sudo site-requests            # "(asks to look after this unit's sites)" beside it

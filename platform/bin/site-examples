@@ -1,0 +1,290 @@
+#!/usr/bin/env python3
+"""Place a finished example site in a folder of a site, under /examples/.
+
+    sudo site-examples DOMAIN                                  what is placed on this site
+    sudo site-examples DOMAIN KIND/NAME --from-file SITE.zip   place it at https://DOMAIN/examples/KIND/NAME/
+    sudo site-examples DOMAIN KIND/NAME --remove               take it away
+
+For the guide.  A guide that says "this is what a group's site can look
+like" wants somewhere to show one, and a site of its own for each example
+is a name in DNS, a certificate and an account for something nobody will
+ever sign in to.  An example is a finished site as plain files (what a
+site generator builds, or a copy of pages saved as files), and this puts
+it in a folder of the guide's own site:
+
+    https://guide.example.edu/examples/zensical/paper/
+    https://guide.example.edu/examples/wordpress/twentytwentyfive/
+
+KIND and NAME are yours: one short word each, lower-case letters, digits
+and hyphens.  The folder is always under /examples/.
+
+The archive is the kind a site of files publishes, and meets the same
+refusals: a link, a name that climbs out of its folder, a PHP file, no
+index.html at its top.  It is smaller: 50 MB, 200 MB unpacked, 5,000
+files.  It is copied first to a place only root holds, read before
+anything is written, and unpacked by a process running as the site's own
+account.  Root never writes in a site's folder.  The new files are put in
+place whole, and the example as it was is kept once, in a folder nothing
+serves, until the next one.
+
+What is refused, each with a sentence saying so:
+  - a site of files: publishing one puts the whole site in place, and the
+    next publish would take the example away.  Put it in that site's own
+    build instead
+  - a place that is taken: a link, or a file, where a folder has to be
+  - anything the archive rules refuse
+A refusal changes nothing on the site.
+
+Nothing here builds an example, fetches one, or links to one.  The pages
+of the site say where its examples are.  The address /examples/ itself,
+and /examples/KIND/, have no page of their own: a folder is there, so the
+site's own page of that name, if it has one, is not what a visitor gets.
+Link to each example, not to the folder above it.
+
+Exit status: 0 done, 1 refused or failed (nothing was changed), 2 it could
+not run.
+"""
+
+import datetime
+import fcntl
+import importlib.machinery
+import importlib.util
+import json
+import os
+import pwd
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+TOOLS = Path(__file__).resolve().parent
+sys.path.insert(0, str(TOOLS))
+import site_publish  # noqa: E402  (beside this file)
+
+TOP = "examples"
+WORD = re.compile(r"\A[a-z0-9][a-z0-9-]{0,39}\Z")
+ARCHIVE_LIMIT = 50 * 1024 * 1024
+UNPACKED_LIMIT = 200 * 1024 * 1024
+ENTRY_LIMIT = 5000
+SECONDS = 120
+
+# Each of these runs as the site's own account, with its plan on standard input.  It goes down from the
+# site's folder one name at a time and follows no link: an "examples" that points somewhere else is
+# somebody's mistake or somebody's trick, and either way nothing is written through it.
+DOWN = r'''
+import json, os, shutil, sys
+plan = json.load(sys.stdin)
+def say(word, status=1):
+    print(word, file=sys.stderr)
+    sys.exit(status)
+def into(name, make):
+    if make:
+        try:
+            os.mkdir(name, 0o755)
+        except FileExistsError:
+            pass
+        except OSError:
+            say("folder")
+    try:
+        descriptor = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        return False
+    except OSError:
+        say("taken")
+    os.fchdir(descriptor)
+    os.close(descriptor)
+    return True
+try:
+    os.chdir(plan["root"])
+except OSError:
+    say("folder")
+os.umask(0o022)
+'''
+
+PREPARE = DOWN + r'''
+for part in plan["parts"]:
+    into(part, True)
+'''
+
+LISTING = DOWN + r'''
+found = []
+if into(plan["top"], False):
+    for kind in sorted(os.listdir(".")):
+        if kind.startswith(".") or os.path.islink(kind) or not os.path.isdir(kind):
+            continue
+        for name in sorted(os.listdir(kind)):
+            inside = os.path.join(kind, name)
+            if name.startswith(".") or os.path.islink(inside) or not os.path.isdir(inside):
+                continue
+            try:
+                front = os.lstat(os.path.join(inside, "index.html"))
+            except OSError:
+                continue
+            found.append([kind, name, int(front.st_mtime)])
+print(json.dumps(found[:500]))
+'''
+
+REMOVE = DOWN + r'''
+top, kind, name = plan["parts"]
+if not (into(top, False) and into(kind, False)):
+    say("none")
+if os.path.islink(name) or not os.path.isdir(name):
+    say("none")
+try:
+    shutil.rmtree(name)
+except OSError:
+    say("folder")
+# The folders above it go too when nothing else is in them, and stay when something is.
+try:
+    os.chdir("..")
+    os.rmdir(kind)
+    os.chdir("..")
+    os.rmdir(top)
+except OSError:
+    pass
+'''
+
+SAID = {
+    "folder": "The site's folder would not take it.  Is the site at its disk limit?",
+    "taken": "Something that is not a folder is where the example's folder has to be: a link, or a file.  Nothing was written.",
+    "none": "There is no such example on that site.",
+}
+FAILED = "It stopped before it finished.  Nothing was changed."
+
+
+def load_publish():
+    """The command a site of files is published with, which lives beside this file: its copying, unpacking and log."""
+    loader = importlib.machinery.SourceFileLoader("site_publish_command", str(TOOLS / "site-publish"))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+def place_of(words):
+    """["examples", KIND, NAME] for what a person typed as KIND/NAME, or raise Refused."""
+    parts = words.split("/") if isinstance(words, str) else []
+    if len(parts) != 2 or not all(WORD.match(part) for part in parts):
+        raise site_publish.Refused("Say where as KIND/NAME, one short word each: lower-case letters, digits and hyphens.  "
+                                   "For instance zensical/paper.", "")
+    return [TOP] + parts
+
+
+def as_account(script, plan, user, python="/usr/bin/python3"):
+    """Run one of the scripts above as the site's account.  Returns (exit status, what it printed, its one word)."""
+    account = pwd.getpwnam(user)
+    try:
+        ran = subprocess.run([python, "-I", "-c", script], input=json.dumps(plan), capture_output=True, text=True, cwd="/",
+                             timeout=SECONDS, user=account.pw_uid, group=account.pw_gid, extra_groups=[],
+                             env={"PATH": "/usr/bin:/bin", "HOME": account.pw_dir, "LC_ALL": "C.UTF-8"})
+    except subprocess.TimeoutExpired:
+        return 1, "", ""
+    return ran.returncode, ran.stdout or "", ((ran.stderr or "").strip().split("\n") or [""])[-1].strip()
+
+
+def done(ran):
+    """What a script printed, or raise Refused with the host's own sentence for the one word it said."""
+    status, printed, word = ran
+    if status != 0:
+        raise site_publish.Refused(SAID.get(word, FAILED), "exit %d" % status)
+    return printed
+
+
+def placed(root, user, run=as_account):
+    """[[kind, name, when its front page was written], ...] for one site."""
+    try:
+        found = json.loads(done(run(LISTING, {"root": root, "top": TOP}, user)) or "[]")
+    except ValueError:
+        raise site_publish.Refused(FAILED, "the listing was not read") from None
+    return [one for one in found if isinstance(one, list) and len(one) == 3 and WORD.match(str(one[0])) and WORD.match(str(one[1]))
+            and isinstance(one[2], int)]
+
+
+def place(domain, words, path, publish, run=as_account):
+    """Put one archive in place.  Returns the sentence saying what was done and the archive's digest."""
+    parts = place_of(words)
+    user, root, has_wordpress = publish.details(domain)
+    if not has_wordpress:
+        raise site_publish.Refused("This is a site of files.  Publishing one puts the whole site in place, so the next publish would "
+                                   "take an example away.  Put the example in that site's own build.", domain)
+    with tempfile.TemporaryFile(dir="/var/tmp") as archive:
+        sha = publish.take(path, archive, ARCHIVE_LIMIT)
+        archive.flush()
+        archive.seek(0)
+        plan = site_publish.inspect(archive, ARCHIVE_LIMIT, UNPACKED_LIMIT, ENTRY_LIMIT)
+        done(run(PREPARE, {"root": root, "parts": parts}, user))
+        publish.unpack({"files": plan["files"]}, archive, user, os.path.join(root, *parts))
+    return "placed %d file(s), %.1f MB, at /%s/%s" % (
+        len(plan["files"]), plan["bytes"] / 1048576.0, "/".join(parts),
+        "; %d file(s) whose names begin with a dot were left out" % plan["left_out"] if plan["left_out"] else ""), sha
+
+
+def remove(domain, words, publish, run=as_account):
+    parts = place_of(words)
+    user, root, _ = publish.details(domain)
+    done(run(REMOVE, {"root": root, "parts": parts}, user))
+    return "removed /%s/" % "/".join(parts)
+
+
+def main(argv=None):
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    file = None
+    if "--from-file" in arguments:
+        at = arguments.index("--from-file")
+        if at + 1 >= len(arguments):
+            print("--from-file is followed by the archive's path.", file=sys.stderr)
+            return 2
+        file = arguments[at + 1]
+        del arguments[at:at + 2]
+    taking = "--remove" in arguments
+    arguments = [word for word in arguments if word != "--remove"]
+    if not arguments or len(arguments) > 2 or any(word.startswith("-") for word in arguments) \
+            or (len(arguments) == 1 and (file or taking)) or (len(arguments) == 2 and bool(file) == taking):
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    if os.geteuid() != 0:
+        print("Run this as root (sudo).", file=sys.stderr)
+        return 2
+    domain = arguments[0].strip().lower().rstrip(".")
+    publish = load_publish()
+    try:
+        if len(arguments) == 1:
+            user, root, _ = publish.details(domain)
+            found = placed(root, user)
+            if not found:
+                print("Nothing is placed under https://%s/%s/." % (domain, TOP))
+            for kind, name, when in found:
+                print("https://%s/%s/%s/%s/   placed %s" % (
+                    domain, TOP, kind, name, datetime.datetime.fromtimestamp(when, datetime.timezone.utc).strftime("%Y-%m-%d")))
+            return 0
+        publish.RUN_DIR.mkdir(mode=0o700, exist_ok=True)
+        held = os.open(str(publish.RUN_DIR / (domain + ".examples.lock")), os.O_RDWR | os.O_CREAT, 0o600)
+        try:
+            try:
+                fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                print("An example is being placed on %s right now.  Try again in a minute." % domain, file=sys.stderr)
+                return 1
+            if taking:
+                said, sha = remove(domain, arguments[1], publish), ""
+            else:
+                said, sha = place(domain, arguments[1], file, publish)
+        finally:
+            os.close(held)
+    except site_publish.Refused as refused:
+        print("%s: %s" % (domain, refused), file=sys.stderr)
+        if refused.detail:
+            print("  (%s)" % refused.detail, file=sys.stderr)
+        return 1
+    # The log has the archive's digest and who ran it, not the path: a path can say whose machine it came from.
+    line = {"site": domain, "said": said, "example": arguments[1], "by": os.environ.get("SUDO_USER") or "root"}
+    if sha:
+        line["sha256"] = sha
+    publish.record(line)
+    print("%s: %s" % (domain, said))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

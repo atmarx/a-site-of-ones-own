@@ -64,7 +64,7 @@
 	// Someone with no site: the page is the welcome and the form, and little else.
 	const fresh = 'researcher' === me.kind && ! sites.length;
 	// What an institution fills in.  The host may hand over its own; these are the words for a host that does not.
-	const BUILT = { wordpress: 'WordPress', files: 'Plain files or a site generator', other: 'Something else: Wix, Squarespace, Google Sites, Drupal…', unsure: 'Not sure' };
+	const BUILT = { wordpress: 'WordPress', files: 'Plain files or a site generator', other: 'Something else: an external hosting service’s builder, or another system', unsure: 'Not sure' };
 	const SAYS = Object.assign( { within: 'two working days', suggest: 'Zensical', also: 'MkDocs, Hugo and Jekyll' }, D.words );
 
 	const reading = ( site, dial ) => site.readings[ dial.code ] || 'none';
@@ -717,7 +717,7 @@
 			// Not a kind of site: one the group already has, somewhere else.  The same choice, so only one is ever picked, under its own legend.
 			+ '<fieldset class="kinds kinds-elsewhere"><legend>Or, a site you already have</legend>'
 			+ '<div class="kind kind-unsure kind-move"><span class="kind-head"><input type="radio" name="kind" value="move" id="kind-move" aria-describedby="about-move"><label for="kind-move">Move it here, with our help</label></span>'
-			+ '<span class="kind-about" id="about-move">From another WordPress, Wix, Squarespace or anywhere else.  We carry it over to a new site here, you check it, and only then does anything change.</span></div>'
+			+ '<span class="kind-about" id="about-move">From another WordPress site, an external hosting service, or anywhere else.  We carry it over to a new site here, you check it, and only then does anything change.</span></div>'
 			+ '<div class="kind kind-unsure kind-listed"><span class="kind-head"><input type="radio" name="kind" value="listed" id="kind-listed" aria-describedby="about-listed"><label for="kind-listed">Leave it where it is: list it in the directory</label></span>'
 			+ '<span class="kind-about" id="about-listed">It stays where it is, and you keep running it.  We add it to the directory with the others, marked as hosted elsewhere.</span></div></fieldset>'
 			+ '<div class="ask-fields">'

@@ -263,7 +263,7 @@ window.DASH = {
 		// NEW: a site that exists elsewhere, to be moved here with help.  built: wordpress, files, other or unsure.
 		{ id: 'R17', on: '2026-12-14', kind: 'move', name: 'Coastal Archaeology Field School', unit: 'hist', status: 'waiting', answer: '', answered: '', site: '', for: 'Ruth Abernethy', asked_by: 'Ruth Abernethy',
 			address: 'https://fieldschool.example.org/', built: 'other', access: true, redirect: true, by_date: '2027-03-31',
-			by: 'ruth.abernethy@northwinds.example', owner: 'ruth.abernethy@northwinds.example', helper: '', note: 'It is on Squarespace and the subscription runs out at the end of March.' },
+			by: 'ruth.abernethy@northwinds.example', owner: 'ruth.abernethy@northwinds.example', helper: '', note: 'It is with an external hosting service, and the subscription runs out at the end of March.' },
 		{ id: 'R16', on: '2026-12-09', kind: 'listed', name: 'Harrow Estuary Sediment Archive', unit: 'bio', status: 'waiting', answer: '', answered: '', site: '', for: 'Tamsin Orrell', asked_by: 'Tamsin Orrell',
 			address: 'https://harrow-sediments.example.org/', line: 'Forty years of cores from the Harrow estuary, open to anyone.', listing: '',
 			by: 'tamsin.orrell@northwinds.example', owner: 'tamsin.orrell@northwinds.example', helper: '', note: 'It has been on the consortium’s server since 2011 and will stay there.' },

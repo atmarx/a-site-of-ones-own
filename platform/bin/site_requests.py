@@ -353,16 +353,25 @@ def _keep(data, made):
 # is everything else, and that is why who may say it is checked here and a
 # lead's yes waits a day in the tree.
 
-def ask_help(data, by, unit, label, note, now, tree):
+def ask_help(data, by, unit, label, note, now, tree, sites=()):
     """A signed-in person says they look after a unit's sites.  Returns the request and the one it replaced, or None.
 
     One such request is open for a person at a time.  Asking again while
     the first still waits replaces it, quietly: nobody is told twice, so
     asking and asking again is no way to write to every lead on the tree.
+
+    This door is for support staff who have nothing here yet.  `sites` is
+    what the host knows this person to be on already; the caller reads it
+    from the host's own record, never from the page.  Someone on a site
+    helps another group by being added to that group's site by its owner,
+    and a support person who also has a site is named by the hosting team.
     """
     who = site_access.person(by)
     if who is None or not isinstance(now, str) or not MOMENT.match(now):
         raise Refused("A request comes from a person with an address.")
+    if sites:
+        raise Refused("You are on a site here already.  To help with another group's site, ask its owner to add you to it.  "
+                      "If looking after a unit's sites is your work, the hosting team can name you.")
     code = unit.strip().lower() if isinstance(unit, str) else ""
     if not (code == site_tree.TOP or code in tree["nodes"]):
         raise Refused("Say which unit, from the ones this host has.")

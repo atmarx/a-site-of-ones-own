@@ -249,6 +249,14 @@ class AskingToHelpAUnit(unittest.TestCase):
         self.assertEqual(site_requests.tidy(data), (data, []), "it is read back whole")
         self.assertEqual(tree["staff"].get("ece"), [PAT], "asking names nobody")
 
+    def test_someone_already_on_a_site_is_sent_to_its_owner_or_the_hosting_team(self):
+        data, tree = site_requests.empty(), led()
+        with self.assertRaises(site_requests.Refused) as refused:
+            site_requests.ask_help(data, SAM, "ece", "", "", NOW, tree, sites=["lab.ece.example.edu"])
+        self.assertIn("ask its owner to add you", str(refused.exception))
+        self.assertIn("the hosting team can name you", str(refused.exception))
+        self.assertEqual(data["requests"], [], "nothing is kept, and nobody is told")
+
     def test_what_is_refused(self):
         tree = led()
         for changes in (dict(by="not an address"), dict(unit="nowhere"), dict(unit=""), dict(unit=None), dict(label="two words"),

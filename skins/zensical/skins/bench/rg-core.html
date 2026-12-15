@@ -1,0 +1,109 @@
+{#- Home page for a core facility: shared instruments or services that other
+    groups book.  Its job is to answer "can I use it, how do I start, what does
+    it cost", so the access steps come first, as panels.
+
+    Front matter:
+      template: rg-core.html
+      hide: [navigation, toc]
+      lede: one sentence on what the core does for whom
+      access: [{title, text}]              the steps to start, in order
+      instruments: [{name, kind, text, status?, url?}]
+      rates: {note?, columns: [..], rows: [[..], ..]}
+      acknowledge: the sentence users put in their papers
+    Site config (extra.group): name, kind, home, home_url, email, location, hours
+    The page's Markdown body follows the instruments.
+
+    bench: where, hours and email in the head; the steps, then rates and
+    contact, as numbered panels; instruments and rates as tables. -#}
+{% extends "main.html" %}
+
+{% block content %}
+{% set g = config.extra.group %}
+{% set r = page.meta.rates %}
+<div class="rg-home rg-home--core">
+  {% include "partials/rg/head-open.html" %}
+    {% if g.location %}<dt>Where</dt><dd>{{ g.location }}</dd>{% endif %}
+    {% if g.hours %}<dt>Hours</dt><dd>{{ g.hours }}</dd>{% endif %}
+    {% if g.email %}<dt>Contact</dt><dd><a class="rg-id" href="mailto:{{ g.email }}">{{ g.email | e | replace("@", "<wbr>@") | safe }}</a></dd>{% endif %}
+  {% include "partials/rg/head-close.html" %}
+
+  {% if page.meta.access or r or g.email %}
+    <section class="rg-tasks" aria-labelledby="rg-access">
+      <h2 id="rg-access">{{ page.meta.access_title | d("How to start", true) }}</h2>
+      <ol class="rg-list rg-panels">
+        {% for s in page.meta.access %}
+          <li class="rg-panel">
+            <p class="rg-panel__step" aria-hidden="true">Step {{ loop.index }}</p>
+            <h3>{{ s.title }}</h3>
+            <p>{{ s.text }}</p>
+          </li>
+        {% endfor %}
+        {% if r %}
+          <li class="rg-panel">
+            <p class="rg-panel__step">Before you book</p>
+            <h3 id="rg-task-rates">{{ r.title | d("Rates", true) }}</h3>
+            <p>What it costs, by {{ r.columns[0] | d("instrument", true) | lower }}.</p>
+            <p class="rg-panel__go"><a href="#rg-rates">See the rates</a></p>
+          </li>
+        {% endif %}
+        {% if g.email %}
+          <li class="rg-panel">
+            <p class="rg-panel__step">Any time</p>
+            <h3>Ask the staff</h3>
+            <p>A sample, a question, or a booking that went wrong.</p>
+            <p class="rg-panel__go"><a href="mailto:{{ g.email }}">Email the core</a></p>
+          </li>
+        {% endif %}
+      </ol>
+    </section>
+  {% endif %}
+
+  <div class="rg-body">
+    <div class="rg-body__main">
+      {% if page.meta.instruments %}
+        <section class="rg-section" aria-labelledby="rg-instruments">
+          <h2 id="rg-instruments">{{ page.meta.instruments_title | d("Instruments", true) }}</h2>
+          <div class="rg-table-wrap">
+            <table class="rg-table rg-table--stack">
+              <thead><tr><th scope="col">Instrument</th><th scope="col">Kind</th><th scope="col">For</th></tr></thead>
+              <tbody>
+                {% for i in page.meta.instruments %}
+                  <tr>
+                    <th scope="row">{% if i.url %}<a href="{{ i.url | url }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %}</th>
+                    <td data-label="Kind">{{ i.kind }}</td>
+                    <td data-label="For">{{ i.text }}{% if i.status %}<span class="rg-status">{{ i.status }}</span>{% endif %}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      {% endif %}
+      {% if page.content %}<div class="rg-prose">{{ page.content }}</div>{% endif %}
+      {% if r %}
+        <section class="rg-section" aria-labelledby="rg-rates">
+          <h2 id="rg-rates">{{ r.title | d("Rates", true) }}</h2>
+          <div class="rg-table-wrap">
+            <table class="rg-table rg-table--rates">
+              <thead><tr>{% for c in r.columns %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead>
+              <tbody>
+                {% for row in r.rows %}
+                  <tr>{% for cell in row %}{% if loop.first %}<th scope="row">{{ cell }}</th>{% else %}<td>{{ cell }}</td>{% endif %}{% endfor %}</tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% if r.note %}<p class="rg-meta">{{ r.note }}</p>{% endif %}
+        </section>
+      {% endif %}
+    </div>
+    {% if page.meta.acknowledge %}
+      <aside class="rg-body__aside" aria-labelledby="rg-cite">
+        <h2 id="rg-cite">Cite the core</h2>
+        <p class="rg-meta">Put this in the acknowledgements of any paper that used our instruments.</p>
+        <div class="rg-cite"><pre><code>{{ page.meta.acknowledge }}</code></pre></div>
+      </aside>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

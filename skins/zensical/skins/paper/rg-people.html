@@ -1,0 +1,49 @@
+{#- The people page: a directory, not a wall of cards.  Name, role, one line,
+    and an optional small square photo.  Alumni say where they went.
+
+    Front matter:
+      template: rg-people.html
+      sections:
+        - title: Principal investigator
+          people: [{name, role?, line?, url?, photo?, email?}]
+        - title: Alumni
+          alumni: true
+          people: [{name, years?, now?, url?}]
+    The page's Markdown body comes first: a sentence on how the group works.
+
+    In paper it is a plain list down the reading column, no boxes; alumni are
+    one line each, set smaller. -#}
+{% extends "main.html" %}
+
+{% block content %}
+{% if "<h1" not in page.content %}<h1>{{ page.title }}</h1>{% endif %}
+{% if page.content %}<div class="rg-prose">{{ page.content }}</div>{% endif %}
+{% for s in page.meta.sections %}
+  <section class="rg-section" aria-labelledby="rg-people-{{ loop.index }}">
+    <h2 id="rg-people-{{ loop.index }}">{{ s.title }}</h2>
+    {% if s.alumni %}
+      <ul class="rg-list rg-alumni">
+        {% for p in s.people %}
+          <li>
+            <span class="rg-alumni__name">{% if p.url %}<a href="{{ p.url | url }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</span>{% if p.years %}<span class="rg-alumni__years">{{ p.years }}</span>{% endif %}{% if p.now %}<span class="rg-alumni__now">now {{ p.now }}</span>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <ul class="rg-list rg-people">
+        {% for p in s.people %}
+          <li class="rg-person">
+            {% if p.photo %}<img class="rg-person__photo" src="{{ p.photo | url }}" alt="" width="64" height="64" loading="lazy">{% endif %}
+            <div class="rg-person__text">
+              <p class="rg-person__name">{% if p.url %}<a href="{{ p.url | url }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</p>
+              {% if p.role %}<p class="rg-person__role">{{ p.role }}</p>{% endif %}
+              {% if p.line %}<p class="rg-person__line">{{ p.line }}</p>{% endif %}
+              {% if p.email %}<p class="rg-person__email"><a href="mailto:{{ p.email }}">{{ p.email }}</a></p>{% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+{% endfor %}
+{% endblock %}

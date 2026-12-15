@@ -1,0 +1,58 @@
+{#- The people page: a directory, not a wall of cards.  Name, role, one line,
+    and an optional small square photo.  Alumni say where they went.
+
+    Front matter:
+      template: rg-people.html
+      sections:
+        - title: Principal investigator
+          people: [{name, role?, line?, url?, photo?, email?}]
+        - title: Alumni
+          alumni: true
+          people: [{name, years?, now?, url?}]
+    The page's Markdown body comes first: a sentence on how the group works.
+
+    bench: each section is a table (name, role, one line, email); the email
+    column appears only when someone in the section has one. -#}
+{% extends "main.html" %}
+
+{% block content %}
+{% if "<h1" not in page.content %}<h1>{{ page.title }}</h1>{% endif %}
+{% if page.content %}<div class="rg-prose">{{ page.content }}</div>{% endif %}
+{% for s in page.meta.sections %}
+  {% set sid = "rg-people-" ~ loop.index %}
+  <section class="rg-section" aria-labelledby="{{ sid }}">
+    <h2 id="{{ sid }}">{{ s.title }}</h2>
+    <div class="rg-table-wrap">
+      {% if s.alumni %}
+        <table class="rg-table rg-table--stack rg-people rg-people--alumni" aria-labelledby="{{ sid }}">
+          <thead><tr><th scope="col">Name</th><th scope="col">Years</th><th scope="col">Now</th></tr></thead>
+          <tbody>
+            {% for p in s.people %}
+              <tr>
+                <th scope="row">{% if p.url %}<a href="{{ p.url | url }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</th>
+                <td data-label="Years">{{ p.years }}</td>
+                <td data-label="Now">{{ p.now }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        {% set emails = s.people | selectattr("email") | list %}
+        <table class="rg-table rg-table--stack rg-people" aria-labelledby="{{ sid }}">
+          <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Works on</th>{% if emails %}<th scope="col">Email</th>{% endif %}</tr></thead>
+          <tbody>
+            {% for p in s.people %}
+              <tr>
+                <th scope="row"><span class="rg-person">{% if p.photo %}<img class="rg-person__photo" src="{{ p.photo | url }}" alt="" width="40" height="40" loading="lazy">{% endif %}<span>{% if p.url %}<a href="{{ p.url | url }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</span></span></th>
+                <td data-label="Role">{{ p.role }}</td>
+                <td data-label="Works on">{{ p.line }}</td>
+                {% if emails %}<td data-label="Email">{% if p.email %}<a class="rg-id" href="mailto:{{ p.email }}">{{ p.email | e | replace("@", "<wbr>@") | safe }}</a>{% endif %}</td>{% endif %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+    </div>
+  </section>
+{% endfor %}
+{% endblock %}

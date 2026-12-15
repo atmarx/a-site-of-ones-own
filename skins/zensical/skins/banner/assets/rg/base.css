@@ -14,7 +14,9 @@
 .md-tabs {
   box-shadow: none;
 }
-.md-header__title {
+/* Zensical's slate scheme sets the title white, which beats a bare class: match it. */
+.md-header__title,
+[data-md-color-scheme] .md-header__title {
   font-family: var(--rg-font-heading);
   font-weight: var(--rg-h2-weight);
   letter-spacing: var(--rg-h1-tracking);
@@ -149,9 +151,12 @@
 }
 .md-header :focus-visible,
 .md-tabs :focus-visible,
-.md-footer :focus-visible,
-.rg-hero :focus-visible {
+.md-footer :focus-visible {
   outline-color: var(--rg-header-accent);
+}
+/* The hero is hero-bg, where only hero-accent is checked. */
+.rg-hero :focus-visible {
+  outline-color: var(--rg-hero-accent);
 }
 
 /* ---------- Components ---------- */

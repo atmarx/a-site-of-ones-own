@@ -1,0 +1,485 @@
+/* Pages: the masthead, the three home layouts with their margin, people,
+   publications.  Roles only. */
+
+/* ---------- Lists the templates draw ---------- */
+
+/* Typeset lists indent, bullet and flow-root every ul/ol; the templates'
+   lists are layout, not prose.  Three classes beat [dir] .md-typeset ul li. */
+.md-typeset .rg-list.rg-list,
+.md-typeset .rg-run.rg-run {
+  display: block;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[dir] .md-typeset .rg-list > li,
+[dir] .md-typeset .rg-run > li,
+[dir] .md-typeset .rg-steps > li {
+  margin: 0;
+}
+
+/* ---------- The page: one column, a margin beside it on wide screens ---------- */
+
+.rg-paper {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: var(--paper-measure);
+  margin: 0 auto;
+}
+.rg-paper__body {
+  display: contents;
+}
+@media screen and (min-width: 60em) {
+  /* Centred while there is room either side; when there isn't, the empty
+     left side gives way first and the margin keeps its width. */
+  .rg-paper {
+    max-width: none;
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--paper-measure)) minmax(13em, 1fr);
+    column-gap: var(--rg-space-xxl);
+  }
+  .rg-masthead,
+  .rg-paper__main {
+    grid-column: 2;
+  }
+  .rg-paper__margin {
+    grid-column: 3;
+    max-width: 16em;
+  }
+  .rg-paper__main,
+  .rg-paper__margin {
+    grid-row: 2;
+  }
+}
+
+/* ---------- The masthead: no band, the page's own surface ---------- */
+
+.rg-masthead {
+  padding: var(--rg-space-lg) 0 var(--rg-space-xl);
+  border-bottom: 1px solid var(--paper-hairline);
+}
+@media screen and (min-width: 60em) {
+  .rg-masthead {
+    padding-top: var(--rg-space-xl);
+  }
+}
+.md-typeset .rg-masthead__running {
+  margin: 0 0 var(--rg-space-lg);
+  font-size: var(--rg-label-size);
+  font-weight: var(--rg-label-weight);
+  line-height: var(--rg-label-leading);
+  letter-spacing: var(--rg-label-tracking);
+  text-transform: var(--rg-label-case);
+  color: var(--rg-ink-muted);
+}
+.rg-masthead__running > span {
+  display: inline;
+}
+.rg-masthead__running > span + span::before {
+  content: "\00b7";
+  content: "\00b7" / "";
+  margin: 0 0.6em;
+}
+.md-typeset .rg-masthead__running a {
+  color: var(--rg-ink-muted);
+}
+.md-typeset .rg-masthead__running a:hover {
+  color: var(--rg-link-hover);
+}
+/* The group's name: the display level, scaled to the screen. */
+.md-typeset .rg-masthead__name {
+  margin: 0;
+  font-family: var(--rg-font-heading);
+  font-size: clamp(calc(var(--rg-display-size) * 1.15), 4.6vw, calc(var(--rg-display-size) * 1.85));
+  font-weight: var(--rg-display-weight);
+  line-height: 1.08;
+  letter-spacing: var(--rg-display-tracking);
+  color: var(--rg-heading);
+  text-wrap: balance;
+}
+/* The one accent on the home page: a short rule under the name. */
+.md-typeset .rg-masthead__name::after {
+  width: calc(3 * var(--rg-space-md));
+  margin-top: var(--rg-space-lg);
+}
+.md-typeset .rg-masthead__standfirst {
+  margin: var(--rg-space-lg) 0 0;
+  font-size: var(--rg-lede-size);
+  font-weight: var(--rg-lede-weight);
+  line-height: var(--rg-lede-leading);
+  letter-spacing: var(--rg-lede-tracking);
+  color: var(--rg-ink);
+}
+
+/* The small block under the standfirst: a byline, the steps, the partners. */
+.md-typeset .rg-masthead__byline {
+  margin: var(--rg-space-lg) 0 0;
+  line-height: var(--rg-small-leading);
+}
+.md-typeset .rg-masthead__byline > a,
+.rg-masthead__who {
+  font-family: var(--rg-font-heading);
+  font-size: var(--rg-h3-size);
+  font-weight: var(--rg-h3-weight);
+}
+.md-typeset .rg-masthead__byline > a {
+  text-decoration-thickness: 1px;
+}
+.rg-masthead__who {
+  color: var(--rg-heading);
+}
+.rg-masthead__role {
+  display: block;
+  margin-top: var(--rg-space-xs);
+  font-size: var(--rg-small-size);
+  color: var(--rg-ink-muted);
+}
+.rg-masthead__block {
+  margin-top: var(--rg-space-xl);
+  font-size: var(--rg-small-size);
+  line-height: var(--rg-small-leading);
+}
+/* A small heading set as a label: steps, partners, the margin's heads. */
+.md-typeset .rg-label,
+.md-typeset .rg-paper__margin h2 {
+  margin: 0 0 var(--rg-space-sm);
+  font-family: var(--rg-font-body);
+  font-size: var(--rg-label-size);
+  font-weight: var(--rg-label-weight);
+  line-height: var(--rg-label-leading);
+  letter-spacing: var(--rg-label-tracking);
+  text-transform: var(--rg-label-case);
+  color: var(--rg-ink-muted);
+}
+.md-typeset .rg-steps {
+  margin: 0;
+  padding: 0 0 0 1.6em;
+  list-style: decimal;
+}
+[dir] .md-typeset .rg-steps > li {
+  margin-bottom: var(--rg-space-sm);
+  padding-left: var(--rg-space-xs);
+}
+.md-typeset .rg-steps > li::marker {
+  color: var(--rg-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.md-typeset .rg-steps strong {
+  font-weight: var(--rg-label-weight);
+  color: var(--rg-ink);
+}
+.md-typeset .rg-masthead__contact {
+  margin: var(--rg-space-md) 0 0;
+}
+/* Partners: a run of names, not a list of boxes. */
+[dir] .md-typeset .rg-run > li {
+  display: inline;
+}
+.rg-run > li:not(:last-child)::after {
+  content: "\00b7";
+  content: "\00b7" / "";
+  margin: 0 0.3em 0 0.5em;
+  color: var(--rg-ink-muted);
+}
+.md-typeset .rg-run {
+  font-family: var(--rg-font-heading);
+  font-size: var(--rg-body-size);
+  line-height: var(--rg-body-leading);
+  color: var(--rg-ink);
+}
+
+/* ---------- The body ---------- */
+
+.rg-paper__main > :first-child > h2:first-child,
+.rg-paper__main > :first-child:is(h2) {
+  margin-top: var(--rg-space-xl);
+}
+.rg-meta {
+  color: var(--rg-ink-muted);
+  font-size: var(--rg-small-size);
+}
+.rg-meta > span::before {
+  content: ", ";
+}
+.md-typeset .rg-note {
+  color: var(--rg-ink-muted);
+  font-size: var(--rg-small-size);
+  font-style: italic;
+}
+
+/* Themes and outputs: definition lists, the shape the content has. */
+.md-typeset .rg-themes,
+.md-typeset .rg-outputs {
+  margin: 0;
+}
+.md-typeset .rg-themes dt {
+  margin-top: var(--rg-space-lg);
+  font-family: var(--rg-font-heading);
+  font-size: var(--rg-h3-size);
+  font-weight: var(--rg-h3-weight);
+  line-height: var(--rg-h3-leading);
+  color: var(--rg-heading);
+}
+.md-typeset .rg-themes dt:first-child {
+  margin-top: 0;
+}
+.md-typeset .rg-themes dd,
+.md-typeset .rg-outputs dd {
+  margin: var(--rg-space-xs) 0 0;
+}
+
+/* Instruments and projects: entries down the column, space between. */
+[dir] .md-typeset .rg-entries > li + li {
+  margin-top: var(--rg-space-lg);
+}
+.md-typeset .rg-entries h3 {
+  margin: 0;
+  font-size: var(--rg-h3-size);
+}
+.md-typeset .rg-entries p {
+  margin: var(--rg-space-xs) 0 0;
+}
+.md-typeset .rg-entries .rg-meta {
+  margin-top: 0;
+  font-style: italic;
+}
+
+.rg-prose {
+  margin-top: var(--rg-space-lg);
+}
+
+/* Join: the invitation at the foot, under a hairline. */
+.rg-join {
+  margin-top: var(--rg-space-xxl);
+  padding-top: var(--rg-space-xs);
+  border-top: 1px solid var(--paper-hairline);
+}
+.md-typeset .rg-join h2 {
+  margin-top: var(--rg-space-lg);
+}
+.md-typeset .rg-join__go a {
+  font-family: var(--rg-font-heading);
+  font-size: var(--rg-h3-size);
+  font-weight: var(--rg-h3-weight);
+}
+
+/* Rates: a ruled table, rules above, below and under the heads only. */
+.rg-table-wrap {
+  overflow-x: auto;
+}
+.md-typeset .rg-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--rg-small-size);
+  border-top: 1px solid var(--rg-ink-muted);
+  border-bottom: 1px solid var(--rg-ink-muted);
+}
+.md-typeset .rg-table th,
+.md-typeset .rg-table td {
+  padding: var(--rg-space-xs) var(--rg-space-md) var(--rg-space-xs) 0;
+  text-align: left;
+  vertical-align: baseline;
+}
+.md-typeset .rg-table th:last-child,
+.md-typeset .rg-table td:last-child {
+  padding-right: 0;
+}
+.md-typeset .rg-table thead th {
+  padding-top: var(--rg-space-sm);
+  padding-bottom: var(--rg-space-sm);
+  color: var(--rg-ink-muted);
+  font-weight: var(--rg-label-weight);
+  border-bottom: 1px solid var(--paper-hairline);
+}
+.md-typeset .rg-table tbody tr:first-child > * {
+  padding-top: var(--rg-space-sm);
+}
+.md-typeset .rg-table tbody tr:last-child > * {
+  padding-bottom: var(--rg-space-sm);
+}
+.md-typeset .rg-table tbody th {
+  font-weight: 400;
+}
+.md-typeset .rg-table td,
+.md-typeset .rg-table thead th:nth-child(n + 3) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.md-typeset .rg-table td:nth-child(2) {
+  text-align: left;
+}
+
+.md-typeset .rg-funding {
+  margin: var(--rg-space-xxl) 0 0;
+  padding-top: var(--rg-space-md);
+  border-top: 1px solid var(--paper-hairline);
+  color: var(--rg-ink-muted);
+  font-size: var(--rg-small-size);
+  line-height: var(--rg-small-leading);
+}
+
+/* ---------- The margin: marginalia on wide screens, below on a phone ---------- */
+
+.rg-paper__margin {
+  margin-top: var(--rg-space-xl);
+  padding-top: var(--rg-space-md);
+  border-top: 1px solid var(--paper-hairline);
+  font-size: var(--rg-small-size);
+  line-height: var(--rg-small-leading);
+}
+@media screen and (min-width: 60em) {
+  .rg-paper__margin {
+    margin-top: var(--rg-space-xl);
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+.md-typeset .rg-paper__margin h2 {
+  margin-top: var(--rg-space-xl);
+}
+.md-typeset .rg-paper__margin h2:first-child {
+  margin-top: 0;
+}
+@media screen and (min-width: 60em) {
+  /* Line the margin's first head up with the column's first head. */
+  .md-typeset .rg-paper__margin h2:first-child {
+    padding-top: calc((var(--rg-h2-size) - var(--rg-label-size)) * 0.6);
+  }
+}
+.md-typeset .rg-paper__margin p {
+  margin: 0;
+}
+
+/* News: newest first, a date and a line. */
+[dir] .md-typeset .rg-news > li + li {
+  margin-top: var(--rg-space-md);
+}
+.rg-news time {
+  display: block;
+  color: var(--rg-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.md-typeset .rg-news p {
+  margin: 0;
+}
+.md-typeset .rg-margin__more {
+  margin-top: var(--rg-space-md);
+}
+
+.md-typeset .rg-outputs dt {
+  margin-top: var(--rg-space-sm);
+  font-weight: var(--rg-label-weight);
+  color: var(--rg-ink);
+}
+.md-typeset .rg-outputs dt:first-child {
+  margin-top: 0;
+}
+
+.md-typeset .rg-facts {
+  margin: 0;
+}
+.md-typeset .rg-facts dt {
+  margin-top: var(--rg-space-sm);
+  color: var(--rg-ink-muted);
+  font-style: italic;
+}
+.md-typeset .rg-facts dt:first-child {
+  margin-top: 0;
+}
+.md-typeset .rg-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The acknowledgement: set off by space and two hairlines, not a box. */
+[dir] .md-typeset .rg-cite {
+  margin: var(--rg-space-sm) 0 0;
+  padding: var(--rg-space-sm) 0;
+  border-top: 1px solid var(--paper-hairline);
+  border-bottom: 1px solid var(--paper-hairline);
+  color: var(--rg-ink);
+}
+.md-typeset .rg-cite p {
+  margin: 0;
+}
+
+/* ---------- People: a plain list ---------- */
+
+[dir] .md-typeset .rg-people > li + li {
+  margin-top: var(--rg-space-lg);
+}
+.md-typeset .rg-person {
+  display: flex;
+  gap: var(--rg-space-md);
+  align-items: flex-start;
+}
+.rg-person__photo {
+  flex: none;
+  width: 4rem;
+  height: 4rem;
+  object-fit: cover;
+  border-radius: var(--rg-radius-sm);
+}
+.md-typeset .rg-person p {
+  margin: 0;
+}
+.md-typeset .rg-person__name {
+  font-family: var(--rg-font-heading);
+  font-size: var(--rg-h3-size);
+  font-weight: var(--rg-h3-weight);
+  line-height: var(--rg-h3-leading);
+  color: var(--rg-heading);
+}
+.md-typeset .rg-person__role {
+  color: var(--rg-ink-muted);
+  font-size: var(--rg-small-size);
+  font-style: italic;
+}
+.md-typeset .rg-person__line {
+  margin-top: var(--rg-space-xs);
+}
+.md-typeset .rg-person__email {
+  font-size: var(--rg-small-size);
+  overflow-wrap: anywhere;
+}
+
+/* Alumni: one line each, set smaller. */
+.md-typeset .rg-alumni {
+  font-size: var(--rg-small-size);
+  line-height: var(--rg-small-leading);
+}
+[dir] .md-typeset .rg-alumni > li + li {
+  margin-top: var(--rg-space-sm);
+}
+.rg-alumni__name {
+  font-weight: var(--rg-label-weight);
+}
+.rg-alumni li > span + span::before {
+  content: ", ";
+}
+.rg-alumni__years {
+  color: var(--rg-ink-muted);
+}
+
+/* ---------- Publications: a reference list ---------- */
+
+[dir] .md-typeset .rg-refs > li {
+  padding-left: 2em;
+  text-indent: -2em;
+}
+[dir] .md-typeset .rg-refs > li + li {
+  margin-top: var(--rg-space-md);
+}
+.rg-ref__title {
+  color: var(--rg-ink);
+}
+.md-typeset .rg-ref__venue {
+  font-style: italic;
+}
+.rg-refs .rg-links {
+  margin-left: var(--rg-space-sm);
+  font-size: var(--rg-small-size);
+  white-space: nowrap;
+}
+.rg-refs .rg-links a + a {
+  margin-left: var(--rg-space-sm);
+}

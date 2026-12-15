@@ -1,0 +1,255 @@
+/* Base: every page.  Thin, quiet chrome (header, tabs, footer), one reading
+   column, the type scale, links, focus.  Roles only: no colour, font or size
+   here that isn't a var(--rg-*). */
+
+/* A hairline.  The rule role on light; in a dark scheme the brands set rule to
+   their raised panel, which all but vanishes as a line, so lift it a little
+   toward ink-muted.  A mark, never a ground for text. */
+[data-md-color-scheme] {
+  --paper-hairline: var(--rg-rule);
+  --paper-chrome-hairline: color-mix(in srgb, var(--rg-header-ink) 14%, var(--rg-header-bg));
+  --paper-measure: 34em;
+}
+[data-md-color-scheme="slate"] {
+  --paper-hairline: color-mix(in srgb, var(--rg-rule) 72%, var(--rg-ink-muted));
+}
+
+/* ---------- Chrome: thin, on header-bg, in both schemes ---------- */
+
+.md-header,
+.md-tabs {
+  color: var(--rg-header-ink);
+  background-color: var(--rg-header-bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.md-header[data-md-state="shadow"],
+.md-header--shadow {
+  box-shadow: none;
+}
+/* Below the width where tabs show, the header ends on the hairline. */
+.md-header {
+  border-bottom: 1px solid var(--paper-chrome-hairline);
+}
+@media screen and (min-width: 76.25em) {
+  .md-header {
+    border-bottom-color: transparent;
+  }
+}
+.md-tabs {
+  border-bottom: 1px solid var(--paper-chrome-hairline);
+}
+.md-header__title,
+[data-md-color-scheme] .md-header__title {
+  font-family: var(--rg-font-heading);
+  font-weight: var(--rg-h3-weight);
+  letter-spacing: var(--rg-h1-tracking);
+  color: var(--rg-header-title);
+}
+.md-header__topic,
+.md-header__topic:first-child {
+  font-weight: var(--rg-h3-weight);
+}
+.md-header__button,
+.md-header__button.md-logo {
+  color: var(--rg-header-ink);
+}
+.md-tabs__link {
+  opacity: 1;
+  margin-top: var(--rg-space-sm);
+  color: var(--rg-header-ink);
+  font-size: var(--rg-small-size);
+}
+.md-tabs__item {
+  border-bottom: 1px solid transparent;
+}
+.md-tabs__item--active {
+  border-bottom-color: var(--rg-header-accent);
+}
+.md-tabs__item--active .md-tabs__link,
+.md-tabs__link:hover {
+  color: var(--rg-header-title);
+}
+
+/* The header's own controls (search, palette, menu) take Zensical's
+   variables, so give them chrome values right where they sit.  The search
+   dialog itself keeps the page's scheme. */
+.md-search__button,
+.md-header__button,
+.md-header__option {
+  --md-default-fg-color: var(--rg-header-ink);
+  --md-default-fg-color--light: var(--rg-header-ink);
+  --md-default-fg-color--lighter: color-mix(in srgb, var(--rg-header-ink) 22%, transparent);
+  --md-default-fg-color--lightest: color-mix(in srgb, var(--rg-header-ink) 12%, transparent);
+  --md-default-bg-color: var(--rg-header-bg);
+  --md-default-bg-color--light: color-mix(in srgb, var(--rg-header-ink) 6%, var(--rg-header-bg));
+}
+
+/* The footer: the same quiet chrome, a hairline above.  Zensical colours its
+   links with --md-default-fg-color, so set that here; a link on header-bg
+   takes header-title, the pair the build checks. */
+.md-footer,
+.md-footer-meta {
+  --md-default-fg-color: var(--rg-header-title);
+  --md-default-fg-color--light: var(--rg-header-ink);
+  --md-default-fg-color--lightest: var(--rg-header-bg);
+  color: var(--rg-header-ink);
+  background-color: var(--rg-header-bg);
+}
+.md-footer {
+  border-top: 1px solid var(--paper-chrome-hairline);
+}
+.md-copyright,
+.md-copyright__highlight {
+  color: var(--rg-header-ink);
+}
+.md-copyright {
+  font-size: var(--rg-caption-size);
+  letter-spacing: var(--rg-caption-tracking);
+}
+
+/* ---------- The reading column ---------- */
+
+/* Every page reads down one centred column of about 68 characters.  The home
+   pages widen it to make room for the margin (pages.css). */
+.md-content__inner {
+  box-sizing: content-box;
+  max-width: var(--paper-measure);
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 0.8rem;
+  padding-right: 0.8rem;
+  padding-bottom: var(--rg-space-xxl);
+}
+.md-content__inner:has(> .rg-paper) {
+  max-width: none;
+}
+
+/* ---------- Type ---------- */
+
+.md-typeset {
+  font-size: var(--rg-body-size);
+  line-height: var(--rg-body-leading);
+  letter-spacing: var(--rg-body-tracking);
+}
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3 {
+  font-family: var(--rg-font-heading);
+  color: var(--rg-heading);
+}
+.md-typeset h1 {
+  margin: var(--rg-space-xl) 0 var(--rg-space-lg);
+  font-size: var(--rg-h1-size);
+  font-weight: var(--rg-h1-weight);
+  line-height: var(--rg-h1-leading);
+  letter-spacing: var(--rg-h1-tracking);
+  text-wrap: balance;
+}
+/* The one accent mark on a reading page: a short rule under the title. */
+.md-typeset h1::after {
+  content: "";
+  display: block;
+  width: calc(2 * var(--rg-space-md));
+  height: 2px;
+  margin-top: var(--rg-space-md);
+  background: var(--rg-accent);
+}
+/* Section heads are modest: the brand's h2 in the heading face, with space
+   above doing most of the work. */
+.md-typeset h2 {
+  margin: var(--rg-space-xl) 0 var(--rg-space-md);
+  font-size: var(--rg-h2-size);
+  font-weight: var(--rg-h2-weight);
+  line-height: var(--rg-h2-leading);
+  letter-spacing: var(--rg-h2-tracking);
+}
+.md-typeset h3 {
+  font-size: var(--rg-body-size);
+  font-weight: var(--rg-h3-weight);
+  line-height: var(--rg-h3-leading);
+  letter-spacing: var(--rg-h3-tracking);
+}
+.md-typeset code,
+.md-typeset kbd,
+.md-typeset pre {
+  font-size: var(--rg-code-size);
+}
+.md-typeset small,
+.md-typeset table:not([class]) {
+  font-size: var(--rg-small-size);
+}
+.md-typeset hr {
+  border-bottom-color: var(--paper-hairline);
+}
+
+/* ---------- Links and focus ---------- */
+
+.md-typeset a {
+  color: var(--rg-link);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+}
+.md-typeset a:hover {
+  color: var(--rg-link-hover);
+  text-decoration-thickness: 2px;
+}
+:focus-visible,
+.md-typeset a:focus-visible,
+.md-tabs__link:focus-visible,
+.md-header__button:focus-visible {
+  outline: 2px solid var(--rg-focus);
+  outline-offset: 2px;
+}
+.md-header :focus-visible,
+.md-tabs :focus-visible,
+.md-footer :focus-visible {
+  outline-color: var(--rg-header-accent);
+}
+
+/* ---------- Components: hairlines, not boxes ---------- */
+
+.md-typeset .md-button {
+  border-radius: var(--rg-radius-sm);
+  font-weight: 500;
+  color: var(--rg-link);
+  border: 1px solid currentcolor;
+}
+.md-typeset .md-button--primary,
+.md-typeset .md-button--primary:hover {
+  color: var(--rg-button-ink);
+  background-color: var(--rg-button-bg);
+  border-color: var(--rg-button-bg);
+}
+.md-typeset .md-button--primary:hover {
+  text-decoration: underline;
+}
+.md-typeset table:not([class]) {
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--rg-ink-muted);
+  border-bottom: 1px solid var(--rg-ink-muted);
+  box-shadow: none;
+}
+.md-typeset .admonition,
+.md-typeset details {
+  border-radius: var(--rg-radius-sm);
+  box-shadow: none;
+}
+[dir] .md-typeset blockquote {
+  border-left: 0;
+  border-right: 0;
+  padding: 0 var(--rg-space-lg);
+  color: var(--rg-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}

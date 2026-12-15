@@ -1,0 +1,11 @@
+{#- The home page's poster: the group's name across the whole width, the lede
+    under it, then a row of facts beneath.  Opened here, closed by
+    hero-close.html; each home template puts its own cells in the row. -#}
+{% set g = config.extra.group %}
+<a id="__skip" tabindex="-1"></a>
+<header class="rg-hero" aria-labelledby="rg-hero-name">
+  <div class="rg-hero__inner md-grid">
+    {% if g.kind %}<p class="rg-hero__kind">{{ g.kind }}</p>{% endif %}
+    <h1 class="rg-hero__name" id="rg-hero-name">{{ g.name | d(config.site_name, true) }}</h1>
+    {% if page.meta.lede %}<p class="rg-hero__lede">{{ page.meta.lede }}</p>{% endif %}
+    <div class="rg-hero__row">

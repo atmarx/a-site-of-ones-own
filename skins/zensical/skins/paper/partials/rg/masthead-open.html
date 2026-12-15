@@ -1,0 +1,15 @@
+{#- The home page masthead: no band, the page's own surface.  A running head
+    (what kind of group, and whose), the group's name set large in the heading
+    face, a short accent rule, and the lede as a standfirst.  Opened here,
+    closed by masthead-close.html, so each home template can set its own small
+    block under the standfirst. -#}
+{% set g = config.extra.group %}
+<header class="rg-masthead" aria-labelledby="rg-masthead-name">
+  {% if g.kind or g.home %}
+    <p class="rg-masthead__running">
+      {%- if g.kind %}<span>{{ g.kind }}</span>{% endif -%}
+      {%- if g.home %}<span>{% if g.home_url %}<a href="{{ g.home_url }}">{{ g.home }}</a>{% else %}{{ g.home }}{% endif %}</span>{% endif -%}
+    </p>
+  {% endif %}
+  <h1 class="rg-masthead__name" id="rg-masthead-name">{{ g.name | d(config.site_name, true) }}</h1>
+  {% if page.meta.lede %}<p class="rg-masthead__standfirst">{{ page.meta.lede }}</p>{% endif %}

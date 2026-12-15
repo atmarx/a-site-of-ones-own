@@ -1,0 +1,431 @@
+/* Pages, in the bench skin: the compact home head, the panels of main tasks,
+   the body under them, people as tables, publications by year.
+   Roles only.  Text on `raised` is ink, ink-muted or link: the pairs the
+   build checks there.  `heading` is checked on surface only. */
+
+/* ---------- Lists the templates draw ---------- */
+
+/* Typeset lists indent, bullet and flow-root every ul/ol; the templates'
+   lists are layout, not prose.  Three classes beat [dir] .md-typeset ul li. */
+.md-typeset .rg-list.rg-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[dir] .md-typeset .rg-list > li {
+  margin: 0;
+}
+
+.rg-label,
+.md-typeset .rg-label {
+  margin: 0 0 var(--rg-space-xs);
+  font-family: var(--rg-font-body);
+  font-size: var(--rg-label-size);
+  font-weight: var(--rg-label-weight);
+  line-height: var(--rg-label-leading);
+  letter-spacing: var(--rg-label-tracking);
+  text-transform: var(--rg-label-case);
+  color: var(--rg-ink-muted);
+}
+.md-typeset .rg-meta {
+  color: var(--rg-ink-muted);
+  font-size: var(--rg-small-size);
+  line-height: var(--rg-small-leading);
+}
+.rg-prose {
+  max-width: 40em;
+}
+
+/* ---------- Home: the head ---------- */
+
+.rg-head {
+  display: grid;
+  gap: var(--rg-space-md) var(--rg-space-lg);
+  padding-bottom: var(--rg-space-md);
+  border-bottom: 1px solid var(--bench-line);
+}
+@media screen and (min-width: 60em) {
+  .rg-head {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+}
+.md-typeset .rg-head__name {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  text-wrap: balance;
+}
+.md-typeset .rg-head__lede {
+  max-width: 36em;
+  margin: var(--rg-space-sm) 0 0;
+  font-size: var(--rg-lede-size);
+  line-height: var(--rg-lede-leading);
+}
+
+/* The key facts: a definition list on raised, hairlines between rows. */
+.md-typeset .rg-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin: 0;
+  padding: var(--rg-space-xs) var(--rg-space-md);
+  font-size: var(--rg-small-size);
+  line-height: var(--rg-small-leading);
+  background: var(--rg-raised);
+  border: 1px solid var(--bench-line);
+  border-radius: var(--rg-radius-sm);
+}
+.rg-facts:not(:has(dt)) {
+  display: none;
+}
+.md-typeset .rg-facts dt,
+.md-typeset .rg-facts dd {
+  margin: 0;
+  padding: var(--rg-space-sm) 0;
+  border-top: 1px solid var(--bench-line);
+}
+.md-typeset .rg-facts dt:first-of-type,
+.md-typeset .rg-facts dt:first-of-type + dd {
+  border-top: 0;
+}
+.md-typeset .rg-facts dt {
+  padding-right: var(--rg-space-md);
+  font-size: var(--rg-label-size);
+  font-weight: var(--rg-label-weight);
+  letter-spacing: var(--rg-label-tracking);
+  text-transform: var(--rg-label-case);
+  color: var(--rg-ink-muted);
+}
+.md-typeset .rg-facts dd {
+  color: var(--rg-ink);
+  overflow-wrap: anywhere;
+}
+@media screen and (max-width: 29.99em) {
+  .md-typeset .rg-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .md-typeset .rg-facts dt {
+    padding-right: 0;
+    padding-bottom: 0;
+  }
+  .md-typeset .rg-facts dd {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+/* ---------- Home: the main tasks, as plain panels ---------- */
+
+.md-typeset .rg-tasks > h2 {
+  margin-top: var(--rg-space-md);
+}
+.md-typeset .rg-panels.rg-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--rg-space-sm);
+}
+/* Wide: up to five tasks sit in one row; more fold into three columns. */
+@media screen and (min-width: 76.25em) {
+  .md-typeset .rg-panels.rg-list {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .md-typeset .rg-panels.rg-list:has(> :nth-child(6)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-flow: row;
+  }
+}
+[dir] .md-typeset .rg-panels > .rg-panel {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: var(--rg-space-sm) var(--rg-space-md) var(--rg-space-md);
+  background: var(--rg-raised);
+  border: 1px solid var(--bench-line);
+  border-radius: var(--rg-radius-sm);
+  font-size: var(--rg-small-size);
+  line-height: var(--rg-small-leading);
+}
+.md-typeset .rg-panel h3 {
+  margin: 0 0 var(--rg-space-xs);
+  color: var(--rg-ink);
+}
+.md-typeset .rg-panel p {
+  margin: 0;
+}
+.md-typeset .rg-panel .rg-panel__step {
+  margin-bottom: var(--rg-space-xs);
+  font-family: var(--rg-font-body);
+  line-height: var(--rg-label-leading);
+  padding-bottom: var(--rg-space-xs);
+  border-bottom: 1px solid var(--bench-line);
+  font-size: var(--rg-label-size);
+  font-weight: var(--rg-label-weight);
+  letter-spacing: var(--rg-label-tracking);
+  text-transform: var(--rg-label-case);
+  font-variant-numeric: tabular-nums;
+  color: var(--rg-ink-muted);
+}
+.rg-panel__step > span::before {
+  content: ", ";
+}
+.md-typeset .rg-panel .rg-panel__go {
+  margin-top: auto;
+  padding-top: var(--rg-space-sm);
+}
+.md-typeset .rg-partners > li {
+  padding: var(--rg-space-xs) 0;
+}
+.md-typeset .rg-partners > li + li {
+  border-top: 1px solid var(--bench-line);
+}
+
+/* ---------- Home: the body under the tasks ---------- */
+
+.rg-body {
+  display: grid;
+  gap: 0 var(--rg-space-xl);
+  margin-top: var(--rg-space-lg);
+}
+@media screen and (min-width: 60em) {
+  .rg-body {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+  .rg-body--single {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.md-typeset .rg-body__main > :first-child,
+.md-typeset .rg-body__main > :first-child > h2:first-child,
+.md-typeset .rg-body__aside > h2:first-child {
+  margin-top: 0;
+}
+.md-typeset .rg-body__aside {
+  font-size: var(--rg-small-size);
+  line-height: var(--rg-small-leading);
+}
+.md-typeset .rg-body__aside h2,
+.md-typeset .rg-join h2 {
+  font-size: var(--rg-h3-size);
+  line-height: var(--rg-h3-leading);
+}
+@media screen and (max-width: 59.99em) {
+  .md-typeset .rg-body__aside {
+    margin-top: var(--rg-space-lg);
+  }
+}
+.md-typeset .rg-body__main > * + .rg-prose {
+  margin-top: var(--rg-space-md);
+}
+.md-typeset .rg-section > h2 {
+  margin-top: var(--rg-space-lg);
+}
+
+.md-typeset .rg-status {
+  display: block;
+  color: var(--rg-ink-muted);
+  font-style: italic;
+}
+
+/* News: a date and a line, hairlines between. */
+.md-typeset .rg-news {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin: 0;
+}
+.md-typeset .rg-news dt {
+  padding-right: var(--rg-space-md);
+}
+.md-typeset .rg-news dt,
+.md-typeset .rg-news dd {
+  margin: 0;
+  padding-top: var(--rg-space-sm);
+  padding-bottom: var(--rg-space-sm);
+  border-top: 1px solid var(--bench-line);
+}
+.md-typeset .rg-news time {
+  color: var(--rg-ink-muted);
+}
+.md-typeset .rg-more {
+  margin-top: var(--rg-space-sm);
+}
+
+/* Join: a line at the foot of the work, the button beside it on wide screens. */
+.md-typeset .rg-join {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rg-space-sm) var(--rg-space-lg);
+  margin-top: var(--rg-space-lg);
+  padding-top: var(--rg-space-sm);
+  border-top: 1px solid var(--bench-line);
+}
+.md-typeset .rg-join h2 {
+  margin: 0 0 var(--rg-space-xs);
+}
+.md-typeset .rg-join p {
+  margin: 0;
+}
+
+/* Citing: the sentence to copy, on code-bg, in the body face. */
+.md-typeset .rg-cite pre {
+  margin: var(--rg-space-sm) 0 0;
+}
+.md-typeset .rg-cite pre > code {
+  white-space: pre-wrap;
+  font-family: var(--rg-font-body);
+  font-size: var(--rg-small-size);
+  line-height: var(--rg-small-leading);
+}
+
+.md-typeset .rg-funding {
+  margin: var(--rg-space-lg) 0 0;
+  padding-top: var(--rg-space-sm);
+  border-top: 1px solid var(--bench-line);
+  color: var(--rg-ink-muted);
+  font-size: var(--rg-small-size);
+}
+
+/* ---------- Tables the templates draw ---------- */
+
+.md-typeset .rg-table tbody th {
+  font-weight: var(--rg-label-weight);
+  color: var(--rg-ink);
+}
+.md-typeset .rg-table tbody th a {
+  color: var(--rg-link);
+}
+.md-typeset .rg-table--stack td:nth-of-type(1) {
+  color: var(--rg-ink-muted);
+}
+@media screen and (min-width: 45em) {
+  .md-typeset .rg-table--stack:not(.rg-people) tbody th {
+    width: 28%;
+  }
+  /* People: the same columns in every section, so the tables line up. */
+  .md-typeset .rg-people {
+    table-layout: fixed;
+  }
+  .md-typeset .rg-people thead th:nth-child(1) {
+    width: 26%;
+  }
+  .md-typeset .rg-people thead th:nth-child(2) {
+    width: 22%;
+  }
+  .md-typeset .rg-people:has(thead th:nth-child(4)) thead th:nth-child(1) {
+    width: 24%;
+  }
+  .md-typeset .rg-people:has(thead th:nth-child(4)) thead th:nth-child(2) {
+    width: 18%;
+  }
+  .md-typeset .rg-people:has(thead th:nth-child(4)) thead th:nth-child(4) {
+    width: 28%;
+  }
+}
+/* An address breaks only where the template allows: before the @. */
+.md-typeset .rg-table .rg-id {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+/* Phone: each row becomes a short block; the header row is read, not seen. */
+@media screen and (max-width: 44.99em) {
+  .md-typeset .rg-table--stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .md-typeset .rg-table--stack,
+  .md-typeset .rg-table--stack tbody,
+  .md-typeset .rg-table--stack tr,
+  .md-typeset .rg-table--stack th,
+  .md-typeset .rg-table--stack td {
+    display: block;
+    width: auto;
+  }
+  .md-typeset .rg-table--stack tr {
+    padding: var(--rg-space-sm) 0;
+    border-top: 1px solid var(--bench-line);
+  }
+  .md-typeset .rg-table--stack tbody th,
+  .md-typeset .rg-table--stack td {
+    padding: 0;
+    border: 0;
+  }
+  .md-typeset .rg-table--stack td:empty {
+    display: none;
+  }
+}
+
+/* ---------- People ---------- */
+
+.rg-person {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rg-space-sm);
+}
+.rg-person__photo {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  object-fit: cover;
+  border-radius: var(--rg-radius-sm);
+}
+
+/* ---------- Publications: the year on the left, two lines a paper ---------- */
+
+.md-typeset .rg-year {
+  margin-top: var(--rg-space-md);
+  border-top: 1px solid var(--bench-line);
+}
+@media screen and (min-width: 45em) {
+  .md-typeset .rg-year {
+    display: grid;
+    grid-template-columns: 5em minmax(0, 1fr);
+    column-gap: var(--rg-space-md);
+  }
+}
+.md-typeset .rg-year > h2 {
+  margin: 0;
+  padding: var(--rg-space-sm) 0 0;
+  font-size: var(--rg-h3-size);
+  line-height: var(--rg-h3-leading);
+  font-variant-numeric: tabular-nums;
+}
+[dir] .md-typeset .rg-pubs > li {
+  max-width: 46em;
+  padding: var(--rg-space-sm) 0;
+}
+[dir] .md-typeset .rg-pubs > li + li {
+  border-top: 1px solid var(--bench-line);
+}
+.md-typeset .rg-pubs p {
+  margin: 0;
+}
+.md-typeset .rg-pub__title {
+  font-family: var(--rg-font-heading);
+  font-weight: var(--rg-h3-weight);
+  color: var(--rg-heading);
+}
+.md-typeset .rg-pub__by {
+  color: var(--rg-ink-muted);
+  font-size: var(--rg-small-size);
+  line-height: var(--rg-small-leading);
+}
+.rg-pub__venue {
+  font-style: italic;
+}
+.rg-pub__venue::before {
+  content: ".  ";
+  font-style: normal;
+}
+.rg-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--rg-space-xs) var(--rg-space-md);
+  font-size: var(--rg-small-size);
+}

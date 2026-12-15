@@ -1,0 +1,71 @@
+{#- Home page for a lab: a PI-led research group.
+    Its job is to say who we are, what we study, and how to join.
+
+    Front matter:
+      template: rg-lab.html
+      hide: [navigation, toc]
+      lede: one sentence on what the group studies
+      themes: [{title, text, url?}]        what we work on
+      news: [{date, text, url?}]           newest first; three are shown
+      join: {title, text, url?, label?}    the invitation at the foot
+    Site config (extra.group): name, kind, home, home_url, lead {name, title, url}
+    The page's Markdown body is set beside the news, under the themes.
+
+    bench: a compact head with who leads it, the themes as plain panels,
+    then the body and the join line beside a short dated news list. -#}
+{% extends "main.html" %}
+
+{% block content %}
+{% set g = config.extra.group %}
+<div class="rg-home rg-home--lab">
+  {% include "partials/rg/head-open.html" %}
+    {% if g.lead %}
+      <dt>{{ g.lead.title | d("Led by", true) }}</dt>
+      <dd>{% if g.lead.url %}<a href="{{ g.lead.url | url }}">{{ g.lead.name }}</a>{% else %}{{ g.lead.name }}{% endif %}</dd>
+    {% endif %}
+  {% include "partials/rg/head-close.html" %}
+
+  {% if page.meta.themes %}
+    <section class="rg-tasks" aria-labelledby="rg-themes">
+      <h2 id="rg-themes">{{ page.meta.themes_title | d("What we work on", true) }}</h2>
+      <ul class="rg-list rg-panels">
+        {% for t in page.meta.themes %}
+          <li class="rg-panel">
+            <h3 id="rg-theme-{{ loop.index }}">{{ t.title }}</h3>
+            <p>{{ t.text }}</p>
+            {% if t.url %}<p class="rg-panel__go"><a href="{{ t.url | url }}" aria-describedby="rg-theme-{{ loop.index }}">Read more</a></p>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  <div class="rg-body">
+    <div class="rg-body__main">
+      {% if page.content %}<div class="rg-prose">{{ page.content }}</div>{% endif %}
+      {% if page.meta.join %}
+        {% set j = page.meta.join %}
+        <section class="rg-join" aria-labelledby="rg-join">
+          <div>
+            <h2 id="rg-join">{{ j.title | d("Join us", true) }}</h2>
+            <p>{{ j.text }}</p>
+          </div>
+          {% if j.url %}<p><a class="md-button md-button--primary" href="{{ j.url | url }}">{{ j.label | d("How to join", true) }}</a></p>{% endif %}
+        </section>
+      {% endif %}
+    </div>
+    {% if page.meta.news %}
+      <aside class="rg-body__aside" aria-labelledby="rg-news">
+        <h2 id="rg-news">{{ page.meta.news_title | d("News", true) }}</h2>
+        <dl class="rg-news">
+          {% for n in page.meta.news[:3] %}
+            <dt><time datetime="{{ n.date }}">{{ n.date }}</time></dt>
+            <dd>{% if n.url %}<a href="{{ n.url | url }}">{{ n.text }}</a>{% else %}{{ n.text }}{% endif %}</dd>
+          {% endfor %}
+        </dl>
+        {% if page.meta.news_url %}<p class="rg-more"><a href="{{ page.meta.news_url | url }}">All news</a></p>{% endif %}
+      </aside>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

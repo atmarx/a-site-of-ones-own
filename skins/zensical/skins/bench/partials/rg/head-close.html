@@ -1,0 +1,6 @@
+    {% if g.home %}
+      <dt>Part of</dt>
+      <dd>{% if g.home_url %}<a href="{{ g.home_url }}">{{ g.home }}</a>{% else %}{{ g.home }}{% endif %}</dd>
+    {% endif %}
+  </dl>
+</header>

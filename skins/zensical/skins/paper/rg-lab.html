@@ -1,0 +1,73 @@
+{#- Home page for a lab: a PI-led research group.
+    Its job is to say who we are, what we study, and how to join.
+
+    Front matter:
+      template: rg-lab.html
+      hide: [navigation, toc]
+      lede: one sentence on what the group studies
+      themes: [{title, text, url?}]        what we work on
+      news: [{date, text, url?}]           newest first; three are shown
+      join: {title, text, url?, label?}    the invitation at the foot
+    Site config (extra.group): name, kind, home, home_url, lead {name, title, url}
+    The page's Markdown body is set between the themes and the join block.
+
+    In paper the masthead carries the lead as a byline, the work reads down
+    one centred column, and the news sits in the margin beside it. -#}
+{% extends "main.html" %}
+
+{% block content %}
+{% set g = config.extra.group %}
+<div class="rg-paper rg-paper--lab">
+  {% include "partials/rg/masthead-open.html" %}
+  {% if g.lead %}
+    <p class="rg-masthead__byline">
+      {% if g.lead.url %}<a href="{{ g.lead.url | url }}">{{ g.lead.name }}</a>{% else %}<span class="rg-masthead__who">{{ g.lead.name }}</span>{% endif %}
+      <span class="rg-masthead__role">{{ g.lead.title | d("Led by", true) }}</span>
+    </p>
+  {% endif %}
+  {% include "partials/rg/masthead-close.html" %}
+
+  <div class="rg-paper__body">
+    <div class="rg-paper__main">
+      {% if page.meta.themes %}
+        <section class="rg-section" aria-labelledby="rg-themes">
+          <h2 id="rg-themes">{{ page.meta.themes_title | d("What we work on", true) }}</h2>
+          <dl class="rg-themes">
+            {% for t in page.meta.themes %}
+              <dt>{% if t.url %}<a href="{{ t.url | url }}">{{ t.title }}</a>{% else %}{{ t.title }}{% endif %}</dt>
+              <dd>{{ t.text }}</dd>
+            {% endfor %}
+          </dl>
+        </section>
+      {% endif %}
+      {% if page.content %}<div class="rg-prose">{{ page.content }}</div>{% endif %}
+      {% if page.meta.join %}
+        {% set j = page.meta.join %}
+        <section class="rg-join" aria-labelledby="rg-join">
+          <h2 id="rg-join">{{ j.title | d("Join us", true) }}</h2>
+          <p>{{ j.text }}</p>
+          {% if j.url %}
+            {#- A page named by its file (join.md) is served as a folder (join/). -#}
+            {% set ju = j.url %}{% if ju[-3:] == ".md" and "://" not in ju %}{% set ju = ju[:-3] ~ "/" %}{% endif %}
+            <p class="rg-join__go"><a href="{{ ju | url }}">{{ j.label | d("How to join", true) }}</a></p>
+          {% endif %}
+        </section>
+      {% endif %}
+    </div>
+    {% if page.meta.news %}
+      <aside class="rg-paper__margin" aria-labelledby="rg-news">
+        <h2 id="rg-news">{{ page.meta.news_title | d("News", true) }}</h2>
+        <ol class="rg-list rg-news">
+          {% for n in page.meta.news[:3] %}
+            <li>
+              <time datetime="{{ n.date }}">{{ n.date }}</time>
+              <p>{% if n.url %}<a href="{{ n.url | url }}">{{ n.text }}</a>{% else %}{{ n.text }}{% endif %}</p>
+            </li>
+          {% endfor %}
+        </ol>
+        {% if page.meta.news_url %}<p class="rg-margin__more"><a href="{{ page.meta.news_url | url }}">All news</a></p>{% endif %}
+      </aside>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

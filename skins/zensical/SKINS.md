@@ -32,7 +32,8 @@ nothing on the group's pages changes.  So every skin keeps the same promises.
 4. **Text sits only on the grounds the contrast check covers.**
    `bin/build-theme` checks these pairs, and nothing else:
    - each scheme: `ink`, `ink-muted`, `heading`, `link`, `link-hover` on
-     `surface`; `ink`, `ink-muted`, `link` on `raised`; `ink` on `code-bg`;
+     `surface`; `ink`, `ink-muted`, `heading`, `link` on `raised`, and `accent` (a mark)
+     there too; `ink` on `code-bg`;
      `button-ink` on `button-bg`; `focus` and `accent` (marks, not text) on
      `surface`
    - the chrome: `header-ink`, `header-title` on `header-bg`; `header-accent`

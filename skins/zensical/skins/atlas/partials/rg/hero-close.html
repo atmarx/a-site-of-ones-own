@@ -1,0 +1,11 @@
+{#- The last cell of the row is always where the group sits, then the poster closes. -#}
+{% set g = config.extra.group %}
+      {% if g.home %}
+        <p class="rg-hero__cell">
+          <span class="rg-hero__label">Part of</span>
+          <span class="rg-hero__value rg-hero__value--small">{% if g.home_url %}<a href="{{ g.home_url }}">{{ g.home }}</a>{% else %}{{ g.home }}{% endif %}</span>
+        </p>
+      {% endif %}
+    </div>
+  </div>
+</header>

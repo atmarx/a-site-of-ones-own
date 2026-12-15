@@ -7,6 +7,9 @@ and sizes, from a `DESIGN.md`.  Any skin wears any brand.
 | Skin | Suits | |
 |---|---|---|
 | `banner` | any group; the first one | A strong band across the top of the home page, with the group's name and who leads it |
+| `paper` | a lab that writes; anyone who wants quiet | Like a journal: the name set large on the page itself, one reading column, news in the margin, references with hanging indents |
+| `bench` | a core facility; any group whose visitors come to get something done | Like a facility's manual: key facts in a short list, the main tasks as plain panels, tables for instruments, rates and people |
+| `atlas` | a collaborative or centre; a group that faces funders and the public | Like a poster: the name across the full width, full-width bands, big numbered tiles for projects |
 
 Every skin draws the same five page templates from the same front matter, so
 a group changes skin by changing one line and nothing else.  What a skin must

@@ -45,7 +45,9 @@
       <section class="rg-join" aria-labelledby="rg-join">
         <h2 id="rg-join">{{ j.title | d("Join us", true) }}</h2>
         <p>{{ j.text }}</p>
-        {% if j.url %}<p><a class="md-button md-button--primary" href="{{ j.url | url }}">{{ j.label | d("How to join", true) }}</a></p>{% endif %}
+        {#- A page's own file name, join.md, is its folder once built. -#}
+        {% set ju = j.url %}{% if ju and ju[-3:] == ".md" and "://" not in ju %}{% set ju = ju[:-3] ~ "/" %}{% endif %}
+        {% if ju %}<p><a class="md-button md-button--primary" href="{{ ju | url }}">{{ j.label | d("How to join", true) }}</a></p>{% endif %}
       </section>
     {% endif %}
   </div>

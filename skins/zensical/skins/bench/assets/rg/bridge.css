@@ -1,0 +1,47 @@
+/* The bridge: Zensical's own variables, filled from the theme's roles.
+   This is the only file that knows Zensical's variable names, so a Zensical
+   upgrade that renames one is fixed here and nowhere else.
+   Sites set `primary: custom` and `accent: custom` in their palette. */
+
+[data-md-color-scheme] {
+  --md-text-font: var(--rg-font-body);
+  --md-code-font: var(--rg-font-mono);
+
+  --md-default-fg-color: var(--rg-ink);
+  --md-default-fg-color--light: var(--rg-ink-muted);
+  --md-default-fg-color--lighter: color-mix(in srgb, var(--rg-ink-muted) 60%, transparent);
+  --md-default-fg-color--lightest: color-mix(in srgb, var(--rg-ink) 8%, transparent);
+  --md-default-bg-color: var(--rg-surface);
+  --md-default-bg-color--light: color-mix(in srgb, var(--rg-surface) 70%, transparent);
+  --md-default-bg-color--lighter: color-mix(in srgb, var(--rg-surface) 30%, transparent);
+  --md-default-bg-color--lightest: color-mix(in srgb, var(--rg-surface) 12%, transparent);
+
+  --md-primary-fg-color: var(--rg-button-bg);
+  --md-primary-fg-color--light: var(--rg-button-bg);
+  --md-primary-fg-color--dark: var(--rg-link-hover);
+  --md-primary-bg-color: var(--rg-button-ink);
+  --md-primary-bg-color--light: color-mix(in srgb, var(--rg-button-ink) 70%, transparent);
+
+  --md-accent-fg-color: var(--rg-link-hover);
+  --md-accent-fg-color--transparent: color-mix(in srgb, var(--rg-link) 10%, transparent);
+  --md-accent-bg-color: var(--rg-surface);
+  --md-accent-bg-color--light: color-mix(in srgb, var(--rg-surface) 70%, transparent);
+
+  --md-typeset-color: var(--rg-ink);
+  --md-typeset-a-color: var(--rg-link);
+  --md-typeset-table-color: var(--rg-rule);
+  /* Row hover: 5% of ink over the page, near enough to surface for ink to stay checked. */
+  --md-typeset-table-color--light: color-mix(in srgb, var(--rg-ink) 5%, transparent);
+  --md-typeset-mark-color: color-mix(in srgb, var(--rg-accent) 30%, transparent);
+
+  --md-code-fg-color: var(--rg-ink);
+  --md-code-bg-color: var(--rg-code-bg);
+  --md-code-bg-color--light: color-mix(in srgb, var(--rg-code-bg) 70%, transparent);
+  --md-code-bg-color--lighter: color-mix(in srgb, var(--rg-code-bg) 30%, transparent);
+
+  --md-footer-fg-color: var(--rg-header-ink);
+  --md-footer-fg-color--light: var(--rg-header-ink);
+  --md-footer-fg-color--lighter: var(--rg-header-ink);
+  --md-footer-bg-color: var(--rg-header-bg);
+  --md-footer-bg-color--dark: var(--rg-header-bg);
+}

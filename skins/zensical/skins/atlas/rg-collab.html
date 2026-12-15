@@ -1,0 +1,104 @@
+{#- Home page for a collaborative: several projects, several partners,
+    outputs other people reuse.  Its job is to show what the collaborative
+    makes and who makes it with them, so the partners sit in the hero.
+
+    Front matter:
+      template: rg-collab.html
+      hide: [navigation, toc]
+      lede: one sentence on the shared purpose
+      partners: [{name, url?}]
+      projects: [{name, status, funder?, text, url?}]
+      outputs: [{kind, items: [{name, text, url?}]}]   datasets, software, standards
+      funding: the funders' acknowledgement sentence
+    Site config (extra.group): name, kind, home, home_url, lead {name, title, url}
+    The page's Markdown body follows the projects.
+
+    atlas: the partners run beneath the name like a credits list; projects
+    are tiles; what we make is a band of columns; funding closes the page. -#}
+{% extends "main.html" %}
+{% import "partials/rg/href.html" as rg with context %}
+
+{% block container %}
+{% set g = config.extra.group %}
+<div class="md-content rg-atlas" data-md-component="content">
+  {% include "partials/rg/hero-open.html" %}
+  {% if page.meta.partners %}
+    <section class="rg-hero__cell rg-hero__cell--wide" aria-labelledby="rg-partners">
+      <h2 id="rg-partners" class="rg-hero__label">{{ page.meta.partners_title | d("With", true) }}</h2>
+      <ul class="rg-list rg-credits">
+        {% for p in page.meta.partners %}
+          <li>{% if p.url %}<a href="{{ rg.href(p.url) }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+  {% if g.lead %}
+    <p class="rg-hero__cell">
+      <span class="rg-hero__label">{{ g.lead.title | d("Led by", true) }}</span>
+      <span class="rg-hero__value">{% if g.lead.url %}<a href="{{ rg.href(g.lead.url) }}">{{ g.lead.name }}</a>{% else %}{{ g.lead.name }}{% endif %}</span>
+    </p>
+  {% endif %}
+  {% include "partials/rg/hero-close.html" %}
+  <article class="md-content__inner md-typeset rg-bands">
+    {% if page.meta.projects %}
+      <section class="rg-band" aria-labelledby="rg-projects">
+        <div class="rg-band__inner">
+          <h2 id="rg-projects">{{ page.meta.projects_title | d("Projects", true) }}</h2>
+          <ul class="rg-list rg-tiles">
+            {% for p in page.meta.projects %}
+              <li class="rg-tile">
+                <span class="rg-tile__mark" aria-hidden="true">{{ "%02d" | format(loop.index) }}</span>
+                <h3>{% if p.url %}<a href="{{ rg.href(p.url) }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</h3>
+                <p class="rg-meta">{{ p.status }}{% if p.funder %}<span>{{ p.funder }}</span>{% endif %}</p>
+                <p>{{ p.text }}</p>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      </section>
+    {% endif %}
+    {% if page.content %}
+      <section class="rg-band" aria-label="How we work">
+        <div class="rg-band__inner rg-statement">{{ page.content }}</div>
+      </section>
+    {% endif %}
+    {% if page.meta.outputs %}
+      <section class="rg-band" aria-labelledby="rg-outputs">
+        <div class="rg-band__inner">
+          <h2 id="rg-outputs">What we make</h2>
+          <div class="rg-columns">
+            {% for o in page.meta.outputs %}
+              <div>
+                <h3>{{ o.kind }}</h3>
+                <dl class="rg-outputs">
+                  {% for i in o.items %}
+                    <dt>{% if i.url %}<a href="{{ rg.href(i.url) }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %}</dt>
+                    <dd>{{ i.text }}</dd>
+                  {% endfor %}
+                </dl>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </section>
+    {% endif %}
+    {% if page.meta.funding %}
+      <section class="rg-band" aria-labelledby="rg-funding">
+        <div class="rg-band__inner rg-columns">
+          <div>
+            <h2 id="rg-funding">Funding</h2>
+            <p class="rg-funding">{{ page.meta.funding }}</p>
+          </div>
+          {% if g.lead %}
+            <div>
+              <h2>Contact</h2>
+              <p class="rg-funding">{% if g.lead.url %}<a href="{{ rg.href(g.lead.url) }}">{{ g.lead.name }}</a>{% else %}{{ g.lead.name }}{% endif %}<br>
+                <span class="rg-meta">{{ g.lead.title }}</span></p>
+            </div>
+          {% endif %}
+        </div>
+      </section>
+    {% endif %}
+  </article>
+</div>
+{% endblock %}

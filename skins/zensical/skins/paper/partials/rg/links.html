@@ -1,0 +1,6 @@
+{#- A small run of links: [{label, url}].  Expects `links` in scope. -#}
+{% if links %}
+<span class="rg-links">
+  {% for l in links %}<a href="{{ l.url }}">{{ l.label }}</a>{% endfor %}
+</span>
+{% endif %}

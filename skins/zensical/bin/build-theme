@@ -36,6 +36,7 @@ SCHEME_PAIRS = [
     ("ink", "surface", 4.5), ("ink", "raised", 4.5), ("ink", "code-bg", 4.5),
     ("ink-muted", "surface", 4.5), ("ink-muted", "raised", 4.5),
     ("heading", "surface", 4.5), ("link", "surface", 4.5), ("link", "raised", 4.5),
+    ("heading", "raised", 4.5), ("accent", "raised", 3.0),
     ("link-hover", "surface", 4.5), ("button-ink", "button-bg", 4.5),
     ("focus", "surface", 3.0), ("accent", "surface", 3.0),
 ]

@@ -1,0 +1,8 @@
+{#- The research group theme's main.html.  A site that needs its own head tags
+    or scripts keeps them here, under these blocks, and keeps the include. -#}
+{% extends "base.html" %}
+
+{% block styles %}
+  {{ super() }}
+  {% include "partials/rg/styles.html" %}
+{% endblock %}

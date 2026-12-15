@@ -1,0 +1,33 @@
+{#- Publications, newest year first.  Plain text fields, so a BibTeX or
+    CSL-JSON export can be turned into this front matter by a script.
+
+    Front matter:
+      template: rg-publications.html
+      years:
+        - year: 2026
+          items: [{authors, title, venue, links: [{label, url}]}]
+    The page's Markdown body comes first: how to get a copy, what counts.
+
+    In paper each year is a reference list: one entry per paper, authors,
+    title, venue in italic, with a hanging indent. -#}
+{% extends "main.html" %}
+
+{% block content %}
+{% if "<h1" not in page.content %}<h1>{{ page.title }}</h1>{% endif %}
+{% if page.content %}<div class="rg-prose">{{ page.content }}</div>{% endif %}
+{% for y in page.meta.years %}
+  <section class="rg-section" aria-labelledby="rg-year-{{ y.year }}">
+    <h2 id="rg-year-{{ y.year }}">{{ y.year }}</h2>
+    <ol class="rg-list rg-refs">
+      {% for p in y.items %}
+        <li>
+          {%- if p.authors %}<span class="rg-ref__authors">{{ p.authors }}</span>{% if p.authors[-1:] != "." %}.{% endif %} {% endif -%}
+          <span class="rg-ref__title">{{ p.title }}</span>{% if p.title[-1:] not in ".?!" %}.{% endif %}
+          {%- if p.venue %} <cite class="rg-ref__venue">{{ p.venue }}</cite>{% if p.venue[-1:] != "." %}.{% endif %}{% endif %}
+          {%- set links = p.links %}{% include "partials/rg/links.html" %}
+        </li>
+      {% endfor %}
+    </ol>
+  </section>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,86 @@
+{#- Home page for a collaborative: several projects, several partners,
+    outputs other people reuse.  Its job is to show what the collaborative
+    makes and who makes it with them.
+
+    Front matter:
+      template: rg-collab.html
+      hide: [navigation, toc]
+      lede: one sentence on the shared purpose
+      partners: [{name, url?}]
+      projects: [{name, status, funder?, text, url?}]
+      outputs: [{kind, items: [{name, text, url?}]}]   datasets, software, standards
+      funding: the funders' acknowledgement sentence
+    Site config (extra.group): name, kind, home, home_url, lead {name, title, url}
+    The page's Markdown body follows the projects.
+
+    bench: who leads it in the head; the projects and the partners as plain
+    panels; the outputs as one table. -#}
+{% extends "main.html" %}
+
+{% block content %}
+{% set g = config.extra.group %}
+<div class="rg-home rg-home--collab">
+  {% include "partials/rg/head-open.html" %}
+    {% if g.lead %}
+      <dt>{{ g.lead.title | d("Led by", true) }}</dt>
+      <dd>{% if g.lead.url %}<a href="{{ g.lead.url | url }}">{{ g.lead.name }}</a>{% else %}{{ g.lead.name }}{% endif %}</dd>
+    {% endif %}
+  {% include "partials/rg/head-close.html" %}
+
+  {% if page.meta.projects or page.meta.partners %}
+    <section class="rg-tasks" aria-labelledby="rg-projects">
+      <h2 id="rg-projects">{{ page.meta.projects_title | d("Projects", true) }}</h2>
+      <ul class="rg-list rg-panels">
+        {% for p in page.meta.projects %}
+          <li class="rg-panel">
+            <p class="rg-panel__step">{{ p.status }}{% if p.funder %}<span>{{ p.funder }}</span>{% endif %}</p>
+            <h3 id="rg-project-{{ loop.index }}">{{ p.name }}</h3>
+            <p>{{ p.text }}</p>
+            {% if p.url %}<p class="rg-panel__go"><a href="{{ p.url | url }}" aria-describedby="rg-project-{{ loop.index }}">Read more</a></p>{% endif %}
+          </li>
+        {% endfor %}
+        {% if page.meta.partners %}
+          <li class="rg-panel rg-panel--partners">
+            <h3 class="rg-panel__step" id="rg-partners">{{ page.meta.partners_title | d("With", true) }}</h3>
+            <ul class="rg-list rg-partners" aria-labelledby="rg-partners">
+              {% for p in page.meta.partners %}
+                <li>{% if p.url %}<a href="{{ p.url | url }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</li>
+              {% endfor %}
+            </ul>
+          </li>
+        {% endif %}
+      </ul>
+    </section>
+  {% endif %}
+
+  <div class="rg-body rg-body--single">
+    <div class="rg-body__main">
+      {% if page.content %}<div class="rg-prose">{{ page.content }}</div>{% endif %}
+      {% if page.meta.outputs %}
+        <section class="rg-section" aria-labelledby="rg-outputs">
+          <h2 id="rg-outputs">What we make</h2>
+          <div class="rg-table-wrap">
+            <table class="rg-table rg-table--stack">
+              <thead><tr><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">What it is</th></tr></thead>
+              <tbody>
+                {% for o in page.meta.outputs %}
+                  {% for i in o.items %}
+                    <tr>
+                      <th scope="row">{% if i.url %}<a href="{{ i.url | url }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %}</th>
+                      <td data-label="Kind">{{ o.kind }}</td>
+                      <td data-label="What it is">{{ i.text }}</td>
+                    </tr>
+                  {% endfor %}
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      {% endif %}
+    </div>
+  </div>
+  {% if page.meta.funding %}
+    <p class="rg-funding">{{ page.meta.funding }}</p>
+  {% endif %}
+</div>
+{% endblock %}

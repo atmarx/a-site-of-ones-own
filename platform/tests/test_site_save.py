@@ -312,6 +312,12 @@ class Rules(unittest.TestCase):
         for never in ("subprocess", "os.system", "eval(", "exec("):
             self.assertNotIn(never, SOURCE)
 
+    def test_the_help_says_whose_sites_to_save_and_the_archive_is_written_to_a_file_of_its_own(self):
+        self.assertIn("Save only a site the hosting team built for the purpose.", command.__doc__)
+        self.assertIn("The copy's\nscripts run as the guide's own site", command.__doc__)
+        self.assertIn("tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(out))", SOURCE)
+        self.assertNotIn('out + ".part"', SOURCE)
+
     def test_usage_is_refused_before_anything_is_asked(self):
         import subprocess
         for wrong in ([], ["https://example.edu/"], ["https://example.edu/", "out.txt"], ["--all", "x.zip"]):

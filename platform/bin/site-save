@@ -28,6 +28,10 @@ other site for anything.  If a page asks another site for a script, a
 font or a picture, the copy will ask it too, and this says which sites
 at the end so you can decide whether that is wanted.
 
+Save only a site the hosting team built for the purpose.  The copy's
+scripts run as the guide's own site: the theme's, each plugin's, and any
+script written into a page.
+
 Run it as yourself, from your own machine or from the host.  It refuses
 to run as root: nothing here needs root, and a thing that reads what a
 site sends back should not have it.  The address is https, and its
@@ -39,6 +43,7 @@ import os
 import posixpath
 import re
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -421,13 +426,16 @@ class Saver:
 
     def write(self, out):
         entries = self.entries()
-        part = out + ".part"
+        # A new file of its own beside the archive, never a name somebody could have left a link at.
+        handle, part = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(out)), prefix=".saving-", suffix=".part")
+        os.close(handle)
         with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as archive:
             for name in sorted(entries):
                 info = zipfile.ZipInfo(name, (2020, 1, 1, 0, 0, 0))
                 info.external_attr = 0o644 << 16
                 info.compress_type = zipfile.ZIP_DEFLATED
                 archive.writestr(info, entries[name])
+        os.chmod(part, 0o644)
         os.replace(part, out)
         return entries
 

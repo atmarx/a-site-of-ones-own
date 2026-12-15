@@ -13,9 +13,12 @@ lists them).  Only a catalog theme can be given.  One the catalog holds at a
 version that has been read is installed at that version.  One switched off
 for the whole host is refused.
 
-What changes: how the site looks, and its header, footer and menu, which are
-the theme's own.  What does not: the pages, the posts, the pictures and every
-word in them.  Anything the group changed in the old theme's header or footer
+What changes: how the site looks, and its header and menu, which are the
+theme's own.  Its footer is the plain one every catalog theme is given here:
+the site's name, its tagline and its own pages, in place of the theme's
+sample footer and its links to other people's sites.  A footer the group has
+changed is theirs and is left as it is.  What does not change: the pages,
+the posts, the pictures and every word in them.  Anything the group changed in the old theme's header or footer
 is kept with that theme, and comes back if the site returns to it.
 
 The theme the site was on is removed, unless it is the catalog's default.
@@ -76,6 +79,10 @@ def as_site(user, root, *arguments, environment=None):
 # the label, WordPress never finds the record again.
 #
 # A template somebody has since changed by hand is left alone.  Only one this put there is put back.
+#
+# The record is looked for by `post_name__in`, as WordPress itself looks for it.  Asked for by `name`, WordPress
+# takes the question to be about one post and drops the part that says which theme: the record another theme
+# had by that name is found, changed and given this theme's label, and the other theme has lost its own.
 LAY_TEMPLATES = r"""
 $pairs = json_decode( (string) getenv( 'RWH_TEMPLATES' ), true );
 $theme = get_stylesheet();
@@ -93,7 +100,7 @@ foreach ( is_array( $pairs ) ? $pairs : array() as $to => $from ) {
 	$there = get_posts(
 		array(
 			'post_type'      => 'wp_template',
-			'name'           => $to,
+			'post_name__in'  => array( $to ),
 			'post_status'    => array( 'publish', 'draft', 'auto-draft' ),
 			'posts_per_page' => 1,
 			'no_found_rows'  => true,
@@ -167,6 +174,169 @@ def lay_templates(user, root, entry, wp=as_site, say=print):
     return well
 
 
+# Every block theme in the catalog comes with a sample footer that links somewhere that is not the group's:
+# the theme's maker, WordPress.org, social networks, columns of pages the site does not have.  A plain one takes
+# its place: the site's name, its tagline and its own pages (platform/themes/footer.html; the drawing and its
+# reasons are in design/themes/).
+#
+# It is a starting point.  It is laid only while the footer is still the theme's own, or is still exactly what
+# this laid before.  A footer somebody has changed since is theirs and is left alone: the mark kept beside it is
+# the print of what was saved, and a footer whose words no longer match their print has been edited.
+LAY_FOOTER = r"""
+$words = (string) getenv( 'RWH_FOOTER' );
+$theme = get_stylesheet();
+$mark  = '_research_web_hosting_footer';
+if ( ! wp_is_block_theme() || '' === trim( $words ) ) {
+	echo "none\n";
+	return;
+}
+$part = get_block_template( $theme . '//footer', 'wp_template_part' );
+if ( ! $part ) {
+	echo "none\n";
+	return;
+}
+$there = get_posts(
+	array(
+		'post_type'      => 'wp_template_part',
+		'post_name__in'  => array( 'footer' ),
+		'post_status'    => array( 'publish', 'draft', 'auto-draft' ),
+		'posts_per_page' => 1,
+		'no_found_rows'  => true,
+		'tax_query'      => array( array( 'taxonomy' => 'wp_theme', 'field' => 'name', 'terms' => $theme ) ),
+	)
+);
+if ( $there && hash( 'sha256', $there[0]->post_content ) !== get_post_meta( $there[0]->ID, $mark, true ) ) {
+	echo "kept\n";
+	return;
+}
+$post = array(
+	'post_type'    => 'wp_template_part',
+	'post_name'    => 'footer',
+	'post_title'   => 'Footer',
+	'post_status'  => 'publish',
+	'post_content' => wp_slash( $words ),
+);
+if ( $there ) {
+	$post['ID'] = $there[0]->ID;
+	$before     = $there[0]->post_content;
+	$id         = wp_update_post( $post, true );
+} else {
+	$before = null;
+	$id     = wp_insert_post( $post, true );
+}
+if ( is_wp_error( $id ) || ! $id ) {
+	echo "failed\n";
+	return;
+}
+wp_set_object_terms( $id, $theme, 'wp_theme' );
+wp_set_object_terms( $id, 'footer', 'wp_template_part_area' );
+clean_post_cache( $id );
+$saved = get_post( $id )->post_content;
+update_post_meta( $id, $mark, hash( 'sha256', $saved ) );
+wp_cache_flush();
+echo ( $before === $saved ? 'same' : 'laid' ), "\n";
+"""
+FOOTER = PLATFORM_DIR / "themes" / "footer.html"
+LARGEST_FOOTER = 8192
+
+# A theme that is not made of blocks keeps what a block theme keeps in its footer part in a setting of its own.
+# The catalog holds the setting and the value ("settings"), and says why.  It is set only while the setting is
+# the theme's own, never over a value somebody chose.
+LAY_SETTINGS = r"""
+$wanted = json_decode( (string) getenv( 'RWH_SETTINGS' ), true );
+$mark   = 'research_web_hosting_theme_settings';
+$ours   = get_option( $mark, array() );
+$ours   = is_array( $ours ) ? $ours : array();
+$theme  = get_stylesheet();
+foreach ( is_array( $wanted ) ? $wanted : array() as $name => $value ) {
+	if ( ! is_string( $name ) || ! is_string( $value ) || ! preg_match( '/^[a-z0-9_]{1,64}$/', $name ) ) {
+		continue;
+	}
+	$now  = get_theme_mod( $name, null );
+	$laid = isset( $ours[ $theme ][ $name ] ) ? $ours[ $theme ][ $name ] : null;
+	if ( $now === $value ) {
+		echo "same $name\n";
+	} elseif ( null !== $now && $now !== $laid ) {
+		echo "kept $name\n";
+	} else {
+		set_theme_mod( $name, $value );
+		$ours[ $theme ][ $name ] = $value;
+		echo ( get_theme_mod( $name, null ) === $value ? 'laid' : 'failed' ), " $name\n";
+	}
+}
+update_option( $mark, $ours, false );
+"""
+SETTING = re.compile(r"\A[a-z0-9_]{1,64}\Z")
+
+
+def footer_words(path=None):
+    """The plain footer as this host holds it, or None when it is not there or is not a footer."""
+    try:
+        words = (FOOTER if path is None else Path(path)).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    if not words.strip() or len(words.encode("utf-8")) > LARGEST_FOOTER or "<?" in words or "<script" in words.lower():
+        return None
+    return words
+
+
+def lay_footer(user, root, wp=as_site, say=print, words=None):
+    """Give a block theme the plain footer while its footer is still the theme's own.  Returns whether it is settled."""
+    words = footer_words() if words is None else words
+    if words is None:
+        say("The plain footer is not among this host's files, so the footer is as the theme comes.")
+        return False
+    done = wp(user, root, "eval", LAY_FOOTER, environment={"RWH_FOOTER": words})
+    how = ((done.stdout or "").split() or [""])[-1] if done.returncode == 0 else ""
+    if how == "laid":
+        say("Its footer is now the plain one: the site's name, its tagline and its own pages.  As the theme comes, the footer links to pages that are not the group's.")
+    elif how == "kept":
+        say("Its footer has been changed by hand, and was left as it is.")
+    elif how not in ("same", "none"):
+        say("Its footer could not be made the plain one.  The site works; the footer is as the theme comes.  Run this again.")
+        return False
+    return True
+
+
+def setting_pairs(entry):
+    """The catalog's settings for one theme, {setting: value}; only plain names and plain text."""
+    pairs = entry.get("settings") if isinstance(entry, dict) else None
+    return {name: value for name, value in (pairs.items() if isinstance(pairs, dict) else ())
+            if isinstance(name, str) and isinstance(value, str) and SETTING.match(name) and len(value) <= 400 and "<" not in value}
+
+
+def lay_settings(user, root, entry, wp=as_site, say=print):
+    """Set what the catalog says this theme's own settings should hold.  Returns whether all of it is in place."""
+    pairs = setting_pairs(entry)
+    if not pairs:
+        return True
+    done = wp(user, root, "eval", LAY_SETTINGS, environment={"RWH_SETTINGS": json.dumps(pairs)})
+    answers = {}
+    for line in (done.stdout or "").splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[0] in ("laid", "same", "kept", "failed") and parts[1] in pairs:
+            answers[parts[1]] = parts[0]
+    well = True
+    for name in sorted(pairs):
+        how = answers.get(name) if done.returncode == 0 else None
+        if how == "laid":
+            say("Its \"%s\" setting is now the catalog's.  %s" % (name, str(entry.get("settings_why") or "").strip()))
+        elif how == "kept":
+            say("Its \"%s\" setting has been chosen by hand, and was left as it is." % name)
+        elif how != "same":
+            well = False
+            say("Its \"%s\" setting could not be made the catalog's.  The site works; that part is as the theme comes.  Run this again." % name)
+    return well
+
+
+def lay_all(user, root, entry, wp=as_site, say=print, footer=None):
+    """Everything a catalog theme is given as it goes on a site.  Returns whether all of it is in place."""
+    templates = lay_templates(user, root, entry, wp, say)
+    part = lay_footer(user, root, wp, say, footer)
+    settings = lay_settings(user, root, entry, wp, say)
+    return templates and part and settings
+
+
 def catalog_themes(catalog):
     """The catalog's themes by short name: {slug: its entry}.  Only entries in the shape of one."""
     return {theme["slug"]: theme for theme in catalog.get("themes", [])
@@ -222,7 +392,7 @@ def switch(domain, user, root, wanted, catalog, off=None, wp=as_site, say=print)
     if was == wanted:
         say("%s is already on %s." % (domain, themes[wanted]["name"]))
         # A site put on it before the catalog knew what it gets wrong is put right by asking again.
-        return (0 if lay_templates(user, root, themes[wanted], wp, say) else 1), None
+        return (0 if lay_all(user, root, themes[wanted], wp, say) else 1), None
 
     if wp(user, root, "theme", "is-installed", wanted).returncode != 0:
         # One the catalog holds at a version that has been read goes on at that version, never at the newest.
@@ -255,8 +425,8 @@ def switch(domain, user, root, wanted, catalog, off=None, wp=as_site, say=print)
         if gone.returncode != 0:
             kept = "  The theme it was on, %s, could not be removed and is still there, unused; the nightly report will say so." % was
     say("%s is now on %s.  It was on %s.%s" % (domain, themes[wanted]["name"], themes.get(was, {}).get("name", was), kept))
-    lay_templates(user, root, themes[wanted], wp, say)
-    say("Its pages and their words are as they were.  The header, footer and menu are the new theme's own: look at the site.")
+    lay_all(user, root, themes[wanted], wp, say)
+    say("Its pages and their words are as they were.  The header and menu are the new theme's own: look at the site.")
     return 0, {"site": domain, "to": wanted, "from": was}
 
 

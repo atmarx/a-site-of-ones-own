@@ -26,6 +26,10 @@ class Site:
 
     def __call__(self, user, root, *command, environment=None):
         self.asked.append(command)
+        if command[:1] == ("eval",) and "RWH_FOOTER" in environment:
+            return types.SimpleNamespace(returncode=0, stdout="laid\n", stderr="")
+        if command[:1] == ("eval",) and "RWH_SETTINGS" in environment:
+            return types.SimpleNamespace(returncode=0, stdout="".join("laid %s\n" % name for name in json.loads(environment["RWH_SETTINGS"])), stderr="")
         if command[:1] == ("eval",):
             pairs = json.loads(environment["RWH_TEMPLATES"])
             return types.SimpleNamespace(returncode=0, stdout="".join("laid %s %s\n" % pair for pair in pairs.items()), stderr="")
@@ -224,12 +228,129 @@ class WhatAThemeGetsWrongAsItComes(unittest.TestCase):
         self.assertIn("wp_set_object_terms( $id, $theme, 'wp_theme' );", php, "without the theme's label WordPress never finds the record again")
         self.assertIn("$from !== get_post_meta( $there[0]->ID, $mark, true )", php, "only one this put there is put back")
 
+    def test_a_record_is_looked_for_as_one_of_this_themes_and_never_taken_from_another(self):
+        # Seen on the reference host: asked for by `name`, the query forgot the theme, and one record was
+        # handed from theme to theme as a site was switched.
+        for php in (tool.LAY_TEMPLATES, tool.LAY_FOOTER):
+            self.assertNotIn("'name'  ", php)
+            self.assertNotRegex(php, r"'name'\s+=> (\$to|'footer')")
+            self.assertIn("'post_name__in'", php)
+            self.assertIn("'tax_query'      => array( array( 'taxonomy' => 'wp_theme', 'field' => 'name', 'terms' => $theme ) )", php)
+
     def test_a_site_switched_gets_it_and_so_does_one_already_there_and_a_new_one(self):
         source = (PLATFORM / "bin" / "site-theme").read_text(encoding="utf-8")
-        self.assertIn("return (0 if lay_templates(user, root, themes[wanted], wp, say) else 1), None", source)
-        self.assertIn("lay_templates(user, root, themes[wanted], wp, say)\n    say(\"Its pages and their words are as they were.", source)
+        self.assertIn("return (0 if lay_all(user, root, themes[wanted], wp, say) else 1), None", source)
+        self.assertIn("lay_all(user, root, themes[wanted], wp, say)\n    say(\"Its pages and their words are as they were.", source)
+        self.assertIn("    templates = lay_templates(user, root, entry, wp, say)\n", source)
         new_site = (PLATFORM / "bin" / "new-site").read_text(encoding="utf-8")
         self.assertIn('"${PLATFORM_DIR}/bin/site-theme" "${domain}" "${theme}" >/dev/null 2>&1 || true', new_site)
+
+
+class ThePlainFooter(unittest.TestCase):
+    """Every block theme's own footer links somewhere that is not the group's.  The plain one takes its place, once."""
+
+    WORDS = "<!-- wp:site-title /-->\n"
+
+    def lay(self, answer, code=0, words=WORDS):
+        asked, said = [], []
+
+        def wp(user, root, *command, environment=None):
+            asked.append((command, environment))
+            return types.SimpleNamespace(returncode=code, stdout=answer, stderr="")
+        return tool.lay_footer("u", "/r", wp, said.append, words), asked, said
+
+    def test_the_host_holds_the_footer_as_it_was_drawn(self):
+        drawn = (PLATFORM.parent / "design" / "themes" / "footer.html").read_bytes()
+        self.assertEqual((PLATFORM / "themes" / "footer.html").read_bytes(), drawn, "change design/themes/footer.html first, then copy it")
+        self.assertEqual(tool.footer_words(), drawn.decode("utf-8"))
+
+    def test_the_words_are_handed_over_beside_the_command_and_never_inside_it(self):
+        well, asked, said = self.lay("laid\n")
+        self.assertTrue(well)
+        command, environment = asked[0]
+        self.assertEqual((command[0], environment), ("eval", {"RWH_FOOTER": self.WORDS}))
+        self.assertNotIn("site-title", command[1])
+        self.assertIn("Its footer is now the plain one", said[0])
+
+    def test_one_changed_by_hand_is_left_and_said(self):
+        well, _, said = self.lay("kept\n")
+        self.assertTrue(well)
+        self.assertEqual(said, ["Its footer has been changed by hand, and was left as it is."])
+
+    def test_already_in_place_or_a_theme_with_no_such_part_says_nothing(self):
+        for answer in ("same\n", "none\n"):
+            self.assertEqual(self.lay(answer)[::2], (True, []), answer)
+
+    def test_one_that_did_not_go_is_said_and_the_site_still_stands(self):
+        for answer, code in (("failed\n", 0), ("", 0), ("laid\n", 1), ("Warning: something\n", 0)):
+            well, _, said = self.lay(answer, code)
+            self.assertFalse(well, (answer, code))
+            self.assertIn("could not be made the plain one", said[0])
+
+    def test_a_host_without_the_file_is_said_and_the_site_is_not_asked(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertIsNone(tool.footer_words(Path(folder) / "footer.html"))
+            for odd in ("", "   \n", "<?php echo 1;", "<SCRIPT>x</script>", "x" * 9000):
+                (Path(folder) / "footer.html").write_text(odd, encoding="utf-8")
+                self.assertIsNone(tool.footer_words(Path(folder) / "footer.html"), odd[:20])
+
+    def test_only_the_themes_own_footer_or_one_this_laid_and_nobody_changed_is_replaced(self):
+        php = tool.LAY_FOOTER
+        self.assertIn("wp_is_block_theme()", php)
+        self.assertIn("get_block_template( $theme . '//footer', 'wp_template_part' )", php)
+        self.assertIn("hash( 'sha256', $there[0]->post_content ) !== get_post_meta( $there[0]->ID, $mark, true )", php,
+                      "a footer whose words no longer match the print kept beside them has been edited, and is theirs")
+        self.assertLess(php.index("echo \"kept"), php.index("wp_update_post"))
+        self.assertIn("update_post_meta( $id, $mark, hash( 'sha256', $saved ) );", php, "the print is of what was saved, not of what was sent")
+        self.assertIn("wp_set_object_terms( $id, $theme, 'wp_theme' );", php)
+        self.assertIn("wp_set_object_terms( $id, 'footer', 'wp_template_part_area' );", php)
+
+
+class AThemesOwnSettings(unittest.TestCase):
+    """A theme not made of blocks keeps its footer's credit in a setting.  The catalog holds what it should say."""
+
+    def lay(self, entry, answer, code=0):
+        asked, said = [], []
+
+        def wp(user, root, *command, environment=None):
+            asked.append((command, environment))
+            return types.SimpleNamespace(returncode=code, stdout=answer, stderr="")
+        return tool.lay_settings("u", "/r", entry, wp, said.append), asked, said
+
+    def test_the_catalog_holds_one_and_says_why(self):
+        held = {theme["slug"]: theme["settings"] for theme in CATALOG["themes"] if "settings" in theme}
+        self.assertEqual(held, {"kadence": {"footer_html_content": "{copyright} {year} {site-title}"}})
+        kadence = next(theme for theme in CATALOG["themes"] if theme["slug"] == "kadence")
+        self.assertGreater(len(kadence["settings_why"]), 40)
+        self.assertNotIn("theme-credit", kadence["settings"]["footer_html_content"])
+
+    def test_handed_over_beside_the_command_and_said_with_the_catalogs_reason(self):
+        entry = {"settings": {"footer_html_content": "{year}"}, "settings_why": "Because."}
+        well, asked, said = self.lay(entry, "laid footer_html_content\n")
+        self.assertTrue(well)
+        self.assertEqual(json.loads(asked[0][1]["RWH_SETTINGS"]), {"footer_html_content": "{year}"})
+        self.assertNotIn("footer_html_content", asked[0][0][1])
+        self.assertEqual(said, ['Its "footer_html_content" setting is now the catalog\'s.  Because.'])
+
+    def test_only_plain_names_and_plain_text(self):
+        for odd in ({"a b": "x"}, {"a": 7}, {"a": "<a href>"}, {"A": "x"}, {"a": "x" * 401}, "a", None, ["a"]):
+            self.assertEqual(tool.setting_pairs({"settings": odd}), {}, odd)
+        self.assertEqual(self.lay({"slug": "ollie"}, "")[:2], (True, []))
+
+    def test_one_chosen_by_hand_is_left_and_one_in_place_says_nothing(self):
+        entry = {"settings": {"a_b": "x"}}
+        self.assertEqual(self.lay(entry, "kept a_b\n")[::2], (True, ['Its "a_b" setting has been chosen by hand, and was left as it is.']))
+        self.assertEqual(self.lay(entry, "same a_b\n")[::2], (True, []))
+
+    def test_one_that_did_not_go_is_said(self):
+        for answer, code in (("failed a_b\n", 0), ("", 0), ("laid a_b\n", 1), ("laid other\n", 0)):
+            well, _, said = self.lay({"settings": {"a_b": "x"}}, answer, code)
+            self.assertFalse(well, (answer, code))
+
+    def test_never_over_a_value_somebody_chose(self):
+        php = tool.LAY_SETTINGS
+        self.assertIn("} elseif ( null !== $now && $now !== $laid ) {\n\t\techo \"kept $name", php)
+        self.assertLess(php.index('echo "kept'), php.index("set_theme_mod"))
 
 
 class TheCommand(unittest.TestCase):

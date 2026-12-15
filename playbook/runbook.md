@@ -163,7 +163,9 @@ sudo site-theme lab.unit.example.edu                      # which theme it is on
 sudo site-theme lab.unit.example.edu twentytwentyfour     # switch it
 ```
 
-Only a catalog theme can be given.  The pages and every word in them are unchanged; the header, footer and menu are the new theme's own, so look at the site afterwards and tell the group to.  The theme it was on is removed unless it is the default, which every site keeps to fall back to.  A theme the catalog holds at a version that has been read goes on at that version.
+Only a catalog theme can be given.  The pages and every word in them are unchanged; the header and menu are the new theme's own, so look at the site afterwards and tell the group to.
+
+**The footer is the plain one,** on a new site and on a switched one: the site's name, its tagline and its own pages.  Every catalog theme comes with a sample footer that links to its maker, to social networks or to pages the site does not have, and this takes its place (`platform/themes/footer.html`; one theme keeps its credit in a setting instead, and the catalog holds what that setting should say).  It is a starting point.  A footer somebody has changed since is left alone, and the command says so.  Running `site-theme` with the theme a site is already on lays it on a site made before this.  The theme it was on is removed unless it is the default, which every site keeps to fall back to.  A theme the catalog holds at a version that has been read goes on at that version.
 
 ## A site built from files: where its files come from
 
@@ -224,7 +226,7 @@ sudo site-examples guide.example.edu zensical/paper --remove
 
 **An example built from files:** `skins/zensical/bin/pack walkthrough OUT` builds the walkthrough in every skin and leaves one archive each, with the line that places it.
 
-**The examples this repository carries, one per theme,** are built and placed by one command, run on the host from a copy of the repository:
+**The examples this repository carries, one per theme,** are built and placed by one command, run on the host with `sudo` from your own account, from a copy of the repository that only root can change:
 
 ```bash
 sudo examples/wordpress/build --site theme-example.example.edu --account top_example \
@@ -232,10 +234,12 @@ sudo examples/wordpress/build --site theme-example.example.edu --account top_exa
 ```
 
 - **One example site, used for every theme in turn.**  The first theme makes it with `new-site`; each one after switches it with `site-theme` and loads that theme's pages.  So it needs one name that reaches the host, not one for each theme.
+- **It runs that copy's code as root,** so it will not start if the copy, anything in it, or any folder above it belongs to someone else or can be written by anyone but root.  The same holds for the `--pictures` folder.  Put both somewhere under root's own, and it names the first thing it finds that is not.
 - **`--pictures` is your own folder:** the four the pages name (`home.png`, `research-figure.png`, `portrait.png`, `instrument.png`).  Each stand-in person on the roster is given the portrait.  The repository ships none.  Without them the pages are built with no pictures, and it says so.
 - **It stops at the first step that fails and says which.**  Running it again picks the site up where it is.
 - **It removes nothing.**  The example site stays, on the last theme built.  Look at each placed example, then keep the site for the next change or remove it with `remove-site`.
-- **Never give it the name of a site somebody uses.**  It refuses a site whose account is not the one you named, and replaces the pages of one that is.
+- **It changes only a site it made.**  The site is marked when the build makes it, and a site of that name without the mark is refused before its theme or a page is touched, whatever account you named.
+- **News is the page that lists the posts,** set by the build, so each theme draws its own list of the three stand-in posts.
 - A theme can be built only once its words are written: `examples/wordpress/themes/THEME/`.
 
 **An example of your own, on any theme,** is a real site first.  Make a site on that theme, give it the pages and the menu you want to show, and then save it as plain files:

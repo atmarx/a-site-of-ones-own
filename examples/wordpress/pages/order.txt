@@ -1,0 +1,7 @@
+research.md
+people.md
+principal-investigator.md
+publications.md
+equipment.md
+join-us.md
+contact.md

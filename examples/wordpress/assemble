@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Put one theme's example together, ready for md2blocks and the importers.
+
+    examples/wordpress/assemble THEME OUT
+
+THEME is a catalog theme's slug.  OUT must not exist yet.  It receives:
+
+    OUT/pages/         every page in pages/, with its "{{ theme }}" line
+                       replaced by "## Laying it out in <Theme>" and the
+                       theme's own words for that page, plus the theme's own
+                       page, "Using <Theme> well", last.  md2blocks takes it
+                       as it is.
+    OUT/news/          the three stand-in posts, for import-posts.
+    OUT/people.json    the stand-in people, for Labmates.
+    OUT/papers.bib     the stand-in papers, for teachPress.
+
+The theme's words live in themes/THEME/: theme.md is its own page, and one
+file per page (research.md, people.md, ...) holds what goes under that page's
+"Laying it out".  A page with no file of the theme's stops the build, rather
+than leaving a page that says less than the others.
+
+Standard library only.
+"""
+
+import json
+import shutil
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+CATALOG = HERE.parents[1] / "platform" / "catalog.json"
+MARK = "{{ theme }}"
+
+
+def fail(message):
+    print("assemble: " + message, file=sys.stderr)
+    sys.exit(1)
+
+
+def main(argv):
+    if len(argv) != 3:
+        fail("usage: assemble THEME OUT")
+    slug, out = argv[1], Path(argv[2])
+    themes = {t["slug"]: t["name"] for t in json.loads(CATALOG.read_text())["themes"]}
+    if slug not in themes:
+        fail("%s is not a catalog theme: %s" % (slug, ", ".join(sorted(themes))))
+    name = themes[slug]
+    words = HERE / "themes" / slug
+    if not (words / "theme.md").is_file():
+        fail("themes/%s/theme.md is missing: the theme's own page" % slug)
+    if out.exists():
+        fail("%s already exists" % out)
+
+    finished = {}
+    for page in sorted((HERE / "pages").glob("*.md")):
+        lines = page.read_text().splitlines()
+        if lines.count(MARK) != 1:
+            fail("pages/%s needs one '%s' line, alone, and has %d" % (page.name, MARK, lines.count(MARK)))
+        own = words / page.name
+        if not own.is_file():
+            fail("themes/%s/%s is missing: what goes under Laying it out on that page" % (slug, page.name))
+        part = own.read_text().strip()
+        if not part or part.startswith("# "):
+            fail("themes/%s/%s holds the words alone: not empty, and no '# ' title" % (slug, page.name))
+        lines[lines.index(MARK)] = "## Laying it out in %s\n\n%s" % (name, part)
+        finished[page.name] = "\n".join(lines) + "\n"
+    unused = sorted(p.name for p in words.glob("*.md") if p.name != "theme.md" and p.name not in finished)
+    if unused:
+        fail("themes/%s has words for pages that don't exist: %s" % (slug, ", ".join(unused)))
+
+    own_page = (words / "theme.md").read_text()
+    if not own_page.startswith("# "):
+        fail("themes/%s/theme.md starts with its '# ' title" % slug)
+
+    (out / "pages").mkdir(parents=True)
+    for file_name, text in finished.items():
+        (out / "pages" / file_name).write_text(text)
+    (out / "pages" / "using-this-theme.md").write_text(own_page)
+    order = (HERE / "pages" / "order.txt").read_text().split()
+    (out / "pages" / "order.txt").write_text("\n".join(order + ["using-this-theme.md"]) + "\n")
+    shutil.copytree(HERE / "news", out / "news")
+    shutil.copy(HERE / "people.json", out / "people.json")
+    shutil.copy(HERE / "papers.bib", out / "papers.bib")
+    people = len(json.loads((HERE / "people.json").read_text())["people"])
+    print("%s: %d pages and its own, 3 posts, %d people, the papers" % (name, len(finished), people))
+
+
+if __name__ == "__main__":
+    main(sys.argv)

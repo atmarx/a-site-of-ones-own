@@ -112,11 +112,40 @@ class BlockTests(unittest.TestCase):
 
     def test_tip_is_a_panel_with_its_label(self):
         _, markup, _ = self.convert("# T\n\n> [!TIP]\n> Save often.\n")
-        self.assertIn('<!-- wp:group {"style":{"border":{"left":', markup)
-        self.assertIn('class="wp-block-group has-accent-5-background-color has-background"', markup)
+        self.assertIn('<!-- wp:group {"style":{"border":{"color":"var:preset|color|accent-3","width":"1px"}', markup)
+        self.assertIn('class="wp-block-group has-border-color has-accent-5-background-color has-background"', markup)
+        self.assertNotIn("border-left", markup)
         self.assertIn('<h3 class="wp-block-heading" style="font-size:1.25rem">Tip</h3>', markup)
         self.assertIn("<p>Save often.</p>", markup)
         self.assertNotIn("wp:quote", markup)
+
+    def test_fold_is_a_closed_details_block(self):
+        _, markup, _ = self.convert("# T\n\n> [!FOLD] Laying it out\n> **One line** each.\n> - A list too.\n")
+        self.assertTrue(markup.startswith('<!-- wp:details -->\n<details class="wp-block-details">'
+                                          "<summary>Laying it out</summary>"))
+        self.assertIn("<p><strong>One line</strong> each.</p>", markup)
+        self.assertIn("<li>A list too.</li>", markup)
+        self.assertNotIn(" open", markup)
+        self.assertNotIn("color", markup)
+
+    def test_fold_needs_a_title_and_something_inside(self):
+        for text in ("# T\n\n> [!FOLD]\n> Text.\n", "# T\n\n> [!FOLD] Title\n"):
+            with self.assertRaises(md2blocks.ConversionError):
+                self.convert(text)
+
+    def test_roster_and_papers_are_the_plugins_blocks_saved_empty(self):
+        _, markup, _ = self.convert("# T\n\n{{ roster }}\n\n{{ papers }}\n")
+        self.assertEqual(markup, "<!-- wp:labmates/roster /-->\n\n<!-- wp:labmates/papers /-->\n")
+
+    def test_a_plugin_block_takes_its_settings(self):
+        _, markup, _ = self.convert('# T\n\n{{ roster {"layout": "feature", "photoShape": "portrait"} }}\n')
+        self.assertEqual(markup, '<!-- wp:labmates/roster {"layout":"feature","photoShape":"portrait"} /-->\n')
+
+    def test_an_unknown_or_malformed_double_brace_stops_the_build(self):
+        for text in ("# T\n\n{{ theme }}\n", "# T\n\n{{ roster {layout} }}\n",
+                     '# T\n\n{{ roster ["a"] }}\n', "# T\n\n{{ roster\n"):
+            with self.assertRaises(md2blocks.ConversionError):
+                self.convert(text)
 
     def test_panel_takes_its_own_title(self):
         _, markup, _ = self.convert("# T\n\n> [!WARNING] Before you publish\n> Read it aloud.\n")

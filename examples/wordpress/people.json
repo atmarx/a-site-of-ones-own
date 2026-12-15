@@ -1,0 +1,181 @@
+{
+ "about": "The stand-ins the People page draws in every example.  Each name says what belongs in a name; each line says what belongs in a line.  photo: true means the host's drawn outline is set as their picture; false shows how the theme draws someone with none.  Shaped like Labmates' bin/seed-lab.json, plus photo.",
+ "people": [
+  {
+   "name": "The principal investigator's name, as they sign their papers",
+   "section": "principal-investigator",
+   "role": "Their title",
+   "blurb": "One line on the question the group exists to answer.  The long biography is on their own page.",
+   "photo": true,
+   "meta": {
+    "labmates_order": 1
+   }
+  },
+  {
+   "name": "Postdoctoral researcher",
+   "section": "postdoctoral-researchers",
+   "role": "Postdoctoral researcher",
+   "blurb": "What they work on, in a sentence.  Name the thing, not the field: \"how frogs hear underwater\" beats \"bioacoustics\".",
+   "photo": true,
+   "meta": {
+    "labmates_order": 2
+   }
+  },
+  {
+   "name": "A longer name, with a middle initial and a hyphen-joined surname",
+   "section": "postdoctoral-researchers",
+   "role": "Postdoctoral researcher",
+   "blurb": "Long names wrap.  Look at this card on a phone before you blame the theme.",
+   "photo": true,
+   "meta": {
+    "labmates_order": 3
+   }
+  },
+  {
+   "name": "Graduate student",
+   "section": "graduate-students",
+   "role": "PhD student, second year",
+   "blurb": "Write the year as it stands, and move it on every September.",
+   "photo": true,
+   "meta": {
+    "labmates_order": 4
+   }
+  },
+  {
+   "name": "A name with an accent, spelt right",
+   "section": "graduate-students",
+   "role": "PhD student",
+   "blurb": "Copy it from the way they write it themselves.  Ask if you aren't sure.",
+   "photo": true,
+   "meta": {
+    "labmates_order": 5
+   }
+  },
+  {
+   "name": "Graduate student, co-advised",
+   "section": "graduate-students",
+   "role": "PhD student",
+   "blurb": "Co-advised with another group?  Name it and link to it.",
+   "photo": true,
+   "meta": {
+    "labmates_order": 6
+   }
+  },
+  {
+   "name": "Graduate student",
+   "section": "graduate-students",
+   "role": "PhD student",
+   "blurb": "This line runs long on purpose.  A sentence this size sits easily on a wide screen and takes four lines on a phone, which pushes every card below it down the page.  Cut it to one line and the roster reads at a glance.",
+   "photo": true,
+   "meta": {
+    "labmates_order": 7
+   }
+  },
+  {
+   "name": "Graduate student, no photo yet",
+   "section": "graduate-students",
+   "role": "Master's student",
+   "blurb": "Someone with no photo still belongs on the page.  This is how their card looks.",
+   "photo": false,
+   "meta": {
+    "labmates_order": 8
+   }
+  },
+  {
+   "name": "The name they go by",
+   "section": "graduate-students",
+   "role": "PhD student",
+   "blurb": "Use the name they answer to, not the one on the registrar's list.",
+   "photo": true,
+   "meta": {
+    "labmates_order": 9
+   }
+  },
+  {
+   "name": "Undergraduate researcher",
+   "section": "undergraduates",
+   "role": "Undergraduate",
+   "blurb": "This is often the first place an undergraduate's name appears in public.  Put them on it.",
+   "photo": true,
+   "meta": {
+    "labmates_order": 10
+   }
+  },
+  {
+   "name": "Summer student",
+   "section": "undergraduates",
+   "role": "Summer student",
+   "blurb": "Here for a season?  List them while they're here, then move them to alumni.",
+   "photo": true,
+   "meta": {
+    "labmates_order": 11
+   }
+  },
+  {
+   "name": "Lab manager",
+   "section": "staff",
+   "role": "Lab manager",
+   "blurb": "The person a visitor actually needs.  Say what to ask them about.",
+   "photo": true,
+   "meta": {
+    "labmates_order": 12
+   }
+  },
+  {
+   "name": "A former PhD student",
+   "section": "",
+   "role": "",
+   "blurb": "",
+   "photo": true,
+   "meta": {
+    "labmates_status": "alumni",
+    "labmates_year_joined": 2018,
+    "labmates_year_left": 2024,
+    "labmates_now_at": "Where they work now and what they do there.  Prospective students read this line.",
+    "labmates_order": 13
+   }
+  },
+  {
+   "name": "A former postdoc",
+   "section": "",
+   "role": "",
+   "blurb": "",
+   "photo": true,
+   "meta": {
+    "labmates_status": "alumni",
+    "labmates_year_joined": 2020,
+    "labmates_year_left": 2023,
+    "labmates_now_at": "A faculty post, a company or a lab elsewhere.  Any of them is a good answer.",
+    "labmates_order": 14
+   }
+  },
+  {
+   "name": "A former undergraduate",
+   "section": "",
+   "role": "",
+   "blurb": "",
+   "photo": true,
+   "meta": {
+    "labmates_status": "alumni",
+    "labmates_year_joined": 2021,
+    "labmates_year_left": 2023,
+    "labmates_now_at": "Graduate school, or a job.  Both count.",
+    "labmates_order": 15
+   }
+  },
+  {
+   "name": "A former lab manager",
+   "section": "",
+   "role": "",
+   "blurb": "",
+   "photo": true,
+   "meta": {
+    "labmates_status": "alumni",
+    "labmates_year_joined": 2015,
+    "labmates_year_left": 2022,
+    "labmates_now_at": "The years they were here, and where they went next.",
+    "labmates_order": 16
+   }
+  }
+ ]
+}

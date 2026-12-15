@@ -34,9 +34,19 @@ person could have made by hand, coloured from the theme's own palette:
       > [!CARDS]                     each "- " line a card, in a grid
       > [!STEPS]                     the same, each card numbered
       > [!STEPS 3] Write it          numbered from 3, under its own title
+      > [!FOLD] Laying it out        a Details block, closed: the title shows,
+                                     the rest opens when asked.  No colour of
+                                     its own, so it wears any theme
   A card's line is "**[Title](link)**  what it is", or "**Title**  what it is".
   A button's arrow is not part of its text: a screen reader would read it.
   The markers are GitHub's alert syntax, so the source still reads well there.
+
+Two lines stand for blocks a plugin draws, so the page holds the block and
+the plugin fills it:
+    {{ roster }}     the Labmates People block
+    {{ papers }}     the Labmates Papers block
+Either may be followed by the block's settings as one JSON object, such as
+{{ roster {"layout": "feature"} }}.  Any other "{{" line stops the build.
 
 Pages are ordered front page first, then as the front page links to them.
 An optional order.txt in the source directory, one page per line, takes
@@ -166,13 +176,15 @@ def panel(kind, title, lines, resolve):
         if line is not None:
             inner += paragraph(line, resolve)
     if kind in ("TIP", "NOTE"):
+        # A tint and a hairline all round.  Never a coloured bar down one
+        # side: it reads as a machine's idea of emphasis.
         return group(
             inner,
-            {"style": {"border": {"left": {"color": "var:preset|color|accent-3", "width": "4px"}},
+            {"style": {"border": {"color": "var:preset|color|accent-3", "width": "1px"},
                        "spacing": _PADDING},
              "backgroundColor": "accent-5", "layout": {"type": "constrained"}},
-            "has-accent-5-background-color has-background",
-            "border-left-color:var(--wp--preset--color--accent-3);border-left-width:4px;" + _PADDING_CSS,
+            "has-border-color has-accent-5-background-color has-background",
+            "border-color:var(--wp--preset--color--accent-3);border-width:1px;" + _PADDING_CSS,
         )
     return group(
         inner,
@@ -181,6 +193,44 @@ def panel(kind, title, lines, resolve):
         "has-contrast-color has-accent-1-background-color has-text-color has-background",
         _PADDING_CSS,
     )
+
+
+def fold(title, lines, resolve):
+    """A core Details block, closed: the title is its summary."""
+    inner = ""
+    items = []
+    for line in lines + [None]:
+        bullet = _BULLET.match(line) if line is not None else None
+        if bullet:
+            items.append(bullet.group(1))
+            continue
+        if items:
+            inner += list_block(items, False, resolve)
+            items = []
+        if line is not None:
+            inner += paragraph(line, resolve)
+    return block("details", '<details class="wp-block-details"><summary>%s</summary>%s</details>'
+                 % (inline(title, resolve), inner))
+
+
+_PLUGIN_BLOCKS = {"roster": "labmates/roster", "papers": "labmates/papers"}
+_PLUGIN_LINE = re.compile(r"^\{\{\s*(?P<name>[a-z]+)(?:\s+(?P<settings>\{.*\}))?\s*\}\}$")
+
+
+def plugin_block(name, settings, fail):
+    """A block a plugin draws.  Saved empty: the plugin writes what it shows."""
+    if name not in _PLUGIN_BLOCKS:
+        fail("'{{ %s }}' is not a block this converter knows: %s" % (name, ", ".join(sorted(_PLUGIN_BLOCKS))))
+    attributes = None
+    if settings:
+        try:
+            attributes = json.loads(settings)
+        except ValueError:
+            fail("the settings after '{{ %s' are not one JSON object" % name)
+        if not isinstance(attributes, dict):
+            fail("the settings after '{{ %s' are not one JSON object" % name)
+    text = json.dumps(attributes, separators=(",", ":")) + " " if attributes else ""
+    return "<!-- wp:%s %s/-->" % (_PLUGIN_BLOCKS[name], text)
 
 
 _CARD = re.compile(r"^\*\*(?P<head>.+?)\*\*\s*(?P<body>.*)$")
@@ -271,7 +321,7 @@ _HEADING = re.compile(r"^(#{1,6})\s+(.*\S)\s*$")
 _BULLET = re.compile(r"^[-*]\s+(.*)$")
 _TASK = re.compile(r"^\[[ xX]\]\s+(.*)$")
 _NUMBERED = re.compile(r"^\d+\.\s+(.*)$")
-_PANEL_MARKER = re.compile(r"^\[!(?P<kind>LEAD|TIP|NOTE|IMPORTANT|WARNING|CARDS|STEPS)(?:\s+(?P<first>\d+))?\]"
+_PANEL_MARKER = re.compile(r"^\[!(?P<kind>LEAD|TIP|NOTE|IMPORTANT|WARNING|CARDS|STEPS|FOLD)(?:\s+(?P<first>\d+))?\]"
                            r"(?:\s+(?P<title>.*\S))?\s*$")
 _BUTTON_LINE = re.compile(r"^\[(?P<text>[^\]]*→)\]\((?P<href>[^)\s]+)\)$")
 _TABLE_RULE = re.compile(r"^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?$")
@@ -359,6 +409,12 @@ def convert(markdown, resolve):
                                         marker.group("title")))
             elif marker and marker.group("first"):
                 fail("only [!STEPS N] takes a starting number")
+            elif marker and marker.group("kind") == "FOLD":
+                if not marker.group("title"):
+                    fail("[!FOLD] needs a title: it is all a visitor sees until they open it")
+                if len(quoted) < 2:
+                    fail("[!FOLD] needs something inside it")
+                blocks.append(fold(marker.group("title"), quoted[1:], resolve))
             elif marker and marker.group("kind") == "LEAD":
                 if marker.group("title"):
                     fail("[!LEAD] takes no title")
@@ -410,6 +466,14 @@ def convert(markdown, resolve):
                 items.append(task.group(1) if task else text)
                 index += 1
             blocks.append(list_block(items, bool(numbered), resolve))
+            continue
+
+        if stripped.startswith("{{"):
+            match = _PLUGIN_LINE.match(stripped)
+            if not match:
+                fail("a '{{' line is '{{ name }}' or '{{ name {settings} }}', alone on its line")
+            blocks.append(plugin_block(match.group("name"), match.group("settings"), fail))
+            index += 1
             continue
 
         # One paragraph per line is the house convention, so a line is a paragraph.

@@ -384,7 +384,7 @@
 			const lead = ( t.leads || [] )[ 0 ];
 			return '<section class="team team-named"><div>You are named on ' + esc( unitName( t.me.on ) ) + ( t.me.label ? ' for ' + tag( t.me.label ) : '' ) + ', since ' + esc( t.me.day ) + '.'
 				+ ( lead ? '  Your lead is <span class="person">' + esc( lead.name || lead.address ) + '</span>' + ( lead.on !== t.me.on ? ', of ' + esc( unitName( lead.on ) ) : '' ) + '.' : '' )
-				+ info( 'being named', 'It lets you read every site under ' + esc( unitName( t.me.on ) ) + ' here.  Nothing on a site can be changed from this page.  '
+				+ info( 'being named', 'It lets you read every site under ' + esc( unitName( t.me.on ) ) + ' here, and ask for a hold on one.  Nothing on a site can be changed from this page.  '
 					+ ( lead ? esc( lead.name || lead.address ) + ' (' + esc( lead.address ) + ') leads over you: ask them if something about being named is wrong.  ' : '' )
 					+ 'A lead over ' + esc( unitName( t.me.on ) ) + ' or the hosting team can take you off.', true ) + '</div></section>';
 		}
@@ -393,7 +393,7 @@
 		const order = under( me.root );
 		// A naming asked by someone else is the one the reader would not expect, so the part opens by itself for it.
 		const surprise = waiting.some( ( w ) => w.by !== me.address );
-		const wait = waiting.length ? '<h3>Waiting a day' + info( 'waiting', 'A naming counts a day after it is asked.  Until then any lead over that unit, or the hosting team, can take it back.  The person is shown nothing while it waits.' ) + '</h3>'
+		const wait = waiting.length ? '<h3>Waiting a day' + info( 'waiting', 'A naming counts a day after it is asked.  The day is a cool-off: nothing here can look an address up, so a wrong one has a day to be noticed.  Until then any lead over that unit, or the hosting team, can take it back.  The person is shown nothing on this page while it waits.' ) + '</h3>'
 			+ '<ul class="team-list">' + waiting.map( ( w ) => '<li' + ( w.by !== me.address ? ' class="team-other"' : '' ) + '><span class="team-who">' + person( w ) + tag( w.label ) + '</span>'
 				+ '<span class="small team-when">' + ( w.by !== me.address ? mark( 'look', 'Not asked by you.' ) : '' ) + 'On ' + esc( unitName( w.on ) ) + '.  Asked by ' + whom( w.by ) + ' ' + utc( w.asked ) + '; counts from ' + utc( w.counts ) + '.</span>'
 				+ '<button type="button" class="link" data-ask="cancel-naming" data-on="' + esc( w.on ) + '" data-who="' + esc( w.address ) + '">Take back</button></li>' ).join( '' ) + '</ul>' : '';
@@ -414,7 +414,9 @@
 			+ '<label class="field"><span>What they are there for <em>optional</em></span><input type="text" name="label" maxlength="20" list="team-labels" autocapitalize="off" spellcheck="false"></label>'
 			+ '<datalist id="team-labels">' + ( t.labels || [] ).map( ( l ) => '<option value="' + esc( l ) + '">' ).join( '' ) + '</datalist>'
 			+ '<div class="send"><button type="submit" class="button">Ask to name them</button>'
-			+ info( 'naming someone', 'It counts a day from now.  Until then you, any lead over that unit, or the hosting team can take it back.  Only an address your institution’s sign-in gives out can be named.  Once named they read every site under that unit, and can change none.' ) + '</div></form></details>';
+			+ info( 'naming someone', 'It counts a day from now.  The day is a cool-off: nothing here can look an address up in a directory, so a mistyped or wrong address has a day to be noticed.  '
+				+ ( t.mail ? 'They are told by mail now, and so are the other leads over that unit.  ' : 'This host sends no mail, so tell them yourself.  ' )
+				+ 'Until it counts, you, any lead over that unit, or the hosting team can take it back.  Only an address your institution’s sign-in gives out can be named.  Once named they read every site under that unit and can ask for a hold on one; they change nothing on a site.' ) + '</div></form></details>';
 		const count = plural( named.length, 'person named', 'people named' ) + ( waiting.length ? ', ' + waiting.length + ' waiting' : '' );
 		return '<section class="team">' + fold( 'People named here', esc( count ),
 			'<div class="team-you">You lead ' + esc( unitName( t.lead.on ) ) + ', affirmed ' + esc( t.lead.affirmed ) + '.'

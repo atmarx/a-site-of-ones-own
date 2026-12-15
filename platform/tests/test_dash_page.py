@@ -67,6 +67,12 @@ class TheReaderIsWhoTheHostSays(unittest.TestCase):
         # The host refuses it, so the page does not offer it: a lead, the reader included, is taken off by the hosting team.
         self.assertIn("+ ( p.lead ? '' : '<button type=\"button\" class=\"link\" data-ask=\"unname\"", SCRIPT)
 
+    def test_naming_someone_says_whether_they_are_told_and_never_that_they_change_nothing(self):
+        # Someone named can ask for a hold, so "change none" was not true; and the host says whether it mails them.
+        self.assertNotIn("and can change none", SCRIPT)
+        self.assertIn("( t.mail ? 'They are told by mail now", SCRIPT)
+        self.assertIn("'This host sends no mail, so tell them yourself.  '", SCRIPT)
+
     def test_a_naming_the_reader_did_not_ask_for_opens_the_part_by_itself(self):
         self.assertIn("const surprise = waiting.some( ( w ) => w.by !== me.address );", SCRIPT)
 

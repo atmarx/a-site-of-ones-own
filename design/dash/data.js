@@ -326,6 +326,8 @@ window.DASH = {
 			team: {
 				lead: { on: 'cas', affirmed: '2026-03-02' },
 				labels: [ 'marketing', 'tech' ],
+				// NEW: true when this host sends mail (it has a relay), so a naming tells the person and the leads over the unit.
+				mail: true,
 				named: [
 					{ on: 'cas', address: 'marta.lindqvist@northwinds.example', name: 'Marta Lindqvist', label: 'marketing', lead: true, by: 'the hosting team', day: '2025-09-01' },
 					{ on: 'cas', address: 'olu.adeyemi@northwinds.example', name: 'Olu Adeyemi', label: 'tech', by: 'the hosting team', day: '2025-09-01' },

@@ -16,6 +16,7 @@ xram, 2026-12-15: *"we're pulling our 'fake research group' info and replacing i
 | `people.json` | Twelve stand-in people and four alumni, for Labmates: the shape of its `bin/seed-lab.json`, plus `photo`. |
 | `load-people.php` | `wp eval-file load-people.php people.json PICTURES` loads the stand-ins into Labmates, each with its own copy of `PICTURES/portrait.png`.  Marks all it makes; replaces them on a second run; refuses a site holding anyone it didn't make. |
 | `papers.bib` | Thirteen stand-in papers over four years, for teachPress's BibTeX import.  The same entries as the Zensical walkthrough. |
+| `load-papers.php` | `wp eval-file load-papers.php papers.bib --user=LOGIN` puts the papers into teachPress through its own BibTeX import.  Safe to run twice: each paper is matched by its key. |
 | `assemble` | `assemble THEME OUT` puts one theme's example together.  `md2blocks` takes `OUT/pages` as it is. |
 
 ## The pages

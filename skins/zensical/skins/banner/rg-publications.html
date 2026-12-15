@@ -1,0 +1,30 @@
+{#- Publications, newest year first.  Plain text fields, so a BibTeX or
+    CSL-JSON export can be turned into this front matter by a script.
+
+    Front matter:
+      template: rg-publications.html
+      years:
+        - year: 2026
+          items: [{authors, title, venue, links: [{label, url}]}]
+    The page's Markdown body comes first: how to get a copy, what counts. -#}
+{% extends "main.html" %}
+
+{% block content %}
+{% if "<h1" not in page.content %}<h1>{{ page.title }}</h1>{% endif %}
+{% if page.content %}<div class="rg-prose">{{ page.content }}</div>{% endif %}
+{% for y in page.meta.years %}
+  <section class="rg-section" aria-labelledby="rg-year-{{ y.year }}">
+    <h2 id="rg-year-{{ y.year }}">{{ y.year }}</h2>
+    <ol class="rg-list rg-pubs">
+      {% for p in y.items %}
+        <li>
+          <p class="rg-pub__title">{{ p.title }}</p>
+          <p class="rg-pub__authors">{{ p.authors }}</p>
+          <p class="rg-meta">{{ p.venue }}</p>
+          {% set links = p.links %}{% include "partials/rg/links.html" %}
+        </li>
+      {% endfor %}
+    </ol>
+  </section>
+{% endfor %}
+{% endblock %}

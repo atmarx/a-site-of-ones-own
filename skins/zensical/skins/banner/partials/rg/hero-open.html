@@ -1,0 +1,16 @@
+{#- The home page hero: the one bold place.  Night ground, the brand texture,
+    the group's name set large in the heading face.  Opened here, closed by
+    hero-close.html, so each home template can put its own slot between. -#}
+{% set g = config.extra.group %}
+<header class="rg-hero" aria-labelledby="rg-hero-name">
+  <div class="rg-hero__inner md-grid">
+    <div class="rg-hero__text">
+      {% if g.kind %}<p class="rg-hero__kind">{{ g.kind }}</p>{% endif %}
+      <h1 class="rg-hero__name" id="rg-hero-name">{{ g.name | d(config.site_name, true) }}</h1>
+      {% if page.meta.lede %}<p class="rg-hero__lede">{{ page.meta.lede }}</p>{% endif %}
+      {% if g.home %}
+        <p class="rg-hero__home">
+          {% if g.home_url %}<a href="{{ g.home_url }}">{{ g.home }}</a>{% else %}{{ g.home }}{% endif %}
+        </p>
+      {% endif %}
+    </div>

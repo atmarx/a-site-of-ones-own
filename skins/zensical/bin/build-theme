@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""Turn a DESIGN.md and a roles.yml into the theme's tokens.css.
+
+    bin/build-theme [roles.yml] [--out theme/assets/rg]
+
+roles.yml names, for every role the theme's CSS uses, which DESIGN.md token
+plays it.  This script resolves those references, writes tokens.css (light and
+dark schemes, the night chrome, type, shape, space), copies the brand files the
+theme shows, and checks contrast.  Any text pair under 4.5:1, or a UI mark
+under 3:1, fails the build: fix the role choice in roles.yml, not the CSS.
+
+Needs Python 3.9+ and PyYAML.  Writes nothing outside --out.
+"""
+import argparse
+import re
+import shutil
+import sys
+from pathlib import Path
+
+import yaml
+
+HERE = Path(__file__).resolve().parent.parent
+
+SCHEME_ROLES = ["surface", "raised", "ink", "ink-muted", "heading", "rule", "link",
+                "link-hover", "focus", "accent", "button-bg", "button-ink", "code-bg"]
+CHROME_ROLES = ["header-bg", "header-ink", "header-title", "header-accent", "hero-bg",
+                "hero-panel", "hero-ink", "hero-title", "hero-label", "hero-link",
+                "hero-accent"]
+TYPE_LEVELS = ["display", "h1", "h2", "h3", "lede", "body", "small", "label",
+               "caption", "code"]
+STACKS = ["heading-stack", "body-stack", "mono-stack"]
+SPACE = ["xs", "sm", "md", "lg", "xl", "xxl"]
+
+# (foreground, background, minimum).  4.5 is WCAG AA for text; 3.0 for UI marks.
+SCHEME_PAIRS = [
+    ("ink", "surface", 4.5), ("ink", "raised", 4.5), ("ink", "code-bg", 4.5),
+    ("ink-muted", "surface", 4.5), ("ink-muted", "raised", 4.5),
+    ("heading", "surface", 4.5), ("link", "surface", 4.5), ("link", "raised", 4.5),
+    ("link-hover", "surface", 4.5), ("button-ink", "button-bg", 4.5),
+    ("focus", "surface", 3.0), ("accent", "surface", 3.0),
+]
+CHROME_PAIRS = [
+    ("header-ink", "header-bg", 4.5), ("header-title", "header-bg", 4.5),
+    ("header-accent", "header-bg", 3.0), ("hero-ink", "hero-bg", 4.5),
+    ("hero-title", "hero-bg", 4.5), ("hero-label", "hero-bg", 4.5),
+    ("hero-link", "hero-bg", 4.5), ("hero-ink", "hero-panel", 4.5),
+    ("hero-link", "hero-panel", 4.5), ("hero-accent", "hero-bg", 3.0),
+]
+
+
+class RoleError(Exception):
+    pass
+
+
+def front_matter(path):
+    text = path.read_text(encoding="utf-8")
+    m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+    if not m:
+        raise RoleError(f"{path}: no YAML front matter")
+    return yaml.safe_load(m.group(1))
+
+
+def resolve(design, value, where):
+    """A role value is "{group.token}" or {value: ..., from: ...}."""
+    if isinstance(value, dict):
+        if "value" not in value or not value.get("from"):
+            raise RoleError(f"{where}: a literal needs both 'value' and 'from' (the DESIGN.md section)")
+        return value["value"]
+    if isinstance(value, str):
+        m = re.fullmatch(r"\{([\w-]+)\.([\w-]+)\}", value.strip())
+        if not m:
+            raise RoleError(f"{where}: {value!r} is a bare literal; reference a token or give {{value, from}}")
+        group, token = m.groups()
+        try:
+            return design[group][token]
+        except (KeyError, TypeError):
+            raise RoleError(f"{where}: {value} is not in the DESIGN.md front matter") from None
+    raise RoleError(f"{where}: unreadable value {value!r}")
+
+
+def need(section, roles, name):
+    if not isinstance(section, dict):
+        raise RoleError(f"roles.yml: '{name}' is missing")
+    missing = [r for r in roles if r not in section]
+    if missing:
+        raise RoleError(f"roles.yml: '{name}' is missing {', '.join(missing)}")
+
+
+def hex_rgb(color, where):
+    c = str(color).strip().lstrip("#")
+    if len(c) == 3:
+        c = "".join(ch * 2 for ch in c)
+    if not re.fullmatch(r"[0-9a-fA-F]{6}", c):
+        raise RoleError(f"{where}: {color!r} is not a #rrggbb color")
+    return tuple(int(c[i:i + 2], 16) / 255 for i in (0, 2, 4))
+
+
+def luminance(rgb):
+    def lin(v):
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+    r, g, b = (lin(v) for v in rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(a, b):
+    la, lb = sorted((luminance(a), luminance(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+def size(value, where):
+    """rem against a 16px root, or px; both become multiples of --rg-rem."""
+    s = str(value).strip()
+    m = re.fullmatch(r"([\d.]+)(rem|px)", s)
+    if not m:
+        raise RoleError(f"{where}: size {value!r} must be rem or px")
+    n = float(m.group(1)) / (16 if m.group(2) == "px" else 1)
+    return f"calc({n:g} * var(--rg-rem))"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("roles", nargs="?", default=str(HERE / "roles.yml"))
+    ap.add_argument("--out", default=str(HERE / "theme" / "assets" / "rg"))
+    args = ap.parse_args()
+
+    roles_path = Path(args.roles).resolve()
+    out = Path(args.out).resolve()
+    try:
+        roles = yaml.safe_load(roles_path.read_text(encoding="utf-8"))
+        design_path = (roles_path.parent / roles["design"]).resolve()
+        design = front_matter(design_path)
+
+        need(roles.get("schemes", {}).get("light"), SCHEME_ROLES, "schemes.light")
+        need(roles.get("schemes", {}).get("dark"), SCHEME_ROLES, "schemes.dark")
+        need(roles.get("chrome"), CHROME_ROLES, "chrome")
+        need(roles.get("type"), STACKS + TYPE_LEVELS, "type")
+        need(roles.get("shape"), ["radius-sm", "radius-md"], "shape")
+        need(roles.get("space"), SPACE, "space")
+
+        schemes = {s: {r: resolve(design, roles["schemes"][s][r], f"schemes.{s}.{r}")
+                       for r in SCHEME_ROLES} for s in ("light", "dark")}
+        chrome = {r: resolve(design, roles["chrome"][r], f"chrome.{r}") for r in CHROME_ROLES}
+
+        lines = ["/* GENERATED by bin/build-theme from roles.yml and",
+                 f"   {design_path.name}.  Do not edit: change roles.yml and rebuild. */", "",
+                 ":root {",
+                 "  /* DESIGN.md sizes are rem against 16px; the theme's root is larger. */",
+                 "  --rg-rem: 0.8rem;"]
+        for stack in STACKS:
+            lines.append(f"  --rg-font-{stack.removesuffix('-stack')}: "
+                         f"{resolve(design, roles['type'][stack], f'type.{stack}')};")
+        for level in TYPE_LEVELS:
+            t = resolve(design, roles["type"][level], f"type.{level}")
+            if not isinstance(t, dict):
+                raise RoleError(f"type.{level}: must reference a typography token")
+            lines.append(f"  --rg-{level}-size: {size(t['fontSize'], f'type.{level}')};")
+            lines.append(f"  --rg-{level}-weight: {t.get('fontWeight', 400)};")
+            lines.append(f"  --rg-{level}-leading: {t.get('lineHeight', 1.5)};")
+            lines.append(f"  --rg-{level}-tracking: {t.get('letterSpacing', 'normal')};")
+        case = roles["type"].get("label-case")
+        lines.append(f"  --rg-label-case: {resolve(design, case, 'type.label-case') if case else 'none'};")
+        for r in ("radius-sm", "radius-md"):
+            lines.append(f"  --rg-{r}: {resolve(design, roles['shape'][r], f'shape.{r}')};")
+        for s in SPACE:
+            lines.append(f"  --rg-space-{s}: {size(resolve(design, roles['space'][s], f'space.{s}'), f'space.{s}')};")
+        for r in CHROME_ROLES:
+            lines.append(f"  --rg-{r}: {chrome[r]};")
+        lines.append("}")
+        for scheme, selector in (("light", ':root, [data-md-color-scheme="default"]'),
+                                 ("dark", '[data-md-color-scheme="slate"]')):
+            lines += ["", f"{selector} {{"]
+            lines += [f"  --rg-{r}: {schemes[scheme][r]};" for r in SCHEME_ROLES]
+            lines.append("}")
+
+        # Brand files, copied in so a site never hot-links the kit.  Their
+        # url()s live in this file so they resolve against it, not the page.
+        brand = out / "brand"
+        if brand.exists():
+            shutil.rmtree(brand)
+        for name, spec in (roles.get("assets") or {}).items():
+            if not spec:
+                continue
+            if not spec.get("from"):
+                raise RoleError(f"assets.{name}: say which DESIGN.md section allows it ('from')")
+            src = (roles_path.parent / spec["file"]).resolve()
+            if not src.is_file():
+                raise RoleError(f"assets.{name}: {src} does not exist")
+            brand.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, brand / f"{name}{src.suffix}")
+            if name == "hero-texture":
+                rule = [f'background-image: url("brand/{name}{src.suffix}");',
+                        f"background-position: {spec.get('position', 'center')};"]
+                if spec.get("mirror"):
+                    rule.append("transform: scaleX(-1);")
+                lines += ["", ".rg-hero::before {"] + [f"  {r}" for r in rule] + ["}"]
+
+        # Contrast: the gate.
+        failures, report = [], []
+        for scheme in ("light", "dark"):
+            for fg, bg, floor in SCHEME_PAIRS:
+                where = f"{scheme}: {fg} on {bg}"
+                ratio = contrast(hex_rgb(schemes[scheme][fg], where), hex_rgb(schemes[scheme][bg], where))
+                report.append((where, ratio, floor))
+        for fg, bg, floor in CHROME_PAIRS:
+            where = f"chrome: {fg} on {bg}"
+            ratio = contrast(hex_rgb(chrome[fg], where), hex_rgb(chrome[bg], where))
+            report.append((where, ratio, floor))
+        for where, ratio, floor in report:
+            ok = ratio >= floor
+            if not ok:
+                failures.append(where)
+            print(f"  {'ok  ' if ok else 'FAIL'} {ratio:5.2f}:1 (needs {floor}) {where}")
+    except RoleError as e:
+        print(f"build-theme: {e}", file=sys.stderr)
+        return 2
+
+    if failures:
+        print(f"build-theme: {len(failures)} pair(s) fail contrast; tokens.css not written.  "
+              "Pick another token for the role in roles.yml.", file=sys.stderr)
+        return 1
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "tokens.css").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"build-theme: wrote {out / 'tokens.css'}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

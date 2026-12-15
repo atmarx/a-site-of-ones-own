@@ -1,0 +1,79 @@
+# roles.yml for the second brand: what an agent writes after reading its DESIGN.md.
+design: DESIGN.md
+
+schemes:
+  light:
+    surface: "{colors.surface}"
+    raised: "{colors.white}"
+    ink: "{colors.on-surface}"
+    ink-muted: "{colors.secondary}"
+    heading: "{colors.primary}"
+    rule: "{colors.line}"
+    link: "{colors.primary}"
+    link-hover: "{colors.moss-950}"
+    focus: "{colors.tertiary}"
+    accent: "{colors.tertiary}"
+    button-bg: "{colors.primary}"
+    button-ink: "{colors.on-primary}"
+    code-bg: "{colors.white}"
+  dark:
+    surface: "{colors.moss-950}"
+    raised: "{colors.moss-900}"
+    ink: "{colors.fern-text}"
+    ink-muted: "{colors.fern-text}"
+    heading: "{colors.white}"
+    rule: "{colors.moss-900}"
+    link: "{colors.lichen}"
+    link-hover: "{colors.white}"
+    focus: "{colors.ochre-bright}"
+    accent: "{colors.ochre-bright}"
+    button-bg: "{colors.lichen}"
+    button-ink: "{colors.moss-950}"
+    code-bg: "{colors.moss-900}"
+
+# "The header is white.  The hero is moss with white type."
+chrome:
+  header-bg: "{colors.white}"
+  header-ink: "{colors.on-surface}"
+  header-title: "{colors.primary}"
+  header-accent: "{colors.tertiary}"
+  hero-bg: "{colors.primary}"
+  hero-panel: "{colors.moss-900}"
+  hero-ink: "{colors.white}"
+  hero-title: "{colors.white}"
+  hero-label: "{colors.lichen}"
+  hero-link: "{colors.lichen}"
+  hero-accent: "{colors.ochre-bright}"
+
+type:
+  heading-stack:
+    value: '"Avenir Next", "Segoe UI", Candara, "Gill Sans", "Noto Sans", sans-serif'
+    from: "Typography: one family, a humanist sans"
+  body-stack:
+    value: '"Avenir Next", "Segoe UI", Candara, "Gill Sans", "Noto Sans", sans-serif'
+    from: "Typography: one family, a humanist sans"
+  mono-stack:
+    value: 'ui-monospace, Menlo, Consolas, monospace'
+    from: "Typography: code-sm"
+  display: "{typography.headline-lg}"
+  h1: "{typography.headline-lg}"
+  h2: "{typography.headline-md}"
+  h3: "{typography.headline-sm}"
+  lede: "{typography.body-lg}"
+  body: "{typography.body-md}"
+  small: "{typography.body-sm}"
+  label: "{typography.label-sm}"
+  caption: "{typography.caption}"
+  code: "{typography.code-sm}"
+
+shape:
+  radius-sm: "{rounded.sm}"
+  radius-md: "{rounded.md}"
+
+space:
+  xs: "{spacing.xs}"
+  sm: "{spacing.sm}"
+  md: "{spacing.md}"
+  lg: "{spacing.lg}"
+  xl: "{spacing.xl}"
+  xxl: "{spacing.xxl}"

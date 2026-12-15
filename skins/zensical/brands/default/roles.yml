@@ -1,0 +1,80 @@
+# roles.yml for the platform's default look: which DESIGN.md token plays each role.
+design: DESIGN.md
+
+schemes:
+  light:
+    surface: "{colors.surface}"
+    raised: "{colors.white}"
+    ink: "{colors.on-surface}"
+    ink-muted: "{colors.secondary}"
+    heading: "{colors.primary}"
+    rule: "{colors.line}"
+    link: "{colors.primary}"
+    link-hover: "{colors.primary-deep}"
+    focus: "{colors.tertiary}"
+    accent: "{colors.tertiary}"
+    button-bg: "{colors.primary}"
+    button-ink: "{colors.on-primary}"
+    code-bg: "{colors.white}"
+  # "Dark scheme: night-950 page, night-900 panels ... Tertiary's place is taken by sky."
+  dark:
+    surface: "{colors.night-950}"
+    raised: "{colors.night-900}"
+    ink: "{colors.night-text}"
+    ink-muted: "{colors.night-muted}"
+    heading: "{colors.white}"
+    rule: "{colors.night-900}"
+    link: "{colors.sky}"
+    link-hover: "{colors.sky-pale}"
+    focus: "{colors.sky}"
+    accent: "{colors.sky}"
+    button-bg: "{colors.sky}"
+    button-ink: "{colors.night-950}"
+    code-bg: "{colors.night-900}"
+
+# "The header is white with blue ink.  The hero is primary-deep with white type."
+chrome:
+  header-bg: "{colors.white}"
+  header-ink: "{colors.on-surface}"
+  header-title: "{colors.primary}"
+  header-accent: "{colors.tertiary}"
+  hero-bg: "{colors.primary-deep}"
+  hero-panel: "{colors.night-900}"
+  hero-ink: "{colors.white}"
+  hero-title: "{colors.white}"
+  hero-label: "{colors.sky-pale}"
+  hero-link: "{colors.sky-pale}"
+  hero-accent: "{colors.sky}"
+
+type:
+  heading-stack:
+    value: 'Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif'
+    from: "Typography: titles in a book serif"
+  body-stack:
+    value: 'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif'
+    from: "Typography: everything else in the system's own sans"
+  mono-stack:
+    value: 'ui-monospace, Menlo, Consolas, monospace'
+    from: "Typography: code"
+  display: "{typography.headline-lg}"
+  h1: "{typography.headline-lg}"
+  h2: "{typography.headline-md}"
+  h3: "{typography.headline-sm}"
+  lede: "{typography.body-lg}"
+  body: "{typography.body-md}"
+  small: "{typography.body-sm}"
+  label: "{typography.label-sm}"
+  caption: "{typography.caption}"
+  code: "{typography.code-sm}"
+
+shape:
+  radius-sm: "{rounded.sm}"
+  radius-md: "{rounded.md}"
+
+space:
+  xs: "{spacing.xs}"
+  sm: "{spacing.sm}"
+  md: "{spacing.md}"
+  lg: "{spacing.lg}"
+  xl: "{spacing.xl}"
+  xxl: "{spacing.xxl}"

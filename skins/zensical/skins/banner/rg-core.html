@@ -1,0 +1,89 @@
+{#- Home page for a core facility: shared instruments or services that other
+    groups book.  Its job is to answer "can I use it, how do I start, what does
+    it cost", so the access steps sit in the hero, where the eye lands first.
+
+    Front matter:
+      template: rg-core.html
+      hide: [navigation, toc]
+      lede: one sentence on what the core does for whom
+      access: [{title, text}]              the steps to start, in order
+      instruments: [{name, kind, text, status?, url?}]
+      rates: {note?, columns: [..], rows: [[..], ..]}
+      acknowledge: the sentence users put in their papers
+    Site config (extra.group): name, kind, home, home_url, email, location, hours
+    The page's Markdown body follows the instruments. -#}
+{% extends "main.html" %}
+
+{% block tabs %}
+  {{ super() }}
+  {% set g = config.extra.group %}
+  {% include "partials/rg/hero-open.html" %}
+  {% if page.meta.access %}
+    <section class="rg-hero__slot rg-hero__panel" aria-labelledby="rg-access">
+      <h2 id="rg-access" class="rg-hero__slot-label">{{ page.meta.access_title | d("How to start", true) }}</h2>
+      <ol class="rg-list rg-steps">
+        {% for s in page.meta.access %}
+          <li><strong>{{ s.title }}</strong> {{ s.text }}</li>
+        {% endfor %}
+      </ol>
+      {% if g.email %}<p class="rg-hero__contact"><a href="mailto:{{ g.email }}">{{ g.email }}</a></p>{% endif %}
+    </section>
+  {% endif %}
+  {% include "partials/rg/hero-close.html" %}
+{% endblock %}
+
+{% block content %}
+{% set g = config.extra.group %}
+<div class="rg-home rg-home--core">
+  <div class="rg-home__main">
+    {% if page.meta.instruments %}
+      <section class="rg-section" aria-labelledby="rg-instruments">
+        <h2 id="rg-instruments">{{ page.meta.instruments_title | d("Instruments", true) }}</h2>
+        <ul class="rg-list rg-instruments">
+          {% for i in page.meta.instruments %}
+            <li>
+              <h3>{% if i.url %}<a href="{{ i.url | url }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %}</h3>
+              <p class="rg-meta">{{ i.kind }}</p>
+              {% if i.status %}<p class="rg-meta rg-status">{{ i.status }}</p>{% endif %}
+              <p>{{ i.text }}</p>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+    {% if page.content %}<div class="rg-prose">{{ page.content }}</div>{% endif %}
+    {% if page.meta.rates %}
+      {% set r = page.meta.rates %}
+      <section class="rg-section" aria-labelledby="rg-rates">
+        <h2 id="rg-rates">{{ r.title | d("Rates", true) }}</h2>
+        <div class="rg-table-wrap">
+          <table class="rg-table">
+            <thead><tr>{% for c in r.columns %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead>
+            <tbody>
+              {% for row in r.rows %}
+                <tr>{% for cell in row %}{% if loop.first %}<th scope="row">{{ cell }}</th>{% else %}<td>{{ cell }}</td>{% endif %}{% endfor %}</tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if r.note %}<p class="rg-meta">{{ r.note }}</p>{% endif %}
+      </section>
+    {% endif %}
+  </div>
+  <aside class="rg-home__aside" aria-label="Visiting and citing">
+    {% if g.location or g.hours %}
+      <h2>Find us</h2>
+      <dl class="rg-facts">
+        {% if g.location %}<dt>Where</dt><dd>{{ g.location }}</dd>{% endif %}
+        {% if g.hours %}<dt>Hours</dt><dd>{{ g.hours }}</dd>{% endif %}
+        {% if g.email %}<dt>Email</dt><dd><a href="mailto:{{ g.email }}">{{ g.email }}</a></dd>{% endif %}
+      </dl>
+    {% endif %}
+    {% if page.meta.acknowledge %}
+      <h2>Cite the core</h2>
+      <p class="rg-meta">Put this in the acknowledgements of any paper that used our instruments.</p>
+      <div class="rg-cite"><pre><code>{{ page.meta.acknowledge }}</code></pre></div>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,53 @@
+# Skins for sites built with Zensical
+
+A research group whose site is built from files picks a **skin**: how the
+site looks.  The host's institution picks the **brand**: its colours, faces
+and sizes, from a `DESIGN.md`.  Any skin wears any brand.
+
+| Skin | Suits | |
+|---|---|---|
+| `banner` | any group; the first one | A strong band across the top of the home page, with the group's name and who leads it |
+
+Every skin draws the same five page templates from the same front matter, so
+a group changes skin by changing one line and nothing else.  What a skin must
+do is in [`SKINS.md`](SKINS.md).
+
+| Template | For | |
+|---|---|---|
+| `rg-lab.html` | a PI-led lab | home page |
+| `rg-core.html` | a core facility other groups book | home page |
+| `rg-collab.html` | a collaborative: several projects, several partners | home page |
+| `rg-people.html` | any of them: people by role, alumni with where they went | |
+| `rg-publications.html` | any of them: papers by year, with links | |
+
+## Trying them
+
+```bash
+bin/preview banner lab                 # the platform's default brand
+bin/preview banner core fernbank       # a second, invented brand
+bin/preview banner collab path/to/roles.yml
+```
+
+Each builds into `/tmp/rg-preview/` and prints where.  The kit itself is never
+written to.  Set `ZENSICAL` to a Zensical 0.1.5 if there isn't one on the path.
+
+## Brands
+
+- `brands/default/` is the platform's own look: a gentle blue, serif titles
+  over a plain sans.  A host wears it until its institution gives it a
+  `DESIGN.md`.
+- `brands/fernbank/` is an invented field station, built nothing like the
+  default.  It is here to prove a skin never assumes one brand.
+- **Your institution's:** put its `DESIGN.md` beside a new `roles.yml` and ask
+  an agent to follow [`AGENTS.md`](AGENTS.md).  The brand lives in your
+  deployment's own repository, never in this one.
+
+`bin/build-theme` turns a `roles.yml` into `tokens.css` and checks contrast:
+every text pair at 4.5:1 and every mark at 3:1, in both schemes.  It writes
+nothing if one fails.
+
+## Where it came from
+
+`banner` and the examples began as a kit made for an invented university's
+group sites; its brand files were left behind.  Pinned against Zensical 0.1.5.
+No font is downloaded and nothing is fetched from another site.

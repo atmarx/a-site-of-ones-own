@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Build one example in one skin, wearing one brand, in a folder of its own.
+#   bin/preview SKIN [lab|core|collab] [BRAND]       BRAND: a folder under brands/, or a path to a roles.yml
+# Prints the folder of the built site.  Nothing in this kit is written to.
+# ZENSICAL=/path/to/zensical picks one; ZENSICAL_DOCKER=1 builds in python:3.13-slim instead.
+set -euo pipefail
+KIT=$(cd "$(dirname "$0")/.." && pwd)
+skin=${1:?name a skin: $(ls "$KIT/skins" | tr '\n' ' ')}
+ex=${2:-lab}
+brand=${3:-default}
+[ -d "$KIT/skins/$skin" ] || { echo "no skin '$skin'" >&2; exit 2; }
+[ -f "$KIT/examples/$ex/mkdocs.yml" ] || { echo "no example '$ex'" >&2; exit 2; }
+if [ -f "$brand" ]; then roles=$(cd "$(dirname "$brand")" && pwd)/$(basename "$brand"); else roles=$KIT/brands/$brand/roles.yml; fi
+[ -f "$roles" ] || { echo "no brand '$brand'" >&2; exit 2; }
+out=/tmp/rg-preview/$skin-$ex-$(basename "$(dirname "$roles")")
+mkdir -p "$out"
+find "$out" -mindepth 1 -delete
+mkdir -p "$out/examples/$ex"
+cp -r "$KIT/skins/$skin" "$out/theme"
+cp -r "$KIT/examples/$ex/mkdocs.yml" "$KIT/examples/$ex/docs" "$out/examples/$ex/"
+"$KIT/bin/build-theme" "$roles" --out "$out/theme/assets/rg" >/dev/null
+if [ -f "$out/theme/assets/rg/brand/mark.svg" ]; then
+  sed -i 's#^  font: false#  favicon: assets/rg/brand/mark.svg\n  logo: assets/rg/brand/mark.svg\n  font: false#' "$out/examples/$ex/mkdocs.yml"
+fi
+if [ "${ZENSICAL_DOCKER:-0}" = 1 ]; then
+  docker run --rm -v "$out:/kit" -w "/kit/examples/$ex" python:3.13-slim sh -c \
+    "pip install -q --root-user-action=ignore zensical==0.1.5 && zensical build --strict && chown -R $(id -u):$(id -g) site"
+else
+  (cd "$out/examples/$ex" && "${ZENSICAL:-zensical}" build --strict >/dev/null)
+fi
+echo "$out/examples/$ex/site"

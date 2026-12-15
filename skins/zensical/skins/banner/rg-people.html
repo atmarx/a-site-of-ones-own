@@ -1,0 +1,41 @@
+{#- The people page: a directory, not a wall of cards.  Name, role, one line,
+    and an optional small square photo.  Alumni say where they went.
+
+    Front matter:
+      template: rg-people.html
+      sections:
+        - title: Principal investigator
+          people: [{name, role?, line?, url?, photo?, email?}]
+        - title: Alumni
+          alumni: true
+          people: [{name, years?, now?, url?}]
+    The page's Markdown body comes first: a sentence on how the group works. -#}
+{% extends "main.html" %}
+
+{% block content %}
+{% if "<h1" not in page.content %}<h1>{{ page.title }}</h1>{% endif %}
+{% if page.content %}<div class="rg-prose">{{ page.content }}</div>{% endif %}
+{% for s in page.meta.sections %}
+  <section class="rg-section" aria-labelledby="rg-people-{{ loop.index }}">
+    <h2 id="rg-people-{{ loop.index }}">{{ s.title }}</h2>
+    <ul class="rg-list rg-people{% if s.alumni %} rg-people--alumni{% endif %}">
+      {% for p in s.people %}
+        <li class="rg-person">
+          {% if p.photo %}<img class="rg-person__photo" src="{{ p.photo | url }}" alt="" width="64" height="64" loading="lazy">{% endif %}
+          <div class="rg-person__text">
+            <p class="rg-person__name">{% if p.url %}<a href="{{ p.url | url }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</p>
+            {% if s.alumni %}
+              {% if p.years %}<p class="rg-meta">{{ p.years }}</p>{% endif %}
+              {% if p.now %}<p>Now: {{ p.now }}</p>{% endif %}
+            {% else %}
+              {% if p.role %}<p class="rg-meta">{{ p.role }}</p>{% endif %}
+              {% if p.line %}<p>{{ p.line }}</p>{% endif %}
+              {% if p.email %}<p><a href="mailto:{{ p.email }}">{{ p.email }}</a></p>{% endif %}
+            {% endif %}
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endfor %}
+{% endblock %}

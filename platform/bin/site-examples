@@ -18,6 +18,12 @@ it in a folder of the guide's own site:
 KIND and NAME are yours: one short word each, lower-case letters, digits
 and hyphens.  The folder is always under /examples/.
 
+Place only what the hosting team built itself, from a design it has read.
+Never an archive someone sends in, however friendly.  An example is pages
+at the guide's own address, so a script inside one runs as the guide's
+site does: for someone signed in to the guide who opens it, that script
+can do what they can.  Who made the archive decides what runs there.
+
 The archive is the kind a site of files publishes, and meets the same
 refusals: a link, a name that climbs out of its folder, a PHP file, no
 index.html at its top.  It is smaller: 50 MB, 200 MB unpacked, 5,000
@@ -249,8 +255,10 @@ def main(argv=None):
     domain = arguments[0].strip().lower().rstrip(".")
     publish = load_publish()
     try:
+        # The site is looked up before anything is made in its name: the lock below is a file named for
+        # the domain, and a name that is no site's is refused here, before root has made one.
+        user, root, _ = publish.details(domain)
         if len(arguments) == 1:
-            user, root, _ = publish.details(domain)
             found = placed(root, user)
             if not found:
                 print("Nothing is placed under https://%s/%s/." % (domain, TOP))

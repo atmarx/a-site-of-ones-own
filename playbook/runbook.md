@@ -220,6 +220,7 @@ sudo site-examples guide.example.edu zensical/paper --remove
 - **The place** is two short words of yours, always under `/examples/`.  Placing one again replaces it, and the one before is kept once where nothing serves it.
 - **Link to each example** from the guide's pages.  `/examples/` itself has no page, and a page of the guide's called `examples` would be hidden by the folder, so call that page something else.
 - **Only on a site written in the browser.**  A site of files carries its examples in its own build.
+- **Place only what you built yourselves,** from a skin or a theme you have read.  Never an archive someone sends in.  An example's pages are at the guide's own address, so a script inside one can do whatever the person looking at it can do on the guide's site, if they are signed in there.
 
 Nothing here builds an example.  The skins in `skins/zensical/` build one with `bin/preview`; zip the folder it prints.
 

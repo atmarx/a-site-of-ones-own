@@ -234,6 +234,14 @@ class TheCommand(unittest.TestCase):
                 ran = subprocess.run([sys.executable, str(PLATFORM / "bin" / "site-examples")] + wrong, capture_output=True, text=True)
                 self.assertEqual(ran.returncode, 2)
 
+    def test_the_site_is_looked_up_before_a_lock_is_made_in_its_name(self):
+        main = SOURCE.split("def main", 1)[1]
+        self.assertLess(main.index("publish.details(domain)"), main.index("examples.lock"))
+
+    def test_the_help_says_whose_archives_may_be_placed(self):
+        self.assertIn("Place only what the hosting team built itself", command.__doc__)
+        self.assertIn("Never an archive someone sends in", command.__doc__)
+
     def test_what_is_done_is_logged_with_the_digest_and_not_the_path(self):
         self.assertIn('line = {"site": domain, "said": said, "example": arguments[1], "by": os.environ.get("SUDO_USER") or "root"}', SOURCE)
         self.assertIn("publish.record(line)", SOURCE)

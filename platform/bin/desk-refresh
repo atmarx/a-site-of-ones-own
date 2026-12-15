@@ -559,7 +559,10 @@ def take_site_request(request, tree, accounts, now, path=None, for_others=False,
     One kind asks for a site hosted somewhere else to be listed in the
     directory.  Its address is read by the rules a listing's is and is
     never opened here: a person on the hosting team opens it.  hosted is
-    the names of the sites on this host, which list themselves.
+    the names of the sites on this host, which list themselves.  Another
+    asks for such a site to be moved here; its address is read the same
+    way, and what else it says (built with, a day, whether anyone can sign
+    in, old links) is the asker's word for the hosting team to check.
 
     elsewhere is the address of the institution's own form, on a host where
     sites are asked for there.  On such a host only someone who asks for
@@ -583,7 +586,9 @@ def take_site_request(request, tree, accounts, now, path=None, for_others=False,
             made = site_requests.ask(data, by, request.get("kind"), request.get("name"), unit, request.get("owner") or "",
                                      request.get("helper") or "", request.get("note"), now.strftime("%Y-%m-%dT%H:%M:%SZ"),
                                      ref=request.get("ref") or "", for_others=for_others,
-                                     address=request.get("address") or "", line=request.get("line") or "", hosted=hosted)
+                                     address=request.get("address") or "", line=request.get("line") or "", hosted=hosted,
+                                     built=request.get("built") or "", move_by=request.get("move_by") or "",
+                                     access=request.get("access") is True, redirect=request.get("redirect") is True)
     except site_requests.Refused as refusal:
         return None, str(refusal)
     except site_requests.Unreadable:
@@ -628,6 +633,11 @@ def asks_of(address, on_top, accounts, path=None):
         if one["kind"] == site_requests.LISTED:
             # The address is the asker's words until a person has opened it: the page prints it, and links nothing.
             entry.update(address=one["address"], line=one["line"], listing=one["listing"])
+        if one["kind"] == site_requests.MOVE:
+            # The same: where the site is now is printed as their words, and linked nowhere.
+            entry.update(address=one["address"], built=one["built"], access=one["access"], redirect=one["redirect"], by_date=one["move_by"])
+        if one["kind"] == site_requests.HELP:
+            entry.update(label=one["label"], counts=one["counts"])
         if with_addresses:
             entry.update(by=one["by"], owner=one["owner"], helper=one["helper"], note=one["note"])
         return entry

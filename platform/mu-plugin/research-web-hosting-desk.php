@@ -393,10 +393,17 @@ add_action(
 		// the host reads it by a listing's rules, and nothing on this site or the host ever opens it.
 		$address = isset( $_POST['address'] ) ? substr( sanitize_text_field( wp_unslash( $_POST['address'] ) ), 0, 300 ) : '';
 		$line    = isset( $_POST['line'] ) ? substr( sanitize_text_field( wp_unslash( $_POST['line'] ) ), 0, 640 ) : '';
-		if ( $wanted && ( '' === $group || ! in_array( $kind, array( 'static', 'wordpress', 'unsure', 'listed' ), true ) || strlen( $note ) > 2400 ) ) {
+		// A site to move here from somewhere else.  What it is built with is one of four words; the day is a day; the two
+		// boxes are yes or nothing.  All of it is the asker's word, for a person on the hosting team to check.
+		$built   = isset( $_POST['built'] ) ? sanitize_key( wp_unslash( $_POST['built'] ) ) : '';
+		$move_by = isset( $_POST['move_by'] ) ? sanitize_text_field( wp_unslash( $_POST['move_by'] ) ) : '';
+		if ( $wanted && ( '' === $group || ! in_array( $kind, array( 'static', 'wordpress', 'unsure', 'listed', 'move' ), true ) || strlen( $note ) > 2400 ) ) {
 			$back( 'incomplete' );
 		}
-		if ( $wanted && 'listed' === $kind && '' === $address ) {
+		if ( $wanted && in_array( $kind, array( 'listed', 'move' ), true ) && '' === $address ) {
+			$back( 'incomplete' );
+		}
+		if ( $wanted && 'move' === $kind && ( ! in_array( $built, array( 'wordpress', 'files', 'other', 'unsure' ), true ) || ( '' !== $move_by && ! preg_match( '/\A\d{4}-\d{2}-\d{2}\z/', $move_by ) ) ) ) {
 			$back( 'incomplete' );
 		}
 		// An answer to the hosting team's question about a request.  The host checks whose request it is.
@@ -460,6 +467,13 @@ add_action(
 				$request['address'] = $address;
 				$request['line']    = $line;
 				$request['helper']  = '';
+			}
+			if ( 'move' === $kind ) {
+				$request['address']  = $address;
+				$request['built']    = $built;
+				$request['move_by']  = $move_by;
+				$request['access']   = ! empty( $_POST['access'] );
+				$request['redirect'] = ! empty( $_POST['redirect'] );
 			}
 		}
 		if ( $reply ) {

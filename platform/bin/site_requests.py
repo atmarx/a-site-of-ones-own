@@ -28,6 +28,15 @@ somewhere else and wants it in the directory.  Such a request also carries
 "listing" (the listing made for it).  The hosting team opens the address
 and lists it with site-listings; nothing here fetches it, or lists it.
 
+"move" is a group whose site is somewhere else and wants it carried here.
+It is a request for a site like any other, answered by naming the site that
+was made, and it carries what the hosting team needs to plan the carrying:
+"address" (where it is now, read by a listing's rules and never opened
+here), "built" (what it is built with, as the asker understands it),
+"move_by" (a day it has to be done by, or ""), "access" (they say someone
+in the group can sign in to the old one as an administrator) and "redirect"
+(they want links to the old address to keep working).
+
 One more kind asks for no site either.  "help" is a person who has signed in
 and says they look after the sites of a unit: a department's web person, a
 college's communications office.  It carries the unit's code in "unit",
@@ -45,6 +54,7 @@ anyone else only as that person's words.
 """
 
 import contextlib
+import datetime
 import fcntl
 import json
 import os
@@ -57,10 +67,16 @@ import site_tree
 REQUESTS_FILE = "/var/lib/research-web-hosting/site-requests.json"
 LISTED = "listed"
 HELP = "help"
-KINDS = ("static", "wordpress", "unsure", LISTED, HELP)
+MOVE = "move"
+KINDS = ("static", "wordpress", "unsure", LISTED, HELP, MOVE)
+# What a site to be moved here is built with, in the asker's understanding.  It decides how it comes over.
+BUILT = ("wordpress", "files", "other", "unsure")
+BUILT_WORDS = {"wordpress": "WordPress", "files": "plain files or a site generator",
+               "other": "something else (a site builder, another system)", "unsure": "they are not sure"}
 KIND_WORDS = {"static": "a site built from files", "wordpress": "a site written in the browser", "unsure": "not sure which kind yet",
               LISTED: "a site hosted somewhere else, to be listed in the directory",
-              HELP: "to look after the sites of a unit"}
+              HELP: "to look after the sites of a unit",
+              MOVE: "a site to move here from somewhere else"}
 WAITING, QUESTION, APPROVED, MADE, DECLINED = "waiting", "question", "approved", "made", "declined"
 # Two more ways a request to help ends: sent to the other door, and replaced by the asker's own newer one.
 OTHER, WITHDRAWN = "other", "withdrawn"
@@ -80,6 +96,18 @@ PER_DAY = 30
 KEPT = 500
 ID = re.compile(r"\AR[1-9][0-9]{0,8}\Z")
 MOMENT = re.compile(r"\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\Z")
+DAY = re.compile(r"\A\d{4}-\d{2}-\d{2}\Z")
+
+
+def day(text):
+    """A day as YYYY-MM-DD if it is one that exists, or ""."""
+    if not isinstance(text, str) or not DAY.match(text.strip()):
+        return ""
+    try:
+        datetime.date.fromisoformat(text.strip())
+    except ValueError:
+        return ""
+    return text.strip()
 
 
 class Refused(Exception):
@@ -134,6 +162,14 @@ def _one(raw):
         kept["line"] = plain(raw.get("line"), site_listings.LINE_LIMIT)
         listing = raw.get("listing")
         kept["listing"] = listing if isinstance(listing, str) and site_listings.ID.match(listing) else ""
+    if raw["kind"] == MOVE:
+        # A request to move a site is nothing without where the site is now.
+        try:
+            kept["address"] = site_listings.address(raw.get("address"))[0]
+        except site_listings.Refused:
+            return None
+        kept.update(built=raw.get("built") if raw.get("built") in BUILT else "unsure", move_by=day(raw.get("move_by")),
+                    access=raw.get("access") is True, redirect=raw.get("redirect") is True)
     if raw["kind"] == HELP:
         # A request to help is nothing without the unit it is about, and it never has a question.
         unit = raw.get("unit")
@@ -213,7 +249,8 @@ def changing(path=REQUESTS_FILE):
         os.close(descriptor)
 
 
-def ask(data, by, kind, name, unit, owner, helper, note, now, ref="", for_others=False, address="", line="", hosted=()):
+def ask(data, by, kind, name, unit, owner, helper, note, now, ref="", for_others=False, address="", line="", hosted=(),
+        built="", move_by="", access=False, redirect=False):
     """Write a request down.  now is "YYYY-MM-DDTHH:MM:SSZ".  Returns the request; raises Refused with why not.
 
     for_others is for someone whose work is asking on other people's behalf,
@@ -225,12 +262,17 @@ def ask(data, by, kind, name, unit, owner, helper, note, now, ref="", for_others
     listing's is, here, so that what the hosting team is asked to open is
     already one a listing could have.  hosted is the names of the sites on
     this host, which list themselves.
+
+    built, move_by, access and redirect are for a site to be moved here:
+    what it is built with, a day it has to be done by, whether someone can
+    sign in to the old one, and whether old links should keep working.
+    Each is the asker's word, for the hosting team to check.
     """
     who = site_access.person(by)
     if who is None:
         raise Refused("A request comes from a person with an address.")
     if kind not in KINDS or kind == HELP:
-        raise Refused("Say which kind of site: built from files, written in the browser, or not sure yet.")
+        raise Refused("Say which kind of site: built from files, written in the browser, one to move here, or not sure yet.")
     name = plain(name, NAME_LIMIT)
     if len(name) < 3:
         raise Refused("A request needs the group's name, as it should appear on the site.")
@@ -257,10 +299,25 @@ def ask(data, by, kind, name, unit, owner, helper, note, now, ref="", for_others
             raise Refused("That line is longer than %d characters.  It is one line under the name, not a paragraph."
                           % site_listings.LINE_LIMIT)
         about = plain(line, site_listings.LINE_LIMIT)
-        if any(one["kind"] == LISTED and one["status"] in OPEN and one["address"] == where for one in data["requests"]):
+        if any(one["kind"] in (LISTED, MOVE) and one["status"] in OPEN and one["address"] == where for one in data["requests"]):
             raise Refused("%s has been asked for already, and is waiting for the hosting team." % where)
         # Nobody manages a listing with its owner: there is nothing here to sign in to.
         helping = ""
+    moving = {}
+    if kind == MOVE:
+        try:
+            where, host = site_listings.address(address)
+        except site_listings.Refused as refusal:
+            raise Refused(str(refusal)) from None
+        if host in {str(one).strip().lower() for one in hosted}:
+            raise Refused("%s is a site on this host already.  There is nothing to move." % host)
+        if built not in BUILT:
+            raise Refused("Say what it is built with: WordPress, plain files, something else, or not sure.")
+        if move_by and not day(move_by):
+            raise Refused("The date it has to move by is a day: year, month and day.")
+        if any(one["kind"] in (LISTED, MOVE) and one["status"] in OPEN and one["address"] == where for one in data["requests"]):
+            raise Refused("%s has been asked about already, and is waiting for the hosting team." % where)
+        moving = {"address": where, "built": built, "move_by": day(move_by), "access": access is True, "redirect": redirect is True}
     # Asking to help a unit is another door with its own counts; it takes nothing from these.
     if not for_others and len([one for one in data["requests"]
                                if one["by"] == who and one["status"] in OPEN and one["kind"] != HELP]) >= OPEN_PER_PERSON:
@@ -272,6 +329,7 @@ def ask(data, by, kind, name, unit, owner, helper, note, now, ref="", for_others
             "reply": "", "replied": "", "ref": plain(ref, REF_LIMIT)}
     if kind == LISTED:
         made.update(address=where, line=about, listing="")
+    made.update(moving)
     return _keep(data, made)
 
 
@@ -344,7 +402,7 @@ def answer_help(data, identifier, answer, now, tree, by=None, label=None):
     """
     one = find(data, identifier if isinstance(identifier, str) and ID.match(identifier) else "")
     if one["kind"] != HELP:
-        raise Refused("%s is not a request to help.  Answer it with --approve, --made, --ask or --decline." % one["id"])
+        raise Refused("%s is not a request to help.  Answer it with --approve, --made, --question or --decline." % one["id"])
     if answer not in (YES, NO, OTHER):
         raise Refused("An answer is yes, no, or a site of their own instead.")
     if one["status"] != WAITING:

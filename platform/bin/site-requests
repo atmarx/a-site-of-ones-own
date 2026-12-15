@@ -11,6 +11,10 @@
     sudo site-requests R12 --decline --say "This service is for research groups."
     sudo site-requests R14 --listed L3                 a request to list a site hosted elsewhere
 
+    sudo site-requests R15 --yes [--label web]         someone who asked to look after a unit's sites
+    sudo site-requests R15 --no
+    sudo site-requests R15 --other                     they meant to ask for a site of their own
+
 People ask for a site from the desk.  Nothing is made when they ask: the
 request waits here until one of you has read it.  That is the gate.
 
@@ -48,6 +52,28 @@ the line, filled in), and come back and say which listing it became with
 --listed.  That is refused unless the listing has the request's address
 and the request's owner.
 
+One kind asks for a site that already exists somewhere else to be moved
+here.  It is a request for a site like any other, and is answered the same
+way: --approve when you have agreed to do it, --made when the copy is at
+its new address here.  The request shows where the site is now (their
+words; open it in your own browser), what they believe it is built with,
+whether anyone can sign in to it, a day it has to be done by, and whether
+old links should keep working.  Nothing on this host opens that address,
+and nothing here moves a site: a person does.
+
+The last kind is from a person, not about a site.  Someone who has signed
+in at the desk says they look after the sites of a unit: a department's web
+person, a college's communications office.  That is for people whose work is
+supporting a unit.  Someone helping one group is invited onto that group's
+site by its owner, and wants --other or a no.  --yes names them on the unit
+at once, as site-tree --staff does, and they are told by mail the same way;
+if they cannot be named, nothing is changed.  --label gives the one word for
+what they are there for, in place of the one they offered.  --no has no
+words: the person is shown that the answer was no and nothing more.
+--other closes the request and shows them the form for a site again.  A
+lead of the unit can give the same three answers from the desk; a lead's
+yes waits a day, and until it counts site-tree --cancel takes it back.
+
 Exit status: 0 done, 1 refused or the file could not be read, 2 it could not run.
 """
 
@@ -64,6 +90,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import site_access  # noqa: E402  (beside this file)
 import site_listings  # noqa: E402  (beside this file)
 import site_requests  # noqa: E402  (beside this file)
+import site_tree  # noqa: E402  (beside this file)
 
 TOOLS = Path(__file__).resolve().parent
 LOG_DIR = Path("/var/log/research-web-hosting")
@@ -110,9 +137,11 @@ def let_in(domain, helper, run=subprocess.run):
             % (helper, domain, why[-1][:160] if why else "site-access exit %d" % ran.returncode, domain, helper))
 
 
-def in_full(one):
+def in_full(one, tree=None):
     if one["kind"] == site_requests.LISTED:
         return listed_in_full(one)
+    if one["kind"] == site_requests.HELP:
+        return help_in_full(one, tree)
     lines = ["%s  %s  %s" % (one["id"], site_requests.STATUS_WORDS[one["status"]], one["at"][:10]),
              "  the group     %s" % one["name"],
              "  which kind    %s" % site_requests.KIND_WORDS[one["kind"]],
@@ -120,6 +149,8 @@ def in_full(one):
              "  asked for by  %s" % one["by"],
              "  will belong to %s%s" % (one["owner"], "" if one["owner"] != one["by"] else "  (the person asking)"),
              "  to manage it  %s" % ("%s  (let in as an approver if you say --made DOMAIN --with-helper)" % one["helper"] if one["helper"] else "nobody named")]
+    if one["kind"] == site_requests.MOVE:
+        lines += move_lines(one)
     if one.get("ref"):
         lines.append("  reference     %s  (their words: the request this came from, at your own service desk)" % one["ref"])
     if one["note"]:
@@ -127,6 +158,10 @@ def in_full(one):
     if one["status"] in site_requests.OPEN:
         lines.append("  before it is made: check that %s is faculty or staff, and knows they have been named%s." % (
             one["owner"], ", and wants %s to manage the site with them" % one["helper"] if one["helper"] else ""))
+        if one["kind"] == site_requests.MOVE:
+            lines += ["  before it is moved: open the address in your own browser, and see that it is this group's own site",
+                      "    and what it is built with.  The old site stays as it is until its owner says the copy here is right;",
+                      "    --made says the copy is at its new address, not that old links point to it."]
     if one["answer"]:
         lines.append("  you answered  %s  (%s)" % (one["answer"], one["answered"][:10]))
     if one.get("reply"):
@@ -137,9 +172,81 @@ def in_full(one):
 
 
 def in_brief(one):
+    about = {site_requests.LISTED: "  (to be listed: hosted elsewhere)", site_requests.MOVE: "  (to be moved here from elsewhere)",
+             site_requests.HELP: "  (asks to look after this unit's sites%s)" % (
+                 ": a lead said yes, it counts %s" % one.get("counts", "")[:10] if one["status"] == site_requests.APPROVED else "")}
     return "%-5s %-19s %s  %-34.34s  %s%s%s" % (one["id"], site_requests.STATUS_WORDS[one["status"]], one["at"][:10], one["name"], one["by"],
-                                                "  (names someone to manage it)" if one["helper"] else "",
-                                                "  (to be listed: hosted elsewhere)" if one["kind"] == site_requests.LISTED else "")
+                                                "  (names someone to manage it)" if one["helper"] else "", about.get(one["kind"], ""))
+
+
+def name_on_unit(one, run=subprocess.run):
+    """Name whoever asked to help on the unit they asked about, with the tree's own command.  Returns (done, its words).
+
+    The tree's command keeps the tree, writes its own line in its own log
+    and tells the person by mail.  Each word is one argument, and the
+    label is joined to its option, so nothing here is read by a shell.
+    """
+    command = [str(TOOLS / "site-tree"), "--staff", one["by"], "--on", one["unit"]]
+    if one.get("label"):
+        command.append("--label=%s" % one["label"])
+    ran = run(command, capture_output=True, text=True)
+    words = [line for line in ((ran.stdout or "") if ran.returncode == 0 else (ran.stderr or "")).strip().splitlines() if line.strip()]
+    return ran.returncode == 0, words or ["site-tree exit %d" % ran.returncode]
+
+
+def answer_to_help(identifier, answer, label, now, requests=None, tree_file=None, name=name_on_unit):
+    """The hosting team's yes, no or "a site instead" to someone who asked to help.  Returns (what changed, the tree's own words).
+
+    A yes names the person before the request is written as answered:
+    leaving the block by a refusal writes nothing, so a person who could
+    not be named still has a request waiting, and nobody is shown a yes
+    that did not happen.
+    """
+    tree, _ = site_tree.load(tree_file or site_tree.TREE_FILE)
+    said = []
+    with site_requests.changing(requests or site_requests.REQUESTS_FILE) as data:
+        one = site_requests.answer_help(data, identifier, answer, now, tree, label=label)
+        if answer == site_requests.YES:
+            done, said = name(one)
+            if not done:
+                raise site_requests.Refused("%s could not be named on %s (%s).  Nothing was changed." % (one["by"], one["unit"], said[-1][:200]))
+        became = {site_requests.YES: "named there", site_requests.NO: "declined", site_requests.OTHER: "sent to ask for a site instead"}[answer]
+        return "%s (%s, who asked to look after the sites of %s) is now: %s" % (one["id"], one["by"], one["unit"], became), said
+
+
+def help_in_full(one, tree=None):
+    """Someone who asked to look after a unit's sites, with what to check and the three answers."""
+    unit = site_tree.name_of(tree, one["unit"]) if tree else one["name"]
+    lines = ["%s  %s  %s" % (one["id"], site_requests.STATUS_WORDS[one["status"]], one["at"][:10]),
+             "  who           %s" % one["by"],
+             "  asks to look after the sites of  %s (%s)" % (unit, one["unit"]),
+             "  there for     %s" % ("%s%s" % (one["label"], "  (their word; --yes --label WORD gives another)"
+                                                   if one["status"] == site_requests.WAITING else "") if one["label"] else "not said"),
+             "  they wrote    %s" % (one["note"] or "nothing")]
+    if one["status"] == site_requests.WAITING:
+        lines += ["  before you say yes: check that looking after this unit's sites is their work.",
+                  "    Someone helping one group is invited onto that group's site by its owner, not named on a unit.",
+                  "  yes names them at once, and tells them by mail:   sudo site-requests %s --yes" % one["id"],
+                  "  no has no words:                                  sudo site-requests %s --no" % one["id"],
+                  "  they meant to ask for a site of their own:        sudo site-requests %s --other" % one["id"]]
+    elif one["status"] == site_requests.APPROVED:
+        lines += ["  %s, a lead, said yes on %s.  It counts from %s." % (one["answered_by"] or "someone", one["answered"][:10],
+                                                                       one["counts"].replace("T", " ").replace("Z", " UTC")),
+                  "  to take it back before then:   sudo site-tree --cancel %s --on %s" % (shlex.quote(one["by"]), shlex.quote(one["unit"]))]
+    elif one["answered"]:
+        lines.append("  answered      %s  by %s" % (one["answered"][:10], one["answered_by"] or "the hosting team"))
+    return lines
+
+
+def move_lines(one):
+    """What a request to move a site here adds: where it is now, and what the asker says of it."""
+    lines = ["  its address now %s  (their words: nothing here has opened it)" % one["address"],
+             "  built with    %s" % site_requests.BUILT_WORDS[one["built"]],
+             "  can sign in   %s" % ("someone in the group can, as an administrator, they say" if one["access"] else "not that they know"),
+             "  old links     %s" % ("they want them to keep working" if one["redirect"] else "not asked for")]
+    if one["move_by"]:
+        lines.append("  has to move by %s" % one["move_by"])
+    return lines
 
 
 def listing_for(one, identifier, path=None):
@@ -213,6 +320,10 @@ def main(argv=None):
     parser.add_argument("--made", metavar="DOMAIN")
     parser.add_argument("--listed", metavar="LISTING")
     parser.add_argument("--with-helper", action="store_true")
+    parser.add_argument("--yes", action="store_true")
+    parser.add_argument("--no", action="store_true")
+    parser.add_argument("--other", action="store_true")
+    parser.add_argument("--label", metavar="WORD", default=None)
     parser.add_argument("--say", default="")
     parser.add_argument("--json", action="store_true")
     arguments = parser.parse_args(argv)
@@ -223,14 +334,28 @@ def main(argv=None):
     answers = [status for flag, status in ((arguments.question, site_requests.QUESTION), (arguments.approve, site_requests.APPROVED),
                                            (arguments.decline, site_requests.DECLINED), (bool(arguments.made), site_requests.MADE),
                                            (bool(arguments.listed), site_requests.MADE)) if flag]
-    if len(answers) > 1:
+    to_help = [answer for flag, answer in ((arguments.yes, site_requests.YES), (arguments.no, site_requests.NO),
+                                           (arguments.other, site_requests.OTHER)) if flag]
+    if len(answers) + len(to_help) > 1:
         print("One answer at a time.", file=sys.stderr)
         return 2
-    if answers and not arguments.request:
+    if (answers or to_help) and not arguments.request:
         print("Which request?  site-requests ID --approve, and so on.", file=sys.stderr)
+        return 2
+    if arguments.label is not None and to_help != [site_requests.YES]:
+        print("--label goes with --yes.", file=sys.stderr)
         return 2
     identifier = (arguments.request or "").strip().upper()
     try:
+        if to_help:
+            now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            answered, said = answer_to_help(identifier, to_help[0], arguments.label, now)
+            record(answered, os.environ.get("SUDO_USER") or "root")
+            print(answered)
+            for line in said:
+                print(line)
+            cut_desk()
+            return 0
         if answers:
             now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             made_at = (arguments.made or "").strip().lower()
@@ -270,7 +395,7 @@ def main(argv=None):
             print("Left out as read: %s" % sentence, file=sys.stderr)
         if identifier:
             one = site_requests.find(data, identifier)
-            print(json.dumps(one, indent=2, sort_keys=True) if arguments.json else "\n".join(in_full(one)))
+            print(json.dumps(one, indent=2, sort_keys=True) if arguments.json else "\n".join(in_full(one, site_tree.load()[0])))
             return 0
     except (site_requests.Refused, site_requests.Unreadable) as problem:
         print(problem, file=sys.stderr)

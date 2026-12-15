@@ -66,13 +66,24 @@
 				}
 				// A site hosted somewhere else, to be listed.  The host reads the address by its own rules; this only saves a wait.
 				// Nobody manages a listing with its owner: the desk and the host both drop that field for this kind.
+				// A site to move here is asked for the same way, and says what it is built with.
 				const listed = 'listed' === value( 'kind' );
-				if ( listed && ! /^https:\/\/[^\s/]+\.[^\s/]+/i.test( value( 'address' ) ) ) {
+				const move = 'move' === value( 'kind' );
+				if ( ( listed || move ) && ! /^https:\/\/[^\s/]+\.[^\s/]+/i.test( value( 'address' ) ) ) {
 					note( button, 'Give the site’s address, starting with https://' );
 					return;
 				}
+				if ( move && ! value( 'built' ) ) {
+					note( button, 'Say what the site is built with.  “Not sure” is an answer.' );
+					return;
+				}
+				// A box that is ticked, by its name.  value() would give a box's value whether or not it is ticked.
+				const ticked = ( name ) => {
+					const box = form.querySelector( 'input[type="checkbox"][name="' + name + '"]' );
+					return box && box.checked ? '1' : '';
+				};
 				const me = form.querySelector( '[name="helper_me"]' );
-				send( { what: 'site', kind: value( 'kind' ), group: value( 'group' ), unit: value( 'unit' ), owner: value( 'owner' ), helper: me && me.checked ? '' : value( 'helper' ), helper_me: me && me.checked ? '1' : '', note: value( 'note' ), ref: value( 'ref' ), address: listed ? value( 'address' ) : '', line: listed ? value( 'line' ) : '' } );
+				send( { what: 'site', kind: value( 'kind' ), group: value( 'group' ), unit: value( 'unit' ), owner: value( 'owner' ), helper: me && me.checked ? '' : value( 'helper' ), helper_me: me && me.checked ? '1' : '', note: value( 'note' ), ref: value( 'ref' ), address: listed || move ? value( 'address' ) : '', line: listed ? value( 'line' ) : '', built: move ? value( 'built' ) : '', move_by: move ? value( 'by' ) : '', access: move ? ticked( 'access' ) : '', redirect: move ? ticked( 'redirect' ) : '' } );
 				return;
 			}
 			if ( 'reply' === form.dataset.ask ) {

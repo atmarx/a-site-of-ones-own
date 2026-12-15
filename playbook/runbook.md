@@ -316,6 +316,30 @@ sudo site-requests R14        # the request, what to check, and the site-listing
 sudo site-requests R14 --listed L3
 ```
 
+**A site to move here.**  Beside listing a site where it is, the form offers "Move it here, with our help".  The request is for a site and is answered like one, with `--approve` and then `--made`:
+
+```
+sudo site-requests            # "(to be moved here from elsewhere)" beside it
+sudo site-requests R16        # where it is now, what they say it is built with, whether anyone can sign in, old links, a day
+sudo site-requests R16 --approve --say "We will copy it over the week of the 11th."
+sudo site-requests R16 --made sediments.example.edu
+```
+
+Everything in it is the asker's word.  Open the address in your own browser before you plan anything: nothing on the host does.  The page tells the group that their old site keeps running until its owner says the copy here is right, and that links to the old address are pointed here only then; `--made` says the copy is at its new address, and nothing more.  If the old address is not the institution's own, only its owner can point it here, and they will want to be told what to ask for.
+
+**Someone who asks to look after a unit's sites.**  This is a request about a person, not a site: a department's web person, a college's communications office.  It is for people whose work is supporting a unit.  Someone helping one group is invited onto that group's site by its owner.
+
+```
+sudo site-requests            # "(asks to look after this unit's sites)" beside it
+sudo site-requests R15        # who, which unit, their one word for what they are there for, what they wrote
+sudo site-requests R15 --yes                 # names them at once, as site-tree --staff does, and they are told by mail
+sudo site-requests R15 --yes --label comms   # with another word than the one they offered
+sudo site-requests R15 --no                  # no words: they are shown that the answer was no
+sudo site-requests R15 --other               # they meant a site of their own: they are shown that form again
+```
+
+Check that it is their work before you say yes: the host cannot.  If they cannot be named (the unit is gone, the tree cannot be read), nothing is changed and the request still waits.  No page can make such a request yet; this is the answering half.
+
 - **You are the check.**  The address in a request is the asker's words: the host has read that it is shaped like one a listing takes, and nothing has opened it.  Open it yourself, see that it is that group's own site, check the person it is said to belong to as for any request, and look up the domain's date.
 - **Then list it** with the line `site-requests R14` prints, adding the unit's code and the date.  `--ref R14` keeps the request's number on the listing.
 - **`--listed L3` closes the request.**  It is refused unless L3 has the request's address and the request's owner, so a slip between two requests cannot close the wrong one.  The asker's page then says Listed, with the day.

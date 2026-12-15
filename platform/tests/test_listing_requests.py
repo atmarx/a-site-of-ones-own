@@ -263,14 +263,14 @@ class ThePage(unittest.TestCase):
         self.assertIn("( listed && 'made' === a.status ? 'Listed' : 'help' === a.kind && 'made' === a.status ? 'Named' : STATUS[ a.status ] )", self.DASH)
 
     def test_the_script_sends_the_address_only_for_that_kind_and_asks_for_https_first(self):
-        self.assertIn("address: listed ? value( 'address' ) : ''", self.FORMS)
+        self.assertIn("address: listed || move ? value( 'address' ) : ''", self.FORMS)
         self.assertIn("line: listed ? value( 'line' ) : ''", self.FORMS)
         self.assertLess(self.FORMS.index("Give the site’s address, starting with https://"), self.FORMS.index("send( { what: 'site'"))
 
     def test_the_desk_hands_it_to_the_host_as_words(self):
-        self.assertIn("array( 'static', 'wordpress', 'unsure', 'listed' )", self.PHP)
+        self.assertIn("array( 'static', 'wordpress', 'unsure', 'listed', 'move' )", self.PHP)
         self.assertIn("$request['address'] = $address;", self.PHP)
-        self.assertIn("if ( $wanted && 'listed' === $kind && '' === $address ) {", self.PHP)
+        self.assertIn("if ( $wanted && in_array( $kind, array( 'listed', 'move' ), true ) && '' === $address ) {", self.PHP)
         # The desk opens nothing: no request of its own goes anywhere from this file.
         for never in ("wp_remote_", "wp_safe_remote_", "curl_", "fsockopen", "file_get_contents( $address"):
             self.assertNotIn(never, self.PHP)

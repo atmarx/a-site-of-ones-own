@@ -1,4 +1,5 @@
 """The Zensical skins keep the promises in skins/zensical/SKINS.md that can be read without a browser."""
+import sys
 import re
 import unittest
 from pathlib import Path
@@ -43,3 +44,34 @@ class TheKit(unittest.TestCase):
                 self.assertNotIn("xram", text, f"{f.relative_to(KIT)}")
                 self.assertNotIn("northwinds.edu", text, f"{f.relative_to(KIT)}")
         self.assertEqual(sorted(p.name for p in (KIT / "brands").iterdir()), ["default", "fernbank"])
+
+
+class PhotosComeFromTheHostNotTheKit(unittest.TestCase):
+    """bin/add-photos gives people their pictures in a copy, matched by id or name, and nothing else."""
+
+    def test_people_are_matched_by_id_or_name_and_others_are_left_alone(self):
+        import subprocess, tempfile, shutil
+        import yaml
+        kit = Path(__file__).resolve().parents[2] / "skins" / "zensical"
+        with tempfile.TemporaryDirectory() as tmp:
+            docs, photos = Path(tmp, "docs"), Path(tmp, "photos")
+            docs.mkdir(); photos.mkdir()
+            (docs / "people.md").write_text(
+                "---\ntemplate: rg-people.html\nsections:\n  - title: Group\n    people:\n"
+                "      - name: Dr. Ada Lovelace\n      - name: Someone Else\n        id: se\n"
+                "      - name: No Picture\n      - name: Kept\n        photo: mine.jpg\n---\nBody stays.\n")
+            for name in ("ada-lovelace.jpg", "se.webp", "kept.jpg"):
+                (photos / name).write_bytes(b"x")
+            (photos / "no-picture.png").symlink_to(photos / "kept.jpg")
+            subprocess.run([sys.executable, "-I", str(kit / "bin" / "add-photos"), str(docs), str(photos)], check=True, capture_output=True)
+            text = (docs / "people.md").read_text()
+            meta = yaml.safe_load(text.split("---\n")[1])
+            got = {p["name"]: p.get("photo") for p in meta["sections"][0]["people"]}
+            self.assertEqual(got, {"Dr. Ada Lovelace": "people/ada-lovelace.jpg", "Someone Else": "people/se.webp", "No Picture": None, "Kept": "mine.jpg"})
+            self.assertTrue(text.endswith("Body stays.\n"))
+            self.assertEqual(sorted(x.name for x in (docs / "people").iterdir()), ["ada-lovelace.jpg", "se.webp"])
+
+    def test_the_kit_ships_no_pictures_of_people(self):
+        kit = Path(__file__).resolve().parents[2] / "skins" / "zensical"
+        pictures = [p for p in kit.rglob("*") if p.suffix.lower() in (".jpg", ".jpeg", ".webp", ".png")]
+        self.assertEqual(pictures, [])

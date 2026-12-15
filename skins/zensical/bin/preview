@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Build one example in one skin, wearing one brand, in a folder of its own.
-#   bin/preview SKIN [lab|core|collab] [BRAND]       BRAND: a folder under brands/, or a path to a roles.yml
+#   bin/preview SKIN [EXAMPLE] [BRAND]       EXAMPLE: a folder under examples/.  BRAND: a folder under brands/, or a path to a roles.yml
 # Prints the folder of the built site.  Nothing in this kit is written to.
+# PHOTOS=/path/to/folder gives people their pictures: a person whose `id` (or, without one, their name
+# made into a slug, "Ada Lovelace" -> ada-lovelace) matches ID.jpg, .webp or .png there gets it as `photo`.
+# The kit ships no pictures; a host keeps its own folder.  Without PHOTOS, nobody has one.
 # ZENSICAL=/path/to/zensical picks one; ZENSICAL_DOCKER=1 builds in python:3.13-slim instead.
 set -euo pipefail
 KIT=$(cd "$(dirname "$0")/.." && pwd)
@@ -18,6 +21,10 @@ find "$out" -mindepth 1 -delete
 mkdir -p "$out/examples/$ex"
 cp -r "$KIT/skins/$skin" "$out/theme"
 cp -r "$KIT/examples/$ex/mkdocs.yml" "$KIT/examples/$ex/docs" "$out/examples/$ex/"
+if [ -n "${PHOTOS:-}" ]; then
+  [ -d "$PHOTOS" ] || { echo "PHOTOS is not a folder: $PHOTOS" >&2; exit 2; }
+  python3 -I "$KIT/bin/add-photos" "$out/examples/$ex/docs" "$PHOTOS"
+fi
 "$KIT/bin/build-theme" "$roles" --out "$out/theme/assets/rg" >/dev/null
 if [ -f "$out/theme/assets/rg/brand/mark.svg" ]; then
   sed -i 's#^  font: false#  favicon: assets/rg/brand/mark.svg\n  logo: assets/rg/brand/mark.svg\n  font: false#' "$out/examples/$ex/mkdocs.yml"

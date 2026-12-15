@@ -412,7 +412,9 @@
   gap: var(--rg-space-md);
   align-items: flex-start;
 }
-.rg-person__photo {
+/* Two classes, so Zensical's own `.md-typeset img { height: auto }` cannot stretch a tall portrait. */
+.md-typeset .rg-person__photo {
+  aspect-ratio: 1;
   flex: none;
   width: 4rem;
   height: 4rem;

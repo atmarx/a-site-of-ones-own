@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Give the people in a built copy of an example their pictures.
+
+    add-photos DOCS PHOTOS
+
+DOCS is the docs folder of a *copy* (bin/preview makes one; never point this at the kit).
+For every page whose front matter has `sections`, each person without a `photo` is matched
+by their `id`, or by their name made into a slug, against ID.jpg, ID.webp or ID.png in PHOTOS.
+A match is copied to DOCS/people/ID.EXT and set as their `photo`.  Prints what it matched.
+"""
+import re
+import shutil
+import sys
+import unicodedata
+from pathlib import Path
+
+import yaml
+
+KINDS = (".jpg", ".webp", ".png")
+
+
+def slug(name):
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    plain = re.sub(r"^(dr|prof|professor)\.?\s+", "", plain.strip(), flags=re.I)
+    return re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-")
+
+
+def main(docs, photos):
+    docs, photos = Path(docs), Path(photos)
+    given = 0
+    for page in sorted(docs.rglob("*.md")):
+        text = page.read_text(encoding="utf-8")
+        head = re.match(r"\A---\n(.*?)\n---\n", text, re.S)
+        if not head:
+            continue
+        meta = yaml.safe_load(head.group(1)) or {}
+        if not meta.get("sections"):
+            continue
+        changed = False
+        for section in meta["sections"]:
+            for person in section.get("people") or []:
+                if person.get("photo") or not person.get("name"):
+                    continue
+                key = str(person.get("id") or slug(person["name"]))
+                if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", key):
+                    continue
+                found = next((photos / (key + k) for k in KINDS if (photos / (key + k)).is_file()), None)
+                if not found or found.is_symlink():
+                    continue
+                (docs / "people").mkdir(exist_ok=True)
+                shutil.copyfile(found, docs / "people" / found.name)
+                person["photo"] = "people/" + found.name
+                changed = True
+                given += 1
+                print(f"{page.relative_to(docs)}: {person['name']} -> people/{found.name}", file=sys.stderr)
+        if changed:
+            body = text[head.end():]
+            page.write_text("---\n" + yaml.safe_dump(meta, allow_unicode=True, sort_keys=False) + "---\n" + body, encoding="utf-8")
+    print(f"{given} pictures given", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    main(sys.argv[1], sys.argv[2])

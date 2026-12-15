@@ -28,11 +28,18 @@ Every home template also reads `extra.group` from `mkdocs.yml`: `name`, `kind`,
 simply not drawn, but a home page with none of them looks bare in every skin.
 The examples in `examples/` fill every field; copy their shape.
 
+**Pictures** are never in the kit.  A person on a People page is matched by
+their `id`, or by their name as a slug ("Dr. Ada Lovelace" → `ada-lovelace`),
+against `ID.jpg`, `.webp` or `.png` in the folder `PHOTOS` names; `bin/preview`
+copies a match into the built copy only.  Without `PHOTOS`, nobody has one, and
+every skin lays the page out without them.  Every skin crops a picture square.
+
 ## Trying them
 
 ```bash
 bin/preview banner lab                 # the platform's default brand
 bin/preview banner core fernbank       # a second, invented brand
+PHOTOS=~/portraits bin/preview paper lab   # people get pictures from a folder of your own
 bin/preview banner collab path/to/roles.yml
 ```
 

@@ -28,6 +28,22 @@ Every home template also reads `extra.group` from `mkdocs.yml`: `name`, `kind`,
 simply not drawn, but a home page with none of them looks bare in every skin.
 The examples in `examples/` fill every field; copy their shape.
 
+**A hero picture** is the site's to choose, and optional: your image here.
+Put one in the site's `docs/` and name it in `mkdocs.yml`:
+
+```yaml
+extra:
+  group:
+    hero_image: assets/hero.webp     # the site's own file; an outside address is ignored
+    hero_image_strength: 0.3         # optional, 0.05 to 0.6
+```
+
+`banner` and `atlas` lay it under the band in grayscale.  The brand only decides
+how: it darkens under light type and lightens under dark, so it can only add
+contrast.  `paper` and `bench` have no band and draw none.  A wide picture with
+an even spread of fine marks works best: contours, a microscope field, a star
+plate.  `HERO=picture.webp bin/preview banner lab` tries one.
+
 **Pictures** are never in the kit.  A person on a People page is matched by
 their `id`, or by their name as a slug ("Dr. Ada Lovelace" → `ada-lovelace`),
 against `ID.jpg`, `.webp` or `.png` in the folder `PHOTOS` names; `bin/preview`

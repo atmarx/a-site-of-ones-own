@@ -5,6 +5,7 @@
 # PHOTOS=/path/to/folder gives people their pictures: a person whose `id` (or, without one, their name
 # made into a slug, "Ada Lovelace" -> ada-lovelace) matches ID.jpg, .webp or .png there gets it as `photo`.
 # The kit ships no pictures; a host keeps its own folder.  Without PHOTOS, nobody has one.
+# HERO=/path/to/picture puts one under the hero, as a site would with extra.group.hero_image.
 # ZENSICAL=/path/to/zensical picks one; ZENSICAL_DOCKER=1 builds in python:3.13-slim instead.
 set -euo pipefail
 KIT=$(cd "$(dirname "$0")/.." && pwd)
@@ -24,6 +25,12 @@ cp -r "$KIT/examples/$ex/mkdocs.yml" "$KIT/examples/$ex/docs" "$out/examples/$ex
 if [ -n "${PHOTOS:-}" ]; then
   [ -d "$PHOTOS" ] || { echo "PHOTOS is not a folder: $PHOTOS" >&2; exit 2; }
   python3 -I "$KIT/bin/add-photos" "$out/examples/$ex/docs" "$PHOTOS"
+fi
+if [ -n "${HERO:-}" ]; then
+  [ -f "$HERO" ] || { echo "HERO is not a file: $HERO" >&2; exit 2; }
+  mkdir -p "$out/examples/$ex/docs/assets"
+  cp "$HERO" "$out/examples/$ex/docs/assets/hero.${HERO##*.}"
+  sed -i "s#^  group:\$#  group:\n    hero_image: assets/hero.${HERO##*.}#" "$out/examples/$ex/mkdocs.yml"
 fi
 "$KIT/bin/build-theme" "$roles" --out "$out/theme/assets/rg" >/dev/null
 if [ -f "$out/theme/assets/rg/brand/mark.svg" ]; then

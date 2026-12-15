@@ -166,6 +166,20 @@ def main():
             lines.append(f"  --rg-space-{s}: {size(resolve(design, roles['space'][s], f'space.{s}'), f'space.{s}')};")
         for r in CHROME_ROLES:
             lines.append(f"  --rg-{r}: {chrome[r]};")
+        # A site may lay a picture of its own under the hero (extra.group.hero_image).
+        # The brand only decides how: darkening under light type, lightening under
+        # dark, so the picture can only add contrast to every hero pair checked below.
+        # If the hero's type sits on both sides of the band, no picture is drawn.
+        hero_bg = luminance(hex_rgb(chrome["hero-bg"], "chrome: hero-bg"))
+        sides = {luminance(hex_rgb(chrome[r], f"chrome: {r}")) > hero_bg
+                 for r in ("hero-ink", "hero-title", "hero-label", "hero-link", "hero-accent")}
+        if sides == {True}:
+            lines += ["  --rg-hero-image-blend: multiply;", "  --rg-hero-image-filter: grayscale(1);", "  --rg-hero-image-ok: 1;"]
+        elif sides == {False}:
+            lines += ["  --rg-hero-image-blend: screen;", "  --rg-hero-image-filter: grayscale(1) invert(1);", "  --rg-hero-image-ok: 1;"]
+        else:
+            lines += ["  --rg-hero-image-ok: 0;"]
+            print("  note: the hero's type is both lighter and darker than hero-bg, so no site's hero picture will be drawn")
         lines.append("}")
         for scheme, selector in (("light", ':root, [data-md-color-scheme="default"]'),
                                  ("dark", '[data-md-color-scheme="slate"]')):
@@ -193,27 +207,6 @@ def main():
                         f"background-position: {spec.get('position', 'center')};"]
                 if spec.get("mirror"):
                     rule.append("transform: scaleX(-1);")
-                if spec.get("blend"):
-                    # A grayscale picture, dark marks on white, laid *under* the brand
-                    # colour rather than over it.  It may only push the band away from
-                    # its type: darker under light type, lighter under dark type.  So
-                    # every hero pair the gate checks below can only gain contrast.
-                    strength = float(spec.get("strength", 0.3))
-                    if not 0.05 <= strength <= 0.6:
-                        raise RoleError("assets.hero-texture.strength: between 0.05 and 0.6")
-                    lum = lambda role: luminance(hex_rgb(chrome[role], f"chrome: {role}"))
-                    bg = lum("hero-bg")
-                    sides = {r: lum(r) > bg for r in ("hero-ink", "hero-title", "hero-label", "hero-link", "hero-accent")}
-                    if len(set(sides.values())) != 1:
-                        raise RoleError("assets.hero-texture.blend: the hero's type and marks must all be lighter, "
-                                        "or all darker, than hero-bg, so the texture can only add contrast")
-                    if next(iter(sides.values())):
-                        rule += ["mix-blend-mode: multiply;"]
-                    else:
-                        rule += ["filter: invert(1);", "mix-blend-mode: screen;"]
-                    rule += [f"opacity: {strength};",
-                             # Quieter under the name and lede, fuller where the band is empty.
-                             "mask-image: linear-gradient(to right, rgb(0 0 0 / 0.35), #000 65%);"]
                 lines += ["", ".rg-hero::before {"] + [f"  {r}" for r in rule] + ["}"]
 
         # Contrast: the gate.

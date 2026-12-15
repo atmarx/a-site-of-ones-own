@@ -4,6 +4,9 @@
 {% set g = config.extra.group %}
 <a id="__skip" tabindex="-1"></a>
 <header class="rg-hero" aria-labelledby="rg-hero-name">
+  {%- if g.hero_image and '://' not in g.hero_image and g.hero_image[:2] != '//' %}{#- The site's own file only: nothing is fetched from another site. -#}
+  <div class="rg-hero__image" aria-hidden="true" style="background-image: url('{{ g.hero_image | url }}');{% if g.hero_image_strength %} --rg-hero-image-amount: {{ g.hero_image_strength | float }};{% endif %}"></div>
+  {%- endif %}
   <div class="rg-hero__inner md-grid">
     {% if g.kind %}<p class="rg-hero__kind">{{ g.kind }}</p>{% endif %}
     <h1 class="rg-hero__name" id="rg-hero-name">{{ g.name | d(config.site_name, true) }}</h1>

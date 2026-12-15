@@ -44,12 +44,6 @@ missing.
 - **Assets** are optional brand files: `hero-texture` (behind the hero) and
   `mark` (the favicon and logo).  Each needs `file` and `from`.  A texture can
   take `position` and `mirror: true`, to keep a strong point clear of the name.
-  `blend: true` treats the texture as a grayscale picture (dark marks on white)
-  laid under the hero colour instead of over it, at `strength` 0.05–0.6
-  (default 0.3), fading toward the text side.  It only ever pushes the band
-  away from its type, so the contrast gate still holds; the build refuses it if
-  the hero's type isn't all lighter, or all darker, than `hero-bg`.  Any
-  school's colour shows through, so one research picture can serve every brand.
 - **Respect the "never" lines.**  If the DESIGN.md says a colour never sets
   text on light ground, it can't be a light `link`, `ink-muted` or `heading`,
   even if it passes contrast.

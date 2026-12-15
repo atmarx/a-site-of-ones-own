@@ -67,6 +67,21 @@
   background-size: cover;
   background-repeat: no-repeat;
 }
+/* A picture the site chose (extra.group.hero_image), never one the skin forces.
+   Its own element, so its url() resolves against the page.  Grayscale, laid under the brand colour the way tokens.css says, so it can only
+   add contrast; quieter under the text, fuller where the band is empty. */
+.rg-hero__image {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-size: cover;
+  background-position: center;
+  filter: var(--rg-hero-image-filter, none);
+  mix-blend-mode: var(--rg-hero-image-blend, normal);
+  opacity: calc(min(var(--rg-hero-image-amount, 0.3), 0.6) * var(--rg-hero-image-ok, 0));
+  mask-image: linear-gradient(to right, transparent -50%, black 65%);
+  pointer-events: none;
+}
 .rg-hero__inner {
   padding: calc(var(--rg-space-xxl) * 1.25) 0.8rem var(--rg-space-xxl);
 }

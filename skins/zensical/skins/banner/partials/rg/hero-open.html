@@ -3,6 +3,9 @@
     hero-close.html, so each home template can put its own slot between. -#}
 {% set g = config.extra.group %}
 <header class="rg-hero" aria-labelledby="rg-hero-name">
+  {%- if g.hero_image and '://' not in g.hero_image and g.hero_image[:2] != '//' %}{#- The site's own file only: nothing is fetched from another site. -#}
+  <div class="rg-hero__image" aria-hidden="true" style="background-image: url('{{ g.hero_image | url }}');{% if g.hero_image_strength %} --rg-hero-image-amount: {{ g.hero_image_strength | float }};{% endif %}"></div>
+  {%- endif %}
   <div class="rg-hero__inner md-grid">
     <div class="rg-hero__text">
       {% if g.kind %}<p class="rg-hero__kind">{{ g.kind }}</p>{% endif %}

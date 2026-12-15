@@ -1,5 +1,7 @@
 # What a site gets when its theme goes on
 
+[`by-theme.md`](by-theme.md) holds what each of the seven catalog themes is good at, for the examples' words.
+
 Drawings the host lays down when a catalog theme is put on a site.  The host's commands hold how they are laid; this folder holds what is laid.
 
 ## `footer.html`: the plain footer

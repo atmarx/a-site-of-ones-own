@@ -9,4 +9,4 @@ Each folder holds nine files:
 
 `assemble` stops if a page has no file here, or a file here has no page.  A theme that has nothing particular to say about a page says so in one line, and says why.
 
-The facts come from Zoe's notes on each theme.  Nothing goes in a file here that hasn't been seen on that theme.
+The facts come from Zoe's notes on each theme, [`design/themes/by-theme.md`](../../../design/themes/by-theme.md).  Nothing goes in a file here that hasn't been seen on that theme.

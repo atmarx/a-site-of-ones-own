@@ -14,6 +14,7 @@ xram, 2026-12-15: *"we're pulling our 'fake research group' info and replacing i
 | `themes/{slug}/` | One folder per theme: `theme.md` is the page **Using {Theme} well**, and one file per page holds what goes under that page's *Laying it out*.  See [themes/README.md](themes/README.md). |
 | `news/entries/` | Three stand-in posts, so the theme's list of posts and its single post are both seen.  For `import-posts`. |
 | `people.json` | Twelve stand-in people and four alumni, for Labmates: the shape of its `bin/seed-lab.json`, plus `photo`. |
+| `load-people.php` | `wp eval-file load-people.php people.json PICTURES` loads the stand-ins into Labmates, each with its own copy of `PICTURES/portrait.png`.  Marks all it makes; replaces them on a second run; refuses a site holding anyone it didn't make. |
 | `papers.bib` | Thirteen stand-in papers over four years, for teachPress's BibTeX import.  The same entries as the Zensical walkthrough. |
 | `assemble` | `assemble THEME OUT` puts one theme's example together.  `md2blocks` takes `OUT/pages` as it is. |
 

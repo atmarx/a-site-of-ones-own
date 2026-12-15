@@ -3,5 +3,6 @@ people.md
 principal-investigator.md
 publications.md
 equipment.md
+news.md
 join-us.md
 contact.md

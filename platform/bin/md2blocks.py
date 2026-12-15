@@ -45,6 +45,8 @@ Two lines stand for blocks a plugin draws, so the page holds the block and
 the plugin fills it:
     {{ roster }}     the Labmates People block
     {{ papers }}     the Labmates Papers block
+    {{ news }}       WordPress's Latest Posts block: the newest three, dated,
+                     each with the start of its text
 Either may be followed by the block's settings as one JSON object, such as
 {{ roster {"layout": "feature"} }}.  Any other "{{" line stops the build.
 
@@ -213,7 +215,10 @@ def fold(title, lines, resolve):
                  % (inline(title, resolve), inner))
 
 
-_PLUGIN_BLOCKS = {"roster": "labmates/roster", "papers": "labmates/papers"}
+_PLUGIN_BLOCKS = {"roster": "labmates/roster", "papers": "labmates/papers", "news": "latest-posts"}
+# What a block is saved with when the line gives no settings of its own.
+_PLUGIN_DEFAULTS = {"news": {"postsToShow": 3, "displayPostDate": True, "displayPostContent": True,
+                             "displayPostContentRadio": "excerpt", "excerptLength": 30}}
 _PLUGIN_LINE = re.compile(r"^\{\{\s*(?P<name>[a-z]+)(?:\s+(?P<settings>\{.*\}))?\s*\}\}$")
 
 
@@ -221,7 +226,7 @@ def plugin_block(name, settings, fail):
     """A block a plugin draws.  Saved empty: the plugin writes what it shows."""
     if name not in _PLUGIN_BLOCKS:
         fail("'{{ %s }}' is not a block this converter knows: %s" % (name, ", ".join(sorted(_PLUGIN_BLOCKS))))
-    attributes = None
+    attributes = _PLUGIN_DEFAULTS.get(name)
     if settings:
         try:
             attributes = json.loads(settings)

@@ -1,0 +1,1 @@
+The text column is narrow, so a long heading wraps cleanly onto a second line.  For a line of work with a figure, start from **Heading and paragraph with image on the right**.  It comes on a black band, which you can change under its colour settings.

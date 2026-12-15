@@ -14,6 +14,12 @@ A photograph of your actual group goes where this drawing is.  Not a stock image
 > - **[People](people.md)**  Who does the work, with a face each.
 > - **[Join us](join-us.md)**  Whether you're taking people, and how to ask.
 
+## News
+
+{{ news }}
+
+[All the news →](news.md)
+
 {{ theme }}
 
 > [!FOLD] Keeping it true

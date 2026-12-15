@@ -137,6 +137,11 @@ class BlockTests(unittest.TestCase):
         _, markup, _ = self.convert("# T\n\n{{ roster }}\n\n{{ papers }}\n")
         self.assertEqual(markup, "<!-- wp:labmates/roster /-->\n\n<!-- wp:labmates/papers /-->\n")
 
+    def test_news_is_the_latest_three_posts(self):
+        _, markup, _ = self.convert("# T\n\n{{ news }}\n")
+        self.assertEqual(markup, '<!-- wp:latest-posts {"postsToShow":3,"displayPostDate":true,"displayPostContent":true,'
+                                 '"displayPostContentRadio":"excerpt","excerptLength":30} /-->\n')
+
     def test_a_plugin_block_takes_its_settings(self):
         _, markup, _ = self.convert('# T\n\n{{ roster {"layout": "feature", "photoShape": "portrait"} }}\n')
         self.assertEqual(markup, '<!-- wp:labmates/roster {"layout":"feature","photoShape":"portrait"} /-->\n')

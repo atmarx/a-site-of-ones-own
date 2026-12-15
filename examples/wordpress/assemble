@@ -9,7 +9,9 @@ THEME is a catalog theme's slug.  OUT must not exist yet.  It receives:
                        replaced by "## Laying it out in <Theme>" and the
                        theme's own words for that page, plus the theme's own
                        page, "Using <Theme> well", last.  md2blocks takes it
-                       as it is.
+                       as it is.  news.md is the exception: it is the
+                       page WordPress lists the posts on, the theme draws
+                       it, and it takes no theme part.
     OUT/news/          the three stand-in posts, for import-posts.
     OUT/people.json    the stand-in people, for Labmates.
     OUT/papers.bib     the stand-in papers, for teachPress.
@@ -30,6 +32,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 CATALOG = HERE.parents[1] / "platform" / "catalog.json"
 MARK = "{{ theme }}"
+# The page WordPress lists the posts on.  The theme draws it, not its content, so
+# it carries no theme part: News's words go on the theme's own page.
+POSTS_PAGE = "news.md"
 
 
 def fail(message):
@@ -54,6 +59,11 @@ def main(argv):
     finished = {}
     for page in sorted((HERE / "pages").glob("*.md")):
         lines = page.read_text().splitlines()
+        if page.name == POSTS_PAGE:
+            if MARK in lines or (words / page.name).is_file():
+                fail("pages/%s is the posts page: the theme draws it, so it takes no theme part" % page.name)
+            finished[page.name] = "\n".join(lines) + "\n"
+            continue
         if lines.count(MARK) != 1:
             fail("pages/%s needs one '%s' line, alone, and has %d" % (page.name, MARK, lines.count(MARK)))
         own = words / page.name

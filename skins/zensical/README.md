@@ -42,7 +42,8 @@ extra:
 how: it darkens under light type and lightens under dark, so it can only add
 contrast.  `paper` and `bench` have no band and draw none.  A wide picture with
 an even spread of fine marks works best: contours, a microscope field, a star
-plate.  `HERO=picture.webp bin/preview banner lab` tries one.
+plate.  [`hero-images/`](hero-images/) has five starters to copy.
+`HERO=hero-images/diatoms.webp bin/preview banner lab` tries one.
 
 **Pictures** are never in the kit.  A person on a People page is matched by
 their `id`, or by their name as a slug ("Dr. Ada Lovelace" → `ada-lovelace`),

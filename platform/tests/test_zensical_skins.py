@@ -71,10 +71,13 @@ class PhotosComeFromTheHostNotTheKit(unittest.TestCase):
             self.assertTrue(text.endswith("Body stays.\n"))
             self.assertEqual(sorted(x.name for x in (docs / "people").iterdir()), ["ada-lovelace.jpg", "se.webp"])
 
-    def test_the_kit_ships_no_pictures_of_people(self):
+    def test_the_kit_ships_no_pictures_of_people_only_starter_hero_pictures(self):
         kit = Path(__file__).resolve().parents[2] / "skins" / "zensical"
         pictures = [p for p in kit.rglob("*") if p.suffix.lower() in (".jpg", ".jpeg", ".webp", ".png")]
-        self.assertEqual(pictures, [])
+        self.assertEqual([p for p in pictures if p.parent != kit / "hero-images"], [])
+        readme = (kit / "hero-images" / "README.md").read_text()
+        for p in pictures:
+            self.assertIn(f"`{p.name}`", readme, f"{p.name} has no line saying where it came from")
 
 
 class ASitesHeroPictureIsTheSitesAndOnlyAddsContrast(unittest.TestCase):

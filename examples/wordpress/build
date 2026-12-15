@@ -233,9 +233,16 @@ def build(given, platform, work):
         user, root, _ = found
         wp = [WP, "--path=%s" % root]
         run("loading the three posts", [tools / "import-posts", kit / "news", "--path", root], user)
+        # The papers are recorded as brought in by somebody.  On the example site that is the support
+        # administrator, the one account every site has and nobody signs in to.
+        keeper = (run("asking who keeps the example site", wp + ["user", "list", "--role=administrator", "--field=user_login"],
+                      user, quiet=True).split() or [""])[0]
         for script, data, what in LOADERS:
-            if (kit / script).is_file():
-                run("loading %s" % what, wp + ["eval-file", kit / script, kit / data, kit / "pages" / "pictures"], user)
+            if script == "load-people.php" and (kit / script).is_file() and not (kit / "pages" / "pictures" / "portrait.png").is_file():
+                print("    not loaded: %s (they are each given portrait.png, and --pictures holds none)" % what)
+            elif (kit / script).is_file():
+                words = [kit / data, kit / "pages" / "pictures"] if script == "load-people.php" else [kit / data, "--user=%s" % keeper]
+                run("loading %s" % what, wp + ["eval-file", kit / script] + words, user)
             else:
                 print("    not loaded: %s (%s is not written yet)" % (what, script))
         menu(user, root)

@@ -127,9 +127,9 @@ class TheSteps(unittest.TestCase):
         tools = [(Path(words[1] if words[0].startswith(sys.executable[:4]) and len(words) > 1 and "python" in words[0] else words[0]).name, user)
                  for _, words, user in steps]
         self.assertEqual(tools, [
-            ("assemble", None), ("md2blocks.py", None), ("new-site", None), ("import-posts", "top_example"), ("site-save", me), ("site-examples", None),
+            ("assemble", None), ("md2blocks.py", None), ("new-site", None), ("import-posts", "top_example"), ("wp", "top_example"), ("site-save", me), ("site-examples", None),
             ("assemble", None), ("md2blocks.py", None), ("site-theme", None), ("import-pages", "top_example"), ("import-posts", "top_example"),
-            ("site-save", me), ("site-examples", None)])
+            ("wp", "top_example"), ("site-save", me), ("site-examples", None)])
         made = [words for _, words, _ in steps if words[0].endswith("new-site")][0]
         self.assertEqual(made[made.index("--theme") + 1], "kadence")
         self.assertEqual(made[made.index("--under") + 1], "top")

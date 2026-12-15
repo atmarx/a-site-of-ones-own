@@ -21,6 +21,13 @@ there to be filled in, not yet on show.  Pages that already exist keep
 whatever status they have.
 
 --dry-run reports what would happen and changes nothing.
+
+A picture a page names, as a line of its own like
+![what it shows](pictures/name.png), is added to the site's media and set in
+its place.  The file is in the pictures/ folder beside the pages; md2blocks
+carries it into the build.  It is a PNG or WebP under a megabyte with a
+plain name, and the words in the brackets are what someone who cannot see
+it is told.  A picture the build does not carry is left out and said.
 """
 
 import argparse
@@ -36,7 +43,7 @@ from pathlib import Path
 
 PATH_KEY = "_research_web_hosting_path"
 HASH_KEY = "_research_web_hosting_hash"
-IMAGE_MARKER = re.compile(r"<!-- sooo:image \d+ -->\n?")
+SLOT = "<!-- sooo:image %d -->"
 
 
 class ImportFailure(Exception):
@@ -78,6 +85,49 @@ def digest(text):
     return hashlib.sha256(text.strip().encode("utf-8")).hexdigest()
 
 
+def posts_importer():
+    """The posts importer, which already knows what a picture is and how a site takes one.
+
+    Loaded when a page first names a picture and not before: that importer loads this one.
+    """
+    import importlib.machinery
+    import importlib.util
+    loader = importlib.machinery.SourceFileLoader("import_posts", str(Path(__file__).resolve().parent / "import-posts"))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+def with_pictures(site, build, page, markup, label, dry_run, held):
+    """A page's markup with each picture it names in its place.
+
+    A picture is carried in the build's pictures/ folder by md2blocks.  One
+    that is there is read by the same rules as a picture in a post (a PNG or
+    WebP that is what its name says, under a megabyte, with words for someone
+    who cannot see it, and no camera's record inside) and added to the site's
+    media once, however many pages or loads name it.  One that is not there
+    is left out and said, as before: the page still loads.
+    """
+    posts = held.get("posts") or posts_importer()
+    held["posts"] = posts
+    if "site" not in held:
+        held["site"] = posts.pictures_held(site)
+    pictures, numbered = [], markup
+    for number, slot in enumerate(page["images"]):
+        named = posts.PICTURE.match(slot.get("source") or "")
+        if not named or not (Path(build) / "pictures" / named.group(1)).is_file():
+            print("note     %s names a picture the build does not carry (%s); left out" % (label, (slot.get("source") or "")[:80]))
+            numbered = numbered.replace(SLOT % number + "\n", "").replace(SLOT % number, "")
+            continue
+        try:
+            pictures.append(posts.read_picture(build, slot))
+        except posts.EntryError as error:
+            raise ImportFailure("%s: %s" % (label, str(error).replace("entries/pictures/", "pictures/"))) from None
+        numbered = numbered.replace(SLOT % number, SLOT % (len(pictures) - 1))
+    return posts.place_pictures(site, {"markup": numbered, "pictures": pictures}, dry_run, held["site"])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("build")
@@ -98,6 +148,7 @@ def main():
     pages = json.loads((build / "manifest.json").read_text(encoding="utf-8"))["pages"]
     site = Site(arguments.path, arguments.wp)
     ids = {}
+    held_pictures = {}
     counts = {"created": 0, "updated": 0, "unchanged": 0, "kept": 0}
     prefix = "would be " if arguments.dry_run else ""
 
@@ -107,8 +158,7 @@ def main():
             label = "/%s" % path
             markup = (build / page["markup"]).read_text(encoding="utf-8")
             if page["images"]:
-                print("note   %s has %d image slot(s); images are not imported yet" % (label, len(page["images"])))
-                markup = IMAGE_MARKER.sub("", markup)
+                markup = with_pictures(site, build, page, markup, label, arguments.dry_run, held_pictures)
 
             parent_id = 0
             if page["parent"] is not None:

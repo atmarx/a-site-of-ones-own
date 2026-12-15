@@ -317,6 +317,7 @@ def image_slot(alt, source):
 
 
 _IMAGE_LINE = re.compile(r"^!\[(?P<alt>[^\]]*)\]\((?P<source>[^)\s]+)\)$")
+_CARRIED = re.compile(r"^pictures/([a-z0-9][a-z0-9-]{0,80}\.(?:png|webp))$")
 _HEADING = re.compile(r"^(#{1,6})\s+(.*\S)\s*$")
 _BULLET = re.compile(r"^[-*]\s+(.*)$")
 _TASK = re.compile(r"^\[[ xX]\]\s+(.*)$")
@@ -620,6 +621,17 @@ def build(source, output):
         write(entry)
 
     (output / "manifest.json").write_text(json.dumps({"pages": manifest}, indent=2) + "\n", encoding="utf-8")
+
+    # A picture a page names is carried with the build, so the importer has the file as well as its
+    # place.  Only from the source's own pictures/ folder, only a plain name, never a link: what the
+    # file is and whether the site should take it is the importer's to decide, from the file.
+    for entry in manifest:
+        for slot in entry["images"]:
+            named = _CARRIED.match(slot["source"])
+            held = source / "pictures" / named.group(1) if named else None
+            if held is not None and held.is_file() and not held.is_symlink():
+                (output / "pictures").mkdir(exist_ok=True)
+                (output / "pictures" / held.name).write_bytes(held.read_bytes())
     return manifest
 
 

@@ -222,7 +222,20 @@ sudo site-examples guide.example.edu zensical/paper --remove
 - **Only on a site written in the browser.**  A site of files carries its examples in its own build.
 - **Place only what you built yourselves,** from a skin or a theme you have read.  Never an archive someone sends in.  An example's pages are at the guide's own address, so a script inside one can do whatever the person looking at it can do on the guide's site, if they are signed in there.
 
-Nothing here builds an example.  The skins in `skins/zensical/` build one with `bin/preview`; zip the folder it prints.
+**An example built from files:** `skins/zensical/bin/pack walkthrough OUT` builds the walkthrough in every skin and leaves one archive each, with the line that places it.
+
+**An example of a WordPress theme** is a real site first.  Make a site on that theme, give it the pages and the menu you want to show, and then save it as plain files:
+
+```bash
+site-save https://theme-example.example.edu/ twentytwentyfive.zip   # as yourself, never as root; on the host or on your own machine
+sudo site-examples guide.example.edu wordpress/twentytwentyfive --from-file twentytwentyfive.zip
+```
+
+- **What is kept:** every page the front page leads to by links, and every stylesheet, script, font and picture those pages ask for.  Addresses inside them are rewritten to lead from one saved file to another, so the copy works in its folder.  The menu on a phone and a picture that opens larger still work; they are the theme's own scripts, saved with it.
+- **What is not:** anything only WordPress can answer.  Search, a feed, the sign-in page and a comment form go nowhere in the copy, and a contact form sends nothing.  Build the example without them.
+- **Read what it prints.**  It names every address it could not keep, and every other site a page asks for a script, a font or a picture.  The copy will ask those sites too, from the guide's address.
+- **The site it was read from can go** once the copy is placed and you have looked at it.  Keep it if you expect to change the example; saving again and placing again replaces it.
+- **The copy is the site as a visitor saw it that minute,** your common bar across the top included.  It does not update when WordPress or the theme does.  Save it again after a theme's new release if the look changed.
 
 ## Requests for a new site
 

@@ -1,0 +1,473 @@
+#!/usr/bin/env python3
+"""Save a WordPress site as plain files that work from any folder.
+
+    site-save https://theme-example.example.edu/ OUT.zip
+
+For the guide's examples.  An example of a theme is a real WordPress site
+somebody built to show it: its pages, its menu, its pictures.  Keeping one
+of those running for every theme is a name, a certificate and an account
+each, for a site nobody signs in to.  This reads the finished site once,
+the way a visitor's browser would, and leaves an archive of plain files
+that `site-examples` places in a folder of the guide's own site.  The
+WordPress site it was read from can then be removed.
+
+What it keeps: every page the front page leads to by links, and every
+stylesheet, script, font and picture those pages ask for, from that one
+site only.  Every address inside them is rewritten to lead from one saved
+file to another, so the copy works wherever its folder is put.  The menu
+on a phone, a picture that opens larger, a fold that opens: these are the
+site's own scripts and are saved with it.
+
+What it leaves out, because only WordPress can answer them: feeds, the
+sign-in page, search, comments, anything with a question mark in its
+address.  A link to one of those goes nowhere in the copy.  A form in the
+copy sends nothing.  So an example is better built without them.
+
+What it never does: sign in, send a cookie, run a script, or ask any
+other site for anything.  If a page asks another site for a script, a
+font or a picture, the copy will ask it too, and this says which sites
+at the end so you can decide whether that is wanted.
+
+Run it as yourself, from your own machine or from the host.  It refuses
+to run as root: nothing here needs root, and a thing that reads what a
+site sends back should not have it.  The address is https, and its
+certificate is checked.
+"""
+import collections
+import html.parser
+import os
+import posixpath
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+
+AGENT = "research-web-hosting example saver"
+PAGE_LIMIT = 300
+FILE_LIMIT = 4000
+ONE_LIMIT = 20 * 1024 * 1024
+ALL_LIMIT = 180 * 1024 * 1024
+SECONDS = 20
+HOPS = 5
+
+# What a page may name in a script or a style and mean "fetch this".  A page is found by a link; these
+# are found anywhere in a page's text, and a kind not listed here is not fetched on a guess.
+STATIC = frozenset("css js mjs png jpg jpeg gif webp avif svg ico woff woff2 ttf otf eot "
+                   "mp4 webm ogv ogg mp3 wav m4a vtt pdf".split())
+DOORS = ("/wp-admin", "/wp-json", "/wp-login.php", "/research-web-hosting-held/")
+LAST_WORDS = ("feed", "trackback", "embed")
+LOCAL = ("127.0.0.1", "localhost", "[::1]")
+
+# Lines of a page's head that point at things only a running WordPress has, or say where the page used
+# to live.  They go, so the copy does not send a search engine or a feed reader back to a site that is gone.
+GONE = re.compile(r'<link\b[^>]*\brel\s*=\s*(["\'])(?:alternate|EditURI|https://api\.w\.org/|shortlink|canonical|'
+                  r'pingback|wlwmanifest)\1[^>]*>[ \t]*\n?', re.I)
+SPECULATION = re.compile(r'<script\b[^>]*\btype\s*=\s*(["\'])speculationrules\1[^>]*>.*?</script>[ \t]*\n?', re.I | re.S)
+GENERATOR = re.compile(r'<meta\b[^>]*\bname\s*=\s*(["\'])generator\1[^>]*>[ \t]*\n?', re.I)
+ROBOTS = re.compile(r'<meta\b[^>]*\bname\s*=\s*(["\'])robots\1[^>]*>', re.I)
+HEAD = re.compile(r'<head\b[^>]*>', re.I)
+NOTE = ("\n<!-- A copy of a WordPress site, saved as plain files.  Forms and search do nothing here. -->\n"
+        '<meta name="robots" content="noindex">')
+
+ROOTED = re.compile(r'(\b(?:href|src|poster|action|data-src|data-href)\s*=\s*)(["\'])(/(?!/)[^"\']*)\2', re.I)
+SETS = re.compile(r'(\b(?:srcset|imagesrcset)\s*=\s*)(["\'])([^"\']*)\2', re.I)
+SET_ENTRY = re.compile(r'(^|,\s*)(/(?!/)[^\s,]+)')
+CSS_URL = re.compile(r'url\(\s*(["\']?)([^"\')\s]+)\1\s*\)', re.I)
+CSS_IMPORT = re.compile(r'(@import\s+)(["\'])([^"\']+)\2', re.I)
+FRAGMENT = re.compile(r'(?<!&)#')
+
+
+class Refused(Exception):
+    """Said to the person in one sentence; nothing was written."""
+
+
+class Stay(urllib.request.HTTPRedirectHandler):
+    """Being sent elsewhere is read here, not followed blind: only the one site is ever asked."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def left_out(path):
+    """Why an address on the site is never asked for, or "" when it may be."""
+    lower = path.lower()
+    if lower.startswith(DOORS) or lower.endswith(".php"):
+        return "door"
+    parts = [part for part in lower.split("/") if part]
+    if parts and parts[-1] in LAST_WORDS:
+        return "door"
+    if any(part.startswith(".") for part in parts):
+        return "hidden"
+    return ""
+
+
+def key_of(path):
+    """One spelling for an address's path, however the page wrote it."""
+    path = urllib.parse.unquote(path or "/")
+    return re.sub(r"/{2,}", "/", path if path.startswith("/") else "/" + path)
+
+
+def name_of(key, page):
+    """Where a path is kept in the archive, or None when its name cannot be kept safely."""
+    parts = [part for part in key.split("/") if part]
+    for part in parts:
+        if part in (".", "..") or part.startswith(".") or "\\" in part or any(ord(c) < 32 for c in part):
+            return None
+    if page and not (parts and re.search(r"\.x?html?$", parts[-1], re.I)):
+        parts.append("index.html")
+    if not parts or sum(len(part) + 1 for part in parts) > 240:
+        return None
+    return "/".join(parts)
+
+
+def relative(target, here):
+    """The way from a file kept in folder `here` to `target`; a target ending in / (or empty) is a folder."""
+    folder = target == "" or target.endswith("/")
+    way = posixpath.relpath(target.rstrip("/") or ".", here or ".")
+    if way == ".":
+        way = "./"
+    else:
+        if folder:
+            way += "/"
+        if not way.startswith("../"):
+            way = "./" + way
+    return urllib.parse.quote(way, safe="/~-._")
+
+
+def cut(raw):
+    """An address as written -> (path, has a query, fragment)."""
+    fragment = ""
+    found = FRAGMENT.search(raw)
+    if found:
+        raw, fragment = raw[:found.start()], raw[found.start():]
+    path, mark, _ = raw.partition("?")
+    return path or "/", bool(mark), fragment
+
+
+class Finder(html.parser.HTMLParser):
+    """What one page links to and what it needs, as the page wrote them."""
+
+    NEEDED = {"stylesheet", "icon", "preload", "modulepreload", "apple-touch-icon", "mask-icon"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.links, self.needs, self.styles, self.in_style = [], [], [], False
+
+    def handle_starttag(self, tag, attrs):
+        have = {name: value for name, value in attrs if value}
+        if tag in ("a", "area"):
+            if "href" in have:
+                self.links.append(have["href"])
+        elif tag == "link":
+            if "href" in have and set((have.get("rel") or "").lower().split()) & self.NEEDED:
+                self.needs.append(have["href"])
+        else:
+            for name in ("src", "poster", "data-src"):
+                if name in have:
+                    self.needs.append(have[name])
+        for name in ("srcset", "imagesrcset"):
+            for entry in (have.get(name) or "").split(","):
+                words = entry.split()
+                if words:
+                    self.needs.append(words[0])
+        if "style" in have:
+            self.styles.append(have["style"])
+        if tag == "style":
+            self.in_style = True
+
+    def handle_endtag(self, tag):
+        if tag == "style":
+            self.in_style = False
+
+    def handle_data(self, data):
+        if self.in_style:
+            self.styles.append(data)
+
+
+class Saver:
+    def __init__(self, start):
+        parts = urllib.parse.urlsplit(start.strip())
+        host = (parts.hostname or "").lower()
+        if parts.scheme not in ("https", "http") or not host or parts.username or parts.password:
+            raise Refused("Give the address of the site's front page, like https://theme-example.example.edu/")
+        if parts.scheme == "http" and host not in ("127.0.0.1", "localhost", "::1"):
+            raise Refused("The address has to be https.")
+        if parts.path not in ("", "/") or parts.query or parts.fragment:
+            raise Refused("Give the site's front page and nothing after it: the whole site is saved from there.")
+        self.netloc = parts.netloc.lower()
+        self.origin = "%s://%s" % (parts.scheme, self.netloc)
+        self.opener = urllib.request.build_opener(Stay)
+        self.kept = {}        # key -> name in the archive
+        self.pages = {}       # name -> text
+        self.files = {}       # name -> bytes
+        self.sheets = {}      # name -> (key, text), stylesheets, rewritten at the end
+        self.moved = {}       # key -> key, where the site sent us on
+        self.failed = []      # (key, why)
+        self.others = set()   # other sites a page asks for something
+        self.doors = set()    # addresses left for WordPress
+        self.size = 0
+        self.over = ""
+        host = re.escape(self.netloc)
+        stop = r'\s"\'<>\\)`'
+        self.plain = re.compile(r'(?:https?:)?//%s(?![\w.:-])(/[^%s]*)?' % (host, stop), re.I)
+        self.escaped = re.compile(r'https?:\\/\\/%s(?![\w.:-])((?:\\/|\\u[0-9a-fA-F]{4}|[^%s])*)' % (host, stop), re.I)
+
+    # -- asking the site --------------------------------------------------------------------------
+
+    def fetch(self, key):
+        """(key the site answered at, content type, body), or None with the reason noted."""
+        for _ in range(HOPS):
+            url = self.origin + urllib.parse.quote(key, safe="/~-._!$&'()*+,;=:@")
+            request = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": "*/*"})
+            try:
+                with self.opener.open(request, timeout=SECONDS) as answer:
+                    body = answer.read(ONE_LIMIT + 1)
+                    if len(body) > ONE_LIMIT:
+                        self.failed.append((key, "larger than %d MB" % (ONE_LIMIT // 1048576)))
+                        return None
+                    return key, (answer.headers.get_content_type() or "").lower(), body, answer.headers.get_content_charset()
+            except urllib.error.HTTPError as error:
+                if error.code in (301, 302, 303, 307, 308) and error.headers.get("Location"):
+                    to = urllib.parse.urlsplit(urllib.parse.urljoin(url, error.headers["Location"]))
+                    if to.netloc.lower() != self.netloc or to.query or left_out(key_of(to.path)):
+                        self.failed.append((key, "sends the visitor somewhere that is not kept"))
+                        return None
+                    self.moved[key] = key = key_of(to.path)
+                    continue
+                self.failed.append((key, "answered %d" % error.code))
+                return None
+            except (urllib.error.URLError, OSError, ValueError) as error:
+                self.failed.append((key, "no answer (%s)" % str(getattr(error, "reason", error))[:60]))
+                return None
+        self.failed.append((key, "sent on too many times"))
+        return None
+
+    # -- reading what came back -------------------------------------------------------------------
+
+    def split(self, base, written):
+        """An address as a page wrote it -> ("here", key, has a query), ("there", host, _) or (None, _, _)."""
+        try:
+            parts = urllib.parse.urlsplit(urllib.parse.urljoin(base, written.strip()))
+        except ValueError:
+            return None, "", False
+        if parts.scheme not in ("http", "https"):
+            return None, "", False
+        if parts.netloc.lower() != self.netloc:
+            return "there", parts.netloc.lower(), False
+        return "here", key_of(parts.path), bool(parts.query)
+
+    def found_in_text(self, text):
+        """Addresses on this site that a script or a style names, kept only when they are plainly files."""
+        for match in self.escaped.finditer(text):
+            raw = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), (match.group(1) or "").replace("\\/", "/"))
+            yield key_of(cut(raw)[0])
+        for match in self.plain.finditer(text):
+            yield key_of(cut(match.group(1) or "/")[0])
+
+    def read_page(self, key, text, want):
+        base = self.origin + key
+        finder = Finder()
+        try:
+            finder.feed(text)
+            finder.close()
+        except Exception:      # a page the parser gives up on still gets its text read below
+            pass
+        for written in finder.links:
+            where, found, query = self.split(base, written)
+            if where == "here":
+                if query or left_out(found):
+                    self.doors.add(found)
+                else:
+                    want(found, True)
+        needs = list(finder.needs)
+        for style in finder.styles:
+            needs.extend(match.group(2) for match in CSS_URL.finditer(style))
+        for written in needs:
+            where, found, _ = self.split(base, written)
+            if where == "there":
+                self.others.add(found)
+            elif where == "here" and not left_out(found):
+                want(found, False)
+        for found in self.found_in_text(text):
+            if found.rsplit(".", 1)[-1].lower() in STATIC and not left_out(found):
+                want(found, False)
+
+    def read_sheet(self, key, text, want):
+        base = self.origin + key
+        for written in [m.group(2) for m in CSS_URL.finditer(text)] + [m.group(3) for m in CSS_IMPORT.finditer(text)]:
+            where, found, _ = self.split(base, written)
+            if where == "there":
+                self.others.add(found)
+            elif where == "here" and not left_out(found):
+                want(found, False)
+
+    def crawl(self):
+        asked, queue = set(), collections.deque([("/", True)])
+
+        def want(key, page):
+            if key not in asked:
+                asked.add(key)
+                queue.append((key, page))
+
+        asked.add("/")
+        while queue:
+            key, page = queue.popleft()
+            if len(self.pages) + len(self.files) >= FILE_LIMIT or self.size > ALL_LIMIT:
+                self.over = "It stopped early: the site is larger than an example may be (%d files, %d MB)." % (
+                    FILE_LIMIT, ALL_LIMIT // 1048576)
+                break
+            got = self.fetch(key)
+            if got is None:
+                continue
+            at, kind, body, charset = got
+            if at != key:
+                if at in self.kept:
+                    continue
+                asked.add(at)
+            is_page = kind in ("text/html", "application/xhtml+xml")
+            if is_page and not page:
+                self.failed.append((key, "a page where a file was expected"))
+                continue
+            if is_page and len(self.pages) >= PAGE_LIMIT:
+                self.over = "It stopped following links at %d pages." % PAGE_LIMIT
+                continue
+            name = name_of(at, is_page)
+            if name is None or name in self.pages or name in self.files:
+                if name is None:
+                    self.failed.append((key, "a name that cannot be kept"))
+                continue
+            self.kept[at] = name
+            self.size += len(body)
+            if is_page:
+                text = body.decode(charset or "utf-8", "replace")
+                self.pages[name] = text
+                self.read_page(at, text, want)
+            elif kind == "text/css" or name.lower().endswith(".css"):
+                text = body.decode(charset or "utf-8", "replace")
+                self.sheets[name] = (at, text)
+                self.read_sheet(at, text, want)
+            else:
+                self.files[name] = body
+        if "index.html" not in self.pages:
+            raise Refused("The front page did not come back as a page%s." % (
+                ": " + self.failed[0][1] if self.failed else ""))
+
+    # -- writing the copy -------------------------------------------------------------------------
+
+    def target(self, key):
+        """What a link to this path should lead to in the copy: a folder (ends in /), a file, or None."""
+        key = self.moved.get(key, key)
+        for spelling in (key, key + "/", key.rstrip("/") or "/"):
+            name = self.kept.get(self.moved.get(spelling, spelling))
+            if name is not None:
+                return name[:-len("index.html")] if name in self.pages and name.endswith("index.html") else name
+        if key.startswith(("/wp-content/", "/wp-includes/")) and name_of(key, False):
+            # A folder a script adds a file's name to, or a file nothing asked for outright: the path is
+            # kept true so what was saved under it is still found.
+            return key.lstrip("/")
+        return None
+
+    def lead(self, raw, here):
+        """One address on this site, as written after the host -> what replaces the whole address."""
+        tail = ""
+        while len(raw) > 1 and raw[-1] in ".,;:!":
+            raw, tail = raw[:-1], raw[-1] + tail
+        path, query, fragment = cut(raw)
+        to = self.target(key_of(path))
+        if to is None or (query and (to == "" or to.endswith("/"))):
+            return "#" + tail
+        return relative(to, here) + fragment + tail
+
+    def rewrite_page(self, name, text):
+        here = posixpath.dirname(name)
+        text = SPECULATION.sub("", GENERATOR.sub("", GONE.sub("", text)))
+        text = ROBOTS.sub("", text)
+        text = HEAD.sub(lambda m: m.group(0) + NOTE, text, count=1)
+
+        def escaped(match):
+            raw = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), (match.group(1) or "").replace("\\/", "/"))
+            return self.lead(raw or "/", here).replace("/", "\\/")
+
+        text = self.escaped.sub(escaped, text)
+        text = self.plain.sub(lambda m: self.lead(m.group(1) or "/", here), text)
+        text = ROOTED.sub(lambda m: m.group(1) + m.group(2) + self.lead(m.group(3), here) + m.group(2), text)
+        text = SETS.sub(lambda m: m.group(1) + m.group(2) + SET_ENTRY.sub(
+            lambda e: e.group(1) + self.lead(e.group(2), here), m.group(3)) + m.group(2), text)
+        return CSS_URL.sub(lambda m: "url(%s%s%s)" % (m.group(1), self.lead(m.group(2), here), m.group(1))
+                           if m.group(2).startswith("/") and not m.group(2).startswith("//") else m.group(0), text)
+
+    def rewrite_sheet(self, name, text):
+        here = posixpath.dirname(name)
+
+        def lead(written):
+            if written.startswith("/") and not written.startswith("//"):
+                return self.lead(written, here)
+            found = self.plain.fullmatch(written)
+            return self.lead(found.group(1) or "/", here) if found else written
+
+        text = CSS_URL.sub(lambda m: "url(%s%s%s)" % (m.group(1), lead(m.group(2)), m.group(1)), text)
+        return CSS_IMPORT.sub(lambda m: m.group(1) + m.group(2) + lead(m.group(3)) + m.group(2), text)
+
+    def entries(self):
+        """name -> bytes, everything rewritten."""
+        out = dict(self.files)
+        for name, text in self.pages.items():
+            out[name] = self.rewrite_page(name, text).encode("utf-8")
+        for name, (_, text) in self.sheets.items():
+            out[name] = self.rewrite_sheet(name, text).encode("utf-8")
+        return out
+
+    def write(self, out):
+        entries = self.entries()
+        part = out + ".part"
+        with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as archive:
+            for name in sorted(entries):
+                info = zipfile.ZipInfo(name, (2020, 1, 1, 0, 0, 0))
+                info.external_attr = 0o644 << 16
+                info.compress_type = zipfile.ZIP_DEFLATED
+                archive.writestr(info, entries[name])
+        os.replace(part, out)
+        return entries
+
+
+def main(argv=None):
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if len(arguments) != 2 or any(word.startswith("-") for word in arguments):
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    if os.geteuid() == 0:
+        print("Run this as yourself, not as root.", file=sys.stderr)
+        return 2
+    start, out = arguments
+    if not out.endswith(".zip"):
+        print("The second word is the archive to write, ending in .zip.", file=sys.stderr)
+        return 2
+    try:
+        saver = Saver(start)
+        saver.crawl()
+        entries = saver.write(out)
+    except Refused as refused:
+        print(str(refused), file=sys.stderr)
+        return 1
+    size = sum(len(body) for body in entries.values())
+    print("saved %d page(s) and %d file(s), %.1f MB, as %s" % (
+        len(saver.pages), len(entries) - len(saver.pages), size / 1048576, out))
+    if saver.over:
+        print(saver.over)
+    if saver.doors:
+        print("left out: %d address(es) only WordPress can answer (a feed, search, the sign-in page); a link to one goes nowhere"
+              % len(saver.doors))
+    for key, why in saver.failed[:20]:
+        print("could not keep %s: %s" % (key, why))
+    if len(saver.failed) > 20:
+        print("  and %d more" % (len(saver.failed) - 20))
+    for host in sorted(saver.others):
+        print("asks another site: %s   (the copy will ask it too)" % host)
+    print("next: look at it, then   sudo site-examples GUIDE-SITE wordpress/NAME --from-file %s" % out)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

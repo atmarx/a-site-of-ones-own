@@ -64,7 +64,7 @@
 	// Someone with no site: the page is the welcome and the form, and little else.
 	const fresh = 'researcher' === me.kind && ! sites.length;
 	// What an institution fills in.  The host may hand over its own; these are the words for a host that does not.
-	const BUILT = { wordpress: 'WordPress', files: 'Plain files or a site generator', other: 'Something else: an external hosting service’s builder, or another system', unsure: 'Not sure' };
+	const BUILT = { wordpress: 'WordPress', files: 'Plain files or a site generator', other: 'Something else: a hosting service’s own site builder, or another system', unsure: 'Not sure' };
 	const SAYS = Object.assign( { within: 'two working days', suggest: 'Zensical', also: 'MkDocs, Hugo and Jekyll' }, D.words );
 
 	const reading = ( site, dial ) => site.readings[ dial.code ] || 'none';

@@ -24,7 +24,7 @@ if [ -f "$out/theme/assets/rg/brand/mark.svg" ]; then
 fi
 if [ "${ZENSICAL_DOCKER:-0}" = 1 ]; then
   docker run --rm -v "$out:/kit" -w "/kit/examples/$ex" python:3.13-slim sh -c \
-    "pip install -q --root-user-action=ignore zensical==0.1.5 && zensical build --strict && chown -R $(id -u):$(id -g) site"
+    "pip install -q --root-user-action=ignore zensical==0.1.5 && zensical build --strict; built=\$?; chown -R $(id -u):$(id -g) .; exit \$built"
 else
   (cd "$out/examples/$ex" && "${ZENSICAL:-zensical}" build --strict >/dev/null)
 fi

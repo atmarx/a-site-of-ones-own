@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Build one example in every skin, and leave each as a zip a host can place under its guide.
+#   bin/pack EXAMPLE OUT [BRAND]        EXAMPLE: a folder under examples/.  BRAND: as for bin/preview.
+# Leaves OUT/zensical-SKIN.zip for each skin and prints the command that places it:
+#   sudo site-examples guide.example.edu zensical/SKIN --from-file OUT/zensical-SKIN.zip
+# Each archive is the built site alone, index.html at its top, its links relative.  Nothing in this kit is written to.
+# ZENSICAL and ZENSICAL_DOCKER are read by bin/preview.
+set -euo pipefail
+KIT=$(cd "$(dirname "$0")/.." && pwd)
+ex=${1:?name an example: $(ls "$KIT/examples" | tr '\n' ' ')}
+out=${2:?name a folder to leave the archives in}
+brand=${3:-default}
+[ -f "$KIT/examples/$ex/mkdocs.yml" ] || { echo "no example '$ex'" >&2; exit 2; }
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
+for skin in $(ls "$KIT/skins"); do
+  built=$("$KIT/bin/preview" "$skin" "$ex" "$brand" | tail -1)
+  [ -f "$built/index.html" ] || { echo "$skin: nothing was built" >&2; exit 1; }
+  # Written in name order with one date, so the same pages make the same archive and its digest says whether anything changed.
+  python3 -I - "$built" "$out/zensical-$skin.zip" <<'PY'
+import os, sys, zipfile
+built, target = sys.argv[1], sys.argv[2]
+names = sorted(os.path.relpath(os.path.join(folder, name), built) for folder, _, files in os.walk(built) for name in files)
+with zipfile.ZipFile(target + ".part", "w", zipfile.ZIP_DEFLATED) as archive:
+    for name in names:
+        if any(part.startswith(".") for part in name.split(os.sep)) or os.path.islink(os.path.join(built, name)):
+            continue
+        entry = zipfile.ZipInfo(name.replace(os.sep, "/"), (2020, 1, 1, 0, 0, 0))
+        entry.external_attr, entry.compress_type = 0o100644 << 16, zipfile.ZIP_DEFLATED
+        with open(os.path.join(built, name), "rb") as source:
+            archive.writestr(entry, source.read())
+os.replace(target + ".part", target)
+PY
+  echo "sudo site-examples guide.example.edu zensical/$skin --from-file $out/zensical-$skin.zip"
+done

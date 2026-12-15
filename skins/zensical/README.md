@@ -39,6 +39,16 @@ bin/preview banner collab path/to/roles.yml
 Each builds into `/tmp/rg-preview/` and prints where.  The kit itself is never
 written to.  Set `ZENSICAL` to a Zensical 0.1.5 if there isn't one on the path.
 
+## Showing them on a host
+
+```bash
+bin/pack lab /tmp/packed               # one example, built in every skin, each as a zip
+```
+
+It prints the command that places each under a host's guide, at
+`/examples/zensical/SKIN/`.  The archives are the built site alone, with
+relative links, so they sit in any folder.
+
 ## Brands
 
 - `brands/default/` is the platform's own look: a gentle blue, serif titles

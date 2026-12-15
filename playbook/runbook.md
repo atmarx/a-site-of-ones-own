@@ -224,7 +224,21 @@ sudo site-examples guide.example.edu zensical/paper --remove
 
 **An example built from files:** `skins/zensical/bin/pack walkthrough OUT` builds the walkthrough in every skin and leaves one archive each, with the line that places it.
 
-**An example of a WordPress theme** is a real site first.  Make a site on that theme, give it the pages and the menu you want to show, and then save it as plain files:
+**The examples this repository carries, one per theme,** are built and placed by one command, run on the host from a copy of the repository:
+
+```bash
+sudo examples/wordpress/build --site theme-example.example.edu --account top_example \
+     --guide guide.example.edu --pictures /path/to/your/pictures twentytwentyfive kadence ollie
+```
+
+- **One example site, used for every theme in turn.**  The first theme makes it with `new-site`; each one after switches it with `site-theme` and loads that theme's pages.  So it needs one name that reaches the host, not one for each theme.
+- **`--pictures` is your own folder:** the four the pages name (`home.png`, `research-figure.png`, `portrait.png`, `instrument.png`).  Each stand-in person on the roster is given the portrait.  The repository ships none.  Without them the pages are built with no pictures, and it says so.
+- **It stops at the first step that fails and says which.**  Running it again picks the site up where it is.
+- **It removes nothing.**  The example site stays, on the last theme built.  Look at each placed example, then keep the site for the next change or remove it with `remove-site`.
+- **Never give it the name of a site somebody uses.**  It refuses a site whose account is not the one you named, and replaces the pages of one that is.
+- A theme can be built only once its words are written: `examples/wordpress/themes/THEME/`.
+
+**An example of your own, on any theme,** is a real site first.  Make a site on that theme, give it the pages and the menu you want to show, and then save it as plain files:
 
 ```bash
 site-save https://theme-example.example.edu/ twentytwentyfive.zip   # as yourself, never as root; on the host or on your own machine

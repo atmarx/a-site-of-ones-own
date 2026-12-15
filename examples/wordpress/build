@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+"""Build a theme's example site, save it as plain files, and place it under the guide.
+
+    sudo examples/wordpress/build --site theme-example.example.edu --account top_example \\
+         --guide guide.example.edu [--pictures DIR] [--under NODE] [--title "..."] THEME [THEME ...]
+
+Run it on the host, from a copy of this repository, as root.  For each
+THEME, a catalog theme's slug, it does what a person would do by hand:
+
+    1. assemble      the shared pages with this theme's own words
+    2. md2blocks     the pages as blocks, with the pictures they name
+    3. the site      made with new-site the first time; after that the same
+                     site is switched to the next theme with site-theme and
+                     its pages loaded again
+    4. the rest      the three posts, and the stand-in people and papers
+                     when their loaders are here
+    5. site-save     the finished site read once and saved as plain files,
+                     by an ordinary account, never root
+    6. site-examples the archive placed at
+                     https://GUIDE/examples/wordpress/THEME/
+
+One site is used for every theme, one after another.  A name for a site is
+something somebody has to ask for, and a certificate issuer will not sign
+the same name many times in a week; switching one site's theme costs
+neither.  It is also the platform's own claim, seen: the theme changes and
+the pages stay.
+
+--site and --account name that one site.  If it is not there it is made,
+under --under (default: top, the hosting team's own).  If it is there it
+must be a WordPress site, and its pages are replaced with the example's.
+Never point this at a site somebody uses.
+
+--pictures is the host's own folder of stand-in pictures: the four the
+pages name (home.png, research-figure.png, portrait.png, instrument.png).
+The roster's people are each given the portrait.  This repository ships
+none.  A picture that is not there is left out of its page, and said.
+
+Nothing is removed at the end.  The example site stays, on the last theme
+built, so a change to the words can be built again; remove it with
+remove-site when the examples are placed and looked at.
+
+It stops at the first step that fails and says which.
+"""
+import argparse
+import os
+import pwd
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+INSTALLED = Path("/opt/research-web-hosting")
+WORD = re.compile(r"\A[a-z0-9][a-z0-9-]{0,39}\Z")
+DOMAIN = re.compile(r"\A(?=.{4,253}\Z)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\Z")
+ACCOUNT = re.compile(r"\A[a-z][a-z0-9_]{1,30}\Z")
+PICTURE = re.compile(r"\A[a-z0-9][a-z0-9-]{0,80}\.(png|webp)\Z")
+LOADERS = (("load-people.php", "people.json", "the stand-in people"), ("load-papers.php", "papers.bib", "the stand-in papers"))
+WP = "/usr/local/bin/wp"
+
+
+class Stopped(Exception):
+    """A step failed; said in one sentence with the step's name."""
+
+
+def platform_dir():
+    for candidate in (INSTALLED, HERE.parents[1] / "platform"):
+        if (candidate / "bin" / "new-site").is_file():
+            return candidate
+    raise Stopped("The platform's tools are neither in %s nor beside this folder." % INSTALLED)
+
+
+def run(step, command, user=None, quiet=False):
+    """One step, as root or as a named account with nothing of root's.  Returns what it printed."""
+    extra = {}
+    if user is not None:
+        account = pwd.getpwnam(user)
+        extra = dict(user=account.pw_uid, group=account.pw_gid, extra_groups=[], cwd="/",
+                     env={"HOME": account.pw_dir, "PATH": "/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8"})
+    done = subprocess.run([str(word) for word in command], capture_output=True, text=True, **extra)
+    if done.returncode != 0:
+        said = (done.stderr.strip() or done.stdout.strip()).splitlines()
+        raise Stopped("Stopped while %s:\n  %s" % (step, "\n  ".join(said[-6:]) or "it said nothing"))
+    if not quiet:
+        for line in done.stdout.strip().splitlines()[-3:]:
+            print("    " + line)
+    return done.stdout
+
+
+def copy_pictures(folder, into):
+    """The host's pictures the pages may name: plain files with plain names, and never a link."""
+    copied = []
+    if folder is None:
+        return copied
+    into.mkdir(parents=True, exist_ok=True)
+    for held in sorted(Path(folder).iterdir()):
+        if PICTURE.match(held.name) and held.is_file() and not held.is_symlink():
+            shutil.copyfile(held, into / held.name)
+            copied.append(held.name)
+    return copied
+
+
+def plan(arguments):
+    """Check every word before anything is made.  Returns the parsed arguments."""
+    class Quiet(argparse.ArgumentParser):
+        def error(self, message):      # the usage is said once, in this tool's own words
+            raise SystemExit(2)
+
+    parser = Quiet(add_help=False)
+    parser.add_argument("--site", required=True)
+    parser.add_argument("--account", required=True)
+    parser.add_argument("--guide", required=True)
+    parser.add_argument("--pictures")
+    parser.add_argument("--under", default="top")
+    parser.add_argument("--title", default="Example Research Group")
+    parser.add_argument("themes", nargs="+")
+    try:
+        given = parser.parse_args(arguments)
+    except SystemExit:
+        raise Stopped(__doc__.strip().split("\n\n")[1]) from None
+    given.site, given.guide = given.site.strip().lower().rstrip("."), given.guide.strip().lower().rstrip(".")
+    if not DOMAIN.match(given.site) or not DOMAIN.match(given.guide):
+        raise Stopped("--site and --guide are each a site's name, like theme-example.example.edu")
+    if given.site == given.guide:
+        raise Stopped("--site is the example being built and --guide is where it is shown.  They are two sites.")
+    if not ACCOUNT.match(given.account):
+        raise Stopped("--account is the example site's account: lower-case letters, digits and underscores.")
+    for theme in given.themes:
+        if not WORD.match(theme):
+            raise Stopped("%s is not a theme's short name." % theme[:40])
+        if not (HERE / "themes" / theme / "theme.md").is_file():
+            raise Stopped("There are no words for %s yet: examples/wordpress/themes/%s/ is not written." % (theme, theme))
+    if given.pictures is not None and not Path(given.pictures).is_dir():
+        raise Stopped("--pictures is a folder, and %s is not one." % given.pictures)
+    if not given.title.strip() or len(given.title) > 80 or re.search(r"[\x00-\x1f<>]", given.title):
+        raise Stopped("--title is the example site's title: a few plain words.")
+    return given
+
+
+def ordinary_account():
+    """Who reads the finished site: whoever ran sudo, or nobody.  Never root."""
+    name = os.environ.get("SUDO_USER") or "nobody"
+    try:
+        return name if pwd.getpwnam(name).pw_uid != 0 else "nobody"
+    except KeyError:
+        return "nobody"
+
+
+def site_of(platform, domain):
+    """(account, web root, is WordPress) or None when no such site is on this host."""
+    listing = subprocess.run(["virtualmin", "list-domains", "--domain", domain, "--multiline"], capture_output=True, text=True)
+    user = root = None
+    for line in listing.stdout.splitlines():
+        key, _, value = line.strip().partition(": ")
+        if key == "Username":
+            user = user or value
+        elif key == "HTML directory":
+            root = root or value
+    if listing.returncode != 0 or not user or not root:
+        return None
+    # Asked as the site's own account: root does not look inside a site's folder by path.
+    held = subprocess.run(["runuser", "-u", user, "--", "test", "-e", os.path.join(root, "wp-config.php")]).returncode == 0
+    return user, root, held
+
+
+def main_places(places):
+    """Of a theme's places for a menu, the ones the header uses: its main one, and a phone's if it has its own.
+
+    A theme may also have a place in its footer or a second row; those are a group's to fill, and
+    nine pages in each is not what the theme looks like.
+    """
+    main = [place for place in places if place in ("primary", "main", "header")] or places[:1]
+    return main[:1] + [place for place in places if "mobile" in place and place not in main[:1]]
+
+
+def menu(user, root):
+    """A theme that keeps its menu in named places gets one holding the example's pages, in order.
+
+    A theme that draws its menu from the list of pages has no such places, and nothing is done.
+    """
+    wp = [WP, "--path=%s" % root, "--skip-plugins"]
+    places = main_places(run("asking the theme where its menus go", wp + ["menu", "location", "list", "--format=ids"], user, quiet=True).split())
+    if not places:
+        return
+    run("clearing the example's menu", wp + ["eval", "wp_delete_nav_menu( 'example-pages' );"], user, quiet=True)
+    run("making the example's menu", wp + ["menu", "create", "Example pages"], user, quiet=True)
+    pages = run("listing the example's pages", wp + [
+        "post", "list", "--post_type=page", "--post_status=publish", "--post_parent=0", "--orderby=menu_order", "--order=ASC",
+        "--meta_key=_research_web_hosting_path", "--format=ids"], user, quiet=True).split()
+    for page in pages:
+        run("adding a page to the menu", wp + ["menu", "item", "add-post", "example-pages", page], user, quiet=True)
+    for place in places:
+        run("putting the menu in the theme's place for it", wp + ["menu", "location", "assign", "example-pages", place], user, quiet=True)
+    print("    a menu of %d page(s), in %d place(s) the theme has for one" % (len(pages), len(places)))
+
+
+def build(given, platform, work):
+    tools, reader = platform / "bin", ordinary_account()
+    out = work / "saved"
+    out.mkdir()
+    shutil.chown(out, reader)
+    placed = []
+    for theme in given.themes:
+        print("== %s" % theme)
+        kit = work / theme
+        run("putting %s's pages together" % theme, [sys.executable, HERE / "assemble", theme, kit])
+        carried = copy_pictures(given.pictures, kit / "pages" / "pictures")
+        if given.pictures is not None:
+            print("    %d picture(s) from the host's folder" % len(carried))
+        run("turning the pages into blocks", [sys.executable, tools / "md2blocks.py", kit / "pages", kit / "blocks"])
+        for name in LOADERS:
+            if (HERE / name[0]).is_file():
+                shutil.copyfile(HERE / name[0], kit / name[0])
+        (kit / "pages" / "pictures").mkdir(exist_ok=True)
+        for path in [kit] + sorted(kit.rglob("*")):
+            os.chmod(path, 0o755 if path.is_dir() else 0o644)
+
+        found = site_of(platform, given.site)
+        if found is None:
+            run("making the example site", [tools / "new-site", "--domain", given.site, "--user", given.account, "--title", given.title,
+                                            "--content", kit / "blocks", "--theme", theme, "--under", given.under])
+            found = site_of(platform, given.site)
+            if found is None:
+                raise Stopped("Stopped after making the example site: it is not on this host's list.")
+        else:
+            if not found[2] or found[0] != given.account:
+                raise Stopped("%s is on this host already and is not the example site: its account is %s%s.  Nothing was changed."
+                              % (given.site, found[0], "" if found[2] else ", and it is a site of files"))
+            run("switching the example site to %s" % theme, [tools / "site-theme", given.site, theme])
+            run("loading this theme's pages", [tools / "import-pages", kit / "blocks", "--path", found[1], "--wp", WP, "--overwrite"], found[0])
+        user, root, _ = found
+        wp = [WP, "--path=%s" % root]
+        run("loading the three posts", [tools / "import-posts", kit / "news", "--path", root], user)
+        for script, data, what in LOADERS:
+            if (kit / script).is_file():
+                run("loading %s" % what, wp + ["eval-file", kit / script, kit / data, kit / "pages" / "pictures"], user)
+            else:
+                print("    not loaded: %s (%s is not written yet)" % (what, script))
+        menu(user, root)
+
+        archive = out / (theme + ".zip")
+        run("saving the finished site as plain files", [sys.executable, tools / "site-save", "https://%s/" % given.site, archive], reader)
+        run("placing it under the guide", [tools / "site-examples", given.guide, "wordpress/" + theme, "--from-file", archive])
+        placed.append("https://%s/examples/wordpress/%s/" % (given.guide, theme))
+    return placed
+
+
+def main(argv=None):
+    try:
+        given = plan(list(sys.argv[1:] if argv is None else argv))
+        if os.geteuid() != 0:
+            print("Run this as root (sudo): it makes a site and places files on another.", file=sys.stderr)
+            return 2
+        platform = platform_dir()
+        work = Path(tempfile.mkdtemp(prefix="theme-examples-"))
+        os.chmod(work, 0o755)
+        try:
+            placed = build(given, platform, work)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+    except Stopped as stopped:
+        print(str(stopped), file=sys.stderr)
+        return 1
+    print()
+    for address in placed:
+        print("placed   " + address)
+    print("The example site %s is still there, on %s.  Look at each example; then keep the site to build again, or remove it with remove-site."
+          % (given.site, given.themes[-1]))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,50 @@
+# Example: a walkthrough in the shape of a lab.  Every slot says what belongs in it.
+# Build:  ../../bin/preview SKIN walkthrough   (or: zensical build, from this folder)
+site_name: Your group's name
+site_description: One sentence on what your group studies.
+copyright: An example.  Every name on it is a stand-in.
+
+theme:
+  name: material
+  custom_dir: ../../theme
+  font: false
+  palette:
+    - scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - content.code.copy
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - attr_list
+  - tables
+  - toc:
+      permalink: false
+
+extra:
+  group:
+    name: Your group's name
+    kind: Research group
+    home: Your department, your institution
+    lead:
+      name: The principal investigator's name
+      title: Principal investigator
+
+nav:
+  - Home: index.md
+  - People: people.md
+  - Publications: publications.md
+  - Join us: join.md

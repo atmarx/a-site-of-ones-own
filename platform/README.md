@@ -444,6 +444,8 @@ It is being built in the open, one piece at a time.  What is here works and is t
 
   **A lead naming people: the host's side only, so far.**  The tree can hold a naming a lead has asked for, make it count a day later if nobody has cancelled it and the lead still leads, refuse an address outside the domains in `SIGN_IN_DOMAINS`, and list or undo everything named this way since a day (`--named-from-desk --since DAY [--undo]`).  It never makes a lead, and its undo never takes one off.  Who a lead took off, and which namings were taken back, are kept and listed with the rest.  No page on the desk asks for any of it yet.
 
+  **Sign in first, then be assigned.**  Where this is going: no lead types an address.  A person who has signed in asks to look after a unit's sites, and a lead over it or the hosting team answers.  `bin/site_requests.py` keeps that as a kind of request (`help`), with who may answer and the counts; nothing asks or answers yet.
+
   **Whoever is named is told by mail,** and so are the leads over that unit, through `send-mail` and so only on a host with a relay.  A name is an address and nothing here can look one up in a directory; the letter is how a wrong address is noticed, and the day a naming from the desk waits is the time there is to say so.  The letters are in `bin/tree_letters.py`, every word the host's own.  Your own `--staff` and `--lead` tell the person too, and count at once.
 
   The tree is `/etc/research-web-hosting-tree.json`, root-only because it names people.  Every change is written with the time and who ran the command to `/var/log/research-web-hosting/tree.log`, also root-only.  A tree file that cannot be read whole is never saved over: the command says what it could not read and stops.

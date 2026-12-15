@@ -10,6 +10,7 @@ from pathlib import Path
 PLATFORM = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PLATFORM / "bin"))
 import site_requests  # noqa: E402
+import site_tree  # noqa: E402
 
 SAM, PAT, LEE = "sam@example.edu", "pat@example.edu", "lee@example.edu"
 NOW = "2026-12-08T09:00:00Z"
@@ -218,6 +219,176 @@ class TheFile(unittest.TestCase):
                 asked(data)
                 asked(data, kind="nonsense")
         self.assertFalse(os.path.exists(self.path))
+
+
+DEAN, KIM = "dean@example.edu", "kim@example.edu"
+
+
+def led():
+    """A college with one department: the dean leads the college, Pat leads the department, Lee leads another college."""
+    tree = site_tree.empty()
+    site_tree.set_node(tree, "eng", "College of Engineering")
+    site_tree.set_node(tree, "ece", "Electrical and Computer Engineering", "eng")
+    site_tree.set_node(tree, "cas", "College of Arts and Sciences")
+    site_tree.set_lead(tree, DEAN, "eng", by="root", day="2026-12-01")
+    site_tree.set_lead(tree, PAT, "ece", by="root", day="2026-12-01")
+    site_tree.set_lead(tree, LEE, "cas", by="root", day="2026-12-01")
+    return tree
+
+
+class AskingToHelpAUnit(unittest.TestCase):
+    """Someone who has signed in says they look after a unit's sites.  Nothing here names anyone."""
+
+    def test_anyone_may_ask_of_any_unit_and_it_waits(self):
+        data, tree = site_requests.empty(), led()
+        made, replaced = site_requests.ask_help(data, SAM, " ECE ", "Tech", "I run the department's web pages.", NOW, tree)
+        self.assertIsNone(replaced)
+        self.assertEqual((made["kind"], made["status"], made["unit"], made["label"], made["name"], made["owner"]),
+                         ("help", "waiting", "ece", "tech", "Electrical and Computer Engineering", SAM))
+        self.assertEqual(site_requests.ask_help(site_requests.empty(), SAM, "top", "", "", NOW, tree)[0]["unit"], "top")
+        self.assertEqual(site_requests.tidy(data), (data, []), "it is read back whole")
+        self.assertEqual(tree["staff"].get("ece"), [PAT], "asking names nobody")
+
+    def test_what_is_refused(self):
+        tree = led()
+        for changes in (dict(by="not an address"), dict(unit="nowhere"), dict(unit=""), dict(unit=None), dict(label="two words"),
+                        dict(label="<b>"), dict(note="x" * 301), dict(now="today")):
+            fields = dict(by=SAM, unit="ece", label="", note="", now=NOW)
+            fields.update(changes)
+            data = site_requests.empty()
+            with self.assertRaises(site_requests.Refused, msg=changes):
+                site_requests.ask_help(data, tree=tree, **fields)
+            self.assertEqual(data["requests"], [])
+        with self.assertRaises(site_requests.Refused, msg="someone named there already has nothing to ask"):
+            site_requests.ask_help(site_requests.empty(), PAT, "ece", "", "", NOW, tree)
+        with self.assertRaises(site_requests.Refused, msg="the door for a site does not take this kind"):
+            asked(kind="help")
+
+    def test_one_is_open_at_a_time_and_asking_again_replaces_it_quietly(self):
+        data, tree = site_requests.empty(), led()
+        first, _ = site_requests.ask_help(data, SAM, "ece", "", "", NOW, tree)
+        second, replaced = site_requests.ask_help(data, SAM, "cas", "", "", NOW, tree)
+        self.assertIs(replaced, first)
+        self.assertEqual((first["status"], second["status"]), ("withdrawn", "waiting"))
+        self.assertEqual(site_requests.asked_unit(data, SAM), "cas")
+        self.assertEqual([one["id"] for one in site_requests.asking(data, tree, PAT)], [], "the lead of the first unit no longer has it")
+        site_requests.ask_help(data, SAM, "eng", "", "", NOW, tree)
+        with self.assertRaises(site_requests.Refused, msg="three in a day, so walking the tree is slow"):
+            site_requests.ask_help(data, SAM, "ece", "", "", NOW, tree)
+        site_requests.ask_help(data, SAM, "ece", "", "", "2026-12-09T09:00:00Z", tree)
+
+    def test_it_takes_nothing_from_the_requests_for_sites_and_they_take_nothing_from_it(self):
+        data, tree = site_requests.empty(), led()
+        site_requests.ask_help(data, SAM, "ece", "", "", NOW, tree)
+        for _ in range(site_requests.OPEN_PER_PERSON):
+            asked(data)
+        with self.assertRaises(site_requests.Refused):
+            asked(data)
+        self.assertEqual(site_requests.asked_unit(data, SAM), "ece")
+        data = site_requests.empty()
+        for count in range(site_requests.HELP_PER_DAY):
+            site_requests.ask_help(data, "p%d@example.edu" % count, "ece", "", "", NOW, tree)
+        with self.assertRaises(site_requests.Refused):
+            site_requests.ask_help(data, SAM, "ece", "", "", NOW, tree)
+        asked(data)
+
+    def test_a_note_is_kept_plain_and_a_wrong_entry_in_the_file_is_said(self):
+        data, tree = site_requests.empty(), led()
+        made, _ = site_requests.ask_help(data, SAM, "ece", "", "  I <b>run</b>\n the pages\x00 ", NOW, tree)
+        self.assertEqual(made["note"], "I <b>run</b> the pages")
+        for wrong in (dict(unit="Not A Code"), dict(label="two words"), dict(answered_by="Pat@Example.edu"), dict(counts="tomorrow"),
+                      dict(status="question")):
+            raw = {"next": 2, "requests": [dict(made, **wrong)]}
+            kept, dropped = site_requests.tidy(raw)
+            self.assertEqual((kept["requests"], len(dropped)), ([], 1), wrong)
+        site = asked()[1]
+        self.assertEqual(site_requests.tidy({"next": 2, "requests": [dict(site, status="other")]})[1], ["a request could not be read"],
+                         "only a request to help ends as 'a site instead'")
+
+
+class AnsweringSomeoneWhoAskedToHelp(unittest.TestCase):
+    """Yes, no, or a site of their own.  Who may say it is decided here; a lead's yes waits in the tree."""
+
+    def waiting(self, by=SAM, unit="ece", label="tech"):
+        data, tree = site_requests.empty(), led()
+        made, _ = site_requests.ask_help(data, by, unit, label, "", NOW, tree)
+        return data, tree, made
+
+    def test_a_leads_yes_is_approved_and_says_when_it_counts(self):
+        data, tree, made = self.waiting()
+        self.assertEqual([one["id"] for one in site_requests.asking(data, tree, PAT)], ["R1"])
+        self.assertEqual([one["id"] for one in site_requests.asking(data, tree, DEAN)], ["R1"], "a lead of the college over it too")
+        self.assertEqual(site_requests.asking(data, tree, LEE), [], "not a lead of another college")
+        one = site_requests.answer_help(data, "R1", "yes", NOW, tree, by=PAT, label="web")
+        self.assertEqual((one["status"], one["answered_by"], one["counts"], one["label"]), ("approved", PAT, "2026-12-09T09:00:00Z", "web"))
+        self.assertNotIn(SAM, tree["staff"].get("ece", []), "nothing here names anyone")
+        self.assertEqual(site_requests.asked_unit(data, SAM), "ece", "still only asked, until the day is over")
+        with self.assertRaises(site_requests.Refused, msg="a yes is waiting; one thing at a time"):
+            site_requests.ask_help(data, SAM, "cas", "", "", "2026-12-08T10:00:00Z", tree)
+        self.assertIs(site_requests.help_named(data, SAM, "ece", "2026-12-09T09:05:00Z"), one)
+        self.assertEqual(one["status"], "made")
+        self.assertEqual(site_requests.asked_unit(data, SAM), "")
+
+    def test_the_hosting_teams_yes_counts_at_once(self):
+        data, tree, _ = self.waiting()
+        one = site_requests.answer_help(data, "R1", "yes", NOW, tree)
+        self.assertEqual((one["status"], one["answered_by"], one["counts"], one["label"]), ("made", "", "", "tech"))
+
+    def test_no_and_a_site_of_their_own_close_it_with_no_words(self):
+        for answer, status in (("no", "declined"), ("other", "other")):
+            data, tree, _ = self.waiting()
+            one = site_requests.answer_help(data, "R1", answer, NOW, tree, by=DEAN)
+            self.assertEqual((one["status"], one["answer"], one["answered_by"]), (status, "", DEAN))
+            self.assertEqual(site_requests.asked_unit(data, SAM), "")
+            with self.assertRaises(site_requests.Refused):
+                site_requests.answer_help(data, "R1", "yes", NOW, tree, by=DEAN)
+            site_requests.ask_help(data, SAM, "ece", "", "", NOW, tree)
+
+    def test_who_may_not_answer(self):
+        for by in (LEE, KIM, "not an address", ""):
+            data, tree, _ = self.waiting()
+            with self.assertRaises(site_requests.Refused, msg=by):
+                site_requests.answer_help(data, "R1", "yes", NOW, tree, by=by)
+        data, tree, _ = self.waiting(by=PAT, unit="eng", label="")
+        self.assertEqual([one["id"] for one in site_requests.asking(data, tree, DEAN)], ["R1"])
+        data, tree, _ = self.waiting(by=DEAN, unit="ece", label="")
+        self.assertEqual(site_requests.asking(data, tree, DEAN), [], "their own asking is not theirs to answer")
+        with self.assertRaises(site_requests.Refused, msg="a lead over the unit cannot say yes to themselves beneath it"):
+            site_requests.answer_help(data, "R1", "yes", NOW, tree, by=DEAN)
+        site_requests.answer_help(data, "R1", "yes", NOW, tree, by=PAT)
+
+    def test_what_else_is_refused(self):
+        data, tree, _ = self.waiting()
+        for changes in (dict(answer="maybe"), dict(identifier="R9"), dict(identifier="../x"), dict(now="soon"), dict(label="two words")):
+            fields = dict(identifier="R1", answer="yes", now=NOW, by=PAT, label=None)
+            fields.update(changes)
+            with self.assertRaises(site_requests.Refused, msg=changes):
+                site_requests.answer_help(data, tree=tree, **fields)
+        self.assertEqual(data["requests"][0]["status"], "waiting")
+        site_tree.add_staff(tree, SAM, "ece")
+        with self.assertRaises(site_requests.Refused, msg="already named there"):
+            site_requests.answer_help(data, "R1", "yes", NOW, tree, by=PAT)
+        del tree["nodes"]["ece"]
+        with self.assertRaises(site_requests.Refused, msg="the unit is gone"):
+            site_requests.answer_help(data, "R1", "yes", NOW, tree)
+        _, site = asked(data)
+        with self.assertRaises(site_requests.Refused):
+            site_requests.answer_help(data, site["id"], "yes", NOW, led(), by=PAT)
+        with self.assertRaises(site_requests.Refused, msg="the answers for a site do not fit a request to help"):
+            site_requests.answer(data, "R1", "approved", "", NOW)
+
+    def test_a_yes_taken_back_in_the_tree_ends_the_request_as_a_no(self):
+        data, tree, _ = self.waiting()
+        site_requests.answer_help(data, "R1", "yes", NOW, tree, by=PAT)
+        self.assertIsNone(site_requests.help_let_go(data, SAM, "cas", NOW), "another unit's is not this one")
+        one = site_requests.help_let_go(data, SAM, "ece", "2026-12-08T12:00:00Z")
+        self.assertEqual((one["status"], one["answered"]), ("declined", "2026-12-08T12:00:00Z"))
+        self.assertIsNone(site_requests.help_named(data, SAM, "ece", NOW))
+
+    def test_nothing_here_names_anyone_or_writes_to_the_tree(self):
+        source = (PLATFORM / "bin" / "site_requests.py").read_text(encoding="utf-8")
+        for never in ("add_staff", "set_lead", "ask_to_name", "site_tree.save", "name_those_due"):
+            self.assertNotIn(never, source, "a yes is carried to the tree by whoever called")
 
 
 if __name__ == "__main__":

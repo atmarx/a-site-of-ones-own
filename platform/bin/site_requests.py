@@ -28,6 +28,17 @@ somewhere else and wants it in the directory.  Such a request also carries
 "listing" (the listing made for it).  The hosting team opens the address
 and lists it with site-listings; nothing here fetches it, or lists it.
 
+One more kind asks for no site either.  "help" is a person who has signed in
+and says they look after the sites of a unit: a department's web person, a
+college's communications office.  It carries the unit's code in "unit",
+one short word for what they are there for in "label", and, once a lead
+or the hosting team has answered, who answered ("answered_by", empty for
+the hosting team) and the moment a yes counts ("counts").  Nothing here
+names anyone: a yes is carried to the tree by whoever called, and the
+tree makes a lead's yes wait a day.  A no has no words, and "other" is
+the answer "you want a site of your own": it closes the request and the
+person is shown the other form again.
+
 Kept where only root can read it: it names people.  Every word in it that a
 person typed is kept as plain text of a bounded length, and is shown to
 anyone else only as that person's words.
@@ -41,16 +52,26 @@ import re
 
 import site_access
 import site_listings
+import site_tree
 
 REQUESTS_FILE = "/var/lib/research-web-hosting/site-requests.json"
 LISTED = "listed"
-KINDS = ("static", "wordpress", "unsure", LISTED)
+HELP = "help"
+KINDS = ("static", "wordpress", "unsure", LISTED, HELP)
 KIND_WORDS = {"static": "a site built from files", "wordpress": "a site written in the browser", "unsure": "not sure which kind yet",
-              LISTED: "a site hosted somewhere else, to be listed in the directory"}
+              LISTED: "a site hosted somewhere else, to be listed in the directory",
+              HELP: "to look after the sites of a unit"}
 WAITING, QUESTION, APPROVED, MADE, DECLINED = "waiting", "question", "approved", "made", "declined"
-STATUSES = (WAITING, QUESTION, APPROVED, MADE, DECLINED)
+# Two more ways a request to help ends: sent to the other door, and replaced by the asker's own newer one.
+OTHER, WITHDRAWN = "other", "withdrawn"
+STATUSES = (WAITING, QUESTION, APPROVED, MADE, DECLINED, OTHER, WITHDRAWN)
 OPEN = (WAITING, QUESTION, APPROVED)
-STATUS_WORDS = {WAITING: "Waiting", QUESTION: "We have a question", APPROVED: "Approved", MADE: "Made", DECLINED: "Declined"}
+STATUS_WORDS = {WAITING: "Waiting", QUESTION: "We have a question", APPROVED: "Approved", MADE: "Made", DECLINED: "Declined",
+                OTHER: "A site instead", WITHDRAWN: "Replaced by a newer request"}
+HELP_NOTE_LIMIT = 300
+HELP_PER_PERSON_PER_DAY = 3
+HELP_PER_DAY = 60
+YES, NO = "yes", "no"
 NAME_LIMIT, UNIT_LIMIT, NOTE_LIMIT, ANSWER_LIMIT = 120, 80, 600, 600
 REPLY_LIMIT = 600
 REF_LIMIT = 40
@@ -90,6 +111,8 @@ def _one(raw):
         return None
     if raw.get("kind") not in KINDS or raw.get("status") not in STATUSES:
         return None
+    if raw["kind"] != HELP and raw["status"] in (OTHER, WITHDRAWN):
+        return None
     if not isinstance(raw.get("at"), str) or not MOMENT.match(raw["at"]):
         return None
     name = plain(raw.get("name"), NAME_LIMIT)
@@ -111,6 +134,19 @@ def _one(raw):
         kept["line"] = plain(raw.get("line"), site_listings.LINE_LIMIT)
         listing = raw.get("listing")
         kept["listing"] = listing if isinstance(listing, str) and site_listings.ID.match(listing) else ""
+    if raw["kind"] == HELP:
+        # A request to help is nothing without the unit it is about, and it never has a question.
+        unit = raw.get("unit")
+        if not isinstance(unit, str) or not (unit == site_tree.TOP or site_tree.CODE.match(unit)) or raw["status"] == QUESTION:
+            return None
+        label, answered_by, counts = raw.get("label", ""), raw.get("answered_by", ""), raw.get("counts", "")
+        if not isinstance(label, str) or (label and not site_tree.LABEL.match(label)):
+            return None
+        if answered_by and site_access.person(answered_by) != answered_by:
+            return None
+        if not isinstance(counts, str) or (counts and not MOMENT.match(counts)):
+            return None
+        kept.update(unit=unit, label=label, answered_by=answered_by, counts=counts, note=plain(raw.get("note"), HELP_NOTE_LIMIT))
     return kept
 
 
@@ -193,7 +229,7 @@ def ask(data, by, kind, name, unit, owner, helper, note, now, ref="", for_others
     who = site_access.person(by)
     if who is None:
         raise Refused("A request comes from a person with an address.")
-    if kind not in KINDS:
+    if kind not in KINDS or kind == HELP:
         raise Refused("Say which kind of site: built from files, written in the browser, or not sure yet.")
     name = plain(name, NAME_LIMIT)
     if len(name) < 3:
@@ -225,15 +261,21 @@ def ask(data, by, kind, name, unit, owner, helper, note, now, ref="", for_others
             raise Refused("%s has been asked for already, and is waiting for the hosting team." % where)
         # Nobody manages a listing with its owner: there is nothing here to sign in to.
         helping = ""
-    if not for_others and len([one for one in data["requests"] if one["by"] == who and one["status"] in OPEN]) >= OPEN_PER_PERSON:
+    # Asking to help a unit is another door with its own counts; it takes nothing from these.
+    if not for_others and len([one for one in data["requests"]
+                               if one["by"] == who and one["status"] in OPEN and one["kind"] != HELP]) >= OPEN_PER_PERSON:
         raise Refused("You have %d requests waiting already.  The hosting team will answer those first." % OPEN_PER_PERSON)
-    if len([one for one in data["requests"] if one["at"][:10] == now[:10]]) >= PER_DAY:
+    if len([one for one in data["requests"] if one["at"][:10] == now[:10] and one["kind"] != HELP]) >= PER_DAY:
         raise Refused("%d sites have been asked for today, which is as many as the hosting team reads in a day.  Ask again tomorrow." % PER_DAY)
     made = {"id": "R%d" % data["next"], "at": now, "by": who, "kind": kind, "name": name, "unit": plain(unit, UNIT_LIMIT),
             "owner": whose, "helper": helping, "note": plain(note, NOTE_LIMIT), "status": WAITING, "answer": "", "answered": "", "site": "",
             "reply": "", "replied": "", "ref": plain(ref, REF_LIMIT)}
     if kind == LISTED:
         made.update(address=where, line=about, listing="")
+    return _keep(data, made)
+
+
+def _keep(data, made):
     data["next"] += 1
     data["requests"].append(made)
     # The oldest answered ones go first when the file is full; one still open is never dropped.
@@ -243,6 +285,134 @@ def ask(data, by, kind, name, unit, owner, helper, note, now, ref="", for_others
             break
         data["requests"].remove(closed)
     return made
+
+
+# Asking to look after a unit's sites.
+#
+# Anyone the institution's sign-in lets through can ask, of any unit: what a
+# person is shown for having asked is no more than the public directory
+# prints, so the asking needs no policing, only counting.  What a yes adds
+# is everything else, and that is why who may say it is checked here and a
+# lead's yes waits a day in the tree.
+
+def ask_help(data, by, unit, label, note, now, tree):
+    """A signed-in person says they look after a unit's sites.  Returns the request and the one it replaced, or None.
+
+    One such request is open for a person at a time.  Asking again while
+    the first still waits replaces it, quietly: nobody is told twice, so
+    asking and asking again is no way to write to every lead on the tree.
+    """
+    who = site_access.person(by)
+    if who is None or not isinstance(now, str) or not MOMENT.match(now):
+        raise Refused("A request comes from a person with an address.")
+    code = unit.strip().lower() if isinstance(unit, str) else ""
+    if not (code == site_tree.TOP or code in tree["nodes"]):
+        raise Refused("Say which unit, from the ones this host has.")
+    if who in tree["staff"].get(code, []):
+        raise Refused("You are named on %s already." % site_tree.name_of(tree, code))
+    word = label.strip().lower() if isinstance(label, str) else ""
+    if word and not site_tree.LABEL.match(word):
+        raise Refused("What you are there for is one short word: letters, digits and hyphens, starting with a letter.")
+    if isinstance(note, str) and len(" ".join(note.split())) > HELP_NOTE_LIMIT:
+        raise Refused("A note is up to %d characters." % HELP_NOTE_LIMIT)
+    mine = [one for one in data["requests"] if one["kind"] == HELP and one["by"] == who]
+    if any(one["status"] == APPROVED for one in mine):
+        raise Refused("Someone has already said yes to you, and it counts within a day.  Ask about another unit after that.")
+    if len([one for one in mine if one["at"][:10] == now[:10]]) >= HELP_PER_PERSON_PER_DAY:
+        raise Refused("You have asked %d times today.  Ask again tomorrow." % HELP_PER_PERSON_PER_DAY)
+    if len([one for one in data["requests"] if one["kind"] == HELP and one["at"][:10] == now[:10]]) >= HELP_PER_DAY:
+        raise Refused("As many people have asked today as are read in a day.  Ask again tomorrow.")
+    replaced = next((one for one in mine if one["status"] == WAITING), None)
+    if replaced is not None:
+        replaced["status"], replaced["answered"] = WITHDRAWN, now
+    made = {"id": "R%d" % data["next"], "at": now, "by": who, "kind": HELP, "name": plain(site_tree.name_of(tree, code), NAME_LIMIT) or code,
+            "unit": code, "owner": who, "helper": "", "note": plain(note, HELP_NOTE_LIMIT), "status": WAITING, "answer": "",
+            "answered": "", "site": "", "reply": "", "replied": "", "ref": "", "label": word, "answered_by": "", "counts": ""}
+    return _keep(data, made), replaced
+
+
+def answer_help(data, identifier, answer, now, tree, by=None, label=None):
+    """Yes, no, or "you want a site of your own", to someone who asked to help.  Returns the request.
+
+    by is a lead answering from the desk, and None is the hosting team at
+    the host.  A lead has to lead that unit or one over it, and never
+    answers their own request: otherwise one forged lead is both sides.
+    A lead's yes is "approved", with the moment it counts; the caller
+    hands it to the tree, which keeps it waiting.  The hosting team's yes
+    is "made" at once, and the caller names the person.  A yes may change
+    the label the person offered.
+    """
+    one = find(data, identifier if isinstance(identifier, str) and ID.match(identifier) else "")
+    if one["kind"] != HELP:
+        raise Refused("%s is not a request to help.  Answer it with --approve, --made, --ask or --decline." % one["id"])
+    if answer not in (YES, NO, OTHER):
+        raise Refused("An answer is yes, no, or a site of their own instead.")
+    if one["status"] != WAITING:
+        raise Refused("%s was already answered: %s." % (one["id"], STATUS_WORDS[one["status"]].lower()))
+    if not isinstance(now, str) or not MOMENT.match(now):
+        raise Refused("The time of answering could not be read.")
+    code = one["unit"]
+    if not (code == site_tree.TOP or code in tree["nodes"]):
+        raise Refused("%s asks about a unit this host no longer has.  Say no, and they can ask again." % one["id"])
+    lead = ""
+    if by is not None:
+        lead = site_access.person(by)
+        if lead is None or not site_tree.may_name(tree, lead, code):
+            raise Refused("Only a lead of %s, or of a unit over it, or the hosting team, answers this." % site_tree.name_of(tree, code))
+        if lead == one["by"]:
+            raise Refused("Nobody answers their own request.  It waits for a lead over you, or for the hosting team.")
+    if answer == YES:
+        if label is not None:
+            word = label.strip().lower() if isinstance(label, str) else None
+            if word is None or (word and not site_tree.LABEL.match(word)):
+                raise Refused("A label is one short word: letters, digits and hyphens, starting with a letter.")
+            one["label"] = word
+        if one["by"] in tree["staff"].get(code, []):
+            raise Refused("%s is named on %s already.  Say no to close this." % (one["by"], site_tree.name_of(tree, code)))
+        if lead:
+            one["status"], one["counts"] = APPROVED, site_tree.counts_from({"asked": now})
+        else:
+            one["status"] = MADE
+    else:
+        one["status"] = DECLINED if answer == NO else OTHER
+    one["answered"], one["answered_by"] = now, lead
+    return one
+
+
+def help_named(data, address, unit, now):
+    """A yes that was waiting in the tree has counted: the request is done.  Returns it, or None if there was none."""
+    return _close_approved(data, address, unit, MADE, now)
+
+
+def help_let_go(data, address, unit, now):
+    """A yes that was waiting in the tree was taken back, or lapsed: the request ends as a no.  Returns it, or None."""
+    return _close_approved(data, address, unit, DECLINED, now)
+
+
+def _close_approved(data, address, unit, status, now):
+    who = site_access.person(address)
+    for one in data["requests"]:
+        if one["kind"] == HELP and one["status"] == APPROVED and one["by"] == who and one["unit"] == unit:
+            one["status"], one["answered"] = status, now
+            return one
+    return None
+
+
+def asking(data, tree, lead):
+    """The requests to help that this lead may answer, oldest first: those for a unit they lead or one beneath, not their own."""
+    who = site_access.person(lead)
+    return [one for one in data["requests"]
+            if one["kind"] == HELP and one["status"] == WAITING and who and one["by"] != who
+            and (one["unit"] == site_tree.TOP or one["unit"] in tree["nodes"]) and site_tree.may_name(tree, who, one["unit"])]
+
+
+def asked_unit(data, address):
+    """The unit a person has asked to help and not yet been answered about, or waits a day for: its code, or ""."""
+    who = site_access.person(address)
+    for one in data["requests"]:
+        if one["kind"] == HELP and one["by"] == who and one["status"] in (WAITING, APPROVED):
+            return one["unit"]
+    return ""
 
 
 def find(data, identifier):
@@ -259,6 +429,8 @@ def answer(data, identifier, status, say, now, site="", listing=""):
     a request to list one, by naming the listing.  Neither takes the other.
     """
     one = find(data, identifier)
+    if one["kind"] == HELP:
+        raise Refused("%s asks to help a unit, not for a site.  Its answer is yes, no, or a site of their own instead." % one["id"])
     if status not in (QUESTION, APPROVED, MADE, DECLINED):
         raise Refused("An answer is a question, an approval, a site that was made, or a no.")
     if one["status"] in (MADE, DECLINED):

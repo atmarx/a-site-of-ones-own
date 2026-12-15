@@ -31,6 +31,14 @@ Every entry answers the same four questions: what is in it, what to run on a hos
 
   Not built: a letter when you take someone off at the host with `--unstaff`, and one when a waiting naming lapses because its lead stopped being one.  Not proven: a letter leaving a host through a real relay to a real person.  It has been seen arriving in a mail catcher on a test host.
 
+- **Sign in first, then be assigned: the queue's side of it.**  The plan for how a unit's team is named has changed since the bullets above were written, and for the better: no lead types an address.  A person signs in, says "I look after sites for a department or college" and picks the unit; the leads over that unit, or the hosting team, answer yes, no, or "you want a site of your own".  With nobody typing, nobody mistypes, and the person has at least been through the institution's sign-in once.  What is built here is the request itself, in the same queue as requests for sites:
+  - one such request is open for a person at a time; asking again while it waits replaces it quietly, and three in a day is the most, so asking is no way to write to every lead on the tree;
+  - a lead answers only for a unit they lead or one beneath it, and never their own request;
+  - a lead's yes is "approved" with the moment it counts, a day on, because a desk that has been broken into can forge the asking and the yes alike and the day is when the other leads and the hosting team can say no; the hosting team's own yes counts at once;
+  - a no carries no words, and "a site instead" closes it so the person is shown the form for a site again.
+
+  Nothing can ask or answer yet: no page writes such a request, `site-requests` has no line for one, and `desk-refresh` neither carries an answer to the tree nor shows anyone anything for having asked.  Next are those, the host's own record of who has signed in, and the view a person is shown while they wait, which will be cut from the public directory's own rows and from nothing else.
+
 - **A unit keeps its institution's own id beside its code, and a person's entry has room for the sign-in service's own name for them.**  Nothing renames anything.  These are what a rename would need to find, kept now so that it need not be dug in later.  The first `site-tree --load` after this notes the id of each unit already on the host, as one change.  When your list later gives a unit another code, the new code is made a node beside the old one, which keeps its sites and people, and you are told the two are one unit.
 
 - **Fixed: reading your list of units in took away units' welcomes.**  Whenever `site-tree --load` changed anything at all, every unit in the list lost the welcome written for it.  It now changes a unit's name and place and leaves the rest.  A welcome already lost this way is not brought back; whoever wrote it writes it again from the desk.

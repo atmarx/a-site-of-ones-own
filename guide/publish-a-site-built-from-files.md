@@ -4,6 +4,17 @@ This page is for a group whose site is built from files: pages written as plain 
 
 You build the site on your own computer, zip the result, and drop the zip on your site's card.  That is the whole of it, and it needs nothing but a browser.  If a pipeline or a server of your own builds the site, the host can fetch each new version by itself instead; that way is further down this page.
 
+## A look, if you use Zensical
+
+If you have not started yet, Zensical is the generator we suggest, and we have four looks for it, called skins.  Each wears your institution's colours and type, and each name opens the same example site in that skin:
+
+- **[Banner](/examples/zensical/banner/)**: a strong band across the top of the home page, with the group's name and who leads it.  The one to start from.
+- **[Paper](/examples/zensical/paper/)**: like a journal.  The name set large, one reading column, news in the margin.  For a group that writes.
+- **[Bench](/examples/zensical/bench/)**: like a facility's manual.  Key facts in a short list, the main tasks as plain panels, tables for instruments and rates.  For a core facility.
+- **[Atlas](/examples/zensical/atlas/)**: like a poster.  The name across the full width and big tiles for projects.  For a centre or a collaborative.
+
+Every skin reads the same pages, so changing skin later is one line.  Ask us for the one you want.  Any other generator works just as well; you bring your own look.
+
 ## Build it and zip it
 
 1. **Build the site.**  Your generator writes the finished site into a folder.  Zensical and MkDocs call it `site`, Hugo calls it `public`, Jekyll calls it `_site`.  It has `index.html` in it: that is your front page.

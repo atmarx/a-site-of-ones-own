@@ -74,7 +74,7 @@ If you move to another university, or simply want to leave, ask and we will give
 
 ## See what's possible
 
-Browse [the sample sites]: research groups that built their sites from this guide, each in a different theme.  Every page was written in the browser, following the same twelve steps you will.  Borrow anything you like.
+Every theme we offer has [an example site](how-it-works/themes.md) of its own: the pages a group's site needs, each saying what belongs there and how to lay it out in that theme.  Open two or three side by side and pick the one that suits you.  Borrow anything you like.
 
 ## Ask for a site
 

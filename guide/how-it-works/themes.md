@@ -8,15 +8,17 @@ This is the most reassuring thing about WordPress: your pages, posts, and images
 
 ## The themes we offer
 
-There are seven to choose from.  Your site starts on the first.  To try another, tell us which one and we will switch it for you.  It takes a minute, and so does switching back:
+There are seven to choose from.  Your site starts on the first.  To try another, tell us which one and we will switch it for you.  It takes a minute, and so does switching back.
 
-- **Twenty Twenty-Five**: made and kept up by WordPress itself.  Clean, simple, and hard to get wrong.  If you never think about themes at all, this is what you have, and it is a perfectly good choice.
-- **Twenty Twenty-Four**: also made by WordPress.  Serif headings over plain text, with layouts for a team and for news built in.  The closest of the seven to a research group's site as it comes.
-- **Ipsum**: the newest made by WordPress, with bold, oversized headings and layouts for a biography and a list of events.
-- **Twenty Twenty-Three**: also made by WordPress.  Spare and led by its type, with ten colour and font schemes to choose from.
-- **Extendable**: more than forty ready-made styles, from quiet to bold, if you want a look that is less like anyone else's.  Choosing among a theme's styles is a request too: tell us which one.
-- **Ollie**: about seventy ready-made layouts, among them a team page, job openings, and several ways to lay out news.
-- **Kadence**: especially flexible control over headers, fonts and colours, for a group that knows what it wants.
+Each name below opens an example site in that theme.  The pages are the same in every one: what belongs on each page of a group's site, and how to lay it out in that theme.  Where a real site would show a person, a project or a paper, the example shows a stand-in, so you see what the theme does with twelve faces or a long list of authors.
+
+- **[Twenty Twenty-Five](/examples/wordpress/twentytwentyfive/)**: made and kept up by WordPress itself.  Clean, simple, and hard to get wrong.  If you never think about themes at all, this is what you have, and it is a perfectly good choice.
+- **[Twenty Twenty-Four](/examples/wordpress/twentytwentyfour/)**: also made by WordPress.  Serif headings over plain text, with layouts for a team and for news built in.  The closest of the seven to a research group's site as it comes.
+- **[Ipsum](/examples/wordpress/ipsum/)**: the newest made by WordPress, with bold, oversized headings and layouts for a biography and a list of events.
+- **[Twenty Twenty-Three](/examples/wordpress/twentytwentythree/)**: also made by WordPress.  Spare and led by its type, with ten colour and font schemes to choose from.
+- **[Extendable](/examples/wordpress/extendable/)**: more than forty ready-made styles, from quiet to bold, if you want a look that is less like anyone else's.  Choosing among a theme's styles is a request too: tell us which one.
+- **[Ollie](/examples/wordpress/ollie/)**: about seventy ready-made layouts, among them a team page, job openings, and several ways to lay out news.
+- **[Kadence](/examples/wordpress/kadence/)**: especially flexible control over headers, fonts and colours, for a group that knows what it wants.
 
 Any of the seven will make a handsome research group site.  If you cannot decide, keep the default and spend the time on your photographs instead.  It will do more good.
 

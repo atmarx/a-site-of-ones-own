@@ -15,13 +15,18 @@ Every skin draws the same five page templates from the same front matter, so
 a group changes skin by changing one line and nothing else.  What a skin must
 do is in [`SKINS.md`](SKINS.md).
 
-| Template | For | |
+| Template | For | Front matter it reads |
 |---|---|---|
-| `rg-lab.html` | a PI-led lab | home page |
-| `rg-core.html` | a core facility other groups book | home page |
-| `rg-collab.html` | a collaborative: several projects, several partners | home page |
-| `rg-people.html` | any of them: people by role, alumni with where they went | |
-| `rg-publications.html` | any of them: papers by year, with links | |
+| `rg-lab.html` | a PI-led lab, home page | `lede`, `themes` (+ `themes_title`), `news` (+ `news_title`, `news_url`), `join` |
+| `rg-core.html` | a core facility other groups book, home page | `lede`, `instruments` (+ `instruments_title`), `access` (+ `access_title`), `rates`, `acknowledge` |
+| `rg-collab.html` | a collaborative, home page | `lede`, `projects` (+ `projects_title`), `partners` (+ `partners_title`), `funding`, `outputs` |
+| `rg-people.html` | any of them: people by role, alumni with where they went | `sections` |
+| `rg-publications.html` | any of them: papers by year, with links | `years` |
+
+Every home template also reads `extra.group` from `mkdocs.yml`: `name`, `kind`,
+`home`, `home_url`, and `lead` (`name`, `title`, `url`).  A field left out is
+simply not drawn, but a home page with none of them looks bare in every skin.
+The examples in `examples/` fill every field; copy their shape.
 
 ## Trying them
 

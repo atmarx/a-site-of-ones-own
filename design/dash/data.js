@@ -260,6 +260,10 @@ window.DASH = {
 	 * everything still open, with addresses and the note.
 	 */
 	site_requests: [
+		// NEW: a site that exists elsewhere, to be moved here with help.  built: wordpress, files, other or unsure.
+		{ id: 'R17', on: '2026-12-14', kind: 'move', name: 'Coastal Archaeology Field School', unit: 'hist', status: 'waiting', answer: '', answered: '', site: '', for: 'Ruth Abernethy', asked_by: 'Ruth Abernethy',
+			address: 'https://fieldschool.example.org/', built: 'other', access: true, redirect: true, by_date: '2027-03-31',
+			by: 'ruth.abernethy@northwinds.example', owner: 'ruth.abernethy@northwinds.example', helper: '', note: 'It is on Squarespace and the subscription runs out at the end of March.' },
 		{ id: 'R16', on: '2026-12-09', kind: 'listed', name: 'Harrow Estuary Sediment Archive', unit: 'bio', status: 'waiting', answer: '', answered: '', site: '', for: 'Tamsin Orrell', asked_by: 'Tamsin Orrell',
 			address: 'https://harrow-sediments.example.org/', line: 'Forty years of cores from the Harrow estuary, open to anyone.', listing: '',
 			by: 'tamsin.orrell@northwinds.example', owner: 'tamsin.orrell@northwinds.example', helper: '', note: 'It has been on the consortium’s server since 2011 and will stay there.' },
@@ -302,6 +306,10 @@ window.DASH = {
 		// NEW: someone a lead sent back to the first door: their ask is closed, and the site form is open.
 		sentback: { name: 'Ben Okafor', kind: 'researcher', asks: [
 			{ id: 'H2', on: '2026-12-12', kind: 'help', name: 'Biology', unit: 'bio', status: 'other', answered: '2026-12-13', answered_by: 'Marta Lindqvist' },
+		] },
+		// NEW: someone moving a site in, waiting.
+		moving: { name: 'Ruth Abernethy', kind: 'researcher', asks: [
+			{ id: 'R17', on: '2026-12-14', kind: 'move', name: 'Coastal Archaeology Field School', unit: 'hist', status: 'waiting', answer: '', answered: '', site: '', for: 'Ruth Abernethy', asked_by: 'Ruth Abernethy', address: 'https://fieldschool.example.org/' },
 		] },
 		researcher: { name: 'Ines Pallish', kind: 'researcher', asks: [
 			{ id: 'R15', on: '2026-12-08', kind: 'static', name: 'Solvation Methods Handbook', unit: 'chem', status: 'waiting', answer: '', answered: '', site: '', for: 'Ines Pallish', asked_by: 'Ines Pallish' },

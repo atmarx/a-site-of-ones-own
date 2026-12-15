@@ -64,6 +64,7 @@
 	// Someone with no site: the page is the welcome and the form, and little else.
 	const fresh = 'researcher' === me.kind && ! sites.length;
 	// What an institution fills in.  The host may hand over its own; these are the words for a host that does not.
+	const BUILT = { wordpress: 'WordPress', files: 'Plain files or a site generator', other: 'Something else: Wix, Squarespace, Google Sites, Drupal…', unsure: 'Not sure' };
 	const SAYS = Object.assign( { within: 'two working days', suggest: 'Zensical', also: 'MkDocs, Hugo and Jekyll' }, D.words );
 
 	const reading = ( site, dial ) => site.readings[ dial.code ] || 'none';
@@ -580,7 +581,7 @@
 	}
 
 	/* ---- asking for a site: the reader's requests, the hosting team's list, and the form ---- */
-	const KIND = { 'static': 'A site built from files', wordpress: 'A site written in the browser', unsure: 'Kind not chosen yet', listed: 'A site hosted somewhere else, to be listed in the directory', help: 'To help look after a unit’s sites' };
+	const KIND = { 'static': 'A site built from files', wordpress: 'A site written in the browser', unsure: 'Kind not chosen yet', listed: 'A site hosted somewhere else, to be listed in the directory', help: 'To help look after a unit’s sites', move: 'A site to move here from somewhere else' };
 	const STATUS = { waiting: 'Waiting', question: 'We have a question', approved: 'Approved', made: 'Made', declined: 'Declined', other: 'A site instead' };
 	const unitName = ( unit ) => ( D.nodes.find( ( n ) => n.code === unit ) || { name: unit } ).name;
 	function request( a, team ) {
@@ -598,6 +599,11 @@
 				+ '<div><dt>Asked by</dt><dd>' + esc( a.asked_by || '' ) + ' <span class="small">' + esc( a.by || '' ) + '</span></dd></div>'
 				+ ( listed ? '<div><dt>Its address</dt><dd class="ask-note">' + esc( a.address || '' ) + ' <span class="small">their words; nothing here has opened it</span></dd></div>' : '' )
 				+ ( listed && a.line ? '<div><dt>One line about it</dt><dd class="ask-note">' + esc( a.line ) + '</dd></div>' : '' )
+				+ ( 'move' === a.kind ? '<div><dt>Its address now</dt><dd class="ask-note">' + esc( a.address || '' ) + ' <span class="small">their words; nothing here has opened it</span></dd></div>'
+					+ '<div><dt>Built with</dt><dd>' + esc( BUILT[ a.built ] || a.built || 'Not said' ) + '</dd></div>'
+					+ '<div><dt>Can sign in to it</dt><dd>' + ( a.access ? 'Yes, they say' : 'Not that they know' ) + '</dd></div>'
+					+ '<div><dt>Old links</dt><dd>' + ( a.redirect ? 'To keep working' : 'Not asked for' ) + '</dd></div>'
+					+ ( a.by_date ? '<div><dt>Has to move by</dt><dd>' + esc( a.by_date ) + '</dd></div>' : '' ) : '' )
 				+ ( a.helper ? '<div><dt>Day-to-day work</dt><dd>' + esc( a.helper ) + '</dd></div>' : '' )
 				+ ( a.ref ? '<div><dt>Reference</dt><dd>' + esc( a.ref ) + '</dd></div>' : '' )
 				+ ( a.note ? '<div><dt>Their note</dt><dd class="ask-note">' + esc( a.note ) + '</dd></div>' : '' ) + '</dl>'
@@ -614,7 +620,9 @@
 				+ '<div class="send"><button type="submit" class="button">Send the answer</button>'
 				+ info( 'answering', 'Up to 600 characters, in plain words.  It goes to the hosting team, and the request waits for them again.' ) + '</div></form>';
 		} else if ( 'approved' === a.status ) {
-			more = info( 'an approved request', listed ? 'The hosting team is listing it.  It appears in the directory when that is done.' : 'The hosting team is making it.  It appears under “Your sites” when it is ready.' );
+			more = info( 'an approved request', listed ? 'The hosting team is listing it.  It appears in the directory when that is done.'
+				: 'move' === a.kind ? 'The hosting team is moving it here.  The copy appears under “Your sites” for you to check, and the old one keeps running until you say the copy is right.'
+					: 'The hosting team is making it.  It appears under “Your sites” when it is ready.' );
 		} else if ( 'made' === a.status && listed ) {
 			// What was done and when, and never "it is there now": a listing can be taken out again after this was answered.
 			then = '<p class="small">The hosting team listed it in the directory' + ( a.answered ? ' on ' + esc( a.answered ) : '' ) + ', like this:</p>'
@@ -635,7 +643,7 @@
 		}
 		return '<li class="ask ask-' + esc( a.status ) + '"><div class="ask-head">' + ( 'question' === a.status ? mark( 'look', '' ) : '' ) + '<span class="ask-status">' + ( listed && 'made' === a.status ? 'Listed' : 'help' === a.kind && 'made' === a.status ? 'Named' : STATUS[ a.status ] ) + '</span>'
 			+ '<span class="ask-name">' + esc( a.name ) + '</span>' + more + '<span class="small ask-id">Request ' + esc( a.id ) + '</span></div>'
-			+ '<p class="small ask-what">' + KIND[ a.kind ] + ( a.unit ? ', in ' + esc( unitName( a.unit ) ) : '' ) + ( a.label ? ', for ' + esc( a.label ) : '' ) + '.  Asked ' + esc( a.on ) + '.' + ( team ? '' : whose ) + ( listed && ! team && a.address && 'made' !== a.status ? '  ' + esc( a.address ) : '' ) + '</p>'
+			+ '<p class="small ask-what">' + KIND[ a.kind ] + ( a.unit ? ', in ' + esc( unitName( a.unit ) ) : '' ) + ( a.label ? ', for ' + esc( a.label ) : '' ) + '.  Asked ' + esc( a.on ) + '.' + ( team ? '' : whose ) + ( listed && ! team && a.address && 'made' !== a.status ? '  ' + esc( a.address ) : '' ) + ( 'move' === a.kind && ! team && a.address && 'made' !== a.status ? '  From ' + esc( a.address ) + '.' : '' ) + '</p>'
 			+ said + then + '</li>';
 	}
 	function yourAsks() {
@@ -708,11 +716,21 @@
 			+ '</tbody></table><p class="small">Whichever you choose, you can take a full copy of your site away at any time.</p></details></fieldset>'
 			// Not a kind of site: one the group already has, somewhere else.  The same choice, so only one is ever picked, under its own legend.
 			+ '<fieldset class="kinds kinds-elsewhere"><legend>Or, a site you already have</legend>'
-			+ '<div class="kind kind-unsure kind-listed"><span class="kind-head"><input type="radio" name="kind" value="listed" id="kind-listed" aria-describedby="about-listed"><label for="kind-listed">It is hosted somewhere else: list it in the directory</label></span>'
+			+ '<div class="kind kind-unsure kind-move"><span class="kind-head"><input type="radio" name="kind" value="move" id="kind-move" aria-describedby="about-move"><label for="kind-move">Move it here, with our help</label></span>'
+			+ '<span class="kind-about" id="about-move">From another WordPress, Wix, Squarespace or anywhere else.  We carry it over to a new site here, you check it, and only then does anything change.</span></div>'
+			+ '<div class="kind kind-unsure kind-listed"><span class="kind-head"><input type="radio" name="kind" value="listed" id="kind-listed" aria-describedby="about-listed"><label for="kind-listed">Leave it where it is: list it in the directory</label></span>'
 			+ '<span class="kind-about" id="about-listed">It stays where it is, and you keep running it.  We add it to the directory with the others, marked as hosted elsewhere.</span></div></fieldset>'
 			+ '<div class="ask-fields">'
 			+ field( 'group', 'The group’s name', 'As it should appear on the site.  For example, “The Allard Lab” or “Coastal Sediments Group”.', '<input type="text" name="group" id="ask-group" minlength="3" maxlength="120" required>' )
-			+ field( 'address', 'The site’s address', 'Its front page, starting with https://.  A person on the hosting team opens it before it is listed, and looks at it again each year.  Nothing is listed by asking.', '<input type="text" inputmode="url" autocapitalize="off" spellcheck="false" name="address" id="ask-address" maxlength="300" placeholder="https://">', false, 'field-listed' )
+			+ field( 'address', '<span class="field-listed">The site’s address</span><span class="field-move">Its address now</span>', '<span class="field-listed">Its front page, starting with https://.  A person on the hosting team opens it before it is listed, and looks at it again each year.  Nothing is listed by asking.</span>'
+				+ '<span class="field-move">Its front page, starting with https://.  A person on the hosting team opens it to see what it is built with and how much there is.</span>', '<input type="text" inputmode="url" autocapitalize="off" spellcheck="false" name="address" id="ask-address" maxlength="300" placeholder="https://">', false, 'field-there' )
+			// Moving a site in: what it is built with decides how it comes over.
+			+ field( 'built', 'What it is built with', 'WordPress comes over as it is, with its plugins checked against the catalog.  Plain files come over as a site built from files.  Anything else is carried into a new site here, page by page, and a person checks every page against the old one.  That takes longer.',
+				'<select name="built" id="ask-built"><option value="">Choose one</option>' + Object.keys( BUILT ).map( ( k ) => '<option value="' + k + '">' + esc( BUILT[ k ] ) + '</option>' ).join( '' ) + '</select>', false, 'field-move' )
+			+ field( 'by', 'A date it has to move by <em>optional</em>', 'If the old service is being switched off or renewed, or a grant or a conference needs it settled.', '<input type="date" name="by" id="ask-by">', false, 'field-move' )
+			+ '<div class="field field-wide field-move checks">'
+			+ '<label class="check"><input type="checkbox" name="access" value="1"> Someone in the group can sign in to it as an administrator.' + info( 'signing in', 'A move is made from the inside.  If nobody can sign in, the hosting team carries over what any visitor can see, which leaves out drafts, accounts and anything behind a sign-in.' ) + '</label>'
+			+ '<label class="check"><input type="checkbox" name="redirect" value="1" checked> Links to the old address should keep working.' + info( 'old links', 'If the old address is the university’s, the hosting team points it here once you are happy with the copy.  If it belongs to someone else, its owner has to do that; we tell you exactly what to ask for.' ) + '</label></div>'
 			+ field( 'line', 'One line about it <em>optional</em>', 'Printed under the group’s name in the directory.  Up to 160 characters.', '<input type="text" name="line" id="ask-line" maxlength="160">', false, 'field-listed' )
 			+ field( 'unit', 'Where the group sits', units.length ? 'If it is somewhere else, leave this and say where in the note.' : 'The college and department.', where )
 			+ field( 'owner', 'The faculty or staff member responsible', either( 'The person who leads the group.  The site will be theirs: they decide what goes on it and who may help.  A site here belongs to a member of the faculty or staff.  Leave this empty only if that is you.  If you are asking for someone else, as students often do, give their campus address, and the hosting team will check with them before the site is made.',
@@ -724,8 +742,9 @@
 			+ ( forOthers ? field( 'ref', 'Ticket or reference <em>optional</em>', 'The number of the request this came from, if it came through a service desk.  It is kept with the request and shown beside it.', '<input type="text" name="ref" id="ask-ref" maxlength="40">' ) : '' )
 			+ field( 'note', 'Anything we should know <em>optional</em>', either( 'An old site you are replacing, a date you are working towards, or why you are not sure which kind to choose.  Up to 600 characters.',
 				'Where it is hosted and who looks after it, or a date it is moving.  It helps the person who checks it.  Up to 600 characters.' ), '<textarea name="note" id="ask-note" rows="3" maxlength="600"></textarea>', true )
-			+ '</div><div class="send ask-send"><button type="submit" class="button">' + either( 'Ask for the site', 'Ask for the listing' ) + '</button><span class="small">A person on the hosting team reads every request.</span>'
-			+ info( 'what happens next', either( 'Nothing is made by asking.  The request appears on this page as Waiting, then Approved or We have a question.  When the site is made it appears under “Your sites”.',
+			+ '</div><div class="send ask-send"><button type="submit" class="button">' + either( '<span class="field-not-move">Ask for the site</span><span class="field-move">Ask to move it here</span>', 'Ask for the listing' ) + '</button><span class="small">A person on the hosting team reads every request.</span>'
+			+ info( 'what happens next', either( '<span class="field-not-move">Nothing is made by asking.  The request appears on this page as Waiting, then Approved or We have a question.  When the site is made it appears under “Your sites”.</span>'
+				+ '<span class="field-move">Nothing moves by asking.  The hosting team carries the site to a new address here and tells you when it is ready to check.  The old one keeps running until you say the new one is right; only then are old links pointed here.</span>',
 				'Nothing is listed by asking.  A person on the hosting team opens the address and checks it is the group’s, then lists it by hand.  The request appears on this page as Waiting, then Listed or We have a question.' ) ) + '</div></form>';
 		// On someone's first visit the form is the page.  Anywhere else it is one folded line.
 		return '<section class="ask-site" id="ask-for-a-site">'

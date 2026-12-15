@@ -82,6 +82,13 @@ class TheReaderIsWhoTheHostSays(unittest.TestCase):
         self.assertIn("( t.mail ? 'Each answer is sent to them by mail", SCRIPT)
         self.assertIn("and is never put in an email.", SCRIPT)
 
+    def test_a_site_that_exists_already_can_be_moved_here_and_nothing_moves_by_asking(self):
+        # xram, 2026-12-14: "they have an existing site they want to migrate in".
+        self.assertIn('name="kind" value="move" id="kind-move"', SCRIPT)
+        self.assertIn("Nothing moves by asking.", SCRIPT)
+        style = (DESK / "dash.css").read_text(encoding="utf-8")
+        self.assertIn("form:not(:has(#kind-move:checked)) .field-move { display: none; }", style)
+
     def test_a_naming_the_reader_did_not_ask_for_opens_the_part_by_itself(self):
         self.assertIn("const surprise = waiting.some( ( w ) => w.by !== me.address );", SCRIPT)
 

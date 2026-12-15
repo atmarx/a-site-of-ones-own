@@ -75,3 +75,35 @@ class PhotosComeFromTheHostNotTheKit(unittest.TestCase):
         kit = Path(__file__).resolve().parents[2] / "skins" / "zensical"
         pictures = [p for p in kit.rglob("*") if p.suffix.lower() in (".jpg", ".jpeg", ".webp", ".png")]
         self.assertEqual(pictures, [])
+
+
+class ABlendedTextureOnlyAddsContrast(unittest.TestCase):
+    """A blended hero texture darkens under light type, lightens under dark, and is refused otherwise."""
+
+    def build(self, tmp, hero_link):
+        import shutil, subprocess
+        kit = Path(__file__).resolve().parents[2] / "skins" / "zensical"
+        shutil.copy(kit / "brands" / "default" / "DESIGN.md", tmp / "DESIGN.md")
+        roles = (kit / "brands" / "default" / "roles.yml").read_text()
+        roles = re.sub(r"(?m)^  hero-link: .*$", f"  hero-link: {hero_link}", roles)
+        roles += "\nassets:\n  hero-texture:\n    file: t.png\n    from: test\n    blend: true\n"
+        (tmp / "roles.yml").write_text(roles)
+        (tmp / "t.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+        return subprocess.run([sys.executable, str(kit / "bin" / "build-theme"), str(tmp / "roles.yml"), "--out", str(tmp / "out")],
+                              capture_output=True, text=True)
+
+    def test_light_type_gets_a_darkening_texture(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            run = self.build(Path(d), '"{colors.sky-pale}"')
+            self.assertEqual(run.returncode, 0, run.stderr)
+            css = (Path(d) / "out" / "tokens.css").read_text()
+            self.assertIn("mix-blend-mode: multiply;", css)
+            self.assertIn("opacity: 0.3;", css)
+
+    def test_type_on_both_sides_of_the_band_is_refused(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            run = self.build(Path(d), '"{colors.night-950}"')
+            self.assertNotEqual(run.returncode, 0)
+            self.assertIn("blend", run.stderr)

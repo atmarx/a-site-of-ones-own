@@ -45,8 +45,8 @@
   .rg-hero__inner {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     align-items: end;
-    padding-top: calc(var(--rg-space-xxl) * 1.5);
-    padding-bottom: var(--rg-space-xxl);
+    padding-top: var(--rg-space-xxl);
+    padding-bottom: var(--rg-space-xl);
   }
 }
 .rg-hero__kind,

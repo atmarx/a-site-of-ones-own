@@ -240,6 +240,7 @@ sudo examples/wordpress/build --site theme-example.example.edu --account top_exa
 - **It removes nothing.**  The example site stays, on the last theme built.  Look at each placed example, then keep the site for the next change or remove it with `remove-site`.
 - **It changes only a site it made.**  The site is marked when the build makes it, and a site of that name without the mark is refused before its theme or a page is touched, whatever account you named.
 - **News is the page that lists the posts,** set by the build, so each theme draws its own list of the three stand-in posts.
+- **The posts are by a stand-in the build makes:** the account `example-writer`, shown as "Whoever wrote it".  A theme that prints who wrote a post then has a name to print and that writer's page to open.  It is a Subscriber, so it may do nothing on the site and the nightly check of who stands where says nothing of it.  Nobody is shown its password, and its address is one no mail or sign-in can reach.  If someone has made it anything more, the build stops and says so.
 - A theme can be built only once its words are written: `examples/wordpress/themes/THEME/`.
 
 **An example of your own, on any theme,** is a real site first.  Make a site on that theme, give it the pages and the menu you want to show, and then save it as plain files:

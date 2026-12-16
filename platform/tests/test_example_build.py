@@ -170,15 +170,22 @@ class OnlyRoots(unittest.TestCase):
 
 
 class TheSteps(unittest.TestCase):
-    def go(self, themes, sites, marked=True):
-        """Run build() with every step recorded and nothing done.  `sites` is what site_of answers, in turn."""
-        steps, answers = [], list(sites)
+    def go(self, themes, sites, marked=True, writer=""):
+        """Run build() with every step recorded and nothing done.  `sites` is what site_of answers, in turn.
+
+        `writer` is the role the stand-in writer's account has on the site before the build: none, as on a new site.
+        """
+        steps, answers, held = [], list(sites), [writer]
 
         def run(step, words, user=None, quiet=False):
             words = [str(word) for word in words]
             steps.append((step, words, user))
             if words[1].endswith("assemble"):
                 (Path(words[3]) / "pages").mkdir(parents=True)
+            if "--login=%s" % command.WRITER in words:
+                return held[0] + "\n"
+            if step == "making the posts' stand-in writer":
+                held[0] = "subscriber"
             return "41\n" if "--meta_value=news" in words else ""
 
         me = getpass.getuser()
@@ -190,6 +197,29 @@ class TheSteps(unittest.TestCase):
             placed = command.build(given, Path("/opt/research-web-hosting"), Path(work))
         return steps, placed, me
 
+    def test_the_posts_are_by_a_stand_in_made_once_who_may_do_nothing_on_the_site(self):
+        there = ("top_example", "/home/top_example/public_html", True)
+        steps, _, _ = self.go(["kadence", "ollie"], [None, there, there])
+        made = [words for step, words, _ in steps if step == "making the posts' stand-in writer"]
+        self.assertEqual(len(made), 1, "made for the first theme, found there for the second")
+        self.assertEqual(made[0][-7:], ["user", "create", "example-writer", "example-writer@example.invalid", "--role=subscriber",
+                                        "--display_name=Whoever wrote it", "--porcelain"])
+        loads = [words for _, words, _ in steps if words[0].endswith("import-posts")]
+        self.assertEqual([words[-2:] for words in loads], [["--author", "example-writer"]] * 2)
+        # More than a Subscriber, on a site whose record names nobody, is what the nightly check calls a difference.
+        self.assertNotIn("--role=author", SOURCE)
+        # No mail and no sign-in can reach the address, and the password is never printed.
+        self.assertTrue(command.WRITER_ADDRESS.endswith("@example.invalid"))
+        self.assertNotIn("--user_pass", SOURCE)
+        self.assertNotIn("--send-email", SOURCE)
+
+    def test_a_stand_in_someone_has_raised_stops_the_build_before_a_post_carries_its_name(self):
+        there = ("top_example", "/home/top_example/public_html", True)
+        with self.assertRaises(command.Stopped) as stopped:
+            self.go(["ollie"], [there], writer="editor")
+        self.assertIn("is editor", str(stopped.exception))
+        self.assertIn("Subscriber", str(stopped.exception))
+
     def test_the_first_theme_makes_the_site_and_the_next_switches_it(self):
         there = ("top_example", "/home/top_example/public_html", True)
         steps, placed, me = self.go(["kadence", "ollie"], [None, there, there])
@@ -197,8 +227,10 @@ class TheSteps(unittest.TestCase):
                  for _, words, user in steps]
         self.assertEqual(tools, [
             ("assemble", None), ("md2blocks.py", None), ("new-site", None), ("wp", "top_example"), ("wp", "top_example"), ("wp", "top_example"),
+            ("wp", "top_example"), ("wp", "top_example"),
             ("import-posts", "top_example"), ("wp", "top_example"), ("site-save", me), ("site-examples", None),
             ("assemble", None), ("md2blocks.py", None), ("site-theme", None), ("import-pages", "top_example"), ("wp", "top_example"), ("wp", "top_example"),
+            ("wp", "top_example"),
             ("import-posts", "top_example"), ("wp", "top_example"), ("site-save", me), ("site-examples", None)])
         mark = [words for step, words, _ in steps if step == "marking the site as this build's"]
         self.assertEqual(len(mark), 1, "marked when it is made, and only then")

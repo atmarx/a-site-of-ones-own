@@ -1470,6 +1470,48 @@ add_filter(
 	999
 );
 
+/*
+ * The contact form fits the theme it is in.
+ *
+ * Two things the form's plugin leaves to each theme, and some catalog themes
+ * leave undone:
+ *
+ * - Every field is given a width in characters, wider than a phone.  A theme
+ *   that does not shrink a field to its column has a contact page that
+ *   scrolls sideways there.  One rule, added to the form's own style, so it
+ *   is on a page only when that style is.
+ * - The button is a bare one, which a block theme draws as the browser's
+ *   grey.  Given WordPress's own class for a button, each theme draws it as
+ *   its own.  Only a button nobody gave a class: one a group styled is theirs.
+ *
+ * Neither changes a form as it is saved.
+ */
+add_action(
+	'wp_enqueue_scripts',
+	function () {
+		if ( wp_style_is( 'contact-form-7', 'registered' ) ) {
+			wp_add_inline_style( 'contact-form-7', '.wpcf7-form-control:not([type=checkbox]):not([type=radio]):not([type=submit]){max-width:100%;box-sizing:border-box}' );
+		}
+	},
+	20
+);
+
+add_filter(
+	'wpcf7_form_tag',
+	function ( $tag ) {
+		if ( ! is_array( $tag ) || ! isset( $tag['basetype'], $tag['options'] ) || 'submit' !== $tag['basetype'] || ! is_array( $tag['options'] ) ) {
+			return $tag;
+		}
+		foreach ( $tag['options'] as $option ) {
+			if ( is_string( $option ) && 0 === strpos( $option, 'class:' ) ) {
+				return $tag;
+			}
+		}
+		$tag['options'][] = 'class:wp-element-button';
+		return $tag;
+	}
+);
+
 function research_web_hosting_keeps_messages() {
 	return class_exists( 'Flamingo_Inbound_Message' );
 }

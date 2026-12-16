@@ -14,8 +14,8 @@ THEME, a catalog theme's slug, it does what a person would do by hand:
     3. the site      made with new-site the first time; after that the same
                      site is switched to the next theme with site-theme and
                      its pages loaded again
-    4. the rest      the three posts, and the stand-in people and papers
-                     when their loaders are here
+    4. the rest      the three posts, under a stand-in writer, and the
+                     stand-in people and papers when their loaders are here
     5. site-save     the finished site read once and saved as plain files,
                      by an ordinary account, never root
     6. site-examples the archive placed at
@@ -38,6 +38,13 @@ pages name (home.png, research-figure.png, portrait.png, instrument.png).
 It is root's folder, one nobody else can write to; any other is refused.
 The roster's people are each given the portrait.  This repository ships
 none.  A picture that is not there is left out of its page, and said.
+
+The posts are credited to a stand-in the build makes on the example site,
+example-writer, shown as "Whoever wrote it".  A theme that prints a post's
+writer then has a name to print and a page of that writer's posts to open,
+as a real group's site has.  The account is a Subscriber: it may do nothing
+on the site, nobody is given its password, and its address is one no mail
+or sign-in can ever reach.
 
 Nothing is removed at the end.  The example site stays, on the last theme
 built, so a change to the words can be built again; remove it with
@@ -67,6 +74,9 @@ WP = "/usr/local/bin/wp"
 # What a site this build made is marked with, and the only kind of site it will ever change.
 MARK, MARKED = "research_web_hosting_example_site", "examples/wordpress/build"
 LARGEST_PICTURE = 20 * 1024 * 1024
+# Who the example's posts are by.  A Subscriber: a post only needs a name to carry, and an account with
+# more than that, on a site whose record names nobody, is a difference the nightly check reports.
+WRITER, WRITER_NAME, WRITER_ADDRESS = "example-writer", "Whoever wrote it", "example-writer@example.invalid"
 
 
 class Stopped(Exception):
@@ -270,6 +280,22 @@ def posts_page(user, root):
         print("    News is the page that lists the posts")
 
 
+def writer(user, root):
+    """The stand-in the example's posts are by: made once, a Subscriber, with a password nobody is shown."""
+    wp = [WP, "--path=%s" % root, "--skip-plugins", "--skip-themes"]
+    roles = run("asking whether the posts' stand-in writer is there", wp + ["user", "list", "--login=%s" % WRITER, "--field=roles"],
+                user, quiet=True).strip()
+    if not roles:
+        # --porcelain prints the account's number and nothing else; the password it is given is never shown.
+        run("making the posts' stand-in writer", wp + ["user", "create", WRITER, WRITER_ADDRESS, "--role=subscriber",
+                                                       "--display_name=%s" % WRITER_NAME, "--porcelain"], user, quiet=True)
+        print("    the posts are by a stand-in, shown as \"%s\"" % WRITER_NAME)
+    elif roles != "subscriber":
+        raise Stopped("Stopped before loading the posts: the account %s on the example site is %s, and the stand-in this build "
+                      "makes is a Subscriber.  Someone changed it; look at it before building again." % (WRITER, roles))
+    return WRITER
+
+
 def build(given, platform, work, reader=None):
     tools, reader = platform / "bin", reader or ordinary_account()
     out = work / "saved"
@@ -314,7 +340,7 @@ def build(given, platform, work, reader=None):
         user, root, _ = found
         wp = [WP, "--path=%s" % root]
         posts_page(user, root)
-        run("loading the three posts", [tools / "import-posts", kit / "news", "--path", root], user)
+        run("loading the three posts", [tools / "import-posts", kit / "news", "--path", root, "--author", writer(user, root)], user)
         # The papers are recorded as brought in by somebody.  On the example site that is the support
         # administrator, the one account every site has and nobody signs in to.
         keeper = (run("asking who keeps the example site", wp + ["user", "list", "--role=administrator", "--field=user_login"],

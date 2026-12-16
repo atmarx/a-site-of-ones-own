@@ -112,6 +112,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import site_kind  # noqa: E402  (beside this file)
+import site_listings  # noqa: E402  (beside this file)
 import site_access  # noqa: E402
 import design_tokens  # noqa: E402
 import site_publish  # noqa: E402
@@ -616,12 +617,22 @@ def take_site_reply(request, accounts, now, path=None):
         return None, "the hosting team's list of requests cannot be read, so nothing can be answered until they have put it right"
 
 
-def asks_of(address, on_top, accounts, path=None):
+def listings_waiting(path=None):
+    """The listings still waiting for their owner's yes, by id.  They are kept, and are not in the directory."""
+    try:
+        record, _ = site_listings.load(path or site_listings.LISTINGS_FILE)
+    except site_listings.Unreadable:
+        return set()
+    return {one["id"] for one in record["listings"] if site_listings.waiting(one)}
+
+
+def asks_of(address, on_top, accounts, path=None, waiting_listings=None):
     """The requests for sites one person is shown: their own; and for the hosting team, everything still open."""
     try:
         data, _ = site_requests.load(path or site_requests.REQUESTS_FILE)
     except site_requests.Unreadable:
         return [], []
+    held = listings_waiting() if waiting_listings is None else waiting_listings
 
     def shown(one, with_addresses):
         entry = {"id": one["id"], "on": one["at"][:10], "kind": one["kind"], "name": one["name"], "unit": one["unit"],
@@ -632,7 +643,8 @@ def asks_of(address, on_top, accounts, path=None):
                  "with": named(one["helper"], accounts) if one["helper"] else ""}
         if one["kind"] == site_requests.LISTED:
             # The address is the asker's words until a person has opened it: the page prints it, and links nothing.
-            entry.update(address=one["address"], line=one["line"], listing=one["listing"])
+            # waits: the listing it became is kept and not printed, so the page must not say it is in the directory.
+            entry.update(address=one["address"], line=one["line"], listing=one["listing"], waits=bool(one["listing"]) and one["listing"] in held)
         if one["kind"] == site_requests.MOVE:
             # The same: where the site is now is printed as their words, and linked nowhere.
             entry.update(address=one["address"], built=one["built"], access=one["access"], redirect=one["redirect"], by_date=one["move_by"])
@@ -1381,6 +1393,7 @@ def pages(whole, tree, accounts, names=None, results=(), moved=(), access=None, 
     access = access or site_access.empty()
     askers = may_ask(accounts)
     files = {}
+    held = listings_waiting()
     for address, account in sorted(accounts.items()):
         sees_all = address in top or (not by_tree and address in askers)
         if by_tree:
@@ -1428,7 +1441,7 @@ def pages(whole, tree, accounts, names=None, results=(), moved=(), access=None, 
         document["results"] = seen if address in top else [
             dict(result, by=named(result["by"], accounts) if isinstance(result.get("by"), str) and "@" in result["by"] else "")
             for result in seen]
-        document["asks"], waiting = asks_of(address, address in top, accounts)
+        document["asks"], waiting = asks_of(address, address in top, accounts, waiting_listings=held)
         if waiting:
             document["site_requests"] = waiting
         if address in top:

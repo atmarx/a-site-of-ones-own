@@ -625,7 +625,9 @@
 					: 'The hosting team is making it.  It appears under “Your sites” when it is ready.' );
 		} else if ( 'made' === a.status && listed ) {
 			// What was done and when, and never "it is there now": a listing can be taken out again after this was answered.
-			then = '<p class="small">The hosting team listed it in the directory' + ( a.answered ? ' on ' + esc( a.answered ) : '' ) + ', like this:</p>'
+			// a.waits: it was asked for by someone other than its owner, and is kept out of the directory until the owner says it is theirs.
+			then = '<p class="small">' + ( a.waits ? 'The hosting team has it ready.  It goes in the directory when its owner has said it is theirs, like this:'
+				: 'The hosting team listed it in the directory' + ( a.answered ? ' on ' + esc( a.answered ) : '' ) + ', like this:' ) + '</p>'
 				+ '<div class="ask-listing"><span class="ask-listing-name">' + esc( a.name ) + '</span>' + ( a.line ? '<span class="ask-listing-line">' + esc( a.line ) + '</span>' : '' )
 				+ '<span class="ask-listing-foot"><span class="ask-listing-at">' + esc( a.address || '' ) + '</span><span class="ask-listing-mark">Hosted elsewhere</span></span></div>'
 				+ '<div class="small ask-listing-say">To change its name, its line or its address, or to take it out, ask the hosting team.'

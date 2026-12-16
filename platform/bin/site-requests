@@ -290,14 +290,17 @@ def listed_in_full(one):
     if one["status"] in site_requests.OPEN:
         lines += ["  before it is listed:",
                   "    open the address in your own browser, and see that it is this group's own site;",
-                  "    check that %s is faculty or staff, and knows they have been named;" % one["owner"],
+                  "    check that %s is faculty or staff;" % one["owner"],
                   "    look up the day its domain's registration runs out (an RDAP or whois lookup shows it).",
                   "  then list it, with the unit's code from site-tree and that day:",
-                  "    sudo site-listings --add %s --name %s%s --unit CODE --owner %s --expires YYYY-MM-DD --ref %s" % (
+                  "    sudo site-listings --add %s --name %s%s --unit CODE --owner %s --expires YYYY-MM-DD --ref %s%s" % (
                       # Root pastes this line.  The address and the owner have passed rules that leave nothing a
                       # shell reads, and are quoted all the same, so the line does not depend on those rules.
                       shlex.quote(one["address"]), shlex.quote(one["name"]), " --line %s" % shlex.quote(one["line"]) if one["line"] else "",
-                      shlex.quote(one["owner"]), shlex.quote(one["id"])),
+                      shlex.quote(one["owner"]), shlex.quote(one["id"]), "" if one["owner"] == one["by"] else " --ask-owner"),
+                  *([] if one["owner"] == one["by"] else [
+                      "  --ask-owner, because %s did not ask for this themselves: it is kept out of the directory until" % one["owner"],
+                      "  they have told you it is theirs.  Tell them it is there and who asked.  Then: sudo site-listings L… --agreed"]),
                   "  and say which listing it became:",
                   "    sudo site-requests %s --listed L…" % one["id"]]
     if one["answer"]:

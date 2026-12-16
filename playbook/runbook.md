@@ -334,11 +334,21 @@ sudo site-listings L3 --line "A new line under the name."
 sudo site-listings L3 --address https://new.example.org/ --expires 2028-01-15
 sudo site-listings L3 --expires 2028-08-30   # its domain was renewed, and you looked it up again
 sudo site-listings L3 --confirmed            # you opened it today and it is still the group's
+sudo site-listings --add https://... --name "..." --unit geo --owner pat@example.edu --expires 2027-08-30 --ask-owner
+sudo site-listings L4 --agreed               # its owner told you it is theirs; it goes in the directory
 sudo site-listings --due                     # what the dates ask of you today
 sudo site-listings L3 --remove
 ```
 
 **You are the check.**  This is the one place where something a person asked for becomes a link on your institution's own directory, and nothing on the host fetches the address, when you add it or afterwards.  Before you add one, open it: is it the group's site, is it theirs, and is the person you are naming as its owner at your institution and answering for it?  
+
+**When the owner is not the one who asked: `--ask-owner`.**  A student lists the site for their group's leader; a unit's web person lists one for a group in the unit.  The listing is in the leader's name, and the leader may know nothing of it.  With `--ask-owner` it is kept and **left out of the directory** until its owner has said it is theirs.
+
+- Tell the owner it is there and who asked.  The host sends them nothing yet; that note is yours to write for now.
+- When they have answered you, `site-listings L4 --agreed` puts it in the directory and writes that day down as the day it was found to be the group's own.  If it is not theirs, `--remove`.
+- `last-night` asks about one that has waited thirty days.  Until then its dates ask nothing of you: it is not printed.
+- It counts among its owner's five, and its address is taken, while it waits.
+- Without `--ask-owner` you are saying the owner asked you themselves.  A request from the desk shows who asked and who it is for, and the line `site-requests` fills in carries `--ask-owner` when they differ.  The asker's page then says it goes in the directory when its owner has said it is theirs.
 
 **The two dates, and why.**  What goes wrong with a listing is seldom the address on the day you add it.  It is a good address whose name lapses and is bought by somebody else, while your directory goes on linking to it.  Nothing on the host may look, so a listing carries two dates that you write down, and the host reads them back to you in time:
 

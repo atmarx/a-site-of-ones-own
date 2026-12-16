@@ -6,11 +6,12 @@
 
     sudo site-listings --add https://group.example.org/ --name "Coastal Sediments Group" \\
                        --unit geo --owner pat@example.edu --expires 2027-08-30 \\
-                       [--line "How estuaries move sand."] [--ref HELP-20417]
+                       [--line "How estuaries move sand."] [--ref HELP-20417] [--ask-owner]
     sudo site-listings L3 --name "..." | --line "..." | --unit CODE | --owner EMAIL
     sudo site-listings L3 --address https://... --expires YYYY-MM-DD
     sudo site-listings L3 --expires YYYY-MM-DD       its domain was renewed; you looked it up again
     sudo site-listings L3 --confirmed                you opened it today and it is still the group's
+    sudo site-listings L3 --agreed                   its owner has said it is theirs; it goes in the directory
     sudo site-listings L3 --remove
     sudo site-listings --due                         what the dates ask of you today
 
@@ -38,6 +39,13 @@ address in numbers, no port, no question mark.  Never a site on this host:
 those list themselves once launched.  One person has at most five.
 
 --owner is whose it is: a person at the institution, by their address.
+--ask-owner is for a listing somebody else asked for: a student for their
+group's leader, a unit's staff for one of its groups.  It is kept, and left
+out of the directory, until the owner has said it is theirs.  Tell them it
+is there and who asked; when they have answered you, --agreed puts it in,
+or --remove takes it out.  last-night asks about one still waiting after
+thirty days.  Without --ask-owner you are saying the owner asked you
+themselves.
 --ref is your own service desk's name for the request this came from.
 
 Every change is logged, and the directory is rebuilt when one is made.
@@ -88,6 +96,9 @@ def shown(listing, tree, today=None):
     read_as = site_listings.as_letters(site_listings.address(listing["address"])[1])
     if read_as:
         lines.append("      which a reader's browser shows as %s" % read_as)
+    if site_listings.waiting(listing):
+        lines.append("      WAITING for its owner since %s, and not in the directory: site-listings %s --agreed when they have said it is theirs"
+                     % (listing["awaiting"], listing["id"]))
     if not listing.get("expires"):
         lines.append("      NO DATE for its domain: site-listings %s --expires YYYY-MM-DD" % listing["id"])
     elif today and site_listings.lapsed(listing, today):
@@ -123,6 +134,8 @@ def main(argv=None):
     parser.add_argument("--ref", default="")
     parser.add_argument("--expires", metavar="YYYY-MM-DD")
     parser.add_argument("--confirmed", action="store_true")
+    parser.add_argument("--ask-owner", action="store_true", dest="ask_owner")
+    parser.add_argument("--agreed", action="store_true")
     parser.add_argument("--due", action="store_true")
     parser.add_argument("--remove", action="store_true")
     parser.add_argument("--of", metavar="EMAIL")
@@ -133,8 +146,14 @@ def main(argv=None):
         print("Run this as root (sudo).", file=sys.stderr)
         return 2
     changes = [name for name in ("address", "name", "line", "unit", "owner", "expires") if getattr(arguments, name) is not None]
-    if arguments.add and (arguments.listing or arguments.remove or arguments.address or arguments.confirmed):
-        print("--add makes a new listing; it does not go with an ID, --address, --confirmed or --remove.", file=sys.stderr)
+    if arguments.add and (arguments.listing or arguments.remove or arguments.address or arguments.confirmed or arguments.agreed):
+        print("--add makes a new listing; it does not go with an ID, --address, --confirmed, --agreed or --remove.", file=sys.stderr)
+        return 2
+    if arguments.ask_owner and not arguments.add:
+        print("--ask-owner goes with --add: it says the new listing waits for its owner.", file=sys.stderr)
+        return 2
+    if arguments.agreed and (changes or arguments.confirmed or arguments.remove or arguments.due or not arguments.listing):
+        print("Which one?  site-listings L3 --agreed, and nothing else with it: it says that one's owner told you it is theirs.", file=sys.stderr)
         return 2
     if arguments.remove and (changes or arguments.confirmed or not arguments.listing):
         print("Which one?  site-listings L3 --remove, and nothing else with it.", file=sys.stderr)
@@ -152,7 +171,7 @@ def main(argv=None):
     try:
         tree, left_out = site_tree.load()
         today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
-        if not (arguments.add or arguments.remove or arguments.confirmed or (arguments.listing and changes)):
+        if not (arguments.add or arguments.remove or arguments.confirmed or arguments.agreed or (arguments.listing and changes)):
             listings, dropped = site_listings.load()
             for line in dropped:
                 print("Left out: %s." % line, file=sys.stderr)
@@ -184,13 +203,19 @@ def main(argv=None):
             if arguments.add:
                 when = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
                 made = site_listings.add(listings, arguments.add, arguments.name, arguments.line or "", arguments.unit or "",
-                                         arguments.owner, "", when, tree, hosted=here or (), ref=arguments.ref, expires=arguments.expires)
-                said = ["Listed as %s: %s, at %s, under %s, %s's, its domain registered until %s"
-                        % (made["id"], made["name"], made["address"], made["unit"], made["owner"], made["expires"])]
+                                         arguments.owner, "", when, tree, hosted=here or (), ref=arguments.ref, expires=arguments.expires,
+                                         waits=arguments.ask_owner)
+                said = ["%s as %s: %s, at %s, under %s, %s's, its domain registered until %s"
+                        % ("Kept, and not in the directory until its owner says it is theirs," if arguments.ask_owner else "Listed",
+                           made["id"], made["name"], made["address"], made["unit"], made["owner"], made["expires"])]
                 read_as = site_listings.as_letters(site_listings.address(made["address"])[1])
                 if read_as:
                     said.append("%s: a reader's browser shows that name as %s .  Read it letter by letter: a name can be made to look like another"
                                 % (made["id"], read_as))
+            elif arguments.agreed:
+                theirs = site_listings.agreed(listings, arguments.listing.strip().upper(), today)
+                said = ["%s: %s said on %s that it is theirs, so it is in the directory, at %s"
+                        % (theirs["id"], theirs["owner"], today, theirs["address"])]
             elif arguments.confirmed:
                 looked = site_listings.confirm(listings, arguments.listing.strip().upper(), today)
                 said = ["%s: looked at on %s and found to be the group's own, at %s" % (looked["id"], today, looked["address"])]

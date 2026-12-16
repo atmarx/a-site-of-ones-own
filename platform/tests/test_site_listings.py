@@ -459,7 +459,7 @@ class TheTool(unittest.TestCase):
         """Seen on the first real one: a line that began with the address was given a capital H."""
         source = (PLATFORM / "bin" / "site-listings").read_text(encoding="utf-8")
         self.assertNotIn(".upper() + line", source)
-        self.assertIn('said = ["Listed as %s: %s, at %s, under %s, %s\'s, its domain registered until %s"', source)
+        self.assertIn('said = ["%s as %s: %s, at %s, under %s, %s\'s, its domain registered until %s"', source)
 
     def test_nothing_here_fetches_an_address(self):
         for name in ("site-listings", "site_listings.py"):

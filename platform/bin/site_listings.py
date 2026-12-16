@@ -44,6 +44,16 @@ nothing here may look, a listing carries two dates a person wrote down:
   - "seen": the day a person last opened it and found it the group's own.
     A year on, the morning report asks for it to be looked at again.
 
+A listing is in a person's name, and that person may not be the one who
+asked for it: a student, or someone on a unit's staff, lists a group's site
+for the group's leader.  So a listing put there for somebody else can be
+made to wait:
+
+  - "awaiting": the day its owner was asked whether it is theirs.  While it
+    is there the listing is kept and left out of the directory.  Their yes
+    takes it off, and is also the first day a person found the site to be
+    the group's own.  Nobody can then say they did not know.
+
 Kept where only root can read it: it names people.
 """
 
@@ -66,6 +76,8 @@ ID = re.compile(r"\AL[1-9][0-9]{0,8}\Z")
 MOMENT = re.compile(r"\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\Z")
 # Said this many days before a domain's date; a registration is sold for ten years at most; looked at again after a year.
 SOON_DAYS, FURTHEST_DAYS, AGAIN_DAYS = 30, 3660 + 366, 365
+# How long a listing waits for its owner's yes before the morning report asks a person to chase it or take it out.
+WAIT_DAYS = 30
 _LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 # The whole address, and nothing a browser would read differently from a person: https, a name, and a plain path.
 ADDRESS = re.compile(r"\Ahttps://(%s(?:\.%s)+)((?:/[A-Za-z0-9._~-]+)*)/?\Z" % (_LABEL, _LABEL))
@@ -174,9 +186,13 @@ def _one(raw):
     expires, seen = raw.get("expires", ""), raw.get("seen", raw["at"][:10])
     if (expires != "" and day(expires) is None) or day(seen) is None:
         return None
-    return {"id": raw["id"], "address": where, "name": name, "line": plain(raw.get("line"), LINE_LIMIT), "unit": unit,
+    kept = {"id": raw["id"], "address": where, "name": name, "line": plain(raw.get("line"), LINE_LIMIT), "unit": unit,
             "owner": owner, "at": raw["at"], "by": by, "ref": plain(raw.get("ref"), REF_LIMIT),
             "expires": expires, "seen": seen}
+    if "awaiting" in raw:
+        # Anything there that is not a day still means "waiting": what cannot be read is never read as the owner's yes.
+        kept["awaiting"] = raw["awaiting"] if day(raw["awaiting"]) is not None else raw["at"][:10]
+    return kept
 
 
 def tidy(raw):
@@ -288,8 +304,17 @@ def _owner(record, owner, apart=None):
     return who
 
 
-def add(record, where, name, line, unit, owner, by, at, tree, hosted=(), ref="", expires=None):
-    """List a site that lives elsewhere.  Returns the listing.  Raises Refused, changing nothing, if the rules say no."""
+def waiting(listing):
+    """Whether a listing is still waiting for its owner to say it is theirs, and so is left out of the directory."""
+    return "awaiting" in listing
+
+
+def add(record, where, name, line, unit, owner, by, at, tree, hosted=(), ref="", expires=None, waits=False):
+    """List a site that lives elsewhere.  Returns the listing.  Raises Refused, changing nothing, if the rules say no.
+
+    waits: it was asked for by someone other than its owner, so it is kept
+    out of the directory until the owner has said it is theirs (agreed).
+    """
     if not isinstance(at, str) or not MOMENT.match(at):
         raise Refused("When it was listed is not a time.")
     place, host = address(where)
@@ -311,6 +336,8 @@ def add(record, where, name, line, unit, owner, by, at, tree, hosted=(), ref="",
     listing = {"id": "L%d" % record["next"], "address": place, "name": said, "line": about, "unit": code,
                "owner": who, "at": at, "by": asker, "ref": plain(ref, REF_LIMIT),
                "expires": until, "seen": at[:10]}
+    if waits:
+        listing["awaiting"] = at[:10]
     record["next"] += 1
     record["listings"].append(listing)
     return listing
@@ -361,6 +388,18 @@ def confirm(record, identifier, today):
     return listing
 
 
+def agreed(record, identifier, today):
+    """Its owner has said it is theirs.  It stops waiting, and today is the day it was found to be the group's own.  Returns the listing."""
+    if day(today) is None:
+        raise Refused("What day it is could not be told, so nothing was written down.")
+    listing = find(record, identifier)
+    if not waiting(listing):
+        raise Refused("%s is not waiting for its owner: it is in the directory already, on the hosting team's word or theirs." % listing["id"])
+    del listing["awaiting"]
+    listing["seen"] = today
+    return listing
+
+
 def lapsed(listing, today):
     """Whether its domain's date has passed.  A listing with no date has not lapsed; it is asked for instead."""
     until = day(listing.get("expires", ""))
@@ -373,9 +412,17 @@ def due(record, today):
     Nothing here looked at any address.  These are dates people wrote down,
     read back to them in time.
     """
-    now, pressing, soon, undated, again = day(today), [], [], [], []
+    now, pressing, soon, undated, again, unanswered = day(today), [], [], [], [], []
     for one in record["listings"]:
         until, last = day(one.get("expires", "")), day(one.get("seen", ""))
+        if waiting(one):
+            # Not in the directory, so its dates ask nothing of anyone yet.  Only the wait itself does, once it is long.
+            asked = day(one["awaiting"])
+            if asked is not None and (now - asked).days >= WAIT_DAYS:
+                unanswered.append((one, "%s was asked on %s whether it is theirs and has not said, so it is still out of the directory.  "
+                                   "Ask them.  If it is: site-listings %s --agreed.  If not, or nobody answers: site-listings %s --remove"
+                                   % (one["owner"], one["awaiting"], one["id"], one["id"])))
+            continue
         if until is None:
             undated.append((one, "has no date for its domain.  Look the name up, then: site-listings %s --expires YYYY-MM-DD" % one["id"]))
         elif until < now:
@@ -389,7 +436,7 @@ def due(record, today):
         if last is not None and (now - last).days >= AGAIN_DAYS and not (until is not None and until < now):
             again.append((one, "nobody has looked at it since %s.  Open it.  If it is still the group's: site-listings %s --confirmed"
                           % (one["seen"], one["id"])))
-    return pressing + soon + undated + again
+    return pressing + soon + undated + unanswered + again
 
 
 def remove(record, identifier):
@@ -400,9 +447,15 @@ def remove(record, identifier):
 
 
 def for_the_directory(record, tree, today):
-    """What the directory prints: [{address, name, description, unit}]; the listings whose unit is no longer in the tree; and those whose date has passed."""
+    """What the directory prints: [{address, name, description, unit}]; the listings whose unit is no longer in the tree; and those whose date has passed.
+
+    A listing still waiting for its owner's yes is in none of the three: it
+    is not printed, and it is not a fault for anyone to put right.
+    """
     printed, adrift, out = [], [], []
     for one in record["listings"]:
+        if waiting(one):
+            continue
         if lapsed(one, today):
             out.append(one)
         elif one["unit"] not in tree["nodes"]:

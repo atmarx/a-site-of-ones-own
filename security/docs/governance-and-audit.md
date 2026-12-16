@@ -28,6 +28,8 @@ The roles themselves are set out in [Who may decide what](authority.md).
 | GOV-18 | **Saying a requested site is made lets in nobody but its owner,** unless the hosting team says so in the same command, and it is refused when the site named belongs, on record, to someone other than the person the request names |
 | GOV-19 | **The record is compared with the sites every night.**  A difference is reported as a failure and never put right by the job, because either side could be the wrong one.  Taking someone off a site fails, and leaves the record as it was, when no account on the site answers to the address on record |
 | GOV-20 | **An institution's design changes colours and nothing else, and only colours that can be read.**  The host reads the file and writes the stylesheet itself.  A value that is not a plain colour, a name the host keeps for its own warnings, or a pair of colours too faint to read is left out and reported, without echoing what was written.  Each colour is measured everywhere the pages use it, as a background and as link words |
+| GOV-21 | **Root keeps its own record of each first sign-in the desk reports,** before it does anything else with it: root's own time, the address, and the desk's time kept only as the desk's word.  The file is root's alone and is only ever added to.  After a break-in it says whom the desk first spoke of, and when, whatever the desk says now |
+| GOV-22 | **The desk shows a stranger one page, the same for everyone.**  Signing out lands on a page that starts no sign-in, reads nothing from the visit, runs no script and holds nothing of anyone's.  Every other page on the desk sends a stranger to sign in.  The Sign out link follows only an address on the desk's own site |
 
 **GOV-3's rules for a hold or its release.**
 
@@ -69,6 +71,9 @@ An institution can add its own lines to the desk, such as an accessibility check
 | A reading whose count is a sentence, a huge number, a negative number, or not a number | P-7 | Run, same harness | No word from the reading reached the desk |
 | An owner releasing their own hold, or launching their own site | P-2 | Read | Neither is offered on any dashboard, and the tools that do those things run only at the host |
 | A design file with styles hidden in a colour, a name that breaks out of a comment, the host's own warning colour, and a brand colour that is white on a white page | P-7 | Run, by the attacking agent, in a scratch harness against the host's reader | Nothing but plain colours reached the stylesheet.  Before the fix in F-32, the white one was taken, and every link on the desk was white on white |
+| GOV-21: a made-up first sign-in left in the desk's folder as the desk's own account | P-3 on the desk | Run, by the builder, on the reference host | Written down with root's time, and listed by the command for after a break-in |
+| GOV-22: signing out, at two widths, then the way back in | P-5, then P-1 | Run in a real browser, by the builder, on the reference host | Signed out at the sign-in service as well; no signed-in cookie left; the page asked for nothing |
+| GOV-22 and the Sign out link | — | Read, by the attacking agent | Nothing from the visit is printed; the link takes only an address on the desk's own site |
 
 ## Limits
 
@@ -82,9 +87,10 @@ An institution can add its own lines to the desk, such as an accessibility check
 - **GOV-L8.  An open door is as wide as the sign-in service.**  "Anyone" on a federation is everyone the federation knows.  The readiness check says so; the choice is the institution's.
 - **GOV-L9.  The nightly comparison looks only at sites that are on record,** and only at accounts whose address has the shape of one.  A site whose people were never put on record is not compared, and an account with a mangled address would not be named.
 - **GOV-L10.  GOV-14 to GOV-18 have been attacked in a scratch harness and read.**  The limits in GOV-16 were run on one host by the builder with 240 requests from one reader.  None of it has been attacked through a browser by anyone but the builder, and the hourly limits have not met a real hour.
+- **GOV-L11.  The record in GOV-21 is not yet bounded or rotated.**  It grows by at most the desk's twenty requests a run.  Until a cap on each line and a monthly turnover are in, watch its size.
 
-Findings against this family: [F-12 to F-17](findings.md).
+Findings against this family: [F-12 to F-17, F-41](findings.md).
 
 ## Where to look
 
-`platform/bin/desk-refresh`, `site-tree`, `site_tree.py`, `site-hold`, `site-launch`, `fleet-update`, `platform/mu-plugin/research-web-hosting-desk.php`, `platform/dials.example.json`, `platform/units.example.yaml`.  Tests: `test_desk_refresh.py`, `test_site_tree.py`, `test_site_hold.py`, `test_site_launch.py`, `test_fleet_update.py`.
+`platform/bin/desk-refresh`, `desk_hellos.py`, `site-tree`, `site_tree.py`, `site-hold`, `site-launch`, `fleet-update`, `platform/mu-plugin/research-web-hosting-desk.php`, `platform/dials.example.json`, `platform/units.example.yaml`.  Tests: `test_desk_refresh.py`, `test_site_tree.py`, `test_site_hold.py`, `test_site_launch.py`, `test_fleet_update.py`.

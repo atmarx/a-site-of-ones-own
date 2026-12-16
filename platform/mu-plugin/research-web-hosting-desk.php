@@ -247,11 +247,45 @@ function research_web_hosting_desk_has_dash() {
 		&& is_readable( RESEARCH_WEB_HOSTING_DESK_DIR . '/assets/adapt.js' ) && is_readable( RESEARCH_WEB_HOSTING_DESK_DIR . '/assets/forms.js' );
 }
 
+/*
+ * Signed out.  Every other page here starts a sign-in for someone who is not
+ * signed in, and a university sign-in that is still open in the browser
+ * answers at once: sent back to the front page, a person who had just signed
+ * out was signed in again before they saw anything, and signing out looked
+ * like nothing at all.  So signing out comes back to this page, which asks
+ * for nothing and says what happened.
+ *
+ * It is the same for everyone and holds nothing of anyone's: the service's
+ * name, the institution's, two sentences and the way back in.  Whether the
+ * visitor ever was signed in is not looked at; someone who still is gets the
+ * desk as usual.
+ */
+function research_web_hosting_desk_signed_out() {
+	nocache_headers();
+	header( 'Content-Type: text/html; charset=utf-8' );
+	header( 'X-Frame-Options: DENY' );
+	header( 'X-Content-Type-Options: nosniff' );
+	header( 'Referrer-Policy: same-origin' );
+	$service = research_web_hosting_desk_words( 'service', get_bloginfo( 'name' ) );
+	echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+		. '<meta name="robots" content="noindex, nofollow"><title>' . esc_html( $service ) . '</title>'
+		. '<style>html,body{margin:0}' . (string) research_web_hosting_desk_asset( 'theme.css' ) . (string) research_web_hosting_desk_asset( 'design.css' ) . (string) research_web_hosting_desk_asset( 'dash.css' ) . '</style></head><body>' // phpcs:ignore -- the host's own files.
+		. '<div class="rwh-dash" data-scheme="light"><header class="bar"><span class="bar-host">' . esc_html( $service ) . '</span><span class="bar-inst">'
+		. esc_html( research_web_hosting_desk_words( 'institution', get_bloginfo( 'description' ) ) ) . '</span></header>'
+		. '<main class="page page-fresh"><div class="head"><h1>' . esc_html( 'You are signed out.' ) . '</h1><div class="lede">'
+		. esc_html( 'This browser may still be signed in to the university’s own sign-in, so coming back in may not ask for your password.  On a computer you share, close the browser as well.' )
+		. '</div></div><p><a class="button" href="' . esc_url( home_url( '/' ) ) . '">' . esc_html( 'Sign in again' ) . '</a></p></main></div></body></html>';
+	exit;
+}
+
 add_action(
 	'template_redirect',
 	function () {
 		if ( ! research_web_hosting_desk_has_dash() ) {
 			return;
+		}
+		if ( ! is_user_logged_in() && isset( $_GET['signed-out'] ) ) { // phpcs:ignore -- only whether it is there; its value is never read.
+			research_web_hosting_desk_signed_out();
 		}
 		if ( ! is_user_logged_in() ) {
 			auth_redirect();
@@ -265,7 +299,10 @@ add_action(
 			'words'         => research_web_hosting_desk_words( 'words', array() ),
 			'ask_at'        => research_web_hosting_desk_requests_at(),
 			'generated_ago' => $made ? human_time_diff( $made, time() ) : '',
-			'sign_out'      => wp_logout_url( home_url( '/' ) ),
+			// WordPress hands this address back written for HTML, with each "&" as "&amp;".  The page's script
+			// is given the address itself and does its own escaping; the plain link below goes through esc_url().
+			// It comes back to the page that says so, below, and not to this one, which would start a sign-in.
+			'sign_out'      => str_replace( '&amp;', '&', wp_logout_url( home_url( '/?signed-out=1' ) ) ),
 			'list'          => research_web_hosting_desk_url(),
 			'post'          => admin_url( 'admin-post.php' ),
 			'nonce'         => wp_create_nonce( 'research_web_hosting_desk_request' ),

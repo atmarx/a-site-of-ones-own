@@ -12,6 +12,7 @@
 	--d-on-accent: var(--color-light-on-primary, var(--color-on-primary, #fff));
 	--d-needs: var(--color-light-error, var(--color-error, #b3261e));
 	--d-look: var(--color-light-warning, var(--color-warning, #8a5a00));
+	--d-fine: var(--color-light-success, var(--color-success, #1f7a3d));
 	--d-rule: var(--color-light-outline-variant, var(--color-outline-variant, color-mix(in srgb, var(--d-ink) 16%, var(--d-surface))));
 
 	--d-display: var(--font-headline-md, var(--font-headline, Georgia, serif));
@@ -51,6 +52,7 @@
 	--d-on-accent: var(--color-dark-on-primary, var(--color-on-primary, #14171c));
 	--d-needs: var(--color-dark-error, var(--color-error, #f28b82));
 	--d-look: var(--color-dark-warning, var(--color-warning, #e2b457));
+	--d-fine: var(--color-dark-success, var(--color-success, #7bc88f));
 	--d-rule: var(--color-dark-outline-variant, var(--color-outline-variant, color-mix(in srgb, var(--d-ink) 18%, var(--d-surface))));
 	--d-ground: color-mix(in srgb, #000 22%, var(--d-surface));
 }
@@ -117,7 +119,7 @@
 /* The marks.  Shape first; colour agrees. */
 .rwh-dash .mark { display: inline-flex; align-items: center; gap: 2px; color: var(--d-ink-2); }
 .rwh-dash .mark svg { width: 1rem; height: 1rem; flex: none; }
-.rwh-dash .mark-fine { color: var(--d-pencil); }
+.rwh-dash .mark-fine { color: var(--d-fine); }
 .rwh-dash .mark-look { color: var(--d-look); }
 .rwh-dash .mark-needs { color: var(--d-needs); }
 .rwh-dash .mark-n { font-size: var(--d-small); font-weight: var(--d-label-weight); font-variant-numeric: tabular-nums; }

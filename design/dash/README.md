@@ -55,7 +55,7 @@ The words are Piper's, in `welcome-and-request.md`.  What is drawn from them:
 Three things, none of which a theme changes.
 
 - **The strip of dials.**  One mark per dial, in the same order everywhere: at the head with its name and a count, on every unit with its worst reading and how many sites share it, on every site.  The columns keep one width down the whole outline, so a dial is found by running the eye down.
-- **Four shapes.**  A ring is fine.  A triangle wants a look.  A filled square needs someone.  A short dash is no reading.  The colour agrees with the shape and is never the only signal, and each mark carries its words for a screen reader.
+- **Four shapes.**  A filled green circle is fine.  A triangle wants a look.  A filled square needs someone.  A short dash is no reading.  The colour agrees with the shape and is never the only signal, and each mark carries its words for a screen reader.
 - **Pencil.**  A piece that is not on the page yet has a dashed edge and hatching, under a heading that says which kind it is.  It is never a control.  The one thing in it that takes focus is the button that says what it waits on.
 
 ## What is drawn live, and what is in pencil

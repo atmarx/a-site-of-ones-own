@@ -21,7 +21,7 @@
 
 	// The four marks.  The shape is the reading; the colour only agrees with it.
 	const SHAPE = {
-		fine: '<circle cx="8" cy="8" r="4.75" fill="none" stroke="currentColor" stroke-width="1.5"/>',
+		fine: '<circle cx="8" cy="8" r="5.25" fill="currentColor"/>',
 		look: '<path d="M8 2.6 14 13H2Z" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
 		needs: '<rect x="2.5" y="2.5" width="11" height="11" rx="1.5" fill="currentColor"/>',
 		none: '<path d="M4 8h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
@@ -822,8 +822,22 @@
 	const columns = '<div class="row row-head" aria-hidden="true"><span class="cell-name">Site</span><span class="cell-who">Who runs it</span><span class="cell-edited">Last edited</span>'
 		+ '<span class="strip strip-head">' + D.dials.map( ( d ) => '<span><i>' + esc( d.name ) + '</i></span>' ).join( '' ) + '</span><span class="cell-space">Space used</span><span class="chev"></span></div>';
 
+	// Where signing out goes is the host's to say, and only an address on this same site is taken from it.  The drawing
+	// on its own, with no host behind it, has nowhere to go and stays where it is.
+	const leave = ( () => {
+		const given = ( window.RWH_PAGE || {} ).sign_out;
+		if ( 'string' !== typeof given || ! given ) {
+			return '#';
+		}
+		try {
+			const out = new URL( given, window.location.href );
+			return out.origin === window.location.origin && /^https?:$/.test( out.protocol ) ? out.href : '#';
+		} catch ( e ) {
+			return '#';
+		}
+	} )();
 	const bar = '<header class="bar"><span class="bar-host">' + esc( D.host.name ) + '</span><span class="bar-inst">' + esc( D.host.institution ) + '</span>'
-		+ '<span class="bar-me">' + esc( me.name ) + '</span><a class="bar-out" href="#">Sign out</a></header>';
+		+ '<span class="bar-me">' + esc( me.name ) + '</span><a class="bar-out" href="' + esc( leave ) + '">Sign out</a></header>';
 	const top = '<div class="head"><h1>' + esc( title ) + '</h1>'
 		+ ( me.above ? '<p class="small above">Part of ' + esc( me.above.join( ' › ' ) ) + '</p>' : '' )
 		+ '<p class="say-big">' + headline() + '</p>'

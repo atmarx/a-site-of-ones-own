@@ -177,6 +177,46 @@ class ServingIt(unittest.TestCase):
         self.assertIn("'login_redirect'", self.SERVE)
         self.assertIn("return home_url( '/' );", self.SERVE)
 
+    def test_signing_out_goes_where_the_host_says_and_nowhere_else(self):
+        # WordPress writes its sign-out address for HTML ("&amp;").  The script is handed the address itself.
+        self.assertIn("'sign_out'      => str_replace( '&amp;', '&', wp_logout_url( home_url( '/?signed-out=1' ) ) ),", self.SERVE)
+        self.assertIn("esc_url( $page['sign_out'] )", self.SERVE)
+        bar = SCRIPT[SCRIPT.index("const leave = "):SCRIPT.index(">Sign out</a></header>")] + ">Sign out</a>"
+        self.assertIn("( window.RWH_PAGE || {} ).sign_out", bar)
+        self.assertIn("out.origin === window.location.origin && /^https?:$/.test( out.protocol ) ? out.href : '#'", bar)
+        self.assertIn("""<a class="bar-out" href="' + esc( leave ) + '">Sign out</a>""", bar)
+        # A link that goes nowhere is how this was found: clicking Sign out did nothing at all.
+        self.assertNotIn('class="bar-out" href="#"', SCRIPT)
+
+    def test_signing_out_lands_on_a_page_that_starts_no_sign_in_and_holds_nothing(self):
+        hook = self.SERVE[self.SERVE.index("'template_redirect'"):]
+        said = "if ( ! is_user_logged_in() && isset( $_GET['signed-out'] ) ) {"
+        self.assertLess(hook.index("if ( ! research_web_hosting_desk_has_dash() ) {\n\t\t\treturn;"), hook.index(said))
+        self.assertLess(hook.index(said), hook.index("auth_redirect();"))
+        page = self.SERVE[self.SERVE.index("function research_web_hosting_desk_signed_out()"):self.SERVE.index("'template_redirect'")]
+        self.assertTrue(page.rstrip().endswith("add_action("), "the page ends before the hook begins")
+        self.assertIn("exit;", page)
+        # Nothing of anyone's: no list, no account, no request, and nothing read from the visit.
+        for never in ("research_web_hosting_desk_data", "wp_get_current_user", "RWH_DESK", "RWH_PAGE", "<script", "$_GET", "$_POST", "$_COOKIE", "wp_create_nonce"):
+            self.assertNotIn(never, page, never)
+        for line in ("nocache_headers();", "header( 'X-Frame-Options: DENY' );", '<meta name="robots" content="noindex, nofollow">',
+                     "esc_url( home_url( '/' ) )", "'You are signed out.'"):
+            self.assertIn(line, page)
+
+
+class TheMarks(unittest.TestCase):
+    """Four shapes, and the colour only agrees.  Fine is a filled green circle: a ring read as empty."""
+
+    def test_fine_is_filled_and_green_and_still_its_own_shape(self):
+        self.assertIn("""fine: '<circle cx="8" cy="8" r="5.25" fill="currentColor"/>',""", SCRIPT)
+        sheet = (DESK / "dash.css").read_text(encoding="utf-8")
+        self.assertIn(".rwh-dash .mark-fine { color: var(--d-fine); }", sheet)
+        self.assertIn("--d-fine: var(--color-light-success, var(--color-success, #1f7a3d));", sheet)
+        self.assertIn("--d-fine: var(--color-dark-success, var(--color-success, #7bc88f));", sheet)
+        shapes = SCRIPT[SCRIPT.index("const SHAPE = {"):SCRIPT.index("function mark(")]
+        for other, drawn in (("look", "<path d=\"M8 2.6 14 13H2Z\""), ("needs", "<rect "), ("none", "<path d=\"M4 8h8\"")):
+            self.assertIn("%s: '%s" % (other, drawn), shapes)
+
 
 class PuttingTheFilesThere(unittest.TestCase):
     def setUp(self):

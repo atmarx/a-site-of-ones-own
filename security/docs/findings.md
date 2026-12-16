@@ -4,7 +4,7 @@
 
 Every fault found in the platform's own controls, in the order found.  A finding is never removed from this page.  When one is closed, the change that closed it is named, and so is how the closing was checked, because "fixed" and "fixed, and somebody tried it again" are different claims.
 
-**A host pinned to a commit earlier than the one in the "Closed by" column still has that fault.**  Release 0.1.0 (`ae07c1a`) has F-01 to F-06, F-09, F-10 and F-19 closed.  Release 0.2.0 (`477b3e9`) has everything to F-26, and F-29, closed.  Release 0.2.1 (`7cfb73a`) closes F-27.  Release 0.2.2 (`6c3018d`) closes F-28.  Release 0.2.3 (`9b5d853`) closes F-30.  Release 0.2.4 (`045690c`) closes F-31.  Release 0.2.5 (`e997a7b`) closes F-32 and F-33; F-34 and F-35 were never in a release.  Release 0.2.6 (`c1afc44`) closes F-36.  Release 0.2.7 (`77507b4`) closes no finding.  F-37 to F-41 came in after 0.2.7 and were closed before any release had them.  Each release named here by the commit its tag points at; this line is worked out from the tags, not remembered.
+**A host pinned to a commit earlier than the one in the "Closed by" column still has that fault.**  Release 0.1.0 (`ae07c1a`) has F-01 to F-06, F-09, F-10 and F-19 closed.  Release 0.2.0 (`477b3e9`) has everything to F-26, and F-29, closed.  Release 0.2.1 (`7cfb73a`) closes F-27.  Release 0.2.2 (`6c3018d`) closes F-28.  Release 0.2.3 (`9b5d853`) closes F-30.  Release 0.2.4 (`045690c`) closes F-31.  Release 0.2.5 (`e997a7b`) closes F-32 and F-33; F-34 and F-35 were never in a release.  Release 0.2.6 (`c1afc44`) closes F-36.  Release 0.2.7 (`77507b4`) closes no finding.  F-37 to F-42 came in after 0.2.7 and were closed before any release had them.  Each release named here by the commit its tag points at; this line is worked out from the tags, not remembered.
 
 None of these was used by anybody.  Every site on every host they were found on was the platform's own.
 
@@ -51,6 +51,7 @@ None of these was used by anybody.  Every site on every host they were found on 
 | F-39 | 15 Dec | The examples build checked that each picture was not a link, then opened it again by name, as root.  Someone able to write the pictures' folder could have swapped one for a link between the two, and had any file on the host published under the guide.  The folder in use was root's own | ROOT-14 | `f1a80b9` | Read by the finder |
 | F-40 | 15 Dec | The examples build ran its own folder's code as root, whoever could write that folder | ROOT-14 | `f1a80b9` | Read by the finder |
 | F-41 | 15 Dec | The command for after a break-in, which undoes every naming made from the desk, also took off someone the hosting team had since made a lead.  And a person a lead took off from the desk left no record of who did it | GOV-4 | `b44d7d8` | Run by the finder, in memory against the real functions, before and after |
+| F-42 | 16 Dec | A site made before the host was set up for the campus sign-in was never connected, and nothing said so: its people met a password form the desk's button could not get them past.  Found on a running host, on the guide.  The nightly report now names each such site; connecting it stays a person's step (SIGN-L9) | SIGN-2 | `1c9e1de` | Seen on a host by its operator; the report's line read by the finder |
 
 ## Open
 

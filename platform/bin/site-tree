@@ -51,7 +51,10 @@ platform's settings); with none set, nobody is named from the desk at all.
 If the desk site is ever taken over, --named-from-desk --since the day it
 began lists everyone named through it since, everyone taken off through it
 and every naming taken back; --undo takes off those it named, never a lead,
-and says the line that names again each one it took off.
+and says the line that names again each one it took off.  The same listing
+ends with everyone who first signed in to the desk since that day, from
+root's own record of each one as the desk reported it
+(/var/log/research-web-hosting/hellos.log): read the two against each other.
 
 Whoever is named is told by mail, if this host has a mail relay, and so are
 the leads over that unit: a name is an address, nothing here can look one
@@ -112,6 +115,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import desk_hellos  # noqa: E402  (beside this file)
 import site_tree  # noqa: E402  (beside this file)
 import tree_letters  # noqa: E402
 
@@ -505,6 +509,16 @@ def main(argv=None):
             print("%s  %s on %s, asked for by %s on %s" % (state, address, code, lead, day))
         print("%d named from the desk or waiting, since %s.%s" % (
             len(found), arguments.since.strip(), "  --undo takes them off and lets the waiting go." if found else ""))
+        # Root's own record of what the desk said, as it said it.  Nothing is undone about these: an account on
+        # the desk is a reader's and stands nowhere.  They are for a person to read against who was named.
+        try:
+            new = desk_hellos.since(arguments.since.strip())
+        except OSError as problem:
+            print("The record of first sign-ins could not be read (%s)." % type(problem).__name__, file=sys.stderr)
+            return 1
+        for address, when in new:
+            print("first signed in  %s, by the desk's word, heard here %s" % (address, when))
+        print("%d first signed in to the desk since %s, by root's own record of what the desk said." % (len(new), arguments.since.strip()))
         return 0
     letters = []
     if asked:

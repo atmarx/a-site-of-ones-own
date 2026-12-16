@@ -111,6 +111,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import desk_hellos  # noqa: E402  (beside this file)
 import site_kind  # noqa: E402  (beside this file)
 import site_listings  # noqa: E402  (beside this file)
 import site_access  # noqa: E402
@@ -1783,6 +1784,12 @@ def main():
             upload = ""
             if shown.get("action") == "hello":
                 # Someone was just given a reader's account by signing in.  Nothing is asked for: their list is cut below.
+                # Written down first, in root's own file with root's own clock: the desk's list of accounts is the desk's.
+                try:
+                    desk_hellos.hear(shown.get("by"), shown.get("at"), now)
+                except OSError as problem:
+                    print("a first sign-in could not be written in root's record (%s); the person's page is cut all the same"
+                          % type(problem).__name__, file=sys.stderr)
                 access_changed = True
                 continue
             about_site = shown.get("action") == "site"

@@ -58,6 +58,12 @@ People who edit a site — the faculty member who owns it, and anyone they name 
 
 **What stays behind.**  Backups keep what a site held until they expire, as under *Backups* below.  A copy of the whole site taken away by its owner carries each person with it.  A person can ask the group's owners what is held about them; an editor can search by name, including those in the bin or not yet shown, and download what is held.
 
+### If someone lists your site in the directory for you **(planned — delete until your host does this)**
+
+A member of [Institution Name]'s staff may add a site you run, one hosted on another service, to the research site directory.  If they name you as its owner, the host keeps your name and address, the site's address, who added it, which unit they did it for, and the date, and sends you one message.  The message says who added it, and asks you to answer *it's mine* or *not mine*.  It carries no link except to your own page on the desk, and shows the site's address only there, after you sign in.
+
+Until you answer, the listing is not in the directory and nobody outside the hosting team, the person who added it and the unit's leads can see it.  **Not answering never counts as a yes.**  If you say *not mine*, the listing is removed and the person who added it is told.  If you do not answer within [30 days **(verify)**] it is dropped.  Either way, a short note stays that a message was sent, to which address, on what day, and how it ended, for [12 months **(decide)**], so that the host can say that you were asked and so that the same listing is not added over and over.  The note holds no more than that.
+
 ### If a site is limited to certain viewers
 
 *(Proposed — the visibility setting is not built.  Delete this section until it is.)*  A site's owner can limit it to campus networks, or to signed-in people.  For a network limit, the web server compares your network address with a list of ranges the institution maintains; nothing else about you is checked.  For a sign-in limit, the sign-in service tells the site who you are, and the platform does not record which pages a signed-in person reads, does not count their views, and does not list or index the pages.  An outside collaborator who signs in has the name and email address their own institution supplies kept as a site account, for as long as their access lasts.
@@ -106,6 +112,7 @@ Every night each site's files and database are copied to a storage account separ
 | Short-lived change record, including the line for each acceptance | [about 30 days] |
 | Your latest acceptance of these documents, beside your account | As long as the account exists; deleted with it.  It also sits in backups until they expire |
 | A person listed on a People page | While the group lists them.  *Remove* keeps the record 30 days, *Delete for good* ends it at once.  Also in backups until they expire |
+| A directory listing waiting for its owner's answer **(planned)** | [30 days **(verify)**] if unanswered.  A note of the message and how it ended: [12 months **(decide)**] |
 | Backups | [30 days] |
 | A site's own content and user list | As long as the site exists; see the terms of use for closure |
 | Hold records | [period — the platform never deletes them; decide] |

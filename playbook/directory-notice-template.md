@@ -18,7 +18,7 @@ This page lists the research group sites that [Institution Name] hosts.  Each si
 
 [A friendly one-line version of this belongs at the top of the directory, in the institution's own words, for example "our research, in our researchers' own words".  The sentence above is the plain one it points to.  Nothing of this kind is printed on the cards.]
 
-**A site hosted elsewhere** **(planned)**.  A site marked "not hosted here" is run by its group on another service.  We list it because its owner asked.  We do not run it, are not responsible for its pages, and have not reviewed them.  **[Decide where the owner agrees to this and to being checked, as below.  The owner's terms do not cover it, because that owner has no account here.]**
+**A site hosted elsewhere** **(planned)**.  A site marked "not hosted here" is run by its group on another service.  We list it only once its owner has said it is theirs.  Someone at [Institution Name] may add a listing for a group, but until the owner confirms it, it is not shown here, and if the owner does not answer within [30 days **(verify)**] it is dropped and never shown.  We do not run the site, are not responsible for its pages, and have not reviewed them.  The owner's confirmation also covers the checks described below.  **[The owner's terms do not cover this, because that owner has no account here.  Make sure the owner's confirmation says what is kept and checked, in the words below.]**
 
 **Reporting a problem.**  To report a page that is wrong, harmful or infringing, write to [contact].  Copyright notices go to [designated agent].  A site on hold is not listed while it is on hold.
 

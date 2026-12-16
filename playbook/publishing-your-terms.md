@@ -62,6 +62,7 @@ None of these can be read from the repository.
 7. **How long backups really last.**  Read `BACKUP_RETENTION_DAYS` on the host; 0 keeps everything.  Final copies of removed sites are not pruned at all, so decide who deletes them and when.
 8. **What a visitor is told.**  Visitors never accept the terms, so the line that a group's site is written by the group has to be where they are.  Set the bar's `notice` on the host to your institution's wording (a default: "A research group's own site.  Its pages are written by the group.") and link it to the directory's [page about these sites](directory-notice-template.md), which says the rest.  Publish that page the same way as the other two, and link it from the directory's foot; nobody accepts it, so it is not named in the terms file.  Check both links on a live site.
 9. **People pages.**  If your catalog carries Labmates, keep the privacy notice's section on being listed on a People page, check what it says against the version on your host, and name the contact page that removals go to.  If it does not, delete the section.
+10. **Listings added for an owner.**  If your host lists sites hosted elsewhere and lets staff add one for an owner, check that the owner's message and the confirmation page say what is kept and checked (the domain lookup, the certificate dates, a picture of the home page), because that confirmation is where the owner agrees to it.  Keep or delete the privacy notice's section on being listed for you to match.
 
 ## 4. Get the approvals, then publish
 

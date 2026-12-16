@@ -52,7 +52,7 @@ The desk wears what was kept.  The line across the top of every site and the gui
 
 And the words:
 
-- **The guide, localized.**  The guide names no institution.  It has one bracketed placeholder, on its front page: the address faculty write to for help.  The rest of making it yours is ordinary editing: your office hours, your service's name, your own photographs.  Your edited copy is overlay.
+- **The guide's facts.**  The guide names no institution.  Where only you can say something, a page has a phrase in brackets: what the desk is called, how to reach your team, how long an answer takes, what people call your sign-in page.  Say each once, in the overlay's `guide/words.json`, and give that file to `md2blocks --words` when you build the guide.  Your pages then say your facts and are still the release's pages, so the next release's guide loads over them with nothing to bring together.  Editing a page on the site is for what the release could not have known to leave a place for: your office hours, your own photographs.
 - **Your terms of use and privacy notice**, adapted from the [templates](terms-of-use-template.md).
 - **The pin.**  One line naming the upstream tag your hosts are built from.
 
@@ -130,7 +130,8 @@ Said plainly, so nobody plans around something that does not exist:
 
 - **A host built from an overlay alone.**  `overlay-apply` has been run against a host that was prepared by hand, to bring an overlay level with it.  Nobody has yet built a new host from nothing but a fork and an overlay.
 - **Icons and a logo from the overlay.**  The skeleton has a place for your icons.  Nothing reads it yet.
-- **Carrying a localized guide forward.**  Your copy of the guide is an edited copy.  When upstream improves a page you have changed, bringing the two together is done by hand.  On the site itself the loader is careful: it updates pages it loaded and leaves alone any that someone has edited there.
+- **Bringing an edited guide page and a release's together for you.**  A page you edited on the site is kept, and when a release changes that same page the loader says so and, with `--diff`, shows what the release changed since you took it.  A person then takes the release's page or keeps the site's.  Nothing folds the two into one page.  The fewer pages you edit, the less there is of this: say your facts in `guide/words.json` and most pages stay the release's.
+- **Your own pages in the guide.**  A page you add on the site is yours and the loader never touches it.  Nothing yet builds pages of your own from markdown kept in the overlay, beside the release's.
 - **Your sites as a list.**  Sites are made by command and remembered by the host and its backups.  Nothing builds a host's sites from a file in the overlay.
 - **Changing the catalog or the starter pages from the overlay.**  Both live in the tooling.  A different catalog today means a change to the fork, which this page has just told you not to make.  Tell upstream what you needed.
 - **A reference pipeline.**  The order of steps above is proven by hand.  Nobody has published the pipeline that runs them, or the step that puts the overlay on the host.

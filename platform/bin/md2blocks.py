@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turn a directory of markdown pages into WordPress block markup.
 
-    md2blocks.py <source directory> <output directory>
+    md2blocks.py <source directory> <output directory> [--words FILE]
 
 Markdown stays the source of truth; the site is a rendering of it.  Every
 construct becomes the block a person would have made by hand in the editor,
@@ -57,6 +57,20 @@ Either may be followed by the block's settings as one JSON object, such as
 Pages are ordered front page first, then as the front page links to them.
 An optional order.txt in the source directory, one page per line, takes
 precedence; menus follow this order.
+
+--words FILE fills in what only an institution can say.  The pages name each
+such fact as a bracketed phrase, like [how to reach support], and the file
+says what goes there:
+
+    {"words": {"how to reach support": "write to webhelp@example.edu"}}
+
+A value is one line of markdown, so it may be a link.  The name is the
+phrase between the brackets, exactly.  A fact the file does not name stays
+in its brackets on the page, as it does with no file at all; a name no page
+uses is said, since a renamed fact is otherwise lost without a word.  A
+phrase quoted as code is never filled in.  This is how an institution says
+its own facts without editing the pages, so that a later release's pages
+load over its copy with nothing to bring together by hand.
 """
 
 import html
@@ -366,6 +380,54 @@ def split_row(line):
     return [cell.strip() for cell in line.split("|")]
 
 
+_CODE_SPAN = re.compile(r"(`[^`\n]*`)")
+UNFILLED = "REPLACE_WITH_"
+
+
+def read_words(path):
+    """An institution's own facts for the pages, as {name: what the page says}.
+
+    One JSON object with a "words" object in it.  Every name is the phrase a
+    page has in brackets; every value is one line.  A value still waiting to
+    be filled in stops the build: a page would otherwise say it to everyone.
+    """
+    try:
+        given = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ConversionError("%s could not be read as JSON: %s" % (path, error)) from None
+    words = given.get("words") if isinstance(given, dict) else None
+    if not isinstance(words, dict):
+        raise ConversionError('%s: expected one object with a "words" object in it' % path)
+    for name, value in words.items():
+        if not 2 <= len(name) <= 90 or name != name.strip() or re.search(r"[\[\]`\n]", name) or name[0] in "!x ":
+            raise ConversionError("%s: %r is not a name a page can have in brackets" % (path, name))
+        if not isinstance(value, str) or not value.strip() or "\n" in value or len(value) > 400:
+            raise ConversionError("%s: what goes in place of [%s] has to be one line of words, at most 400 characters" % (path, name))
+        if UNFILLED in value:
+            raise ConversionError("%s: [%s] still has %s in it.  Say what goes there, or take the name out and the page keeps its brackets" % (path, name, UNFILLED))
+    return {name: value.strip() for name, value in words.items()}
+
+
+def fill(markdown, words, used=None):
+    """The page's markdown with each bracketed fact the institution named said in its words.
+
+    Only a name from the file is filled in, written exactly, and never one
+    that is a link's text or quoted as code.  What goes in is markdown like
+    the rest of the line, and is filled in once: a value is not searched for
+    names of its own.
+    """
+    if not words:
+        return markdown
+    names = re.compile(r"\[(%s)\](?![(\[:])" % "|".join(re.escape(name) for name in sorted(words, key=len, reverse=True)))
+
+    def said(match):
+        if used is not None:
+            used.add(match.group(1))
+        return words[match.group(1)]
+
+    return "".join(part if number % 2 else names.sub(said, part) for number, part in enumerate(_CODE_SPAN.split(markdown)))
+
+
 def convert(markdown, resolve):
     """Return (title, block markup, image slots) for one page."""
     lines = markdown.splitlines()
@@ -565,9 +627,11 @@ def reading_order(source, pages):
     return sorted(pages, key=lambda page: (order.get(page, len(order)), page))
 
 
-def build(source, output):
+def build(source, output, words=None, unused=None):
+    """Write the build; `words` are an institution's facts (see fill), and `unused` is given the names no page had."""
     source = Path(source)
     output = Path(output)
+    used = set()
     pages = sorted(path.relative_to(source).as_posix() for path in source.rglob("*.md"))
     if not pages:
         raise ConversionError("no markdown pages under %s" % source)
@@ -578,7 +642,7 @@ def build(source, output):
     for relative in pages:
         resolve = make_resolver(Path(relative), known)
         try:
-            title, markup, slots = convert((source / relative).read_text(encoding="utf-8"), resolve)
+            title, markup, slots = convert(fill((source / relative).read_text(encoding="utf-8"), words, used), resolve)
         except ConversionError as error:
             problems.append("%s: %s" % (relative, error))
             continue
@@ -661,19 +725,33 @@ def build(source, output):
             if held is not None and held.is_file() and not held.is_symlink():
                 (output / "pictures").mkdir(exist_ok=True)
                 (output / "pictures" / held.name).write_bytes(held.read_bytes())
+    if unused is not None and words:
+        unused.extend(sorted(set(words) - used))
     return manifest
 
 
 def main(arguments):
+    arguments, words_file = list(arguments), None
+    if "--words" in arguments:
+        at = arguments.index("--words")
+        if at + 1 >= len(arguments):
+            print("--words takes a file", file=sys.stderr)
+            return 2
+        words_file = arguments[at + 1]
+        del arguments[at:at + 2]
     if len(arguments) != 3:
         print(__doc__.strip().split("\n\n")[1].strip(), file=sys.stderr)
         return 2
+    unused = []
     try:
-        manifest = build(arguments[1], arguments[2])
+        words = read_words(words_file) if words_file else None
+        manifest = build(arguments[1], arguments[2], words, unused)
     except ConversionError as error:
         print(error, file=sys.stderr)
         return 1
     print("%d pages written to %s" % (len(manifest), arguments[2]))
+    for name in unused:
+        print("note: %s says what goes in place of [%s], and no page has that in brackets.  A page may have renamed it." % (words_file, name), file=sys.stderr)
     return 0
 
 

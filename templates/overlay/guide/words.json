@@ -1,0 +1,9 @@
+{
+  "_about": "What only your institution can say in the guide.  Each name is a phrase the guide's pages have in brackets; its value is what your guide says there.  A value is one line, and may be a markdown link.  Give this file to md2blocks when you build the guide (md2blocks.py guide BUILD --words guide/words.json).  A name you take out stays in its brackets on the page, and the build stops at a value that is still to be filled in.",
+  "words": {
+    "the dash": "REPLACE_WITH_WHAT_YOU_CALL_THE_DESK_AS_A_LINK_SUCH_AS [the hosting desk](https://desk.example.edu/)",
+    "two working days": "REPLACE_WITH_HOW_LONG_AN_ANSWER_TAKES_SUCH_AS two working days",
+    "how to reach support": "REPLACE_WITH_HOW_TO_REACH_YOUR_TEAM_SUCH_AS write to webhelp@example.edu",
+    "your campus sign-in page": "REPLACE_WITH_WHAT_PEOPLE_CALL_YOUR_SIGN_IN_PAGE"
+  }
+}

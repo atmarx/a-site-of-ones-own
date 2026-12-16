@@ -24,6 +24,7 @@ cp -r templates/overlay ~/our-overlay && cd ~/our-overlay && git init
 | `kept/SLUG.zip` | The package of a plugin you keep from a file, for every new site. | `kept-plugins`, `new-site` |
 | `brand/DESIGN.md` | Your institution's design, if your brand office keeps one. | `design-read` |
 | `brand/refusal-page.html` | The page someone off your network is shown. | `host-prepare --refusal-page` |
+| `guide/words.json` | What only your institution can say in the guide: what the desk is called, how to reach your team, how long an answer takes. | `md2blocks --words`, when you build the guide |
 | `brand/icons/` | Your institution's icons.  A place for them; this release does not read them yet. | nothing yet |
 | `map/hierloom.js` | The map of your units the desk draws, if you bring one. | `host-prepare --map` |
 | `units.yaml` | Your institution's own list of its units. | `site-tree --load` |

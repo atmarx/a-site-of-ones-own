@@ -66,9 +66,11 @@ The guide is the first site because it is the one you can afford to break.  The 
 On your own machine, turn the guide's pages into something WordPress can load, and copy the result over:
 
 ```bash
-python3 platform/bin/md2blocks.py guide /tmp/guide-build
+python3 platform/bin/md2blocks.py guide /tmp/guide-build --words ~/our-overlay/guide/words.json
 scp -r /tmp/guide-build admin@HOST:/tmp/
 ```
+
+`guide/words.json` is where your overlay says the four things the guide cannot know: what you call the desk, how to reach your team, how long an answer takes, and what people call your sign-in page.  The build stops at one you have not filled in.  Without `--words` the guide still builds, and says each of them as a phrase in brackets.
 
 On the host:
 
@@ -78,7 +80,7 @@ sudo /opt/research-web-hosting/bin/new-site --domain guide.example.edu \
 sudo /opt/research-web-hosting/bin/host-prepare --canary guide.example.edu
 ```
 
-The guide as shipped names no institution, and has one bracketed placeholder on its front page: the address faculty write to for help.  Loading it as it is and localizing it afterwards is fine: `import-pages` updates pages it loaded and leaves alone any that someone has since edited on the site.
+The guide as shipped names no institution.  When a later release improves it, build it again with the same words file and load it again: a page nobody edited on the site takes the release's words, and a page someone did edit is kept.  [The runbook](runbook.md#take-a-releases-guide) says what to do when a release changes a page you edited.
 
 ## 4. The main site
 

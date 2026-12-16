@@ -256,6 +256,33 @@ sudo site-examples guide.example.edu wordpress/twentytwentyfive --from-file twen
 - **The site it was read from can go** once the copy is placed and you have looked at it.  Keep it if you expect to change the example; saving again and placing again replaces it.
 - **The copy is the site as a visitor saw it that minute,** your common bar across the top included.  It does not update when WordPress or the theme does.  Save it again after a theme's new release if the look changed.
 
+## Take a release's guide
+
+The guide's pages come with each release.  Build them with your overlay's words file, so the pages say your own facts, and load them over the guide's site:
+
+```bash
+python3 platform/bin/md2blocks.py guide /tmp/guide-build --words ~/our-overlay/guide/words.json
+sudo -u GUIDE-ACCOUNT /opt/research-web-hosting/bin/import-pages /tmp/guide-build --path /home/GUIDE-ACCOUNT/public_html --dry-run
+```
+
+Take `--dry-run` off when what it says is what you want.  Each page is one of these:
+
+- **updated** or **unchanged**: nobody edited it on the site, so it is the release's page, with your facts in it.
+- **yours**: someone edited it on the site, and the release has nothing new for it.  It is left alone.
+- **both**: someone edited it on the site, and the release changed that page too.  The site's page is kept, and it stays "both" at every load until a person settles it.
+
+For a page that is "both", add `--diff`.  Under the page it prints what the release changed since this site last took it, in words: `-` as the line was, `+` as it is now.  A `-` line marked *not on the site's page* is one somebody edited on the site as well, so that part is settled by reading both.  Then choose, page by page:
+
+```bash
+sudo -u GUIDE-ACCOUNT /opt/research-web-hosting/bin/import-pages /tmp/guide-build --path ... --take /start-here   # the release's page; the site's edits to it are gone
+sudo -u GUIDE-ACCOUNT /opt/research-web-hosting/bin/import-pages /tmp/guide-build --path ... --keep /start-here   # the site's page; quiet until the release changes it again
+```
+
+- **To have both,** keep the site's page and make the release's change in it by hand in the editor, from what `--diff` printed.  Nothing folds the two together for you.
+- **A page you added on the site** is yours.  The loader only ever changes a page it made.
+- **A guide loaded by an earlier release** has nothing kept of what it took.  The first time such a page is "both", `--diff` can only set the site's page against the release's, your own edits among the differences, and it says so.  After a `--take` or a `--keep` it knows.
+- **The fewer pages you edit on the site, the less of this there is.**  A fact of yours belongs in `guide/words.json`; if the guide has no bracketed phrase where you needed one, tell upstream.
+
 ## Requests for a new site
 
 People ask for a site from the desk: which kind, the group's name, where it sits, whose it will be.  Nothing is made when they ask.  The request waits for one of you, and you are told it arrived the way you are told about anything else (see "Who gets told").

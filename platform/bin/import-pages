@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Load pages built by md2blocks into a WordPress site.
 
-    import-pages <build directory> --path <WordPress directory> [--overwrite] [--dry-run]
+    import-pages <build directory> --path <WordPress directory> [--dry-run] [--diff]
+                 [--take PAGE]... [--keep PAGE]... [--overwrite]
 
 Run it as the site's own Unix user, never as root:
 
@@ -11,9 +12,32 @@ Each page is created once and recognised afterwards by a marker stored with
 it, so running the import again updates pages instead of duplicating them.
 
 A page that somebody has edited on the site since the last import is left
-alone and reported.  The person who edited it meant to.  Pass --overwrite
-when the markdown is the source of truth and the site should be made to
-match it.
+alone.  The person who edited it meant to.  What is said about it depends
+on whether the build has anything new for that page:
+
+    yours    edited on the site, and the build has nothing new for it
+    both     edited on the site, and changed in the build since this site
+             last took it.  Yours is kept, and it is for a person to settle
+
+--diff prints, under each "both", what changed in the build's page since
+this site last took it, in words and not in markup, and marks each changed
+line that the site's page does not have: that part differs on both sides,
+and is settled by reading both.  Then, for each such page:
+
+    --take PAGE    replace the site's page with the build's
+    --keep PAGE    keep the site's page, and count the build's as seen: it is
+                   "yours" again until that page next changes in a build
+
+PAGE is the page's path as this tool prints it, such as
+/how-it-works/getting-started, and / is the front page.  --overwrite takes
+the build's page everywhere, for when the markdown is the source of truth
+and the site should be made to match it.
+
+So that "what changed since" can be said, the importer keeps with each page
+the markup it last loaded or was told to count as seen.  A page loaded by
+an earlier release has none kept: the first time it is "both", --diff can
+only set the site's page against the build's, the site's own edits among
+the differences, and says so.
 
 --drafts creates new pages as drafts, except the front page, which has to be
 published to be a front page.  It is how a new site gets its starting pages:
@@ -31,7 +55,9 @@ it is told.  A picture the build does not carry is left out and said.
 """
 
 import argparse
+import difflib
 import hashlib
+import html
 import json
 import os
 import re
@@ -43,6 +69,8 @@ from pathlib import Path
 
 PATH_KEY = "_research_web_hosting_path"
 HASH_KEY = "_research_web_hosting_hash"
+# The build's markup this site last took for the page, or was told to count as seen.
+LOADED_KEY = "_research_web_hosting_loaded"
 SLOT = "<!-- sooo:image %d -->"
 
 
@@ -54,8 +82,8 @@ class Site:
     def __init__(self, path, wp="wp"):
         self.base = [wp, "--path=%s" % path, "--skip-plugins", "--skip-themes"]
 
-    def run(self, *arguments, check=True):
-        result = subprocess.run(self.base + list(arguments), capture_output=True, text=True)
+    def run(self, *arguments, check=True, given=None):
+        result = subprocess.run(self.base + list(arguments), capture_output=True, text=True, input=given)
         if check and result.returncode != 0:
             raise ImportFailure("wp %s\n%s" % (" ".join(arguments), result.stderr.strip()))
         return result.stdout
@@ -80,9 +108,73 @@ class Site:
     def set_meta(self, page_id, key, value):
         self.run("post", "meta", "update", str(page_id), key, value)
 
+    def set_text(self, page_id, key, text):
+        """A value too long to be an argument: WP-CLI reads it from its input when none is given."""
+        self.run("post", "meta", "update", str(page_id), key, given=text)
+
 
 def digest(text):
     return hashlib.sha256(text.strip().encode("utf-8")).hexdigest()
+
+
+_COMMENT = re.compile(r"<!--.*?-->", re.S)
+_LINK = re.compile(r'<a\s[^>]*?href="([^"]*)"[^>]*>(.*?)</a>', re.S | re.I)
+_CELL = re.compile(r"</t[dh]>", re.I)
+_BREAK = re.compile(r"</(?:p|h[1-6]|li|tr|blockquote|summary|figcaption|div|details|pre)>|<br\s*/?>", re.I)
+_TAG = re.compile(r"<[^>]+>")
+
+
+def words(markup):
+    """A page's markup as the lines a reader would see, one for each paragraph, heading, item or row.
+
+    For setting two versions of a page side by side.  Markup is left out,
+    since the editor rewrites it without anyone changing a word; where a
+    link goes is kept beside its text, since that is a change a reader meets.
+    """
+    text = _LINK.sub(lambda found: "%s (%s)" % (found.group(2), found.group(1)), _COMMENT.sub("", markup))
+    text = _TAG.sub("", _BREAK.sub("\n", _CELL.sub(" | ", text)))
+    return [line for line in (" ".join(html.unescape(line).split()) for line in text.split("\n")) if line]
+
+
+def changes(before, after, theirs=None):
+    """What differs between two lists of lines: "-" as it was, "+" as it is.
+
+    With the site's own lines given, a "-" line that is not among them is
+    marked: the site's page does not say it (it was edited there, or the
+    site kept its own when the build last changed), so that part has to be
+    brought together by reading both.
+    """
+    held, out = (None if theirs is None else set(theirs)), []
+    for kind, from_a, to_a, from_b, to_b in difflib.SequenceMatcher(None, before, after, autojunk=False).get_opcodes():
+        if kind == "equal":
+            continue
+        for line in before[from_a:to_a]:
+            out.append("    - %s%s" % (line, "" if held is None or line in held else "    [not on the site's page]"))
+        out.extend("    + %s" % line for line in after[from_b:to_b])
+    return out
+
+
+def difference(loaded, current, markup):
+    """The lines --diff prints under a page that changed on both sides."""
+    if loaded.strip():
+        out = ['         what changed in the build\'s page since this site last took it or counted it as seen ("-" as it was, "+" as it is now):']
+        out += changes(words(loaded), words(markup), words(current)) or ["    only its markup changed, not its words"]
+    else:
+        out = ['         the site\'s page ("-") against the build\'s ("+").  Nothing was kept of what this site last took,',
+               "         so this is every difference, the site's own edits among them:"]
+        out += changes(words(current), words(markup)) or ["    only its markup differs, not its words"]
+    return out
+
+
+def named(given, pages, flag):
+    """The paths --take or --keep named, as the manifest writes them.  One that is no page of the build stops it."""
+    known, out = {page["path"] for page in pages}, set()
+    for path in given or ():
+        path = path.strip().strip("/")
+        if path not in known:
+            raise ImportFailure("%s %s: the build has no page at /%s" % (flag, path or "/", path))
+        out.add(path)
+    return out
 
 
 def posts_importer():
@@ -132,7 +224,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("build")
     parser.add_argument("--path", required=True, help="the site's WordPress directory")
-    parser.add_argument("--overwrite", action="store_true", help="replace pages edited on the site")
+    parser.add_argument("--overwrite", action="store_true", help="replace every page edited on the site")
+    parser.add_argument("--take", action="append", metavar="PAGE", help="replace this page with the build's, edited on the site or not")
+    parser.add_argument("--keep", action="append", metavar="PAGE", help="keep the site's page and count the build's as seen")
+    parser.add_argument("--diff", action="store_true", help="under each page changed on both sides, print what changed in the build")
     parser.add_argument("--drafts", action="store_true", help="create new pages as drafts (front page excepted)")
     parser.add_argument("--dry-run", action="store_true", help="report only; change nothing")
     parser.add_argument("--wp", default=shutil.which("wp") or "/usr/local/bin/wp",
@@ -149,10 +244,13 @@ def main():
     site = Site(arguments.path, arguments.wp)
     ids = {}
     held_pictures = {}
-    counts = {"created": 0, "updated": 0, "unchanged": 0, "kept": 0}
+    counts = {"created": 0, "updated": 0, "unchanged": 0, "kept": 0, "both": 0}
     prefix = "would be " if arguments.dry_run else ""
 
     try:
+        take, keep = named(arguments.take, pages, "--take"), named(arguments.keep, pages, "--keep")
+        if take & keep:
+            raise ImportFailure("--take and --keep both name /%s" % sorted(take & keep)[0])
         for page in pages:
             path = page["path"]
             label = "/%s" % path
@@ -188,6 +286,7 @@ def main():
                     ids[path] = int(created.strip())
                     site.set_meta(ids[path], PATH_KEY, path or "/")
                     site.set_meta(ids[path], HASH_KEY, digest(site.content(ids[path])))
+                    site.set_text(ids[path], LOADED_KEY, markup)
                 counts["created"] += 1
                 print("%screated  %s" % (prefix, label))
                 continue
@@ -200,17 +299,35 @@ def main():
                 counts["unchanged"] += 1
                 if not arguments.dry_run:
                     site.run("post", "update", str(existing), *fields)
+                    # A page an earlier release loaded has nothing kept of what it took.  It is the build's now, so keep it.
+                    if digest(site.meta(existing, LOADED_KEY)) != digest(markup):
+                        site.set_text(existing, LOADED_KEY, markup)
                 continue
-            if edited_on_site and not arguments.overwrite:
-                counts["kept"] += 1
-                print("kept     %s  (edited on the site since the last import; --overwrite replaces it)" % label)
+            if edited_on_site and not arguments.overwrite and path not in take:
+                loaded = site.meta(existing, LOADED_KEY)
+                if path in keep:
+                    counts["kept"] += 1
+                    if not arguments.dry_run:
+                        site.set_text(existing, LOADED_KEY, markup)
+                    print("%skept     %s  (the site's; the build's page is counted as seen)" % (prefix, label))
+                elif loaded.strip() and digest(loaded) == digest(markup):
+                    counts["kept"] += 1
+                    print("yours    %s  (edited on the site; the build has nothing new for it)" % label)
+                else:
+                    counts["both"] += 1
+                    print("both     %s  (edited on the site, and changed in the build; the site's is kept)" % label)
+                    if arguments.diff:
+                        print("\n".join(difference(loaded, current, markup)))
                 continue
+            if path in keep:
+                print("note     %s is as it was last loaded, so there is nothing of the site's to keep" % label)
             if not arguments.dry_run:
                 with tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as handle:
                     handle.write(markup)
                     handle.flush()
                     site.run("post", "update", str(existing), handle.name, *fields)
                 site.set_meta(existing, HASH_KEY, digest(site.content(existing)))
+                site.set_text(existing, LOADED_KEY, markup)
             counts["updated"] += 1
             print("%supdated  %s%s" % (prefix, label, "  (site edits replaced)" if edited_on_site else ""))
 
@@ -222,10 +339,13 @@ def main():
         print("FAILED: %s" % error, file=sys.stderr)
         return 1
 
-    print("%d created, %d updated, %d unchanged, %d kept as edited%s" % (
-        counts["created"], counts["updated"], counts["unchanged"], counts["kept"],
+    print("%d created, %d updated, %d unchanged, %d kept as edited, %d changed on both sides%s" % (
+        counts["created"], counts["updated"], counts["unchanged"], counts["kept"], counts["both"],
         "  (dry run: nothing was changed)" if arguments.dry_run else "",
     ))
+    if counts["both"]:
+        print("Each \"both\" is for a person to settle:%s --take PAGE for the build's page, or --keep PAGE to keep the site's and not be told again until that page next changes."
+              % ("" if arguments.diff else " --diff shows what changed in each; then"))
     return 0
 
 

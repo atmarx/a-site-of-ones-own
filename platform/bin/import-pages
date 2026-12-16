@@ -2,7 +2,8 @@
 """Load pages built by md2blocks into a WordPress site.
 
     import-pages <build directory> --path <WordPress directory> [--dry-run] [--diff]
-                 [--take PAGE]... [--keep PAGE]... [--overwrite]
+                 [--take PAGE]... [--keep PAGE]... [--merged PAGE=FILE]... [--overwrite]
+    import-pages <build directory> --path <WordPress directory> --versions PAGE... --into FOLDER
 
 Run it as the site's own Unix user, never as root:
 
@@ -32,6 +33,22 @@ PAGE is the page's path as this tool prints it, such as
 /how-it-works/getting-started, and / is the front page.  --overwrite takes
 the build's page everywhere, for when the markdown is the source of truth
 and the site should be made to match it.
+
+To have both, somebody has to write the page that has both.  --versions
+PAGE --into FOLDER changes nothing on the site and writes that page's three
+versions as files, for a person or an agent of theirs to work from:
+
+    taken.html    what this site last took from a build, or counted as seen
+                  (left out for a page an earlier release loaded)
+    site.html     the site's page now
+    build.html    this build's page
+
+--merged PAGE=FILE then loads the page they wrote, and counts the build's as
+seen.  The file is put through WordPress's own filter for what an editor may
+save, so a script, a frame or a click handler in it is taken out, and the
+importer says when the filter changed anything.  The page stays the site's:
+it is "yours" until the build next changes it.  WordPress keeps the page
+that was there among its revisions, as it does after --take.
 
 So that "what changed since" can be said, the importer keeps with each page
 the markup it last loaded or was told to count as seen.  A page loaded by
@@ -82,8 +99,9 @@ class Site:
     def __init__(self, path, wp="wp"):
         self.base = [wp, "--path=%s" % path, "--skip-plugins", "--skip-themes"]
 
-    def run(self, *arguments, check=True, given=None):
-        result = subprocess.run(self.base + list(arguments), capture_output=True, text=True, input=given)
+    def run(self, *arguments, check=True, given=None, environment=None):
+        result = subprocess.run(self.base + list(arguments), capture_output=True, text=True, input=given,
+                                env=dict(os.environ, **environment) if environment else None)
         if check and result.returncode != 0:
             raise ImportFailure("wp %s\n%s" % (" ".join(arguments), result.stderr.strip()))
         return result.stdout
@@ -166,6 +184,61 @@ def difference(loaded, current, markup):
     return out
 
 
+# Loads a page somebody merged by hand.  Through WordPress's own filter for what an editor may save, since the file
+# is a person's or their agent's and not a build's; a build's page comes out of that filter exactly as it went in.
+LOAD_MERGED = """
+$id = (int) getenv( 'RWH_PAGE' );
+$text = file_get_contents( getenv( 'RWH_FILE' ) );
+if ( ! $id || ! is_string( $text ) || '' === trim( $text ) ) { echo 'error: nothing to load'; return; }
+$clean = wp_kses_post( $text );
+$done = wp_update_post( wp_slash( array( 'ID' => $id, 'post_content' => $clean ) ), true );
+echo is_wp_error( $done ) ? 'error: ' . $done->get_error_message() : strlen( $text ) . ' ' . strlen( $clean );
+"""
+LARGEST_MERGED = 1024 * 1024
+
+
+def merged(given, pages):
+    """What --merged named, as {path: file}.  A file that is not there, is empty or is too large stops it before anything changes."""
+    out = {}
+    for pair in given or ():
+        page, _, name = pair.partition("=")
+        path = next(iter(named([page], pages, "--merged")))
+        file = Path(name)
+        if not name or not file.is_file():
+            raise ImportFailure("--merged %s: there is no file at %s.  It is written PAGE=FILE" % (page, name or "(nothing)"))
+        if not 0 < file.stat().st_size <= LARGEST_MERGED:
+            raise ImportFailure("--merged %s: %s is empty, or larger than a page is" % (page, name))
+        if path in out:
+            raise ImportFailure("--merged names /%s twice" % path)
+        out[path] = file
+    return out
+
+
+def versions(site, build, pages, wanted, into, held):
+    """Write the three versions of each named page as files, and change nothing on the site."""
+    by_path = {page["path"]: page for page in pages}
+    for path in sorted(wanted):
+        page, label = by_path[path], "/%s" % path
+        existing = site.find(path)
+        if existing is None:
+            raise ImportFailure("--versions %s: this site has no page loaded from that path yet, so there is nothing to bring together" % label)
+        markup = (Path(build) / page["markup"]).read_text(encoding="utf-8")
+        if page["images"]:
+            markup = with_pictures(site, build, page, markup, label, True, held)
+        folder = Path(into) / (path or "front-page")
+        folder.mkdir(parents=True, exist_ok=True)
+        taken = site.meta(existing, LOADED_KEY)
+        if taken.strip():
+            (folder / "taken.html").write_text(taken.strip() + "\n", encoding="utf-8")
+        elif (folder / "taken.html").exists():
+            (folder / "taken.html").unlink()
+        (folder / "site.html").write_text(site.content(existing).strip() + "\n", encoding="utf-8")
+        (folder / "build.html").write_text(markup.strip() + "\n", encoding="utf-8")
+        print("%s  in %s: %ssite.html, build.html" % (label, folder, "taken.html, " if taken.strip() else "(nothing kept of what it took) "))
+    print("Nothing on the site was changed.  The page that has both is somebody's to write, as merged.html beside them; "
+          "then: --merged PAGE=FILE, with --dry-run first.")
+
+
 def named(given, pages, flag):
     """The paths --take or --keep named, as the manifest writes them.  One that is no page of the build stops it."""
     known, out = {page["path"] for page in pages}, set()
@@ -228,6 +301,9 @@ def main():
     parser.add_argument("--take", action="append", metavar="PAGE", help="replace this page with the build's, edited on the site or not")
     parser.add_argument("--keep", action="append", metavar="PAGE", help="keep the site's page and count the build's as seen")
     parser.add_argument("--diff", action="store_true", help="under each page changed on both sides, print what changed in the build")
+    parser.add_argument("--merged", action="append", metavar="PAGE=FILE", help="load the page somebody merged, and count the build's as seen")
+    parser.add_argument("--versions", action="append", metavar="PAGE", help="write this page's three versions as files; changes nothing")
+    parser.add_argument("--into", metavar="FOLDER", help="where --versions writes")
     parser.add_argument("--drafts", action="store_true", help="create new pages as drafts (front page excepted)")
     parser.add_argument("--dry-run", action="store_true", help="report only; change nothing")
     parser.add_argument("--wp", default=shutil.which("wp") or "/usr/local/bin/wp",
@@ -244,13 +320,25 @@ def main():
     site = Site(arguments.path, arguments.wp)
     ids = {}
     held_pictures = {}
-    counts = {"created": 0, "updated": 0, "unchanged": 0, "kept": 0, "both": 0}
+    counts = {"created": 0, "updated": 0, "unchanged": 0, "kept": 0, "both": 0, "merged": 0}
     prefix = "would be " if arguments.dry_run else ""
 
     try:
         take, keep = named(arguments.take, pages, "--take"), named(arguments.keep, pages, "--keep")
-        if take & keep:
-            raise ImportFailure("--take and --keep both name /%s" % sorted(take & keep)[0])
+        by_hand = merged(arguments.merged, pages)
+        twice = (take & keep) | (take & set(by_hand)) | (keep & set(by_hand))
+        if twice:
+            raise ImportFailure("/%s is named by more than one of --take, --keep and --merged" % sorted(twice)[0])
+        if arguments.versions or arguments.into:
+            if not (arguments.versions and arguments.into):
+                raise ImportFailure("--versions PAGE and --into FOLDER go together")
+            if take or keep or by_hand or arguments.overwrite:
+                raise ImportFailure("--versions only writes files; ask for it on its own")
+            versions(site, build, pages, named(arguments.versions, pages, "--versions"), arguments.into, held_pictures)
+            return 0
+        for path in sorted(by_hand):
+            if site.find(path) is None:
+                raise ImportFailure("--merged /%s: this site has no page loaded from that path yet" % path)
         for page in pages:
             path = page["path"]
             label = "/%s" % path
@@ -292,6 +380,19 @@ def main():
                 continue
 
             ids[path] = existing
+            if path in by_hand:
+                counts["merged"] += 1
+                if not arguments.dry_run:
+                    told = site.run("eval", LOAD_MERGED, environment={"RWH_PAGE": str(existing), "RWH_FILE": str(by_hand[path].resolve())}).strip()
+                    if not re.match(r"^\d+ \d+$", told):
+                        raise ImportFailure("--merged %s: the site did not take it (%s)" % (label, told[:200] or "it said nothing"))
+                    site.run("post", "update", str(existing), *fields)
+                    site.set_text(existing, LOADED_KEY, markup)
+                    given, kept = (int(number) for number in told.split())
+                    if given != kept:
+                        print("note     %s: WordPress took out what an editor may not save (%d characters given, %d kept).  Read the page." % (label, given, kept))
+                print("%smerged   %s  (the page from %s is loaded; the build's is counted as seen)" % (prefix, label, by_hand[path].name))
+                continue
             current = site.content(existing)
             last_import = site.meta(existing, HASH_KEY)
             edited_on_site = bool(last_import) and digest(current) != last_import
@@ -339,12 +440,14 @@ def main():
         print("FAILED: %s" % error, file=sys.stderr)
         return 1
 
-    print("%d created, %d updated, %d unchanged, %d kept as edited, %d changed on both sides%s" % (
+    print("%d created, %d updated, %d unchanged, %d kept as edited, %d changed on both sides%s%s" % (
         counts["created"], counts["updated"], counts["unchanged"], counts["kept"], counts["both"],
+        ", %d merged by hand" % counts["merged"] if counts["merged"] else "",
         "  (dry run: nothing was changed)" if arguments.dry_run else "",
     ))
     if counts["both"]:
-        print("Each \"both\" is for a person to settle:%s --take PAGE for the build's page, or --keep PAGE to keep the site's and not be told again until that page next changes."
+        print("Each \"both\" is for a person to settle:%s --take PAGE for the build's page, --keep PAGE to keep the site's and not be told again "
+              "until that page next changes, or --versions PAGE --into FOLDER for the files to write one page from both."
               % ("" if arguments.diff else " --diff shows what changed in each; then"))
     return 0
 

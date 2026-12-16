@@ -31,8 +31,14 @@ class Site(tool.Site):
     def __init__(self):
         self.pages, self.options, self.calls = {}, {}, []
 
-    def run(self, *arguments, check=True, given=None):
+    def run(self, *arguments, check=True, given=None, environment=None):
         self.calls.append(arguments)
+        if arguments[0] == "eval" and arguments[1] == tool.LOAD_MERGED:
+            # WordPress's filter, as far as this test needs it: a script is taken out, and so is a click handler.
+            text = Path(environment["RWH_FILE"]).read_text(encoding="utf-8")
+            clean = re.sub(r' on\w+="[^"]*"', "", re.sub(r"<script.*?</script>", "", text, flags=re.S))
+            self.pages[int(environment["RWH_PAGE"])]["content"] = clean
+            return "%d %d" % (len(text), len(clean))
         if arguments[:2] == ("post", "list"):
             wanted = next(a.split("=", 1)[1] for a in arguments if a.startswith("--meta_value="))
             return " ".join(str(i) for i, page in self.pages.items() if page["meta"].get(tool.PATH_KEY) == wanted)
@@ -251,7 +257,7 @@ class SettlingIt(Loading):
         before = json.dumps(self.site.pages, sort_keys=True)
         said = self.load("--take", "strat", status=1)
         self.assertIn("FAILED: --take strat: the build has no page at /strat", said)
-        self.assertIn("FAILED: --take and --keep both name /start", self.load("--take", "start", "--keep", "/start/", status=1))
+        self.assertIn("FAILED: /start is named by more than one of --take, --keep and --merged", self.load("--take", "start", "--keep", "/start/", status=1))
         self.assertEqual(json.dumps(self.site.pages, sort_keys=True), before)
 
     def test_keep_on_a_page_nobody_edited_says_so_and_loads_it(self):
@@ -267,6 +273,116 @@ class SettlingIt(Loading):
         self.write(home=HOME.replace("The first paragraph.", "A better first paragraph."))
         self.load("--overwrite")
         self.assertEqual(self.site.pages[99], {"content": "<p>Our office hours.</p>", "meta": {}, "status": "publish"})
+
+
+class OnePageFromBoth(Loading):
+    """The three versions go out as files, and the page somebody wrote from them comes back."""
+
+    def both(self):
+        self.load()
+        self.site.edit("start", "Step one.", "Step one, our way.")
+        self.write(start=START.replace("Step two.", "Step two, rewritten."))
+        self.work = Path(self.folder.name) / "work"
+
+    def test_versions_writes_three_files_and_changes_nothing(self):
+        self.both()
+        before = json.dumps(self.site.pages, sort_keys=True)
+        del self.site.calls[:]
+        said = self.load("--versions", "/start", "--into", str(self.work))
+        self.assertIn("/start  in %s: taken.html, site.html, build.html" % (self.work / "start"), said)
+        self.assertIn("Nothing on the site was changed.", said)
+        self.assertEqual(json.dumps(self.site.pages, sort_keys=True), before)
+        taken, site, build = ((self.work / "start" / name).read_text(encoding="utf-8") for name in ("taken.html", "site.html", "build.html"))
+        self.assertIn("Step one.", taken)
+        self.assertIn("Step two.", taken)
+        self.assertIn("Step one, our way.", site)
+        self.assertNotIn("rewritten", site)
+        self.assertIn("Step two, rewritten.", build)
+        self.assertNotIn("our way", build)
+        for call in self.site.calls:
+            self.assertNotIn(call[:2], (("post", "update"), ("post", "create")))
+            self.assertNotEqual(call[:3], ("post", "meta", "update"))
+
+    def test_the_front_page_has_a_folder_with_a_name_and_an_older_load_has_no_taken_file(self):
+        self.both()
+        del self.site.at("")["meta"][tool.LOADED_KEY]
+        (self.work / "front-page").mkdir(parents=True)
+        (self.work / "front-page" / "taken.html").write_text("left from another day", encoding="utf-8")
+        said = self.load("--versions", "/", "--into", str(self.work))
+        self.assertIn("(nothing kept of what it took) site.html, build.html", said)
+        self.assertEqual(sorted(p.name for p in (self.work / "front-page").iterdir()), ["build.html", "site.html"])
+
+    def test_versions_goes_alone_and_needs_somewhere_to_write(self):
+        self.both()
+        self.assertIn("--versions PAGE and --into FOLDER go together", self.load("--versions", "start", status=1))
+        self.assertIn("--versions only writes files", self.load("--versions", "start", "--into", str(self.work), "--take", "start", status=1))
+        self.assertIn("the build has no page at /strat", self.load("--versions", "strat", "--into", str(self.work), status=1))
+        self.assertFalse(self.work.exists())
+
+    def test_the_merged_page_is_loaded_and_is_the_sites_from_then_on(self):
+        self.both()
+        self.load("--versions", "start", "--into", str(self.work))
+        site = (self.work / "start" / "site.html").read_text(encoding="utf-8")
+        page = self.work / "start" / "merged.html"
+        page.write_text(site.replace("Step two.", "Step two, rewritten."), encoding="utf-8")
+        said = self.load("--merged", "/start=%s" % page)
+        self.assertIn("merged   /start  (the page from merged.html is loaded; the build's is counted as seen)", said)
+        self.assertIn("1 merged by hand", said)
+        self.assertNotIn("WordPress took out", said)
+        now = self.site.at("start")["content"]
+        self.assertIn("Step one, our way.", now)
+        self.assertIn("Step two, rewritten.", now)
+        # It has both, so it is neither the build's page nor what was last loaded: it stays the site's.
+        again = self.load()
+        self.assertIn("yours    /start", again)
+        self.assertNotIn("merged by hand", again)
+        self.write(start=START.replace("Step two.", "Step two, rewritten twice."))
+        later = self.load("--diff")
+        self.assertIn("both     /start", later)
+        self.assertIn("    - Step two, rewritten.\n    + Step two, rewritten twice.\n", later)
+
+    def test_what_an_editor_may_not_save_is_taken_out_and_said(self):
+        self.both()
+        page = Path(self.folder.name) / "merged.html"
+        page.write_text('<!-- wp:paragraph -->\n<p onclick="x()">Both.</p>\n<!-- /wp:paragraph --><script>x()</script>', encoding="utf-8")
+        said = self.load("--merged", "start=%s" % page)
+        self.assertIn("note     /start: WordPress took out what an editor may not save", said)
+        self.assertEqual(self.site.at("start")["content"], "<!-- wp:paragraph -->\n<p>Both.</p>\n<!-- /wp:paragraph -->")
+        self.assertIn("wp_kses_post( $text )", tool.LOAD_MERGED)
+        self.assertNotIn("post_content' => $text", tool.LOAD_MERGED)
+
+    def test_a_dry_run_loads_nothing(self):
+        self.both()
+        page = Path(self.folder.name) / "merged.html"
+        page.write_text("<p>Both.</p>", encoding="utf-8")
+        before = json.dumps(self.site.pages, sort_keys=True)
+        said = self.load("--dry-run", "--merged", "start=%s" % page)
+        self.assertIn("would be merged   /start", said)
+        self.assertEqual(json.dumps(self.site.pages, sort_keys=True), before)
+
+    def test_a_file_that_is_not_there_an_empty_one_and_a_page_named_twice_stop_it_first(self):
+        self.both()
+        before = json.dumps(self.site.pages, sort_keys=True)
+        empty, page = Path(self.folder.name) / "empty.html", Path(self.folder.name) / "merged.html"
+        empty.write_text("", encoding="utf-8")
+        page.write_text("<p>Both.</p>", encoding="utf-8")
+        for options, why in ((("--merged", "start=/nowhere/merged.html"), "there is no file at /nowhere/merged.html"),
+                             (("--merged", "start"), "It is written PAGE=FILE"),
+                             (("--merged", "start=%s" % empty), "is empty, or larger than a page is"),
+                             (("--merged", "strat=%s" % page), "the build has no page at /strat"),
+                             (("--merged", "start=%s" % page, "--merged", "/start/=%s" % page), "--merged names /start twice"),
+                             (("--merged", "start=%s" % page, "--keep", "start"), "named by more than one of --take, --keep and --merged")):
+            self.assertIn(why, self.load(*options, status=1), options)
+        self.assertEqual(json.dumps(self.site.pages, sort_keys=True), before)
+
+    def test_a_page_this_site_never_loaded_cannot_be_merged_into(self):
+        self.both()
+        (self.source / "new.md").write_text("# New\n\nWords.\n", encoding="utf-8")
+        page = Path(self.folder.name) / "merged.html"
+        page.write_text("<p>Both.</p>", encoding="utf-8")
+        before = json.dumps(self.site.pages, sort_keys=True)
+        self.assertIn("--merged /new: this site has no page loaded from that path yet", self.load("--merged", "new=%s" % page, status=1))
+        self.assertEqual(json.dumps(self.site.pages, sort_keys=True), before)
 
 
 class AnInstitutionsOwnFacts(Loading):

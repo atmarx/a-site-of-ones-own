@@ -274,11 +274,23 @@ Take `--dry-run` off when what it says is what you want.  Each page is one of th
 For a page that is "both", add `--diff`.  Under the page it prints what the release changed since this site last took it, in words: `-` as the line was, `+` as it is now.  A `-` line marked *not on the site's page* is one somebody edited on the site as well, so that part is settled by reading both.  Then choose, page by page:
 
 ```bash
-sudo -u GUIDE-ACCOUNT /opt/research-web-hosting/bin/import-pages /tmp/guide-build --path ... --take /start-here   # the release's page; the site's edits to it are gone
+sudo -u GUIDE-ACCOUNT /opt/research-web-hosting/bin/import-pages /tmp/guide-build --path ... --take /start-here   # the release's page; the site's is among the page's revisions
 sudo -u GUIDE-ACCOUNT /opt/research-web-hosting/bin/import-pages /tmp/guide-build --path ... --keep /start-here   # the site's page; quiet until the release changes it again
 ```
 
-- **To have both,** keep the site's page and make the release's change in it by hand in the editor, from what `--diff` printed.  Nothing folds the two together for you.
+**To have both,** somebody writes the page that has both, and the loader takes it:
+
+```bash
+sudo -u GUIDE-ACCOUNT /opt/research-web-hosting/bin/import-pages /tmp/guide-build --path ... --versions /start-here --into /tmp/merge
+# writes /tmp/merge/start-here/taken.html, site.html and build.html, and changes nothing.  Write merged.html beside them.
+sudo -u GUIDE-ACCOUNT /opt/research-web-hosting/bin/import-pages /tmp/guide-build --path ... --merged /start-here=/tmp/merge/start-here/merged.html --dry-run
+```
+
+- **The folder has to be one the guide's account can write to,** and the merged file one it can read.
+- **If you work with an agent,** this is a job for one: give it [the page written for it](for-an-agent-merging-a-guide-page.md), the folder, and what `--diff` printed.  It writes `merged.html` and a note of what it took from each side and what it left for you to decide.  It loads nothing.  Read the note, then load the page yourself.
+- **What is loaded is filtered.**  The merged file goes through WordPress's own filter for what an editor may save, so a script or a frame in it is taken out, and the loader says when the filter changed anything.
+- **Open the page in the editor once afterwards.**  A block the editor calls broken was not copied whole.  The page that was there before is among the page's revisions.
+- **Small changes are quicker by hand:** keep the site's page and make the release's change in the editor, from what `--diff` printed.
 - **A page you added on the site** is yours.  The loader only ever changes a page it made.
 - **A guide loaded by an earlier release** has nothing kept of what it took.  The first time such a page is "both", `--diff` can only set the site's page against the release's, your own edits among the differences, and it says so.  After a `--take` or a `--keep` it knows.
 - **The fewer pages you edit on the site, the less of this there is.**  A fact of yours belongs in `guide/words.json`; if the guide has no bracketed phrase where you needed one, tell upstream.

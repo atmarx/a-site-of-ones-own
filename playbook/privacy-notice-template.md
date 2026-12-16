@@ -60,6 +60,8 @@ People who edit a site — the faculty member who owns it, and anyone they name 
 
 ### If someone lists your site in the directory for you **(planned — delete until your host does this)**
 
+**(What is built today: a listing added for someone else can be kept out of the directory until the hosting team records the owner's yes.  Not built: the message to the owner and the owner's answer on their own page, so today the hosting team tells them.  Keep this section only once the message is sent, or reword it to say the hosting team will tell you.)**
+
 A member of [Institution Name]'s staff may add a site you run, one hosted on another service, to the research site directory.  If they name you as its owner, the host keeps your name and address, the site's address, who added it, which unit they did it for, and the date, and sends you one message.  The message says who added it, and asks you to answer *it's mine* or *not mine*.  It carries no link except to your own page on the desk, and shows the site's address only there, after you sign in.
 
 Until you answer, the listing is not in the directory and nobody outside the hosting team, the person who added it and the unit's leads can see it.  **Not answering never counts as a yes.**  If you say *not mine*, the listing is removed and the person who added it is told.  If you do not answer within [30 days **(verify)**] it is dropped.  Either way, a short note stays that a message was sent, to which address, on what day, and how it ended, for [12 months **(decide)**], so that the host can say that you were asked and so that the same listing is not added over and over.  The note holds no more than that.

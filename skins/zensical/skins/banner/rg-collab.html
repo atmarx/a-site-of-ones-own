@@ -13,6 +13,7 @@
     Site config (extra.group): name, kind, home, home_url, lead {name, title, url}
     The page's Markdown body follows the projects. -#}
 {% extends "main.html" %}
+{% import "partials/rg/href.html" as rg with context %}
 
 {% block tabs %}
   {{ super() }}
@@ -23,7 +24,7 @@
       <h2 id="rg-partners" class="rg-hero__slot-label">{{ page.meta.partners_title | d("With", true) }}</h2>
       <ul class="rg-list rg-partners">
         {% for p in page.meta.partners %}
-          <li>{% if p.url %}<a href="{{ p.url | url }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</li>
+          <li>{% if p.url %}<a href="{{ rg.href(p.url) }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</li>
         {% endfor %}
       </ul>
     </section>
@@ -41,7 +42,7 @@
         <ul class="rg-list rg-projects">
           {% for p in page.meta.projects %}
             <li>
-              <h3>{% if p.url %}<a href="{{ p.url | url }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</h3>
+              <h3>{% if p.url %}<a href="{{ rg.href(p.url) }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</h3>
               <p class="rg-meta">{{ p.status }}{% if p.funder %}<span>{{ p.funder }}</span>{% endif %}</p>
               <p>{{ p.text }}</p>
             </li>
@@ -56,14 +57,14 @@
       <h2>{{ o.kind }}</h2>
       <dl class="rg-outputs">
         {% for i in o.items %}
-          <dt>{% if i.url %}<a href="{{ i.url | url }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %}</dt>
+          <dt>{% if i.url %}<a href="{{ rg.href(i.url) }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %}</dt>
           <dd>{{ i.text }}</dd>
         {% endfor %}
       </dl>
     {% endfor %}
     {% if g.lead %}
       <h2>Contact</h2>
-      <p>{% if g.lead.url %}<a href="{{ g.lead.url | url }}">{{ g.lead.name }}</a>{% else %}{{ g.lead.name }}{% endif %}<br>
+      <p>{% if g.lead.url %}<a href="{{ rg.href(g.lead.url) }}">{{ g.lead.name }}</a>{% else %}{{ g.lead.name }}{% endif %}<br>
         <span class="rg-meta">{{ g.lead.title }}</span></p>
     {% endif %}
   </aside>

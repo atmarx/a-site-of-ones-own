@@ -13,6 +13,7 @@
     Site config (extra.group): name, kind, home, home_url, email, location, hours
     The page's Markdown body follows the instruments. -#}
 {% extends "main.html" %}
+{% import "partials/rg/href.html" as rg with context %}
 
 {% block tabs %}
   {{ super() }}
@@ -42,7 +43,7 @@
         <ul class="rg-list rg-instruments">
           {% for i in page.meta.instruments %}
             <li>
-              <h3>{% if i.url %}<a href="{{ i.url | url }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %}</h3>
+              <h3>{% if i.url %}<a href="{{ rg.href(i.url) }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %}</h3>
               <p class="rg-meta">{{ i.kind }}</p>
               {% if i.status %}<p class="rg-meta rg-status">{{ i.status }}</p>{% endif %}
               <p>{{ i.text }}</p>

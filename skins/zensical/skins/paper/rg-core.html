@@ -16,6 +16,7 @@
     In paper the steps are a short numbered block under the standfirst, the
     rates a ruled table, and visiting and citing sit in the margin. -#}
 {% extends "main.html" %}
+{% import "partials/rg/href.html" as rg with context %}
 
 {% block content %}
 {% set g = config.extra.group %}
@@ -42,7 +43,7 @@
           <ul class="rg-list rg-entries">
             {% for i in page.meta.instruments %}
               <li>
-                <h3>{% if i.url %}<a href="{{ i.url | url }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %}</h3>
+                <h3>{% if i.url %}<a href="{{ rg.href(i.url) }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %}</h3>
                 <p class="rg-meta">{{ i.kind }}</p>
                 <p>{{ i.text }}</p>
                 {% if i.status %}<p class="rg-note">{{ i.status }}</p>{% endif %}

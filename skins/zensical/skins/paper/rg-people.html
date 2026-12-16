@@ -14,6 +14,7 @@
     In paper it is a plain list down the reading column, no boxes; alumni are
     one line each, set smaller. -#}
 {% extends "main.html" %}
+{% import "partials/rg/href.html" as rg with context %}
 
 {% block content %}
 {% if "<h1" not in page.content %}<h1>{{ page.title }}</h1>{% endif %}
@@ -25,7 +26,7 @@
       <ul class="rg-list rg-alumni">
         {% for p in s.people %}
           <li>
-            <span class="rg-alumni__name">{% if p.url %}<a href="{{ p.url | url }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</span>{% if p.years %}<span class="rg-alumni__years">{{ p.years }}</span>{% endif %}{% if p.now %}<span class="rg-alumni__now">now {{ p.now }}</span>{% endif %}
+            <span class="rg-alumni__name">{% if p.url %}<a href="{{ rg.href(p.url) }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</span>{% if p.years %}<span class="rg-alumni__years">{{ p.years }}</span>{% endif %}{% if p.now %}<span class="rg-alumni__now">now {{ p.now }}</span>{% endif %}
           </li>
         {% endfor %}
       </ul>
@@ -35,7 +36,7 @@
           <li class="rg-person">
             {% if p.photo %}<img class="rg-person__photo" src="{{ p.photo | url }}" alt="" width="64" height="64" loading="lazy">{% endif %}
             <div class="rg-person__text">
-              <p class="rg-person__name">{% if p.url %}<a href="{{ p.url | url }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</p>
+              <p class="rg-person__name">{% if p.url %}<a href="{{ rg.href(p.url) }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</p>
               {% if p.role %}<p class="rg-person__role">{{ p.role }}</p>{% endif %}
               {% if p.line %}<p class="rg-person__line">{{ p.line }}</p>{% endif %}
               {% if p.email %}<p class="rg-person__email"><a href="mailto:{{ p.email }}">{{ p.email }}</a></p>{% endif %}

@@ -11,6 +11,7 @@
           people: [{name, years?, now?, url?}]
     The page's Markdown body comes first: a sentence on how the group works. -#}
 {% extends "main.html" %}
+{% import "partials/rg/href.html" as rg with context %}
 
 {% block content %}
 {% if "<h1" not in page.content %}<h1>{{ page.title }}</h1>{% endif %}
@@ -23,7 +24,7 @@
         <li class="rg-person">
           {% if p.photo %}<img class="rg-person__photo" src="{{ p.photo | url }}" alt="" width="64" height="64" loading="lazy">{% endif %}
           <div class="rg-person__text">
-            <p class="rg-person__name">{% if p.url %}<a href="{{ p.url | url }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</p>
+            <p class="rg-person__name">{% if p.url %}<a href="{{ rg.href(p.url) }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</p>
             {% if s.alumni %}
               {% if p.years %}<p class="rg-meta">{{ p.years }}</p>{% endif %}
               {% if p.now %}<p>Now: {{ p.now }}</p>{% endif %}

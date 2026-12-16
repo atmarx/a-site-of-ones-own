@@ -11,6 +11,7 @@
     Site config (extra.group): name, kind, home, home_url, lead {name, title, url}
     The page's Markdown body is set between the themes and the join block. -#}
 {% extends "main.html" %}
+{% import "partials/rg/href.html" as rg with context %}
 
 {% block tabs %}
   {{ super() }}
@@ -19,7 +20,7 @@
   {% if g.lead %}
     <p class="rg-hero__slot rg-hero__lead">
       <span class="rg-hero__slot-label">{{ g.lead.title | d("Led by", true) }}</span>
-      {% if g.lead.url %}<a href="{{ g.lead.url | url }}">{{ g.lead.name }}</a>{% else %}{{ g.lead.name }}{% endif %}
+      {% if g.lead.url %}<a href="{{ rg.href(g.lead.url) }}">{{ g.lead.name }}</a>{% else %}{{ g.lead.name }}{% endif %}
     </p>
   {% endif %}
   {% include "partials/rg/hero-close.html" %}
@@ -33,7 +34,7 @@
         <h2 id="rg-themes">{{ page.meta.themes_title | d("What we work on", true) }}</h2>
         <dl class="rg-themes">
           {% for t in page.meta.themes %}
-            <dt>{% if t.url %}<a href="{{ t.url | url }}">{{ t.title }}</a>{% else %}{{ t.title }}{% endif %}</dt>
+            <dt>{% if t.url %}<a href="{{ rg.href(t.url) }}">{{ t.title }}</a>{% else %}{{ t.title }}{% endif %}</dt>
             <dd>{{ t.text }}</dd>
           {% endfor %}
         </dl>
@@ -45,9 +46,7 @@
       <section class="rg-join" aria-labelledby="rg-join">
         <h2 id="rg-join">{{ j.title | d("Join us", true) }}</h2>
         <p>{{ j.text }}</p>
-        {#- A page's own file name, join.md, is its folder once built. -#}
-        {% set ju = j.url %}{% if ju and ju[-3:] == ".md" and "://" not in ju %}{% set ju = ju[:-3] ~ "/" %}{% endif %}
-        {% if ju %}<p><a class="md-button md-button--primary" href="{{ ju | url }}">{{ j.label | d("How to join", true) }}</a></p>{% endif %}
+        {% if j.url %}<p><a class="md-button md-button--primary" href="{{ rg.href(j.url) }}">{{ j.label | d("How to join", true) }}</a></p>{% endif %}
       </section>
     {% endif %}
   </div>
@@ -58,11 +57,11 @@
         {% for n in page.meta.news[:3] %}
           <li>
             <time datetime="{{ n.date }}">{{ n.date }}</time>
-            <p>{% if n.url %}<a href="{{ n.url | url }}">{{ n.text }}</a>{% else %}{{ n.text }}{% endif %}</p>
+            <p>{% if n.url %}<a href="{{ rg.href(n.url) }}">{{ n.text }}</a>{% else %}{{ n.text }}{% endif %}</p>
           </li>
         {% endfor %}
       </ol>
-      {% if page.meta.news_url %}<p><a href="{{ page.meta.news_url | url }}">All news</a></p>{% endif %}
+      {% if page.meta.news_url %}<p><a href="{{ rg.href(page.meta.news_url) }}">All news</a></p>{% endif %}
     </aside>
   {% endif %}
 </div>

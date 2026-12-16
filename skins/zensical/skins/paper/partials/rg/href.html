@@ -1,0 +1,9 @@
+{#- A link from front matter.  Zensical rewrites .md links in Markdown, not in
+    front matter, so a page's own file name becomes its built folder here:
+    join.md -> join/, index.md -> ./.  Import with context, for the url filter. -#}
+{% macro href(u) -%}
+  {%- if u and "://" not in u and u[-3:] == ".md" -%}
+    {%- if u == "index.md" or u[-9:] == "/index.md" -%}{%- set u = u[:-8] or "./" -%}{%- else -%}{%- set u = u[:-3] ~ "/" -%}{%- endif -%}
+  {%- endif -%}
+  {{- u | url -}}
+{%- endmacro %}

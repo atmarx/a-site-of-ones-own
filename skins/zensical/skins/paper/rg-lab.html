@@ -14,6 +14,7 @@
     In paper the masthead carries the lead as a byline, the work reads down
     one centred column, and the news sits in the margin beside it. -#}
 {% extends "main.html" %}
+{% import "partials/rg/href.html" as rg with context %}
 
 {% block content %}
 {% set g = config.extra.group %}
@@ -21,7 +22,7 @@
   {% include "partials/rg/masthead-open.html" %}
   {% if g.lead %}
     <p class="rg-masthead__byline">
-      {% if g.lead.url %}<a href="{{ g.lead.url | url }}">{{ g.lead.name }}</a>{% else %}<span class="rg-masthead__who">{{ g.lead.name }}</span>{% endif %}
+      {% if g.lead.url %}<a href="{{ rg.href(g.lead.url) }}">{{ g.lead.name }}</a>{% else %}<span class="rg-masthead__who">{{ g.lead.name }}</span>{% endif %}
       <span class="rg-masthead__role">{{ g.lead.title | d("Led by", true) }}</span>
     </p>
   {% endif %}
@@ -34,7 +35,7 @@
           <h2 id="rg-themes">{{ page.meta.themes_title | d("What we work on", true) }}</h2>
           <dl class="rg-themes">
             {% for t in page.meta.themes %}
-              <dt>{% if t.url %}<a href="{{ t.url | url }}">{{ t.title }}</a>{% else %}{{ t.title }}{% endif %}</dt>
+              <dt>{% if t.url %}<a href="{{ rg.href(t.url) }}">{{ t.title }}</a>{% else %}{{ t.title }}{% endif %}</dt>
               <dd>{{ t.text }}</dd>
             {% endfor %}
           </dl>
@@ -47,9 +48,7 @@
           <h2 id="rg-join">{{ j.title | d("Join us", true) }}</h2>
           <p>{{ j.text }}</p>
           {% if j.url %}
-            {#- A page named by its file (join.md) is served as a folder (join/). -#}
-            {% set ju = j.url %}{% if ju[-3:] == ".md" and "://" not in ju %}{% set ju = ju[:-3] ~ "/" %}{% endif %}
-            <p class="rg-join__go"><a href="{{ ju | url }}">{{ j.label | d("How to join", true) }}</a></p>
+            <p class="rg-join__go"><a href="{{ rg.href(j.url) }}">{{ j.label | d("How to join", true) }}</a></p>
           {% endif %}
         </section>
       {% endif %}
@@ -61,11 +60,11 @@
           {% for n in page.meta.news[:3] %}
             <li>
               <time datetime="{{ n.date }}">{{ n.date }}</time>
-              <p>{% if n.url %}<a href="{{ n.url | url }}">{{ n.text }}</a>{% else %}{{ n.text }}{% endif %}</p>
+              <p>{% if n.url %}<a href="{{ rg.href(n.url) }}">{{ n.text }}</a>{% else %}{{ n.text }}{% endif %}</p>
             </li>
           {% endfor %}
         </ol>
-        {% if page.meta.news_url %}<p class="rg-margin__more"><a href="{{ page.meta.news_url | url }}">All news</a></p>{% endif %}
+        {% if page.meta.news_url %}<p class="rg-margin__more"><a href="{{ rg.href(page.meta.news_url) }}">All news</a></p>{% endif %}
       </aside>
     {% endif %}
   </div>

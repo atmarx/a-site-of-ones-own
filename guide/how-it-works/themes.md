@@ -28,7 +28,7 @@ Every theme we offer is one we have committed to keep working for years.  Themes
 
 We also check one more thing: that a theme never tries to sell you anything while you work.  Some popular free themes exist to advertise a paid edition, and put upgrade offers in the editor itself.  We have turned down themes for that alone.
 
-Every theme does arrive with sample links in its footer, made for a company's site: pricing, careers, social networks.  We replace them with your own when we switch your theme; tell us what your footer should say.
+Every theme does arrive with sample links in its footer, made for a company's site: pricing, careers, social networks.  When a theme goes on your site, we put a plain footer in their place: your site's name, its tagline and a list of its pages.  If you want something else there, such as your department's address, tell us.
 
 You may run across websites selling "science lab" or "laboratory" themes with impressive demonstration sites.  We looked at them closely and chose not to offer them.  Most are built on page-builder tools that trap your content in a format only that theme understands, many come from one-person shops that stop updating them, and the licenses expire annually per site.  Here is the secret about those impressive demos: what makes them look like lab sites is a nice people grid, a publications list, and good photographs — all things your site already does.  A great lab site comes from your photos and your words, not from an exotic theme.
 

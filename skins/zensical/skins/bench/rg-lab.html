@@ -14,6 +14,7 @@
     bench: a compact head with who leads it, the themes as plain panels,
     then the body and the join line beside a short dated news list. -#}
 {% extends "main.html" %}
+{% import "partials/rg/href.html" as rg with context %}
 
 {% block content %}
 {% set g = config.extra.group %}
@@ -21,7 +22,7 @@
   {% include "partials/rg/head-open.html" %}
     {% if g.lead %}
       <dt>{{ g.lead.title | d("Led by", true) }}</dt>
-      <dd>{% if g.lead.url %}<a href="{{ g.lead.url | url }}">{{ g.lead.name }}</a>{% else %}{{ g.lead.name }}{% endif %}</dd>
+      <dd>{% if g.lead.url %}<a href="{{ rg.href(g.lead.url) }}">{{ g.lead.name }}</a>{% else %}{{ g.lead.name }}{% endif %}</dd>
     {% endif %}
   {% include "partials/rg/head-close.html" %}
 
@@ -33,7 +34,7 @@
           <li class="rg-panel">
             <h3 id="rg-theme-{{ loop.index }}">{{ t.title }}</h3>
             <p>{{ t.text }}</p>
-            {% if t.url %}<p class="rg-panel__go"><a href="{{ t.url | url }}" aria-describedby="rg-theme-{{ loop.index }}">Read more</a></p>{% endif %}
+            {% if t.url %}<p class="rg-panel__go"><a href="{{ rg.href(t.url) }}" aria-describedby="rg-theme-{{ loop.index }}">Read more</a></p>{% endif %}
           </li>
         {% endfor %}
       </ul>
@@ -50,7 +51,7 @@
             <h2 id="rg-join">{{ j.title | d("Join us", true) }}</h2>
             <p>{{ j.text }}</p>
           </div>
-          {% if j.url %}<p><a class="md-button md-button--primary" href="{{ j.url | url }}">{{ j.label | d("How to join", true) }}</a></p>{% endif %}
+          {% if j.url %}<p><a class="md-button md-button--primary" href="{{ rg.href(j.url) }}">{{ j.label | d("How to join", true) }}</a></p>{% endif %}
         </section>
       {% endif %}
     </div>
@@ -60,10 +61,10 @@
         <dl class="rg-news">
           {% for n in page.meta.news[:3] %}
             <dt><time datetime="{{ n.date }}">{{ n.date }}</time></dt>
-            <dd>{% if n.url %}<a href="{{ n.url | url }}">{{ n.text }}</a>{% else %}{{ n.text }}{% endif %}</dd>
+            <dd>{% if n.url %}<a href="{{ rg.href(n.url) }}">{{ n.text }}</a>{% else %}{{ n.text }}{% endif %}</dd>
           {% endfor %}
         </dl>
-        {% if page.meta.news_url %}<p class="rg-more"><a href="{{ page.meta.news_url | url }}">All news</a></p>{% endif %}
+        {% if page.meta.news_url %}<p class="rg-more"><a href="{{ rg.href(page.meta.news_url) }}">All news</a></p>{% endif %}
       </aside>
     {% endif %}
   </div>

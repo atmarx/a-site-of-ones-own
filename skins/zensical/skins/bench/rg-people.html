@@ -14,6 +14,7 @@
     bench: each section is a table (name, role, one line, email); the email
     column appears only when someone in the section has one. -#}
 {% extends "main.html" %}
+{% import "partials/rg/href.html" as rg with context %}
 
 {% block content %}
 {% if "<h1" not in page.content %}<h1>{{ page.title }}</h1>{% endif %}
@@ -29,7 +30,7 @@
           <tbody>
             {% for p in s.people %}
               <tr>
-                <th scope="row">{% if p.url %}<a href="{{ p.url | url }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</th>
+                <th scope="row">{% if p.url %}<a href="{{ rg.href(p.url) }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</th>
                 <td data-label="Years">{{ p.years }}</td>
                 <td data-label="Now">{{ p.now }}</td>
               </tr>
@@ -43,7 +44,7 @@
           <tbody>
             {% for p in s.people %}
               <tr>
-                <th scope="row"><span class="rg-person">{% if p.photo %}<img class="rg-person__photo" src="{{ p.photo | url }}" alt="" width="40" height="40" loading="lazy">{% endif %}<span>{% if p.url %}<a href="{{ p.url | url }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</span></span></th>
+                <th scope="row"><span class="rg-person">{% if p.photo %}<img class="rg-person__photo" src="{{ p.photo | url }}" alt="" width="40" height="40" loading="lazy">{% endif %}<span>{% if p.url %}<a href="{{ rg.href(p.url) }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</span></span></th>
                 <td data-label="Role">{{ p.role }}</td>
                 <td data-label="Works on">{{ p.line }}</td>
                 {% if emails %}<td data-label="Email">{% if p.email %}<a class="rg-id" href="mailto:{{ p.email }}">{{ p.email | e | replace("@", "<wbr>@") | safe }}</a>{% endif %}</td>{% endif %}

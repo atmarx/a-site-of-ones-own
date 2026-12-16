@@ -16,6 +16,7 @@
     bench: where, hours and email in the head; the steps, then rates and
     contact, as numbered panels; instruments and rates as tables. -#}
 {% extends "main.html" %}
+{% import "partials/rg/href.html" as rg with context %}
 
 {% block content %}
 {% set g = config.extra.group %}
@@ -69,7 +70,7 @@
               <tbody>
                 {% for i in page.meta.instruments %}
                   <tr>
-                    <th scope="row">{% if i.url %}<a href="{{ i.url | url }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %}</th>
+                    <th scope="row">{% if i.url %}<a href="{{ rg.href(i.url) }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %}</th>
                     <td data-label="Kind">{{ i.kind }}</td>
                     <td data-label="For">{{ i.text }}{% if i.status %}<span class="rg-status">{{ i.status }}</span>{% endif %}</td>
                   </tr>

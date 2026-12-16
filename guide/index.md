@@ -3,9 +3,9 @@
 > [!LEAD]
 > Somewhere right now, a prospective graduate student is up late reading lab websites, deciding where to apply.
 
-A program officer is skimming your site the night before a review panel.  A colleague at another university is checking whether your group would make a good collaborator.  A reporter has just read your paper and wants to know who wrote it.  Your website is what they all find.
+So is a program officer the night before a panel, a colleague weighing a collaboration, and a reporter who has just read your paper.  Your website is what they all find.
 
-This service gives every research group at the university a website of its own, and does the work of keeping it alive.  You write about your research.  We handle everything else.
+Every research group at the university can have one here, and we keep it alive.  You write about your research.  We handle everything else.
 
 [Already have a site?  Start here →](start-here.md)
 
@@ -57,9 +57,10 @@ Not sure which?  Say so when you ask, tell us a little about the group, and we w
 
 ## Yours to keep
 
-Your site belongs to your group.  The faculty member who leads it decides what goes on it and who else may work on it.  We keep it running; we never decide what it says.
+Your site belongs to your group.  The faculty member who leads it decides what goes on it and who else may work on it.  We keep it running; we never decide what it says.  And you can leave whenever you like, with all of it.
 
-If you move to another university, or simply want to leave, ask and we will give you a full copy: every page as a file you can read, all your pictures, and WordPress's own export, ready to import anywhere else.  If the site is on your group's own domain, point the domain at its new home, and every link anyone ever made to your work keeps working.
+> [!FOLD] Leaving, with everything
+> If you move to another university, or simply want to leave, ask and we will give you a full copy: every page as a file you can read, all your pictures, and WordPress's own export, ready to import anywhere else.  If the site is on your group's own domain, point the domain at its new home, and every link anyone ever made to your work keeps working.
 
 ## What it asks of you
 
@@ -70,7 +71,7 @@ If you move to another university, or simply want to leave, ask and we will give
 > - **Asking first**  Nobody appears on your site, by name or by face, without agreeing to it.
 
 > [!NOTE] What your site is not for
-> Your site is the front door of your group, not the lab itself.  It is not a place to store research data, run custom code or web applications, collect survey responses, or host course materials.  If you need any of those, ask us and we will point you to the right service.
+> Your site is your group's front door, not the lab itself.  It doesn't store research data, run code, collect survey responses or host courses.  Ask us, and we will point you to the service that does.
 
 ## See what's possible
 

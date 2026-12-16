@@ -16,6 +16,7 @@
     bench: who leads it in the head; the projects and the partners as plain
     panels; the outputs as one table. -#}
 {% extends "main.html" %}
+{% import "partials/rg/href.html" as rg with context %}
 
 {% block content %}
 {% set g = config.extra.group %}
@@ -23,7 +24,7 @@
   {% include "partials/rg/head-open.html" %}
     {% if g.lead %}
       <dt>{{ g.lead.title | d("Led by", true) }}</dt>
-      <dd>{% if g.lead.url %}<a href="{{ g.lead.url | url }}">{{ g.lead.name }}</a>{% else %}{{ g.lead.name }}{% endif %}</dd>
+      <dd>{% if g.lead.url %}<a href="{{ rg.href(g.lead.url) }}">{{ g.lead.name }}</a>{% else %}{{ g.lead.name }}{% endif %}</dd>
     {% endif %}
   {% include "partials/rg/head-close.html" %}
 
@@ -36,7 +37,7 @@
             <p class="rg-panel__step">{{ p.status }}{% if p.funder %}<span>{{ p.funder }}</span>{% endif %}</p>
             <h3 id="rg-project-{{ loop.index }}">{{ p.name }}</h3>
             <p>{{ p.text }}</p>
-            {% if p.url %}<p class="rg-panel__go"><a href="{{ p.url | url }}" aria-describedby="rg-project-{{ loop.index }}">Read more</a></p>{% endif %}
+            {% if p.url %}<p class="rg-panel__go"><a href="{{ rg.href(p.url) }}" aria-describedby="rg-project-{{ loop.index }}">Read more</a></p>{% endif %}
           </li>
         {% endfor %}
         {% if page.meta.partners %}
@@ -44,7 +45,7 @@
             <h3 class="rg-panel__step" id="rg-partners">{{ page.meta.partners_title | d("With", true) }}</h3>
             <ul class="rg-list rg-partners" aria-labelledby="rg-partners">
               {% for p in page.meta.partners %}
-                <li>{% if p.url %}<a href="{{ p.url | url }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</li>
+                <li>{% if p.url %}<a href="{{ rg.href(p.url) }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</li>
               {% endfor %}
             </ul>
           </li>
@@ -66,7 +67,7 @@
                 {% for o in page.meta.outputs %}
                   {% for i in o.items %}
                     <tr>
-                      <th scope="row">{% if i.url %}<a href="{{ i.url | url }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %}</th>
+                      <th scope="row">{% if i.url %}<a href="{{ rg.href(i.url) }}">{{ i.name }}</a>{% else %}{{ i.name }}{% endif %}</th>
                       <td data-label="Kind">{{ o.kind }}</td>
                       <td data-label="What it is">{{ i.text }}</td>
                     </tr>

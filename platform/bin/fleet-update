@@ -81,6 +81,8 @@ DISK_KEYS = {"Server block quota": "limit_kb", "Server block quota used": "used_
 BLOCK_FILE = Path("/etc/research-web-hosting-blocked.json")
 KEPT_FILE = Path("/etc/research-web-hosting-kept.json")
 HOST_SETTINGS = Path("/etc/research-web-hosting-platform.conf")
+# Written when the host is set up for the campus sign-in.  With it, a new site is connected as it is made.
+IDENTITY = Path("/etc/research-web-hosting-identity.conf")
 THEME_API = "https://api.wordpress.org/themes/info/1.2/"
 
 
@@ -474,10 +476,18 @@ def known_holes(stock, feed_tool, index):
     return sentences, data
 
 
-def take_stock(site, catalog, today, themes_known=None, blocked=None, feed=None, plugins_known=None, kept=None, from_file=None):
+def on_passwords(site):
+    """True if a WordPress site that answers is not on the campus sign-in.  Asked of its settings file, not of the site."""
+    return site.wp("--skip-plugins", "--skip-themes", "config", "has", "RESEARCH_WEB_HOSTING_SSO").returncode == 1
+
+
+def take_stock(site, catalog, today, themes_known=None, blocked=None, feed=None, plugins_known=None, kept=None, from_file=None, signs_in=False):
     """Everything worth knowing about one site.  Changes nothing."""
     stock = {"domain": site.domain, "account": site.user, "concerns": []}
     stock["wordpress"] = site.wp("core", "version").stdout.strip()
+    # A site made before the host was set up for the campus sign-in was never connected, and nothing else says so:
+    # its people meet a password form the desk's button cannot get them past.  Not a concern: --off puts a site here on purpose.
+    stock["passwords"] = bool(signs_in and stock["wordpress"] and on_passwords(site))
     plugins = site.wp_json(
         "plugin", "list", "--fields=name,status,version,update,update_version,wporg_status,wporg_last_updated") or []
     themes = site.wp_json("theme", "list", "--fields=name,status,version,update") or []
@@ -849,6 +859,9 @@ def render(report):
             lines.append("  kept      %s" % item)
         for item in site.get("held", []):
             lines.append("  held      %s" % item)
+        if site.get("passwords"):
+            lines.append("  sign-in   passwords, on a host whose sites sign in through the campus.  "
+                         "site-sso %s connects it; leave it if that was meant" % site["domain"])
         for item in site.get("house_notes", []):
             lines.append("  unchecked %s" % item)
     lines.append("")
@@ -946,8 +959,9 @@ def main():
     index, report["vulnerability_check"] = feed_tool.open_feed()
     feed = (feed_tool, index)
 
+    signs_in = IDENTITY.is_file()
     for site in order_sites(sites, arguments.canary):
-        stock = take_stock(site, catalog, today, themes_known, blocked, feed, plugins_known, kept, from_file)
+        stock = take_stock(site, catalog, today, themes_known, blocked, feed, plugins_known, kept, from_file, signs_in)
         waiting = ["%s %s -> %s" % item for item in pending(stock, catalog)]
         if arguments.report_only or report["stopped"]:
             stock["waiting"] = waiting
@@ -962,7 +976,7 @@ def main():
         before = {plugin["name"]: plugin["version"] for plugin in stock["plugins"]}
         core_before = stock["wordpress"]
         failures = update(site, catalog, stock)
-        after = take_stock(site, catalog, today, themes_known, blocked, feed, plugins_known, kept, from_file)
+        after = take_stock(site, catalog, today, themes_known, blocked, feed, plugins_known, kept, from_file, signs_in)
         after["failures"] = failures
         after["updated"] = updated_lines(before, core_before, after, {plugin["slug"] for plugin in catalog["plugins"]})
         well_after, code_after = site.answers(address)

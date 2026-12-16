@@ -64,7 +64,7 @@ class TheUpdateStep(unittest.TestCase):
     def test_the_names_come_from_the_folder_of_files_and_are_read_once(self):
         self.assertEqual(SOURCE.count("kept_packages.from_a_file()"), 1)
         self.assertLess(SOURCE.index("kept_packages.from_a_file()"), SOURCE.index("for site in order_sites(sites, arguments.canary):"))
-        self.assertEqual(SOURCE.count("plugins_known, kept, from_file)"), 2)
+        self.assertEqual(SOURCE.count("plugins_known, kept, from_file, signs_in)"), 2)
 
 
 class WhatTheReportSays(unittest.TestCase):

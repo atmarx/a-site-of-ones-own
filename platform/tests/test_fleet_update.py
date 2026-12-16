@@ -314,5 +314,63 @@ class KeptOnTheHostsOwnSay(unittest.TestCase):
         self.assertEqual(sorted(tool.load_kept(example)), ["your-own-plugin"])
 
 
+class StillOnPasswords(unittest.TestCase):
+    """A site made before the host was set up for the campus sign-in was never connected, and nothing said so."""
+
+    class Answer:
+        def __init__(self, code, text=""):
+            self.returncode, self.stdout = code, text
+
+    def site(self, has, version="7.2"):
+        outer = self
+
+        class Site:
+            domain, user, web_root, limit_kb, used_kb = "guide.example.edu", "guide", "/nonexistent/public_html", None, None
+            asked = []
+
+            def wp(self, *arguments):
+                self.asked.append(arguments)
+                if arguments[:2] == ("core", "version"):
+                    return outer.Answer(0 if version else 1, version + "\n" if version else "")
+                if "has" in arguments:
+                    return outer.Answer(has)
+                return outer.Answer(0, "[]")
+
+            def wp_json(self, *arguments):
+                return []
+
+            def home(self):
+                return "/nonexistent"
+
+            def php_log(self):
+                return "/nonexistent/logs/php_log"
+
+        return Site()
+
+    def test_on_a_host_that_signs_in_a_site_without_the_setting_is_named(self):
+        stock = tool.take_stock(self.site(has=1), CATALOG, TODAY, signs_in=True)
+        self.assertTrue(stock["passwords"])
+        text = tool.render({"when": "now", "sites": [dict(stock, concerns=[])], "stopped": None})
+        self.assertIn("  sign-in   passwords, on a host whose sites sign in through the campus.  site-sso guide.example.edu connects it; "
+                      "leave it if that was meant", text)
+
+    def test_a_connected_site_is_not_and_neither_is_any_site_on_a_host_of_passwords(self):
+        self.assertFalse(tool.take_stock(self.site(has=0), CATALOG, TODAY, signs_in=True)["passwords"])
+        on_passwords = self.site(has=1)
+        self.assertFalse(tool.take_stock(on_passwords, CATALOG, TODAY)["passwords"])
+        self.assertFalse(any("has" in asked for asked in on_passwords.asked), "a host of passwords asks no site the question")
+
+    def test_a_site_that_did_not_answer_is_not_called_one_on_passwords(self):
+        self.assertFalse(tool.take_stock(self.site(has=1, version=""), CATALOG, TODAY, signs_in=True)["passwords"])
+        self.assertFalse(tool.take_stock(self.site(has=255), CATALOG, TODAY, signs_in=True)["passwords"])
+
+    def test_it_is_a_line_to_read_and_not_a_concern(self):
+        stock = dict(tool.take_stock(self.site(has=1), CATALOG, TODAY, signs_in=True), concerns=[])
+        self.assertFalse(tool.needs_a_person(stock), "site-sso --off puts a site on passwords on purpose")
+        source = Path(_path).read_text(encoding="utf-8")
+        self.assertIn("signs_in = IDENTITY.is_file()", source)
+        self.assertEqual(source.count("plugins_known, kept, from_file, signs_in)"), 2, "asked before the update and after it")
+
+
 if __name__ == "__main__":
     unittest.main()

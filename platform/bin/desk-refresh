@@ -1773,6 +1773,7 @@ def main():
         tree_changed = False
         # A site made since the list was written is in nobody's reach until the list is written again.
         reach = site_tree.reach(tree, whole["sites"] if whole else [])
+        hellos = 0
         for request in asked:
             now = datetime.datetime.now(datetime.timezone.utc)
             held = load_json(HOLD_FILE, {}).get("sites", {})
@@ -1787,6 +1788,7 @@ def main():
                 # Written down first, in root's own file with root's own clock: the desk's list of accounts is the desk's.
                 try:
                     desk_hellos.hear(shown.get("by"), shown.get("at"), now)
+                    hellos += 1
                 except OSError as problem:
                     print("a first sign-in could not be written in root's record (%s); the person's page is cut all the same"
                           % type(problem).__name__, file=sys.stderr)
@@ -1906,6 +1908,12 @@ def main():
                      result["by"] or "nobody named", desk, result["detail"], clean(shown.get("reason")) or "none",
                      "\nAt the host, the command said: %s\n" % for_the_host if for_the_host else ""))
         finished = datetime.datetime.now(datetime.timezone.utc)
+        if len(asked) >= REQUESTS_PER_RUN:
+            # A run that took all a run takes is written beside the hellos: a desk that fills its runs is something the morning report says.
+            try:
+                desk_hellos.full(len(asked), hellos, finished)
+            except OSError:
+                pass
         tally["untold"] += len(refused)
         if refused and time_to_tell(tally, finished):
             tell("[%s] From the desk: %d request(s) refused" % (os.uname().nodename, tally["untold"]),

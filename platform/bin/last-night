@@ -16,8 +16,11 @@ site, and looks at each site's files.  This prints, in order:
      person today: a domain whose registration runs out within thirty days
      or has run out, one with no date, one nobody has looked at in a year.
      Nothing looked at any of them; these are the dates people wrote down.
+  5. On a day the desk filled its runs with requests: that it did, and how
+     many first sign-ins it reported.  A desk that reports new people by the
+     run is worth a look.  Nothing on an ordinary day.
 
-Neither of the last two changes the exit status.
+None of the last three changes the exit status.
 
 It changes nothing.  If a job failed, the line says which command shows why.
 
@@ -33,6 +36,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import desk_hellos  # noqa: E402  (beside this file)
 import site_listings  # noqa: E402  (beside this file)
 
 REPORT = Path("/var/lib/research-web-hosting/fleet-report.txt")
@@ -136,6 +140,16 @@ def standing(text):
             "  To name the networks your people work from: host-prepare --admin-networks 192.0.2.0/24,2001:db8::/32"]
 
 
+def hellos_part(runs, hellos):
+    """What root's record of first sign-ins asks someone to look at, as lines.  Nothing on an ordinary day."""
+    if not runs:
+        return []
+    return ["First sign-ins at the desk",
+            "  The desk filled %d of its runs in the last day, and reported %d first sign-in(s) in that time." % (runs, hellos),
+            "  That is more new people than a desk usually sees.  To read who they are against who was named:",
+            "  site-tree --named-from-desk --since YYYY-MM-DD"]
+
+
 def listings_part(asked, problem=""):
     """What the listings' dates ask of a person today, as lines.  asked is site_listings.due()'s answer; problem is why they could not be read."""
     if problem:
@@ -195,6 +209,10 @@ def main():
     if listed:
         print()
         print("\n".join(listed))
+    crowd = hellos_part(*desk_hellos.crowded(datetime.datetime.now(datetime.timezone.utc)))
+    if crowd:
+        print()
+        print("\n".join(crowd))
     return 1 if wrong or asks else 0
 
 

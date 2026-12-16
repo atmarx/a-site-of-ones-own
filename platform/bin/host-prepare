@@ -1412,6 +1412,23 @@ cat > /etc/logrotate.d/research-web-hosting-events <<'ROTATE'
     create 0600 root root
 }
 ROTATE
+cat > /etc/logrotate.d/research-web-hosting-hellos <<'ROTATE'
+# Written by host-prepare.  Root's own record of every first sign-in the
+# desk reported.  It is evidence for after a break-in, so it is rotated to
+# keep each file small and never to forget: a month to a file, a year kept.
+# The tools read the kept months back with the newest.  If your privacy
+# notice promises a different time, change "rotate" to match it, and never
+# to less than the notice says.
+/var/log/research-web-hosting/hellos.log {
+    monthly
+    rotate 12
+    missingok
+    notifempty
+    compress
+    delaycompress
+    create 0600 root root
+}
+ROTATE
 systemctl daemon-reload
 systemctl enable research-web-hosting-events.service >/dev/null 2>&1
 systemctl restart research-web-hosting-events.service

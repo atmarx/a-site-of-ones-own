@@ -121,5 +121,24 @@ class StillAsItWasSet(unittest.TestCase):
         self.assertIn("WARNING: anyone on the internet", (PLATFORM / "bin" / "host-prepare").read_text(encoding="utf-8"))
 
 
+class ADeskThatFilledItsRuns(unittest.TestCase):
+    def test_an_ordinary_day_says_nothing(self):
+        self.assertEqual(tool.hellos_part(0, 0), [])
+        self.assertEqual(tool.hellos_part(0, 14), [], "new people are not news; a desk filling its runs is")
+
+    def test_a_day_of_full_runs_is_said_with_the_count_and_the_command_to_read_them(self):
+        lines = tool.hellos_part(3, 41)
+        self.assertEqual(lines[0], "First sign-ins at the desk")
+        self.assertIn("filled 3 of its runs in the last day, and reported 41 first sign-in(s)", lines[1])
+        self.assertIn("site-tree --named-from-desk --since", "\n".join(lines))
+
+    def test_it_is_read_from_roots_own_record_and_never_makes_the_morning_check_fail(self):
+        source = (PLATFORM / "bin" / "last-night").read_text(encoding="utf-8")
+        ending = source[source.index("    crowd = hellos_part("):]
+        self.assertIn("desk_hellos.crowded(", ending)
+        self.assertIn("return 1 if wrong or asks else 0", ending)
+        self.assertNotIn("crowd else", ending)
+
+
 if __name__ == "__main__":
     unittest.main()

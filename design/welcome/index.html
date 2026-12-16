@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Welcome to your new site</title>
+<!--
+  The first sign-in on a new site.  A mock: nothing here is saved anywhere.
+  Each step is one host action (README.md); the campus assistant calls the same
+  ones, and the person checks its work on these same screens.
+  ?from=assistant shows the screens as the assistant left them.
+-->
+<style>
+:root {
+	--ink: #1c2128; --ink-2: #4a5360; --pencil: #8a929c; --rule: #dde1e6;
+	--paper: #fff; --ground: #f4f6f8; --accent: #2f5d8a; --on-accent: #fff;
+	--tint: color-mix(in srgb, var(--accent) 8%, var(--paper));
+	--serif: "Literata", "Iowan Old Style", "Noto Serif", Georgia, serif;
+	--sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+	--r: 8px;
+}
+* { box-sizing: border-box; }
+html { background: var(--ground); color: var(--ink); font: 400 16px/1.55 var(--sans); }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
+h1, h2, h3 { font-family: var(--serif); font-weight: 500; letter-spacing: -.01em; margin: 0; }
+h1 { font-size: clamp(1.9rem, 4vw, 2.6rem); line-height: 1.15; }
+h2 { font-size: 1.35rem; }
+p { margin: 0; }
+a { color: var(--accent); }
+button, input, textarea, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+h1[tabindex="-1"]:focus { outline: none; }
+
+/* The top: the site's address, and how far along. */
+.top { display: flex; align-items: center; gap: 1.5rem; padding: 1rem clamp(1rem, 4vw, 2.5rem); background: var(--paper); border-bottom: 1px solid var(--rule); }
+.top__site { font-weight: 600; font-size: .95rem; }
+.top__site small { display: block; font-weight: 400; color: var(--pencil); }
+.steps { display: flex; gap: .35rem; margin: 0 0 0 auto; padding: 0; list-style: none; }
+.steps li { font-size: .8rem; color: var(--pencil); display: flex; align-items: center; gap: .35rem; }
+.steps li + li::before { content: ""; width: 1.25rem; height: 1px; background: var(--rule); }
+.steps .dot { width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 1px solid var(--rule); display: grid; place-items: center; font-size: .72rem; background: var(--paper); }
+.steps .is-done .dot { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.steps .is-now { color: var(--ink); font-weight: 600; }
+.steps .is-now .dot { border: 2px solid var(--accent); color: var(--accent); }
+.steps .label { display: none; }
+.steps .is-now .label { display: inline; }
+.top__later { font-size: .85rem; color: var(--ink-2); white-space: nowrap; }
+
+/* A step: what we ask on the left, what it will look like on the right. */
+main { flex: 1; width: min(72rem, 100%); margin: 0 auto; padding: clamp(1.5rem, 5vw, 3.5rem) clamp(1rem, 4vw, 2.5rem) 2rem; }
+.step { display: none; }
+.step.is-now { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 26rem); gap: clamp(1.5rem, 5vw, 4rem); align-items: start; }
+.step.is-wide.is-now { grid-template-columns: minmax(0, 1fr); }
+.ask { display: grid; gap: 1.5rem; max-width: 36rem; }
+.lede { color: var(--ink-2); font-size: 1.08rem; max-width: 34rem; }
+.kicker { font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+
+.field { display: grid; gap: .4rem; }
+.field label { font-weight: 600; }
+.field .hint { font-size: .88rem; color: var(--ink-2); }
+.field input, .field textarea, .field select { width: 100%; padding: .7rem .85rem; border: 1px solid #c9cfd6; border-radius: var(--r); background: var(--paper); }
+.field textarea { min-height: 7rem; resize: vertical; }
+.field .count { font-size: .8rem; color: var(--pencil); justify-self: end; }
+.field .count.is-long { color: #8a5a00; }
+.optional { font-weight: 400; color: var(--pencil); font-size: .88rem; }
+
+/* What the assistant filled in: said once at the top, and beside each field it touched. */
+.from-chat { display: none; }
+.is-assistant .from-chat { display: flex; }
+.notice { gap: .75rem; align-items: flex-start; padding: .9rem 1rem; border-radius: var(--r); background: var(--tint); font-size: .93rem; }
+.notice b { font-weight: 600; }
+.notice__mark { flex: none; font-size: .7rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--on-accent); background: var(--accent); border-radius: 4px; padding: .15rem .45rem; margin-top: .15rem; }
+.tag { display: none; font-size: .75rem; font-weight: 500; color: var(--accent); background: var(--tint); border-radius: 99px; padding: .05rem .55rem; margin-left: .4rem; vertical-align: 1px; }
+.is-assistant .tag { display: inline-block; }
+
+/* The preview: the thing they're making, drawn as visitors will see it. */
+.preview { position: sticky; top: 1.5rem; display: grid; gap: .6rem; }
+.preview__label { font-size: .8rem; color: var(--pencil); }
+.card { background: var(--paper); border: 1px solid var(--rule); border-radius: var(--r); padding: 1.25rem 1.35rem; box-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 8px 24px rgb(0 0 0 / .05); }
+.card__unit { font-size: .78rem; color: var(--pencil); }
+.card__name { font-family: var(--serif); font-size: 1.3rem; margin: .15rem 0 .45rem; }
+.card__blurb { color: var(--ink-2); }
+.card__pi { margin-top: .9rem; padding-top: .7rem; border-top: 1px solid var(--rule); font-size: .85rem; color: var(--ink-2); }
+.empty { color: var(--pencil); font-style: italic; }
+.person { display: grid; grid-template-columns: 5rem 1fr; gap: 1rem; align-items: start; }
+.person__photo { width: 5rem; aspect-ratio: 1; border-radius: 50%; background: var(--ground) center / cover; border: 1px solid var(--rule); display: grid; place-items: center; color: var(--pencil); font-family: var(--serif); font-size: 1.6rem; }
+.person__name { font-family: var(--serif); font-size: 1.15rem; }
+.person__title { font-size: .85rem; color: var(--pencil); margin-bottom: .4rem; }
+.drop { display: flex; gap: 1rem; align-items: center; padding: 1rem; border: 1px dashed #c9cfd6; border-radius: var(--r); background: var(--paper); color: var(--ink-2); font-size: .93rem; }
+.drop .person__photo { width: 3.5rem; font-size: 1.1rem; }
+
+/* Looks: chosen by eye. */
+.looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1.25rem; margin-top: .5rem; }
+.look { position: relative; display: grid; gap: .5rem; padding: .6rem .6rem .85rem; border: 1px solid var(--rule); border-radius: calc(var(--r) + 2px); background: var(--paper); cursor: pointer; text-align: left; transition: box-shadow .15s, transform .15s; }
+.look:hover { box-shadow: 0 10px 28px rgb(0 0 0 / .09); transform: translateY(-2px); }
+.look input { position: absolute; opacity: 0; }
+.look:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+.look:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.look__pic { aspect-ratio: 16 / 10; border-radius: 4px; background: var(--ground) top center / cover; border: 1px solid var(--rule); }
+.look__name { font-weight: 600; padding: 0 .25rem; }
+.look__more { font-size: .8rem; padding: 0 .25rem; }
+.look__line { font-size: .85rem; color: var(--ink-2); padding: 0 .25rem; }
+.look__chosen { display: none; position: absolute; top: 1rem; right: 1rem; background: var(--accent); color: var(--on-accent); border-radius: 99px; font-size: .75rem; padding: .15rem .6rem; }
+.look:has(input:checked) .look__chosen { display: block; }
+
+/* Two ways in, on the first screen. */
+.ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
+.way { display: grid; gap: .5rem; align-content: start; padding: 1.35rem; border-radius: calc(var(--r) + 2px); border: 1px solid var(--rule); background: var(--paper); text-align: left; cursor: pointer; transition: box-shadow .15s, transform .15s; }
+.way:hover { box-shadow: 0 10px 28px rgb(0 0 0 / .09); transform: translateY(-2px); }
+.way h2 { font-size: 1.2rem; }
+.way p { color: var(--ink-2); font-size: .93rem; }
+.way .go { color: var(--accent); font-weight: 600; font-size: .93rem; margin-top: .35rem; }
+.promises { display: grid; gap: .55rem; margin: 0; padding: 0; list-style: none; color: var(--ink-2); }
+.promises li { display: flex; gap: .6rem; }
+.promises li::before { content: ""; flex: none; width: .45rem; height: .45rem; margin-top: .55rem; border-radius: 50%; background: var(--accent); }
+
+/* People and papers: both may wait. */
+.rows { display: grid; gap: .5rem; }
+.row { display: grid; grid-template-columns: 1fr 12rem auto; gap: .5rem; }
+.row input, .row select { padding: .55rem .7rem; border: 1px solid #c9cfd6; border-radius: var(--r); background: var(--paper); }
+.link-button { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: .15em; }
+.or { display: flex; align-items: center; gap: .75rem; color: var(--pencil); font-size: .85rem; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
+.found { display: grid; gap: .4rem; font-size: .9rem; }
+.found li { color: var(--ink-2); }
+.found ul { margin: 0; padding-left: 1.1rem; }
+
+/* The end. */
+.done { text-align: center; display: grid; gap: 1.25rem; justify-items: center; max-width: 40rem; margin: 0 auto; }
+.site { width: min(34rem, 100%); background: var(--paper); border: 1px solid var(--rule); border-radius: calc(var(--r) + 2px); overflow: hidden; text-align: left; box-shadow: 0 18px 40px rgb(0 0 0 / .08); }
+.site__bar { display: flex; gap: .35rem; padding: .55rem .75rem; background: var(--ground); border-bottom: 1px solid var(--rule); font-size: .75rem; color: var(--pencil); align-items: center; }
+.site__bar i { width: .55rem; height: .55rem; border-radius: 50%; background: #d3d8de; }
+.site__bar span { margin-left: .5rem; }
+.site__body { padding: 1.5rem 1.6rem 1.75rem; display: grid; gap: .6rem; }
+.site__nav { display: flex; gap: 1rem; font-size: .8rem; color: var(--ink-2); padding-bottom: .9rem; border-bottom: 1px solid var(--rule); margin-bottom: .5rem; flex-wrap: wrap; }
+.site__nav b { font-family: var(--serif); font-weight: 500; color: var(--ink); margin-right: auto; font-size: .95rem; }
+.site__lede { font-family: var(--serif); font-size: 1.35rem; line-height: 1.3; }
+.choice { display: flex; gap: .75rem; flex-wrap: wrap; justify-content: center; }
+.small { font-size: .88rem; color: var(--ink-2); }
+
+/* Bottom: one way forward, a quiet way past, a way back. */
+.foot { position: sticky; bottom: 0; background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(6px); border-top: 1px solid var(--rule); }
+.foot__in { width: min(72rem, 100%); margin: 0 auto; padding: .85rem clamp(1rem, 4vw, 2.5rem); display: flex; align-items: center; gap: 1rem; }
+.foot__note { font-size: .85rem; color: var(--pencil); margin-right: auto; }
+.btn { border: 1px solid transparent; border-radius: var(--r); padding: .65rem 1.3rem; font-weight: 600; cursor: pointer; background: var(--accent); color: var(--on-accent); }
+.btn--quiet { background: transparent; color: var(--ink-2); border-color: var(--rule); font-weight: 500; }
+.btn--plain { background: none; color: var(--ink-2); font-weight: 500; text-decoration: underline; text-underline-offset: .15em; padding-inline: .5rem; }
+.foot.is-hidden { display: none; }
+
+@media (max-width: 52rem) {
+	.step.is-now { grid-template-columns: minmax(0, 1fr); }
+	.preview { position: static; }
+	.foot__note { display: none; }
+	.foot__in { gap: .5rem; justify-content: flex-end; }
+	#skip { border: 0; text-decoration: underline; text-underline-offset: .15em; padding-inline: .5rem; }
+	.steps { display: none; }
+	.top__later { margin-left: auto; }
+	.row { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+	<div class="top__site">Your new site<small id="address">kimlab.bio.example.edu</small></div>
+	<ol class="steps" id="steps" aria-label="Steps"></ol>
+	<a class="top__later" href="#" id="later">Finish later</a>
+</header>
+
+<main id="main">
+
+	<!-- 0. Welcome -->
+	<section class="step is-wide" data-step="0" data-title="Welcome" aria-labelledby="h0">
+		<div class="ask" style="max-width:48rem">
+			<p class="kicker">Welcome</p>
+			<h1 id="h0">Let's get your site started.  About ten minutes.</h1>
+			<ul class="promises">
+				<li>Nobody sees it until you say so.</li>
+				<li>Every answer can be changed later, and every change can be undone.</li>
+				<li>Anything you're not sure about, skip.  The site works without it.</li>
+			</ul>
+			<div class="ways">
+				<button class="way" type="button" data-go="1">
+					<h2>Fill it in here</h2>
+					<p>Five short screens: your group, you, a look, your people, your papers.  You see the site take shape as you type.</p>
+					<span class="go">Start →</span>
+				</button>
+				<button class="way" type="button" data-assistant>
+					<h2>Talk it through with the campus assistant</h2>
+					<p>Tell it about your group in your own words, or paste your old site's address.  It fills these screens in.  You check each one here before anything is saved.</p>
+					<span class="go">Open the assistant ↗</span>
+				</button>
+			</div>
+		</div>
+	</section>
+
+	<!-- 1. Your group -->
+	<section class="step" data-step="1" data-title="Your group" aria-labelledby="h1">
+		<div class="ask">
+			<p class="from-chat notice"><span class="notice__mark" aria-hidden="true">Assistant</span><span><b>The campus assistant filled this in</b> from your conversation.  Read it as a visitor would, and change anything that isn't quite you.</span></p>
+			<p class="kicker">1 of 5 · Your group</p>
+			<h1 id="h1">What's your group called, and what do you study?</h1>
+			<div class="field">
+				<label for="name">Group name <span class="tag">from your chat</span></label>
+				<input id="name" data-bind="name" value="Kim Lab">
+				<span class="hint">As people say it out loud.  "Kim Lab" beats "Laboratory for Computational Morphogenesis".</span>
+			</div>
+			<div class="field">
+				<label for="blurb">In a sentence, what does your group study? <span class="tag">from your chat</span></label>
+				<textarea id="blurb" data-bind="blurb" maxlength="240" placeholder="We study how…"></textarea>
+				<span class="hint">Words a neighbour would follow.  It goes at the top of your home page and in the campus directory of research groups.</span>
+				<span class="count" id="blurb-count"></span>
+			</div>
+		</div>
+		<aside class="preview" aria-label="How it will look">
+			<p class="preview__label">In the campus directory</p>
+			<div class="card">
+				<p class="card__unit">Department of Biology</p>
+				<h3 class="card__name" data-show="name"></h3>
+				<p class="card__blurb" data-show="blurb" data-empty="Your sentence goes here."></p>
+				<p class="card__pi">PI: <span data-show="pi" data-empty="you"></span></p>
+			</div>
+		</aside>
+	</section>
+
+	<!-- 2. You -->
+	<section class="step" data-step="2" data-title="You" data-later="your introduction" aria-labelledby="h2">
+		<div class="ask">
+			<p class="from-chat notice"><span class="notice__mark" aria-hidden="true">Assistant</span><span><b>The campus assistant filled this in.</b>  It used the biography on your old site; check it still reads right.</span></p>
+			<p class="kicker">2 of 5 · You</p>
+			<h1 id="h2">Introduce yourself to a prospective student.</h1>
+			<div class="field">
+				<label for="pi">Your name, as you sign your papers <span class="tag">from your chat</span></label>
+				<input id="pi" data-bind="pi" value="Dr. Soo-ah Kim">
+			</div>
+			<div class="field">
+				<label for="title">Your title <span class="tag">from your chat</span></label>
+				<input id="title" data-bind="title" value="Associate Professor of Biology">
+			</div>
+			<div class="field">
+				<label for="bio">A few sentences about you <span class="optional">· optional</span> <span class="tag">from your chat</span></label>
+				<textarea id="bio" data-bind="bio" placeholder="What you work on, how you came to it, and what it's like to work with you."></textarea>
+				<span class="hint">The last part is the one students look for.</span>
+			</div>
+			<div class="field">
+				<span style="font-weight:600">A photo <span class="optional">· optional</span></span>
+				<div class="drop"><span class="person__photo" data-initials></span><span>Drop a picture here, or <button class="link-button" type="button">choose one</button>.  Your initials stand in until you do.</span></div>
+			</div>
+		</div>
+		<aside class="preview" aria-label="How it will look">
+			<p class="preview__label">On your People page</p>
+			<div class="card person">
+				<span class="person__photo" data-initials></span>
+				<div>
+					<p class="person__name" data-show="pi" data-empty="Your name"></p>
+					<p class="person__title" data-show="title"></p>
+					<p class="card__blurb" data-show="bio" data-empty="A few sentences about you."></p>
+				</div>
+			</div>
+		</aside>
+	</section>
+
+	<!-- 3. A look -->
+	<section class="step is-wide" data-step="3" data-title="A look" aria-labelledby="h3">
+		<div class="ask" style="max-width:none">
+			<p class="from-chat notice" style="max-width:40rem"><span class="notice__mark" aria-hidden="true">Assistant</span><span><b>The assistant suggested Ollie</b>, because you said you wanted it "clean, with room for pictures".  Pick any other if you like.</span></p>
+			<p class="kicker">3 of 5 · A look</p>
+			<h1 id="h3">Pick the one that feels like your group.</h1>
+			<p class="lede">Your words stay put if you switch later, so this isn't a big decision.  The campus colours are already in, whichever you choose.</p>
+			<div class="looks" id="looks" role="radiogroup" aria-label="Looks"></div>
+		</div>
+	</section>
+
+	<!-- 4. Your people -->
+	<section class="step" data-step="4" data-title="Your people" data-later="your people" aria-labelledby="h4">
+		<div class="ask">
+			<p class="from-chat notice"><span class="notice__mark" aria-hidden="true">Assistant</span><span><b>The assistant found these on your old site.</b>  Take out anyone who has left.</span></p>
+			<p class="kicker">4 of 5 · Your people <span class="optional">· can wait</span></p>
+			<h1 id="h4">Who's in the group right now?</h1>
+			<p class="lede">Names and roles are enough for now.  Photos and a line each can come later.</p>
+			<div class="rows" id="people"></div>
+			<p><button class="link-button" type="button" id="add-person">Add someone</button></p>
+		</div>
+		<aside class="preview" aria-label="How it will look">
+			<p class="preview__label">What happens next</p>
+			<div class="card" style="display:grid;gap:.6rem">
+				<p>Nobody is shown until they've said yes to being listed.</p>
+				<p class="small">Ask them in person or by email, then tick them off on your People page; it keeps a note of how each one agreed.  Until then they're there for you, not for visitors.</p>
+			</div>
+		</aside>
+	</section>
+
+	<!-- 5. Your papers -->
+	<section class="step" data-step="5" data-title="Your papers" data-later="your papers" aria-labelledby="h5">
+		<div class="ask">
+			<p class="from-chat notice"><span class="notice__mark" aria-hidden="true">Assistant</span><span><b>The assistant looked you up by your ORCID iD</b> and found 23 papers.  They're listed newest first.</span></p>
+			<p class="kicker">5 of 5 · Your papers <span class="optional">· can wait</span></p>
+			<h1 id="h5">Bring your publications in.</h1>
+			<div class="field">
+				<label for="orcid">Your ORCID iD <span class="tag">from your chat</span></label>
+				<input id="orcid" data-bind="orcid" placeholder="0000-0002-1825-0097">
+				<span class="hint">We read your public list once.  New papers aren't added by themselves; you add them when you like.</span>
+			</div>
+			<p class="or">or</p>
+			<div class="drop">Drop a BibTeX file from Zotero, EndNote or Google Scholar here, or <button class="link-button" type="button">choose one</button>.</div>
+		</div>
+		<aside class="preview" aria-label="How it will look">
+			<p class="preview__label">On your Publications page</p>
+			<div class="card found" id="papers"></div>
+		</aside>
+	</section>
+
+	<!-- 6. Done -->
+	<section class="step is-wide" data-step="6" data-title="Ready" aria-labelledby="h6">
+		<div class="done">
+			<p class="kicker">Ready</p>
+			<h1 id="h6">Here's your site.</h1>
+			<div class="site" aria-label="Your home page, small">
+				<div class="site__bar"><i></i><i></i><i></i><span id="done-address"></span></div>
+				<div class="site__body">
+					<p class="site__nav"><b data-show="name"></b><span>Research</span><span>People</span><span>Publications</span><span>Join us</span></p>
+					<p class="site__lede" data-show="blurb" data-empty="Your sentence goes here."></p>
+					<p class="small">Led by <span data-show="pi"></span> · <span id="done-look"></span> look</p>
+				</div>
+			</div>
+			<p class="small" id="done-left"></p>
+			<div class="choice">
+				<button class="btn" type="button">Look around it first</button>
+				<button class="btn btn--quiet" type="button">Make it public now</button>
+			</div>
+			<p class="small">It stays private until you choose "Make it public".  You can come back to any of these screens from <b>Getting started</b> in your dashboard.</p>
+		</div>
+	</section>
+</main>
+
+<footer class="foot" id="foot">
+	<div class="foot__in">
+		<p class="foot__note">Saved as you go.</p>
+		<button class="btn btn--plain" type="button" id="back">Back</button>
+		<button class="btn btn--quiet" type="button" id="skip">Skip for now</button>
+		<button class="btn" type="button" id="next">Next</button>
+	</div>
+</footer>
+
+<script>
+const LOOKS = [
+	[ 'twentytwentyfive', 'Twenty Twenty-Five', 'Quiet and bookish.  Lets the words lead.' ],
+	[ 'twentytwentyfour', 'Twenty Twenty-Four', 'Serif titles, generous space.  A classic.' ],
+	[ 'twentytwentythree', 'Twenty Twenty-Three', 'Spare.  For a group that says little and well.' ],
+	[ 'ipsum', 'Ipsum', 'Friendly and rounded.  Good with photographs.' ],
+	[ 'extendable', 'Extendable', 'Bold headings, strong colour blocks.' ],
+	[ 'ollie', 'Ollie', 'Clean, with room for pictures and big sections.' ],
+	[ 'kadence', 'Kadence', 'Most to adjust, for whoever enjoys adjusting.' ],
+];
+const ASSIST = {
+	blurb: 'We study how cells decide what shape to be, by growing zebrafish fins and watching them in time-lapse.',
+	bio: 'I came to biology from engineering, and I still think about cells as small machines that negotiate.  The lab is small on purpose: everyone works on their own question, and we meet over lunch on Thursdays.',
+	orcid: '0000-0002-1825-0097',
+	look: 'ollie',
+	people: [ [ 'Priya Natarajan', 'Postdoctoral researcher' ], [ 'Tomás Reyes', 'Graduate student' ], [ 'Hana Okafor', 'Graduate student' ], [ 'Wen Li', 'Lab manager' ] ],
+};
+const ROLES = [ 'Postdoctoral researcher', 'Graduate student', 'Undergraduate researcher', 'Lab manager', 'Research staff', 'Visiting scholar' ];
+const assistant = new URLSearchParams( location.search ).get( 'from' ) === 'assistant';
+const state = { name: 'Kim Lab', blurb: '', pi: 'Dr. Soo-ah Kim', title: 'Associate Professor of Biology', bio: '', orcid: '', look: '', people: [ [ '', ROLES[ 1 ] ] ], skipped: new Set() };
+if ( assistant ) {
+	document.body.classList.add( 'is-assistant' );
+	Object.assign( state, { blurb: ASSIST.blurb, bio: ASSIST.bio, orcid: ASSIST.orcid, look: ASSIST.look, people: ASSIST.people.map( p => [ ...p ] ) } );
+}
+const $ = s => document.querySelector( s ), $$ = s => [ ...document.querySelectorAll( s ) ];
+const steps = $$( '.step' );
+let now = 0;
+
+// Fields write to state; every preview reads from it.
+$$( '[data-bind]' ).forEach( el => { el.value = state[ el.dataset.bind ]; el.addEventListener( 'input', () => { state[ el.dataset.bind ] = el.value; draw(); } ); } );
+
+function initials( name ) {
+	return name.replace( /^(dr|prof)\.?\s+/i, '' ).split( /\s+/ ).filter( Boolean ).map( w => w[ 0 ] ).slice( 0, 2 ).join( '' ).toUpperCase();
+}
+function draw() {
+	$$( '[data-show]' ).forEach( el => {
+		const v = ( state[ el.dataset.show ] || '' ).trim();
+		el.textContent = v || el.dataset.empty || '';
+		el.classList.toggle( 'empty', ! v );
+	} );
+	$$( '[data-initials]' ).forEach( el => el.textContent = initials( state.pi ) );
+	const n = state.blurb.length, c = $( '#blurb-count' );
+	c.textContent = n ? `${ n } characters${ n > 160 ? ' · a little long for the directory card' : '' }` : '';
+	c.classList.toggle( 'is-long', n > 160 );
+	const papers = $( '#papers' );
+	papers.innerHTML = state.orcid.trim()
+		? '<p><b>23 papers found</b></p><ul><li>Kim S, Natarajan P. <i>Fin rays count their neighbours.</i> 2026.</li><li>Reyes T, Kim S. <i>Time-lapse of a regrowing fin.</i> 2025.</li><li>…and 21 more</li></ul>'
+		: '<p class="empty">Your papers will be listed here, newest first, grouped by year.</p>';
+	const look = LOOKS.find( l => l[ 0 ] === state.look );
+	$( '#done-look' ).textContent = look ? look[ 1 ] : 'Twenty Twenty-Five';
+	$( '#done-address' ).textContent = $( '#address' ).textContent;
+	const left = [ ...state.skipped ].map( i => steps[ i ].dataset.later );
+	$( '#done-left' ).textContent = left.length ? `Left for later: ${ left.join( ', ' ).replace( /, ([^,]*)$/, ' and $1' ) }.  They'll wait in Getting started.` : '';
+}
+
+// Looks: the host's own example of each, as a picture, chosen by eye.
+$( '#looks' ).innerHTML = LOOKS.map( ( [ slug, name, line ] ) => `
+	<label class="look">
+		<input type="radio" name="look" value="${ slug }" ${ state.look === slug ? 'checked' : '' }>
+		<span class="look__pic" style="background-image:url(looks/${ slug }.png)"></span>
+		<span class="look__name">${ name }</span>
+		<span class="look__line">${ line }</span>
+		<a class="look__more" href="#" onclick="event.preventDefault()">See the whole example</a>
+		<span class="look__chosen">Chosen</span>
+	</label>` ).join( '' );
+$$( '#looks input' ).forEach( r => r.addEventListener( 'change', () => { state.look = r.value; draw(); } ) );
+
+// People: a row each, name and role.
+function drawPeople() {
+	$( '#people' ).innerHTML = state.people.map( ( [ name, role ], i ) => `
+		<div class="row">
+			<input aria-label="Name" placeholder="Their name" value="${ name.replace( /"/g, '&quot;' ) }" data-i="${ i }" data-k="0">
+			<select aria-label="Role" data-i="${ i }" data-k="1">${ ROLES.map( r => `<option${ r === role ? ' selected' : '' }>${ r }</option>` ).join( '' ) }</select>
+			<button class="link-button" type="button" data-remove="${ i }">Remove</button>
+		</div>` ).join( '' );
+	$$( '#people [data-i]' ).forEach( el => el.addEventListener( 'input', () => { state.people[ el.dataset.i ][ el.dataset.k ] = el.value; } ) );
+	$$( '#people [data-remove]' ).forEach( el => el.addEventListener( 'click', () => { state.people.splice( el.dataset.remove, 1 ); drawPeople(); } ) );
+}
+$( '#add-person' ).addEventListener( 'click', () => { state.people.push( [ '', ROLES[ 1 ] ] ); drawPeople(); $$( '#people input' ).pop().focus(); } );
+
+// Moving through.
+$( '#steps' ).innerHTML = steps.slice( 1, 6 ).map( ( s, i ) => `<li data-for="${ i + 1 }"><span class="dot">${ i + 1 }</span><span class="label">${ s.dataset.title }</span></li>` ).join( '' );
+function go( i ) {
+	now = Math.max( 0, Math.min( steps.length - 1, i ) );
+	steps.forEach( ( s, j ) => s.classList.toggle( 'is-now', j === now ) );
+	$$( '#steps li' ).forEach( li => { const k = +li.dataset.for; li.classList.toggle( 'is-done', k < now && ! state.skipped.has( k ) ); li.classList.toggle( 'is-now', k === now ); li.querySelector( '.dot' ).textContent = k < now && ! state.skipped.has( k ) ? '✓' : k; } );
+	$( '#foot' ).classList.toggle( 'is-hidden', now === 0 || now === 6 );
+	$( '#skip' ).hidden = ! [ 2, 4, 5 ].includes( now );
+	$( '#next' ).textContent = now === 5 ? 'See my site' : 'Next';
+	$( '#back' ).hidden = now <= 1;
+	draw();
+	scrollTo( 0, 0 );
+	const h = steps[ now ].querySelector( 'h1' ); if ( h ) { h.tabIndex = -1; h.focus( { preventScroll: true } ); }
+}
+$( '#next' ).addEventListener( 'click', () => { state.skipped.delete( now ); go( now + 1 ); } );
+$( '#skip' ).addEventListener( 'click', () => { state.skipped.add( now ); go( now + 1 ); } );
+$( '#back' ).addEventListener( 'click', () => go( now - 1 ) );
+$$( '[data-go]' ).forEach( b => b.addEventListener( 'click', () => go( +b.dataset.go ) ) );
+$$( '[data-assistant]' ).forEach( b => b.addEventListener( 'click', () => { location.search = '?from=assistant'; } ) );
+$( '#later' ).addEventListener( 'click', e => { e.preventDefault(); go( 6 ); } );
+
+drawPeople();
+const start = new URLSearchParams( location.search ).get( 'step' );
+go( start !== null ? +start : ( assistant ? 1 : 0 ) );
+</script>
+</body>
+</html>

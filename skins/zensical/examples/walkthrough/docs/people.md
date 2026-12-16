@@ -52,16 +52,16 @@ sections:
     alumni: true
     people:
       - name: A former PhD student
-        years: PhD, 2018–2024
+        years: PhD, @y-8–@y-2
         now: Where they work, and what they do there.  Prospective students read this line.
       - name: A former postdoc
-        years: Postdoc, 2020–2023
+        years: Postdoc, @y-6–@y-3
         now: A faculty post, a company or a lab elsewhere.  Any of them is a good answer.
       - name: A former undergraduate
-        years: Undergraduate, 2021–2023
+        years: Undergraduate, @y-5–@y-3
         now: Graduate school, or a job.  Both count.
       - name: A former lab manager
-        years: Staff, 2015–2022
+        years: Staff, @y-11–@y-4
         now: Wherever they went next.
 ---
 

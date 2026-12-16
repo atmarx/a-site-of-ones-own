@@ -2,7 +2,7 @@
 template: rg-publications.html
 title: Publications
 years:
-  - year: 2026
+  - year: "@y-0"
     items:
       - title: A paper's title, in sentence case, exactly as the journal printed it
         authors: A. Student, B. Postdoc, C. Investigator
@@ -14,7 +14,7 @@ years:
             url: https://example.org/data
       - title: A shorter title
         authors: B. Postdoc, C. Investigator
-        venue: Journal name 12, e2026
+        venue: Journal name 12, e41207
         links:
           - label: Paper
             url: https://example.org/paper
@@ -32,7 +32,7 @@ years:
         links:
           - label: Preprint
             url: https://example.org/preprint
-  - year: 2025
+  - year: "@y-1"
     items:
       - title: A paper with a long author list, written out in full the way the journal printed it
         authors: F. Collaborator, G. Collaborator, B. Postdoc, H. Collaborator, J. Collaborator, K. Collaborator, A. Student, L. Collaborator, M. Collaborator, C. Investigator
@@ -55,7 +55,7 @@ years:
         links:
           - label: Paper
             url: https://example.org/paper
-  - year: 2024
+  - year: "@y-2"
     items:
       - title: A paper with no link, because no free copy exists yet
         authors: A. Student, C. Investigator
@@ -74,7 +74,7 @@ years:
             url: https://example.org/paper
           - label: Summary
             url: https://example.org/summary
-  - year: 2023
+  - year: "@y-3"
     items:
       - title: A paper from an earlier group, when the investigator was somewhere else
         authors: C. Investigator, S. Mentor
@@ -98,7 +98,7 @@ Every paper the group has put its name to, newest first.  Every name and title h
 
     **Link a copy a visitor can actually open.**  That might be the paper itself, a preprint or your institution's repository.  A link to a paywall is a closed door.  No link at all is better than that.
 
-    **Long author lists stay long.**  The one in 2025 shows how this theme carries ten names.
+    **Long author lists stay long.**  The one in @y-1 shows how this theme carries ten names.
 
 ??? note "Keeping it true"
 

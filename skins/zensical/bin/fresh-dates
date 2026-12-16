@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Give a copy of an example dates that are always recent.
+
+    fresh-dates FOLDER
+
+An example's news and papers are written relative to the day it is built, so
+a copy built next year doesn't look abandoned:
+
+    @t-15     the date 15 days ago, as 2026-11-30
+    @y-2      the year two years ago, as 2024    (@y-0 is this year)
+
+Every .md, .yml and .yaml file under FOLDER is rewritten in place.  FOLDER is
+a *copy* (bin/preview makes one; never point this at the kit).
+EXAMPLES_TODAY=YYYY-MM-DD builds as if it were that day, for a repeatable build.
+In YAML a value that starts with @ must be quoted: date: "@t-15".
+"""
+import datetime
+import os
+import re
+import sys
+from pathlib import Path
+
+TOKEN = re.compile(r"(?<![\w.@])@([ty])-(\d{1,5})\b")
+
+
+def today():
+    given = os.environ.get("EXAMPLES_TODAY")
+    return datetime.date.fromisoformat(given) if given else datetime.date.today()
+
+
+def fresh(text, day):
+    def one(m):
+        n = int(m.group(2))
+        if m.group(1) == "t":
+            return (day - datetime.timedelta(days=n)).isoformat()
+        return str(day.year - n)
+    return TOKEN.sub(one, text)
+
+
+def main(folder):
+    day, changed = today(), 0
+    for path in sorted(Path(folder).rglob("*")):
+        if path.suffix not in (".md", ".yml", ".yaml") or path.is_symlink() or not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+        new = fresh(text, day)
+        if new != text:
+            path.write_text(new, encoding="utf-8")
+            changed += 1
+    print(f"fresh-dates: {changed} file(s) dated from {day.isoformat()}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    main(sys.argv[1])

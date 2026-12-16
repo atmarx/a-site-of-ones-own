@@ -6,6 +6,7 @@
 # made into a slug, "Ada Lovelace" -> ada-lovelace) matches ID.jpg, .webp or .png there gets it as `photo`.
 # The kit ships no pictures; a host keeps its own folder.  Without PHOTOS, nobody has one.
 # HERO=/path/to/picture puts one under the hero, as a site would with extra.group.hero_image.
+# Dates written as @t-15 (days ago) or @y-1 (years ago) are set from today; EXAMPLES_TODAY=YYYY-MM-DD fixes the day.
 # ZENSICAL=/path/to/zensical picks one; ZENSICAL_DOCKER=1 builds in python:3.13-slim instead.
 set -euo pipefail
 KIT=$(cd "$(dirname "$0")/.." && pwd)
@@ -22,6 +23,7 @@ find "$out" -mindepth 1 -delete
 mkdir -p "$out/examples/$ex"
 cp -r "$KIT/skins/$skin" "$out/theme"
 cp -r "$KIT/examples/$ex/mkdocs.yml" "$KIT/examples/$ex/docs" "$out/examples/$ex/"
+python3 -I "$KIT/bin/fresh-dates" "$out/examples/$ex"
 if [ -n "${PHOTOS:-}" ]; then
   [ -d "$PHOTOS" ] || { echo "PHOTOS is not a folder: $PHOTOS" >&2; exit 2; }
   python3 -I "$KIT/bin/add-photos" "$out/examples/$ex/docs" "$PHOTOS"

@@ -11,11 +11,11 @@ themes:
   - title: A third, if there is one
     text: Short is fine.  A visitor reads the headings and stops at the one that's theirs.
 news:
-  - date: "2026-11-30"
+  - date: "@t-15"
     text: The newest news comes first.  One sentence each, about a paper out, a grant won or someone who defended.
-  - date: "2026-10-14"
+  - date: "@t-62"
     text: Three items show here.  Older ones can live on a page of their own.
-  - date: "2026-09-02"
+  - date: "@t-104"
     text: Welcome new members in a line like this, once they've agreed to be named.
 join:
   title: Join us

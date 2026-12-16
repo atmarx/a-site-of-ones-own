@@ -180,6 +180,21 @@ class BlockTests(unittest.TestCase):
         self.assertIn(">Step 3</p>", markup)
         self.assertIn(">Step 4</p>", markup)
 
+    def test_topics_are_cards_whose_words_open(self):
+        _, markup, _ = self.convert("# T\n\n> [!TOPICS]\n> - **Backups**  Every night.\n> - **Security**  Boring.\n")
+        self.assertIn('"className":"is-topics"', markup)
+        self.assertIn('<div class="wp-block-group is-topics">', markup)
+        self.assertEqual(markup.count('class="wp-block-group is-style-section-1"'), 2)
+        self.assertIn('<details class="wp-block-details" style="font-size:1.25rem"><summary>Backups</summary>', markup)
+        self.assertIn('<p class="has-medium-font-size">Every night.</p>', markup)
+        self.assertNotIn("<h3", markup)
+
+    def test_a_topic_takes_no_link_and_needs_words(self):
+        with self.assertRaises(md2blocks.ConversionError):
+            self.convert("# T\n\n> [!TOPICS]\n> - **[Backups](https://example.org/b)**  Every night.\n")
+        with self.assertRaises(md2blocks.ConversionError):
+            self.convert("# T\n\n> [!TOPICS]\n> - **Backups**\n")
+
     def test_only_steps_take_a_number(self):
         with self.assertRaises(md2blocks.ConversionError):
             self.convert("# T\n\n> [!CARDS 3]\n> - **One**  a\n")

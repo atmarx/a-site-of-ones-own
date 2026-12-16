@@ -2,7 +2,7 @@
 
 This is the design of the service's own guide: the first site on every host, the one a new owner is sent to.  It is pages of instructions, read on the way to doing something, so the design has one job: the page's name is the first thing seen, the ways in are the second, and the text is easy to read at length.
 
-**Nothing here is code.**  Every line below is a choice made in the Site Editor, using fonts, colours and blocks the theme ships.  The four `.html` files are the templates as the editor saves them, kept here so the site can be rebuilt.  A site owner cannot apply them alone: changing a template needs an Administrator, so on this platform it is something a group asks the hosting team for.
+**Nothing here is code but one thing:** a few lines of Additional CSS for the topic cards, described below.  Every other line is a choice made in the Site Editor, using fonts, colours and blocks the theme ships.  The four `.html` files are the templates as the editor saves them, kept here so the site can be rebuilt.  A site owner cannot apply them alone: changing a template needs an Administrator, so on this platform it is something a group asks the hosting team for.
 
 It was worked out on a throwaway WordPress 7.1.5 in a container with the guide's 23 pages loaded, and looked at in one browser at a desktop and a phone width.
 
@@ -29,6 +29,17 @@ It was worked out on a throwaway WordPress 7.1.5 in a container with the guide's
 **A template names a page by its number,** as it does when a person picks a parent in the editor, and the number differs from site to site.  `apply.php` looks up the two sections (`site-pages`, `how-it-works`) and writes their numbers in.  A site without one of them gets no fold and no list for it.  The menu's four plain links are the guide's own addresses.
 
 **One colour carries the whole design,** and it is not this example's to choose.  The header, the band, the cover, the links, the rule above each card and the footer's button all take it from the one swatch.  Give it to `apply.php` as a further argument written `"colour=#1f4e79"` (`color=` is read the same).  White words sit on it and it is the links' colour on a white page, so a colour that measures under 4.5 to 1 against white is refused with a sentence, before anything is written.
+
+## Topic cards (Styles, Additional CSS)
+
+A page that would otherwise be a wall of cards can show only their titles.  In the source this is `> [!TOPICS]` in place of `> [!CARDS]`; the converter makes each card a **Details** block, with the title as what shows and the words inside, and puts the class `is-topics` on the grid around them (Advanced, Additional CSS class(es), as a person would type it).
+
+- **A tap or a key** opens a topic as any Details block opens.  This part needs no CSS at all.
+- **A mouse opens it by pointing.**  The words drop below the card, over whatever follows, so nothing on the page moves while the pointer crosses the grid.  This is the CSS, in `apply.php`, and it only applies where the device has a fine pointer.
+- **The title shows a plus,** which turns to a cross when the topic is open, and keyboard focus gets a ring in the site's colour.
+- **A browser without `::details-content`** (anything older than about 2025) ignores the pointing and keeps the click.
+
+The words are in the page, open or closed, so search and screen readers find all of them.
 
 ## The ways in, as cards (drawn; the converter does not write them yet)
 

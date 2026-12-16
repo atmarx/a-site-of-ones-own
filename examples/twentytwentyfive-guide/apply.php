@@ -207,6 +207,32 @@ $styles['blocks']['core/list-item']['spacing']['margin'] = array(
 	'bottom' => '0.5em',
 );
 
+// Styles, Additional CSS: topic cards.  A card made by md2blocks' [!TOPICS]
+// holds a Details block; the class "is-topics" is on the grid around them.
+// A tap or a key opens one as any Details block opens.  A mouse opens it by
+// pointing: the words drop below the card, over what follows, so nothing on
+// the page moves.  A browser without ::details-content just keeps the click.
+$styles['css'] = implode(
+	'',
+	array(
+		'.is-topics .wp-block-details{align-self:stretch}',
+		'.is-topics .wp-block-details summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:baseline;gap:1rem;font-family:var(--wp--preset--font-family--literata);font-weight:500}',
+		'.is-topics .wp-block-details summary::-webkit-details-marker{display:none}',
+		'.is-topics .wp-block-details summary::after{content:"+";flex:none;font-size:1.5em;line-height:1;color:var(--wp--preset--color--accent-3);transition:transform .2s}',
+		'.is-topics .wp-block-details summary:focus-visible{outline:2px solid var(--wp--preset--color--accent-3);outline-offset:4px}',
+		'.is-topics .wp-block-details[open] summary::after{transform:rotate(45deg)}',
+		'.is-topics .wp-block-details p{margin-top:.75rem}',
+		'@media (hover:hover) and (pointer:fine){',
+		'.is-topics>.wp-block-group{position:relative;transition:box-shadow .2s}',
+		'.is-topics .wp-block-details,.is-topics .wp-block-details::details-content{background:inherit}',
+		'.is-topics>.wp-block-group:is(:hover,:has(summary:focus-visible),:has(details[open])){z-index:2;box-shadow:0 .75rem 2rem rgb(0 0 0/.14)}',
+		'.is-topics>.wp-block-group:is(:hover,:has(summary:focus-visible)) .wp-block-details::details-content{content-visibility:visible}',
+		'.is-topics>.wp-block-group:is(:hover,:has(summary:focus-visible)) .wp-block-details::details-content,.is-topics .wp-block-details[open]::details-content{position:absolute;left:0;right:0;top:100%;padding:0 var(--wp--preset--spacing--30) var(--wp--preset--spacing--30);box-shadow:0 .75rem 2rem rgb(0 0 0/.14);clip-path:inset(0 -2rem -2rem -2rem)}',
+		'.is-topics .wp-block-details p{margin-top:0}',
+		'}',
+	)
+);
+
 $styles_id = WP_Theme_JSON_Resolver::get_user_global_styles_post_id();
 if ( ! $styles_id ) {
 	WP_CLI::error( 'The site has nowhere to keep its styles.  Nothing was changed.' );

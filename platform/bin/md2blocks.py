@@ -34,10 +34,14 @@ person could have made by hand, coloured from the theme's own palette:
       > [!CARDS]                     each "- " line a card, in a grid
       > [!STEPS]                     the same, each card numbered
       > [!STEPS 3] Write it          numbered from 3, under its own title
+      > [!TOPICS]                    cards showing only their titles; each
+                                     card's words open when it is pointed
+                                     at, tapped or reached by keyboard
       > [!FOLD] Laying it out        a Details block, closed: the title shows,
                                      the rest opens when asked.  No colour of
                                      its own, so it wears any theme
   A card's line is "**[Title](link)**  what it is", or "**Title**  what it is".
+  A topic's title takes no link: it is the button that opens the words.
   A button's arrow is not part of its text: a screen reader would read it.
   The markers are GitHub's alert syntax, so the source still reads well there.
 
@@ -242,12 +246,17 @@ _CARD = re.compile(r"^\*\*(?P<head>.+?)\*\*\s*(?P<body>.*)$")
 _CARD_LINK = re.compile(r"^\[(?P<text>[^\]]+)\]\((?P<href>[^)\s]+)\)$")
 
 
-def card(text, number, resolve, fail):
+def card(text, number, resolve, fail, folded=False):
     match = _CARD.match(text)
     if not match:
         fail("a card's line starts with **Title** or **[Title](link)**")
     head = match.group("head")
     link = _CARD_LINK.match(head)
+    if folded:
+        if link:
+            fail("a topic's title takes no link: it is what opens the topic")
+        if not match.group("body").strip():
+            fail("a topic needs words after its title: they are what opens")
     if link:
         head_html = '<a href="%s">%s</a>' % (html.escape(resolve(link.group("href")), quote=True),
                                             inline(link.group("text"), resolve))
@@ -257,9 +266,18 @@ def card(text, number, resolve, fail):
     if number is not None:
         inner += block("paragraph", '<p class="has-accent-4-color has-text-color has-small-font-size">Step %d</p>' % number,
                        {"textColor": "accent-4", "fontSize": "small"})
-    inner += block("heading", '<h3 class="wp-block-heading" style="font-size:1.25rem">%s</h3>' % head_html,
-                   {"level": 3, "style": {"typography": {"fontSize": "1.25rem"}}})
-    if match.group("body").strip():
+    if folded:
+        # A core Details block: the title is its summary, the words open
+        # under it.  The guide's design opens it on pointing too.
+        inner += block("details",
+                       '<details class="wp-block-details" style="font-size:1.25rem"><summary>%s</summary>%s</details>'
+                       % (head_html, block("paragraph", '<p class="has-medium-font-size">%s</p>'
+                                           % inline(match.group("body").strip(), resolve), {"fontSize": "medium"})),
+                       {"style": {"typography": {"fontSize": "1.25rem"}}})
+    else:
+        inner += block("heading", '<h3 class="wp-block-heading" style="font-size:1.25rem">%s</h3>' % head_html,
+                       {"level": 3, "style": {"typography": {"fontSize": "1.25rem"}}})
+    if match.group("body").strip() and not folded:
         inner += block("paragraph", '<p class="has-medium-font-size">%s</p>' % inline(match.group("body").strip(), resolve),
                        {"fontSize": "medium"})
     # The card as the guide's design draws it (examples/twentytwentyfive-guide):
@@ -278,10 +296,16 @@ def card(text, number, resolve, fail):
     )
 
 
-def card_grid(items, numbered, resolve, fail, first_number=1, title=None):
-    cards = "".join(card(item, (first_number + i) if numbered else None, resolve, fail)
+def card_grid(items, numbered, resolve, fail, first_number=1, title=None, folded=False):
+    cards = "".join(card(item, (first_number + i) if numbered else None, resolve, fail, folded)
                     for i, item in enumerate(items))
-    grid = group(cards, {"layout": {"type": "grid", "minimumColumnWidth": "16rem"}})
+    if folded:
+        # "is-topics" is an Additional CSS class, as a person would type it
+        # in the editor; the guide's design keys its pointing on it.
+        grid = group(cards, {"className": "is-topics", "layout": {"type": "grid", "minimumColumnWidth": "14rem"}},
+                     "is-topics")
+    else:
+        grid = group(cards, {"layout": {"type": "grid", "minimumColumnWidth": "16rem"}})
     if title:
         grid = block("heading", '<h3 class="wp-block-heading has-x-large-font-size">%s</h3>' % inline(title, resolve),
                      {"level": 3, "fontSize": "x-large"}) + grid
@@ -327,7 +351,7 @@ _HEADING = re.compile(r"^(#{1,6})\s+(.*\S)\s*$")
 _BULLET = re.compile(r"^[-*]\s+(.*)$")
 _TASK = re.compile(r"^\[[ xX]\]\s+(.*)$")
 _NUMBERED = re.compile(r"^\d+\.\s+(.*)$")
-_PANEL_MARKER = re.compile(r"^\[!(?P<kind>LEAD|TIP|NOTE|IMPORTANT|WARNING|CARDS|STEPS|FOLD)(?:\s+(?P<first>\d+))?\]"
+_PANEL_MARKER = re.compile(r"^\[!(?P<kind>LEAD|TIP|NOTE|IMPORTANT|WARNING|CARDS|STEPS|TOPICS|FOLD)(?:\s+(?P<first>\d+))?\]"
                            r"(?:\s+(?P<title>.*\S))?\s*$")
 _BUTTON_LINE = re.compile(r"^\[(?P<text>[^\]]*→)\]\((?P<href>[^)\s]+)\)$")
 _TABLE_RULE = re.compile(r"^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?$")
@@ -397,7 +421,7 @@ def convert(markdown, resolve):
                     quoted.append(text)
                 index += 1
             marker = _PANEL_MARKER.match(quoted[0]) if quoted else None
-            if marker and marker.group("kind") in ("CARDS", "STEPS"):
+            if marker and marker.group("kind") in ("CARDS", "STEPS", "TOPICS"):
                 items = []
                 for text in quoted[1:]:
                     item = _BULLET.match(text)
@@ -412,7 +436,7 @@ def convert(markdown, resolve):
                         fail("only [!STEPS N] takes a starting number")
                     first = int(marker.group("first"))
                 blocks.append(card_grid(items, marker.group("kind") == "STEPS", resolve, fail, first,
-                                        marker.group("title")))
+                                        marker.group("title"), marker.group("kind") == "TOPICS"))
             elif marker and marker.group("first"):
                 fail("only [!STEPS N] takes a starting number")
             elif marker and marker.group("kind") == "FOLD":

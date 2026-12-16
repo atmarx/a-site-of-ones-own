@@ -13,7 +13,7 @@ This service gives every research group at the university a website of its own, 
 
 Ask around any department and you will meet the same few websites.
 
-> [!CARDS]
+> [!TOPICS]
 > - **The one a student built**  Good in its day.  The student graduated, nobody has the password, and the people page still lists them as current.
 > - **The page in the department's template**  Safe and tidy, and every change is a ticket.  It says what was true two years ago.
 > - **The one on someone's credit card**  A commercial host, renewed every year until the card changes.  Then the site goes dark, and sometimes its address is bought by someone else.
@@ -24,7 +24,7 @@ None of this is anyone's fault.  Keeping a website safe, current and readable is
 
 ## What your group gets
 
-> [!CARDS]
+> [!TOPICS]
 > - **A site of your own**  At its own address, with a padlock from the first day.  If your group already owns a domain, it can point here.
 > - **Pages already started**  Your site arrives with drafts of the pages every research group needs, each with blanks to fill in and a page of this guide beside it.
 > - **People who said yes**  Your people page asks each person's agreement before they appear, and moves graduates to an alumni list instead of deleting them.
@@ -36,7 +36,7 @@ None of this is anyone's fault.  Keeping a website safe, current and readable is
 
 ## The dull parts, handled
 
-> [!CARDS]
+> [!TOPICS]
 > - **Security?**  Boring.  We update the software every night, and your site is kept apart from everyone else's.
 > - **Certificates and addresses?**  Boring.  Your site has an address and a padlock from the first day.  If your group has its own domain, point it at us and we do the rest.
 > - **Accessibility?**  Boring.  A checker flags problems as you write, before a visitor ever meets them.
@@ -63,7 +63,7 @@ If you move to another university, or simply want to leave, ask and we will give
 
 ## What it asks of you
 
-> [!CARDS]
+> [!TOPICS]
 > - **Someone responsible**  A faculty or staff member who leads the group.  Students and staff can do the day-to-day work, but the site is theirs.
 > - **An afternoon to start**  Your site arrives with its pages drafted, and the twelve steps in this guide take it from there, at whatever pace suits you.  Drafts stay private until you publish.
 > - **Keeping it true**  A news post now and then, and moving people to the alumni list when they leave.

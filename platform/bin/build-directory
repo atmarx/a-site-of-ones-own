@@ -282,6 +282,7 @@ BAR_STYLE = """
 .rwh-bar a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .rwh-bar-notice { color: #ffd88a; }
 .rwh-bar-links { display: flex; gap: 1rem; margin-left: auto; }
+.rwh-bar-policy { display: flex; gap: 1rem; font-size: .75rem; opacity: .85; }
 @media print { .rwh-bar { display: none; } }
 """
 
@@ -295,7 +296,30 @@ def load_bar(path=BAR_FILE):
     return data if isinstance(data, dict) and data.get("label") else None
 
 
-def render_bar(bar):
+TERMS_FILE = "/etc/research-web-hosting-terms.json"
+
+
+def load_terms(path=TERMS_FILE):
+    """The two published documents, when the host has switched the terms on, else None.
+
+    The same file the sites read, and the same rule: both addresses over
+    https, or neither is shown.  Half a notice is not one a person can read.
+    """
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    pair = {}
+    for key in ("terms", "privacy"):
+        url = data.get(key)
+        if isinstance(url, str) and url.startswith("https://"):
+            pair[key] = url
+    return pair if len(pair) == 2 else None
+
+
+def render_bar(bar, terms=None):
     if not bar:
         return ""
     label = html.escape(bar["label"])
@@ -309,8 +333,12 @@ def render_bar(bar):
         for link in bar.get("links") or []
         if isinstance(link, dict) and link.get("text") and link.get("url")
     ]
-    if links:
-        parts.append('<span class="rwh-bar-links">%s</span>' % " ".join(links))
+    policy = ""
+    if terms:
+        policy = '<span class="rwh-bar-policy"><a href="%s">Terms</a> <a href="%s">Privacy</a></span>' % (
+            html.escape(terms["terms"], quote=True), html.escape(terms["privacy"], quote=True))
+    if links or policy:
+        parts.append('<span class="rwh-bar-links">%s%s</span>' % (" ".join(links), policy))
     return '<div class="rwh-bar" role="region" aria-label="About this site&#8217;s host">%s</div>\n' % "".join(parts)
 
 
@@ -324,7 +352,7 @@ def page(title, body, settings):
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
         "<title>%s</title>\n<style>%s%s</style>\n</head>\n<body>\n%s<main>\n%s\n%s\n</main>\n</body>\n</html>\n"
         % (html.escape(title), STYLE, BAR_STYLE if settings.get("_bar") else "",
-           render_bar(settings.get("_bar")), body, footer)
+           render_bar(settings.get("_bar"), settings.get("_terms")), body, footer)
     )
 
 
@@ -445,6 +473,7 @@ def main():
         print("the listings of sites hosted elsewhere: %s" % problem)
     units, unassigned = arrange(sites, settings, arguments.include_unlisted, load_held(), tree, elsewhere)
     settings["_bar"] = load_bar()
+    settings["_terms"] = load_terms()
     pages = render(units, settings)
     write(pages, arguments.output)
     if arguments.owner:

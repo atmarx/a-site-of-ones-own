@@ -142,6 +142,13 @@ class TheRuleOnEverySite(unittest.TestCase):
         self.assertIn("isset( $links['terms'], $links['privacy'] )", TERMS)
         self.assertIn("0 === strpos( $url, 'https://' )", TERMS)
 
+    def test_the_bar_links_the_same_two_documents_and_only_when_the_terms_are_on(self):
+        bar = RULES[RULES.index("function research_web_hosting_bar()"):RULES.index(" * The terms.  One file on the host")]
+        self.assertIn("$asked  = research_web_hosting_terms();", bar)
+        self.assertIn("if ( $asked ) {", bar)
+        self.assertIn("esc_url( $asked['links']['terms'] )", bar)
+        self.assertIn("esc_url( $asked['links']['privacy'] )", bar)
+
     def test_due_the_first_time_on_a_new_version_and_after_a_year(self):
         due = TERMS[TERMS.index("function research_web_hosting_terms_due"):TERMS.index("function research_web_hosting_terms_page")]
         self.assertIn("empty( $said['version'] ) || empty( $said['at'] )", due)

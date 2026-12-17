@@ -141,6 +141,29 @@ class BarTests(unittest.TestCase):
         self.assertNotIn("broken", index)
         self.assertLess(index.index("rwh-bar\""), index.index("<main>"))
 
+    def test_the_terms_are_in_the_bar_only_when_the_host_has_them_on(self):
+        bar = {"label": "Sites"}
+        pair = {"terms": "https://sites.example.edu/terms/", "privacy": "https://sites.example.edu/privacy/"}
+        on = tool.render([], settings(_bar=bar, _terms=pair))["index.html"]
+        self.assertIn('<a href="https://sites.example.edu/terms/">Terms</a>', on)
+        self.assertIn('<a href="https://sites.example.edu/privacy/">Privacy</a>', on)
+        self.assertLess(on.index("Terms</a>"), on.index("<main>"))
+        off = tool.render([], settings(_bar=bar))["index.html"]
+        self.assertNotIn("Terms</a>", off)
+        self.assertNotIn("Privacy</a>", off)
+
+    def test_half_a_notice_or_an_address_without_https_shows_nothing(self):
+        for body in ({"terms": "https://a.example.edu/t/"}, {"terms": "https://a/", "privacy": "http://a/p/"},
+                     {"terms": "javascript:alert(1)", "privacy": "https://a/p/"}, [], "x"):
+            with tempfile.NamedTemporaryFile("w", suffix=".json") as handle:
+                json.dump(body, handle)
+                handle.flush()
+                self.assertIsNone(tool.load_terms(handle.name))
+        self.assertIsNone(tool.load_terms("/nonexistent/terms.json"))
+
+    def test_example_terms_file_gives_the_pair(self):
+        self.assertEqual(sorted(tool.load_terms(REPOSITORY / "platform" / "terms.example.json")), ["privacy", "terms"])
+
     def test_example_bar_file_is_valid(self):
         self.assertEqual(tool.load_bar(REPOSITORY / "platform" / "bar.example.json")["label"], "Research Group Sites")
 

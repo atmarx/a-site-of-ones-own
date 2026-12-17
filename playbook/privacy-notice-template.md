@@ -1,6 +1,6 @@
 # Privacy Notice — Template
 
-This is the notice a hosting team publishes about the research group sites it runs: what the platform collects, why, who can see it, and how long it is kept.  Adapt it, have your counsel read it, and publish it where visitors and site owners can find it — the platform's [top bar](../platform/README.md) is one place to link it from.
+This is the notice a hosting team publishes about the research group sites it runs: what the platform collects, why, who can see it, and how long it is kept.  Adapt it, have your counsel read it, and publish it where visitors and site owners can find it — once the host's terms file is on, the platform's [top bar](../platform/README.md) links it, with the terms, from every site and the directory.
 
 It is a draft from people who run this, not legal advice.  Nothing here was written by a lawyer, and what your institution owes — to students, to visitors, to the state — depends on where you are and what you are.  Counsel decides.  What this page can do is make sure counsel is reviewing what the platform *actually does*, rather than what a brochure says it does.
 

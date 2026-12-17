@@ -2,7 +2,7 @@
 
 Some of your visitors are blind and use software that reads pages aloud.  Some navigate entirely by keyboard.  Some are colorblind.  Some are reading on a cracked phone in direct sunlight on a moving bus.  Accessibility means your site works for all of them.
 
-Public universities are required to make their websites accessible, but the better reason is simpler: these are your actual visitors, and the prospective student your site turns away might have been your best one.
+Public universities in the United States are required to meet a written standard for this (WCAG 2.1, level AA), and most private ones hold themselves to it too, but the better reason is simpler: these are your actual visitors, and the prospective student your site turns away might have been your best one.
 
 ## Your site checks itself
 

@@ -6,7 +6,8 @@ Every entry answers the same four questions: what is in it, what to run on a hos
 
 ## After 0.2.8 — on main, not yet tagged
 
-Nothing yet.
+- **The bar links the terms and the privacy notice, when the host has them on.**  Two small text links at the bar's right, "Terms" and "Privacy", on every site and on the directory, read from `/etc/research-web-hosting-terms.json`, the file that asks people to accept them at sign-in.  Both addresses over https or neither; no file, no links.  Not icons: an icon alone needs a label to be understood and a 24-pixel target to be pressed under WCAG 2.2, which makes it larger than two words.  Seen: the directory's bar, in a test.  Not seen: the sites' bar in a browser, or on a host with the terms on.
+- **What our words say about the accessibility rule was read in the rule.**  The guide names WCAG 2.1 AA; the terms template says what to put in its accessibility line and asks for a person to tell about a barrier; the question card and the worked example carry the dates (April 26, 2027 and 2028) as the interim final rule states them, and the suit against that extension, with no ruling found.
 
 ## 0.2.8 — 17 December 2026
 

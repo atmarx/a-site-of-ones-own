@@ -131,8 +131,20 @@ add_action(
 				}
 			}
 		}
-		if ( $links ) {
-			$parts[] = '<span class="rwh-bar-links">' . implode( ' ', $links ) . '</span>';
+		// The two documents people accept at sign-in are the same two a visitor
+		// may want to read, so when the host has switched the terms on they are
+		// in the bar too, in the same file's words and nowhere to drift from.
+		// Text, not icons: an icon alone needs a label to be understood and a
+		// 24-pixel target to be pressed, which makes it larger than two words.
+		$policy = array();
+		$asked  = research_web_hosting_terms();
+		if ( $asked ) {
+			$policy[] = '<a href="' . esc_url( $asked['links']['terms'] ) . '">' . esc_html__( 'Terms' ) . '</a>';
+			$policy[] = '<a href="' . esc_url( $asked['links']['privacy'] ) . '">' . esc_html__( 'Privacy' ) . '</a>';
+		}
+		if ( $links || $policy ) {
+			$parts[] = '<span class="rwh-bar-links">' . implode( ' ', $links )
+				. ( $policy ? '<span class="rwh-bar-policy">' . implode( ' ', $policy ) . '</span>' : '' ) . '</span>';
 		}
 		echo '<style>'
 			. '.rwh-bar{all:initial;display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;align-items:baseline;'
@@ -144,6 +156,7 @@ add_action(
 			. '.rwh-bar a:focus-visible{outline:2px solid #fff;outline-offset:2px}'
 			. '.rwh-bar-notice{color:#ffd88a}'
 			. '.rwh-bar-links{display:flex;gap:1rem;margin-left:auto}'
+			. '.rwh-bar-policy{display:flex;gap:1rem;font-size:.75rem;opacity:.85}'
 			. '@media print{.rwh-bar{display:none}}'
 			. '</style>';
 		echo '<div class="rwh-bar" role="region" aria-label="' . esc_attr__( 'About this site’s host' ) . '">'

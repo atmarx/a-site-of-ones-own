@@ -4,6 +4,10 @@ Each release is a tag.  If you run [your own copy](playbook/your-own-copy.md), t
 
 Every entry answers the same four questions: what is in it, what to run on a host after taking it, what has to be done by hand on a host that already exists, and what is not proven.
 
+## After 0.2.8 — on main, not yet tagged
+
+Nothing yet.
+
 ## 0.2.8 — 17 December 2026
 
 Sign out on the desk works.  A guide you have made your own can take a release's pages without losing yours.  The nightly report names a site that was never connected to the campus sign-in.  The host's side of two things the desk cannot ask for yet: a unit's team named by its lead, and a listing that waits for its owner's yes.  And the tools that build an example site for each catalog theme and place it under the guide, with a kit of four skins for a site built from files.

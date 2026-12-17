@@ -1,0 +1,49 @@
+# Example: a walkthrough in the shape of a core facility.  Every slot says what belongs in it.
+# Build:  ../../bin/preview SKIN facility   (or: zensical build, from this folder)
+site_name: Your facility's name
+site_description: One sentence on what the facility does, and for whom.
+copyright: An example.  Every name on it is a stand-in.
+
+theme:
+  name: material
+  custom_dir: ../../theme
+  font: false
+  palette:
+    - scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - content.code.copy
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - attr_list
+  - tables
+  - toc:
+      permalink: false
+
+extra:
+  group:
+    name: Your facility's name
+    kind: Core facility
+    home: The office or college it belongs to, your institution
+    email: the-facility@example.org
+    location: The building and room.  Say which instruments are somewhere else.
+    hours: When staff are in, and when trained users may book alone.
+
+nav:
+  - Home: index.md
+  - People: people.md
+  - Training: training.md

@@ -27,10 +27,11 @@ Every home template also reads `extra.group` from `mkdocs.yml`: `name`, `kind`,
 `home`, `home_url`, and `lead` (`name`, `title`, `url`).  A field left out is
 simply not drawn, but a home page with none of them looks bare in every skin.
 [`examples/walkthrough/`](examples/walkthrough/) fills every field of a lab's
-home page, its People and its Publications; copy its shape.  The core
-facility's and the collaborative's home pages have no example here yet: their
-fields are the ones in the table above and in the comment at the top of each
-template.
+home page, its People and its Publications; copy its shape.
+[`examples/facility/`](examples/facility/) does the same for a core facility
+(`rg-core.html`, with People and Training), and
+[`examples/collaborative/`](examples/collaborative/) for a collaborative
+(`rg-collab.html`, with People and Using our work).
 
 **A hero picture** is the site's to choose, and optional: your image here.
 Put one in the site's `docs/` and name it in `mkdocs.yml`:

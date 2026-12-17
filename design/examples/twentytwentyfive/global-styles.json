@@ -1,0 +1,462 @@
+{
+ "version": 3,
+ "isGlobalStylesUserThemeJSON": true,
+ "settings": {
+  "typography": {
+   "fontFamilies": [
+    {
+     "name": "Literata",
+     "slug": "literata",
+     "fontFamily": "Literata, serif",
+     "fontFace": [
+      {
+       "src": [
+        "file:./assets/fonts/literata/Literata72pt-ExtraLight.woff2"
+       ],
+       "fontWeight": "200",
+       "fontStyle": "normal",
+       "fontFamily": "Literata"
+      },
+      {
+       "src": [
+        "file:./assets/fonts/literata/Literata72pt-ExtraLightItalic.woff2"
+       ],
+       "fontWeight": "200",
+       "fontStyle": "italic",
+       "fontFamily": "Literata"
+      },
+      {
+       "src": [
+        "file:./assets/fonts/literata/Literata72pt-Light.woff2"
+       ],
+       "fontWeight": "300",
+       "fontStyle": "normal",
+       "fontFamily": "Literata"
+      },
+      {
+       "src": [
+        "file:./assets/fonts/literata/Literata72pt-LightItalic.woff2"
+       ],
+       "fontWeight": "300",
+       "fontStyle": "italic",
+       "fontFamily": "Literata"
+      },
+      {
+       "src": [
+        "file:./assets/fonts/literata/Literata72pt-Regular.woff2"
+       ],
+       "fontWeight": "400",
+       "fontStyle": "normal",
+       "fontFamily": "Literata"
+      },
+      {
+       "src": [
+        "file:./assets/fonts/literata/Literata72pt-RegularItalic.woff2"
+       ],
+       "fontWeight": "400",
+       "fontStyle": "italic",
+       "fontFamily": "Literata"
+      },
+      {
+       "src": [
+        "file:./assets/fonts/literata/Literata72pt-Medium.woff2"
+       ],
+       "fontWeight": "500",
+       "fontStyle": "normal",
+       "fontFamily": "Literata"
+      },
+      {
+       "src": [
+        "file:./assets/fonts/literata/Literata72pt-MediumItalic.woff2"
+       ],
+       "fontWeight": "500",
+       "fontStyle": "italic",
+       "fontFamily": "Literata"
+      },
+      {
+       "src": [
+        "file:./assets/fonts/literata/Literata72pt-SemiBold.woff2"
+       ],
+       "fontWeight": "600",
+       "fontStyle": "normal",
+       "fontFamily": "Literata"
+      },
+      {
+       "src": [
+        "file:./assets/fonts/literata/Literata72pt-SemiBoldItalic.woff2"
+       ],
+       "fontWeight": "600",
+       "fontStyle": "italic",
+       "fontFamily": "Literata"
+      },
+      {
+       "src": [
+        "file:./assets/fonts/literata/Literata72pt-Bold.woff2"
+       ],
+       "fontWeight": "700",
+       "fontStyle": "normal",
+       "fontFamily": "Literata"
+      },
+      {
+       "src": [
+        "file:./assets/fonts/literata/Literata72pt-BoldItalic.woff2"
+       ],
+       "fontWeight": "700",
+       "fontStyle": "italic",
+       "fontFamily": "Literata"
+      },
+      {
+       "src": [
+        "file:./assets/fonts/literata/Literata72pt-ExtraBold.woff2"
+       ],
+       "fontWeight": "800",
+       "fontStyle": "normal",
+       "fontFamily": "Literata"
+      },
+      {
+       "src": [
+        "file:./assets/fonts/literata/Literata72pt-ExtraBoldItalic.woff2"
+       ],
+       "fontWeight": "800",
+       "fontStyle": "italic",
+       "fontFamily": "Literata"
+      },
+      {
+       "src": [
+        "file:./assets/fonts/literata/Literata72pt-Black.woff2"
+       ],
+       "fontWeight": "900",
+       "fontStyle": "normal",
+       "fontFamily": "Literata"
+      },
+      {
+       "src": [
+        "file:./assets/fonts/literata/Literata72pt-BlackItalic.woff2"
+       ],
+       "fontWeight": "900",
+       "fontStyle": "italic",
+       "fontFamily": "Literata"
+      }
+     ]
+    },
+    {
+     "name": "Fira Sans",
+     "slug": "fira-sans",
+     "fontFamily": "\"Fira Sans\", sans-serif",
+     "fontFace": [
+      {
+       "src": [
+        "file:./assets/fonts/fira-sans/FiraSans-Thin.woff2"
+       ],
+       "fontWeight": "100",
+       "fontStyle": "normal",
+       "fontFamily": "\"Fira Sans\""
+      },
+      {
+       "src": [
+        "file:./assets/fonts/fira-sans/FiraSans-ThinItalic.woff2"
+       ],
+       "fontWeight": "100",
+       "fontStyle": "italic",
+       "fontFamily": "\"Fira Sans\""
+      },
+      {
+       "src": [
+        "file:./assets/fonts/fira-sans/FiraSans-ExtraLight.woff2"
+       ],
+       "fontWeight": "200",
+       "fontStyle": "normal",
+       "fontFamily": "\"Fira Sans\""
+      },
+      {
+       "src": [
+        "file:./assets/fonts/fira-sans/FiraSans-ExtraLightItalic.woff2"
+       ],
+       "fontWeight": "200",
+       "fontStyle": "italic",
+       "fontFamily": "\"Fira Sans\""
+      },
+      {
+       "src": [
+        "file:./assets/fonts/fira-sans/FiraSans-Light.woff2"
+       ],
+       "fontWeight": "300",
+       "fontStyle": "normal",
+       "fontFamily": "\"Fira Sans\""
+      },
+      {
+       "src": [
+        "file:./assets/fonts/fira-sans/FiraSans-LightItalic.woff2"
+       ],
+       "fontWeight": "300",
+       "fontStyle": "italic",
+       "fontFamily": "\"Fira Sans\""
+      },
+      {
+       "src": [
+        "file:./assets/fonts/fira-sans/FiraSans-Italic.woff2"
+       ],
+       "fontWeight": "400",
+       "fontStyle": "italic",
+       "fontFamily": "\"Fira Sans\""
+      },
+      {
+       "src": [
+        "file:./assets/fonts/fira-sans/FiraSans-Regular.woff2"
+       ],
+       "fontWeight": "400",
+       "fontStyle": "normal",
+       "fontFamily": "\"Fira Sans\""
+      },
+      {
+       "src": [
+        "file:./assets/fonts/fira-sans/FiraSans-Medium.woff2"
+       ],
+       "fontWeight": "500",
+       "fontStyle": "normal",
+       "fontFamily": "\"Fira Sans\""
+      },
+      {
+       "src": [
+        "file:./assets/fonts/fira-sans/FiraSans-MediumItalic.woff2"
+       ],
+       "fontWeight": "500",
+       "fontStyle": "italic",
+       "fontFamily": "\"Fira Sans\""
+      },
+      {
+       "src": [
+        "file:./assets/fonts/fira-sans/FiraSans-SemiBold.woff2"
+       ],
+       "fontWeight": "600",
+       "fontStyle": "normal",
+       "fontFamily": "\"Fira Sans\""
+      },
+      {
+       "src": [
+        "file:./assets/fonts/fira-sans/FiraSans-SemiBoldItalic.woff2"
+       ],
+       "fontWeight": "600",
+       "fontStyle": "italic",
+       "fontFamily": "\"Fira Sans\""
+      },
+      {
+       "src": [
+        "file:./assets/fonts/fira-sans/FiraSans-Bold.woff2"
+       ],
+       "fontWeight": "700",
+       "fontStyle": "normal",
+       "fontFamily": "\"Fira Sans\""
+      },
+      {
+       "src": [
+        "file:./assets/fonts/fira-sans/FiraSans-BoldItalic.woff2"
+       ],
+       "fontWeight": "700",
+       "fontStyle": "italic",
+       "fontFamily": "\"Fira Sans\""
+      },
+      {
+       "src": [
+        "file:./assets/fonts/fira-sans/FiraSans-ExtraBold.woff2"
+       ],
+       "fontWeight": "800",
+       "fontStyle": "normal",
+       "fontFamily": "\"Fira Sans\""
+      },
+      {
+       "src": [
+        "file:./assets/fonts/fira-sans/FiraSans-ExtraBoldItalic.woff2"
+       ],
+       "fontWeight": "800",
+       "fontStyle": "italic",
+       "fontFamily": "\"Fira Sans\""
+      },
+      {
+       "src": [
+        "file:./assets/fonts/fira-sans/FiraSans-Black.woff2"
+       ],
+       "fontWeight": "900",
+       "fontStyle": "normal",
+       "fontFamily": "\"Fira Sans\""
+      },
+      {
+       "src": [
+        "file:./assets/fonts/fira-sans/FiraSans-BlackItalic.woff2"
+       ],
+       "fontWeight": "900",
+       "fontStyle": "italic",
+       "fontFamily": "\"Fira Sans\""
+      }
+     ]
+    }
+   ],
+   "fontSizes": [
+    {
+     "fluid": false,
+     "name": "Small",
+     "size": "0.9rem",
+     "slug": "small"
+    },
+    {
+     "fluid": {
+      "max": "1.2rem",
+      "min": "0.9rem"
+     },
+     "name": "Medium",
+     "size": "1rem",
+     "slug": "medium"
+    },
+    {
+     "fluid": {
+      "max": "1.8rem",
+      "min": "1.2rem"
+     },
+     "name": "Large",
+     "size": "1.2rem",
+     "slug": "large"
+    },
+    {
+     "fluid": {
+      "max": "2.2rem",
+      "min": "1.8rem"
+     },
+     "name": "Extra Large",
+     "size": "1.8rem",
+     "slug": "x-large"
+    },
+    {
+     "fluid": {
+      "max": "2.8rem",
+      "min": "2rem"
+     },
+     "name": "Extra Extra Large",
+     "size": "2rem",
+     "slug": "xx-large"
+    }
+   ]
+  },
+  "color": {
+   "palette": {
+    "theme": [
+     {
+      "color": "#FFFFFF",
+      "name": "Base",
+      "slug": "base"
+     },
+     {
+      "color": "#111111",
+      "name": "Contrast",
+      "slug": "contrast"
+     },
+     {
+      "color": "#FFEE58",
+      "name": "Accent 1",
+      "slug": "accent-1"
+     },
+     {
+      "color": "#DCE7F2",
+      "name": "Accent 2",
+      "slug": "accent-2"
+     },
+     {
+      "color": "#2F5D8A",
+      "name": "Accent 3 (the school colour)",
+      "slug": "accent-3"
+     },
+     {
+      "color": "#686868",
+      "name": "Accent 4",
+      "slug": "accent-4"
+     },
+     {
+      "color": "#FBFAF3",
+      "name": "Accent 5",
+      "slug": "accent-5"
+     },
+     {
+      "color": "color-mix(in srgb, currentColor 20%, transparent)",
+      "name": "Accent 6",
+      "slug": "accent-6"
+     }
+    ]
+   }
+  }
+ },
+ "styles": {
+  "typography": {
+   "fontSize": "1.25rem",
+   "fontFamily": "var:preset|font-family|fira-sans",
+   "letterSpacing": "-0.01em",
+   "lineHeight": "1.6",
+   "fontWeight": "400"
+  },
+  "blocks": {
+   "core/post-title": {
+    "typography": {
+     "fontWeight": "500"
+    }
+   },
+   "core/pullquote": {
+    "typography": {
+     "fontFamily": "var:preset|font-family|literata",
+     "fontWeight": "400",
+     "letterSpacing": "0em"
+    }
+   },
+   "core/query-pagination": {
+    "typography": {
+     "fontWeight": "300",
+     "letterSpacing": "0px"
+    }
+   },
+   "core/quote": {
+    "typography": {
+     "fontSize": "var:preset|font-size|medium",
+     "letterSpacing": "-0.01em",
+     "lineHeight": "1.5",
+     "fontWeight": "400"
+    }
+   },
+   "core/site-title": {
+    "typography": {
+     "fontFamily": "var:preset|font-family|literata",
+     "fontSize": "1.375rem",
+     "fontWeight": "600",
+     "letterSpacing": "-0.01em",
+     "textTransform": "none"
+    }
+   },
+   "core/navigation": {
+    "typography": {
+     "fontSize": "1rem",
+     "fontWeight": "500"
+    }
+   }
+  },
+  "elements": {
+   "button": {
+    "typography": {
+     "fontFamily": "var:preset|font-family|fira-sans",
+     "fontSize": "1rem",
+     "fontWeight": "500",
+     "letterSpacing": "0",
+     "textTransform": "none"
+    }
+   },
+   "heading": {
+    "typography": {
+     "fontFamily": "var:preset|font-family|literata",
+     "fontWeight": "500",
+     "letterSpacing": "-0.015em",
+     "lineHeight": "1.24"
+    }
+   },
+   "h6": {
+    "typography": {
+     "fontWeight": "500"
+    }
+   }
+  }
+ }
+}

@@ -52,7 +52,7 @@ missing.
 
 ```bash
 bin/build-theme path/to/roles.yml --out /tmp/check   # contrast report; nothing written on failure
-bin/preview banner lab path/to/roles.yml            # a full example site in a temp folder; try every skin
+bin/preview banner walkthrough path/to/roles.yml            # a full example site in a temp folder; try every skin
 ```
 
 Every pair must pass: 4.5:1 for text, 3:1 for focus rings and accent marks.

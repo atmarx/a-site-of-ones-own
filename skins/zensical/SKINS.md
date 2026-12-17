@@ -19,8 +19,13 @@ nothing on the group's pages changes.  So every skin keeps the same promises.
    `--strict`, unchanged:
 
    ```bash
-   for ex in lab core collab; do for b in default fernbank; do bin/preview SKIN $ex $b; done; done
+   for ex in $(ls examples); do for b in default fernbank; do bin/preview SKIN $ex $b; done; done
    ```
+
+   The kit carries one example, `walkthrough`, which draws `rg-lab.html`,
+   `rg-people.html` and `rg-publications.html`.  Until it carries one for a
+   core facility and one for a collaborative, try `rg-core.html` and
+   `rg-collab.html` with an example of your own before you change them.
 
 3. **Colours, faces, sizes, corners and space come only from the roles** in
    the generated `tokens.css` (`--rg-*`).  No colour literal in a skin's CSS
@@ -62,7 +67,7 @@ nothing on the group's pages changes.  So every skin keeps the same promises.
 ## Trying one
 
 ```bash
-bin/preview SKIN [lab|core|collab] [default|fernbank|path/to/roles.yml]
+bin/preview SKIN EXAMPLE [default|fernbank|path/to/roles.yml]      # EXAMPLE: a folder under examples/
 ```
 
 It builds into `/tmp/rg-preview/` and leaves the kit alone.  Set `ZENSICAL`

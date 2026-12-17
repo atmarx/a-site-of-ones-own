@@ -43,6 +43,9 @@ class TheKit(unittest.TestCase):
                 text = f.read_text(encoding="utf-8", errors="ignore")
                 self.assertNotIn("xram", text, f"{f.relative_to(KIT)}")
                 self.assertNotIn("northwinds.edu", text, f"{f.relative_to(KIT)}")
+                # An example here is a walkthrough with stand-ins.  An invented group, in character,
+                # is kept by the deployment that invented it and is never in this kit.
+                self.assertNotIn("Northwinds", text, f"{f.relative_to(KIT)} names an invented institution")
         self.assertEqual(sorted(p.name for p in (KIT / "brands").iterdir()), ["default", "fernbank"])
 
 

@@ -26,7 +26,11 @@ do is in [`SKINS.md`](SKINS.md).
 Every home template also reads `extra.group` from `mkdocs.yml`: `name`, `kind`,
 `home`, `home_url`, and `lead` (`name`, `title`, `url`).  A field left out is
 simply not drawn, but a home page with none of them looks bare in every skin.
-The examples in `examples/` fill every field; copy their shape.
+[`examples/walkthrough/`](examples/walkthrough/) fills every field of a lab's
+home page, its People and its Publications; copy its shape.  The core
+facility's and the collaborative's home pages have no example here yet: their
+fields are the ones in the table above and in the comment at the top of each
+template.
 
 **A hero picture** is the site's to choose, and optional: your image here.
 Put one in the site's `docs/` and name it in `mkdocs.yml`:
@@ -43,7 +47,7 @@ how: it darkens under light type and lightens under dark, so it can only add
 contrast.  `paper` and `bench` have no band and draw none.  A wide picture with
 an even spread of fine marks works best: contours, a microscope field, a star
 plate.  [`hero-images/`](hero-images/) has five starters to copy.
-`HERO=hero-images/diatoms.webp bin/preview banner lab` tries one.
+`HERO=hero-images/diatoms.webp bin/preview banner walkthrough` tries one.
 
 **Pictures** are never in the kit.  A person on a People page is matched by
 their `id`, or by their name as a slug ("Dr. Ada Lovelace" → `ada-lovelace`),
@@ -54,10 +58,10 @@ every skin lays the page out without them.  Every skin crops a picture square.
 ## Trying them
 
 ```bash
-bin/preview banner lab                 # the platform's default brand
-bin/preview banner core fernbank       # a second, invented brand
-PHOTOS=~/portraits bin/preview paper lab   # people get pictures from a folder of your own
-bin/preview banner collab path/to/roles.yml
+bin/preview banner walkthrough                 # the platform's default brand
+bin/preview banner walkthrough fernbank        # a second, invented brand
+PHOTOS=~/portraits bin/preview paper walkthrough   # people get pictures from a folder of your own
+bin/preview banner walkthrough path/to/roles.yml
 ```
 
 Each builds into `/tmp/rg-preview/` and prints where.  The kit itself is never
@@ -66,7 +70,7 @@ written to.  Set `ZENSICAL` to a Zensical 0.1.5 if there isn't one on the path.
 ## Showing them on a host
 
 ```bash
-bin/pack lab /tmp/packed               # one example, built in every skin, each as a zip
+bin/pack walkthrough /tmp/packed       # one example, built in every skin, each as a zip
 ```
 
 It prints the command that places each under a host's guide, at

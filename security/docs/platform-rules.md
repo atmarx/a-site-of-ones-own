@@ -64,6 +64,7 @@ The people who run a site are Editors.  What code the site runs, which ways in e
 - **RUL-L12.  RUL-15's restart has not yet followed a real PHP update.**  None has arrived since it was built.  If the restart fails, the night ends as failed and says whether PHP is still running on the old one or not running at all ([F-33](findings.md)).
 - **RUL-L13.  RUL-14 closes one way of putting a stranger's words in a session file.**  A site's own code that stores what a visitor typed in a session still can; what stops those words being run is that nothing on the platform runs a session file.
 - **RUL-L14.  RUL-16's file is only as good as what was put in it.**  The checksum printed is compared with the posted one by a person, once, when the file is put in place.  And a plugin from the catalog is still compared with what the public directory published for the version its copy states: a copy that states a version nobody published checksums for is noted as not compared, and the night does not count that as found.  Holding each catalog plugin at a read version, being drafted, makes that version the one compared with.
+- **RUL-L15.  A fix reaches the host when the distribution's repository carries it, not when the software's own project releases it.**  The nightly patch takes what the repository offers.  The gap between the two is usually days, and nothing on the host reports it yet; the distribution's advisories are where to watch it (ADO-2).
 
 ## Where to look
 

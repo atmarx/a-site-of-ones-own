@@ -71,7 +71,7 @@ bin/preview SKIN EXAMPLE [default|fernbank|path/to/roles.yml]      # EXAMPLE: a 
 ```
 
 It builds into `/tmp/rg-preview/` and leaves the kit alone.  Set `ZENSICAL`
-to a Zensical 0.1.5 if there isn't one on the path.
+to a Zensical 0.1.7 if there isn't one on the path.
 
 If a skin needs a role the brands don't give, don't make one up in the CSS.
 Say so: a new role goes in `bin/build-theme`, every brand's `roles.yml` and

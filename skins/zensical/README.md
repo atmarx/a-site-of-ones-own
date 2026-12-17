@@ -66,7 +66,7 @@ bin/preview banner walkthrough path/to/roles.yml
 ```
 
 Each builds into `/tmp/rg-preview/` and prints where.  The kit itself is never
-written to.  Set `ZENSICAL` to a Zensical 0.1.5 if there isn't one on the path.
+written to.  Set `ZENSICAL` to a Zensical 0.1.7 if there isn't one on the path.
 
 ## Showing them on a host
 
@@ -96,5 +96,5 @@ nothing if one fails.
 ## Where it came from
 
 `banner` and the examples began as a kit made for an invented university's
-group sites; its brand files were left behind.  Pinned against Zensical 0.1.5.
+group sites; its brand files were left behind.  Pinned against Zensical 0.1.7.
 No font is downloaded and nothing is fetched from another site.

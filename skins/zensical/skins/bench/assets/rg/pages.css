@@ -59,7 +59,8 @@
 .md-typeset .rg-head__lede {
   max-width: 36em;
   margin: var(--rg-space-sm) 0 0;
-  font-size: var(--rg-lede-size);
+  /* The same step above the text as the brand's lede is above its body. */
+  font-size: calc(var(--rg-lede-size) * 1.125);
   line-height: var(--rg-lede-leading);
 }
 

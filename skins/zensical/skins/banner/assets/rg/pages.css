@@ -214,7 +214,7 @@
 }
 .rg-outputs dt {
   margin-top: var(--rg-space-md);
-  font-size: var(--rg-body-size);
+  font-size: var(--banner-read-size);
 }
 .md-typeset .rg-themes dd,
 .md-typeset .rg-outputs dd {

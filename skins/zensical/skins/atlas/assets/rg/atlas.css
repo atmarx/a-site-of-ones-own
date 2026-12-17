@@ -8,6 +8,9 @@
      rule to the raised color in dark).  A line, never a ground for text. */
   --atlas-line: color-mix(in srgb, var(--rg-rule) 78%, var(--rg-ink-muted));
   --atlas-band-y: calc(var(--rg-space-xxl) * 1.5);
+  /* Running text reads a step above the brand's body size: 18px from the
+     usual 16px, still the brand's face and weight. */
+  --atlas-read-size: calc(var(--rg-body-size) * 1.125);
 }
 
 /* The footer is header-bg, like a raised band in some brands: keep a line between. */
@@ -53,7 +56,7 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  font-size: var(--rg-body-size);
+  font-size: var(--atlas-read-size);
   line-height: var(--rg-body-leading);
   color: var(--rg-hero-ink);
   background-color: var(--rg-hero-bg);
@@ -179,7 +182,7 @@
 }
 .rg-hero__value--small {
   font-family: var(--rg-font-body);
-  font-size: var(--rg-body-size);
+  font-size: var(--atlas-read-size);
   font-weight: var(--rg-body-weight);
   line-height: var(--rg-body-leading);
   color: var(--rg-hero-ink);

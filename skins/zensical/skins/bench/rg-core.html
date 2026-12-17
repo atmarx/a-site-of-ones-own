@@ -84,7 +84,7 @@
       {% if r %}
         <section class="rg-section" aria-labelledby="rg-rates">
           <h2 id="rg-rates">{{ r.title | d("Rates", true) }}</h2>
-          <div class="rg-table-wrap">
+          <div class="rg-table-wrap" role="region" aria-labelledby="rg-rates" tabindex="0">{#- Focusable, so a keyboard can scroll it when the table is wider than a phone. -#}
             <table class="rg-table rg-table--rates">
               <thead><tr>{% for c in r.columns %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead>
               <tbody>

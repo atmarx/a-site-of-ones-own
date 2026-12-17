@@ -103,7 +103,8 @@
 }
 .md-typeset .rg-masthead__standfirst {
   margin: var(--rg-space-lg) 0 0;
-  font-size: var(--rg-lede-size);
+  /* The same step above the text as the brand's lede is above its body. */
+  font-size: calc(var(--rg-lede-size) * 1.125);
   font-weight: var(--rg-lede-weight);
   line-height: var(--rg-lede-leading);
   letter-spacing: var(--rg-lede-tracking);
@@ -182,7 +183,7 @@
 }
 .md-typeset .rg-run {
   font-family: var(--rg-font-heading);
-  font-size: var(--rg-body-size);
+  font-size: var(--paper-read-size);
   line-height: var(--rg-body-leading);
   color: var(--rg-ink);
 }

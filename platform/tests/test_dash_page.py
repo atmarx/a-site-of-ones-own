@@ -345,7 +345,12 @@ class TheWayToTheSiteItself(unittest.TestCase):
     def test_the_address_is_a_link_on_a_card_and_in_every_row_of_the_list(self):
         self.assertIn("const visit = ( site ) => '<a href=\"' + esc( D.viewer && site.visit ? site.visit : '#' ) + '\">' + esc( site.domain ) + '</a>';", SCRIPT)
         row = SCRIPT[SCRIPT.index("const row = ( site ) =>"):SCRIPT.index("function branch( node, depth )")]
-        self.assertIn("<span class=\"site-where\">' + visit( site ) + '</span>", row)
+        # A row is a <summary>, and a link inside one is a control inside a control (WCAG 4.1.2):
+        # the row shows the address as words, and the opened sheet's first line is the link.
+        summary = row[:row.index("</summary>")]
+        self.assertIn("<span class=\"site-where\">' + esc( site.domain ) + '</span>", summary)
+        self.assertNotIn("visit(", summary)
+        self.assertIn("'<div class=\"sheet\"><p class=\"site-visit\">' + visit( site ) + '</p>'", row)
         card = SCRIPT[SCRIPT.index("const card = ( site ) =>"):SCRIPT.index("/* ---- the reader's own sites, on a page that is a unit's")]
         self.assertIn("<div class=\"site-where\">' + visit( site ) + ' '", card)
         # No address that goes nowhere is left on a page a host serves.

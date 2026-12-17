@@ -2,7 +2,7 @@
 
 This is the design of the service's own guide: the first site on every host, the one a new owner is sent to.  It is pages of instructions, read on the way to doing something, so the design has one job: the page's name is the first thing seen, the ways in are the second, and the text is easy to read at length.
 
-**Nothing here is code but one thing:** a few lines of Additional CSS for the topic cards, described below.  Every other line is a choice made in the Site Editor, using fonts, colors and blocks the theme ships.  The four `.html` files are the templates as the editor saves them, kept here so the site can be rebuilt.  A site owner cannot apply them alone: changing a template needs an Administrator, so on this platform it is something a group asks the hosting team for.
+**Nothing here is code but one thing:** a few lines of Additional CSS, for the topic cards and the focus rings, described below.  Every other line is a choice made in the Site Editor, using fonts, colors and blocks the theme ships.  The four `.html` files are the templates as the editor saves them, kept here so the site can be rebuilt.  A site owner cannot apply them alone: changing a template needs an Administrator, so on this platform it is something a group asks the hosting team for.
 
 It was worked out on a throwaway WordPress 7.1.5 in a container with the guide's 23 pages loaded, and looked at in one browser at a desktop and a phone width.
 
@@ -22,7 +22,7 @@ It was worked out on a throwaway WordPress 7.1.5 in a container with the guide's
 | Header (a template part) | `header.html` | The theme's ordinary header in its section style **Style 4** (which is Accent 3, so the site's color) with the text set to **Base**, white.  A **Site Logo** block, 76 pixels wide, sits before the site's name: it shows the logo the site has been given and draws nothing on a site with none.  **The menu is written here, as short labels in small capitals** (Navigation: size Small, letter case Uppercase, letter spacing 0.08 em, appearance Semi Bold, block spacing 30 pixels), because a row of page titles reads as a sentence.  Two of its items are folds, each holding a **Page List** set to one section's parent, so a page added to a section joins the menu by itself. |
 | Pages | `page.html` | The header's band carries on down and holds three things: the **Breadcrumbs** block, the page's title in the serif, and the **Time to Read** block.  Links in the band are set to Base so the trail can be read.  Then the text on paper, in the theme's reading width. |
 | Front Page | `front-page.html` | A **Cover** with no picture: a gradient from the site's color down to the same color at half its light, at least 46% of the screen tall.  On it, the title at up to 5 rem, the site's tagline in italic, and a **Search** block whose button is white, as the words on the cover are, so it shows on any color the words do. |
-| Footer (a template part) | `footer.html` | The section style **Style 1**, a warm off-white, in three **Columns**: the site's name, tagline, a Search block and any links the site gives; then, for each of the two sections, a **Navigation** block set vertical holding a Page List, which is a list of the section's pages with no bullets.  It is the map of the site.  The theme's own footer ships with eight links to pages a site does not have. |
+| Footer (a template part) | `footer.html` | The section style **Style 1**, a warm off-white, in three **Columns**: the site's name, tagline, a Search block and any links the site gives; then, for each of the two sections, a **Page List** under its heading: the section's pages, with no bullets.  It is the map of the site.  (A Page List inside a vertical Navigation looks the same, but WordPress then writes a list straight inside a list, which a screen reader announces wrongly.)  The theme's own footer ships with eight links to pages a site does not have. |
 
 **What of WordPress this shows, all of it as it comes:** a type pairing and a palette from the theme; section styles; a Cover with a gradient; fluid type that shrinks with the screen; the Navigation block with folds and its own phone menu; Page Lists that keep themselves up to date; Breadcrumbs; Time to Read; Search; Columns that stack on a phone; a Grid that needs no breakpoints.
 
@@ -34,12 +34,19 @@ It was worked out on a throwaway WordPress 7.1.5 in a container with the guide's
 
 A page that would otherwise be a wall of cards can show only their titles.  In the source this is `> [!TOPICS]` in place of `> [!CARDS]`; the converter makes each card a **Details** block, with the title as what shows and the words inside, and puts the class `is-topics` on the grid around them (Advanced, Additional CSS class(es), as a person would type it).
 
-- **A tap or a key** opens a topic as any Details block opens.  This part needs no CSS at all.
-- **A mouse opens it by pointing.**  The words drop below the card, over whatever follows, so nothing on the page moves while the pointer crosses the grid.  This is the CSS, in `apply.php`, and it only applies where the device has a fine pointer.
-- **The title shows a plus,** which turns to a cross when the topic is open, and keyboard focus gets a ring in the site's color.
-- **A browser without `::details-content`** (anything older than about 2025) ignores the pointing and keeps the click.
+- **A click, a tap or a key** opens a topic as any Details block opens, and the words show only then, in the card, pushing what follows down.  A screen reader's "collapsed" and "expanded" are always true.
+- **Pointing lifts the card** with a shadow, to say it can be opened.  It shows no words.  Until 2026-12-17 pointing opened the words over what followed; that failed WCAG 1.4.13, since Escape could not close them without a script, and a screen reader heard "collapsed" while they showed.
+- **The title shows a plus,** which turns to a cross when the topic is open; a screen reader doesn't hear it.  Keyboard focus gets a ring in the site's color.
+- **Reduced motion:** the plus doesn't turn and the shadow doesn't fade for someone whose system asks for less motion.
 
-The words are in the page, open or closed, so search and screen readers find all of them.
+The words are in the page, open or closed, so search finds all of them.
+
+## Focus rings and the menu's folds (Styles, Additional CSS)
+
+- **A link's ring is its own words' color,** so it is white on the header, the band and the cover, and the site's color on paper.  This one is a Styles setting (Elements, Link, Focus), not CSS.
+- **A field's or a button's ring on the header, the band or the cover is white,** with a 2-pixel gap.  The theme's own is dark, and can't be seen there.
+- **WordPress's own "Skip to content"** is a pale box over the header when it has focus; its ring is drawn inside the box, where it can be seen.
+- **A fold's toggle in the menu** is drawn 9 pixels square, too small to press.  It is given a 24-pixel square, reaching into the space after it, so the menu is laid out as before.  Its ring is drawn round the arrow.
 
 ## The ways in, as cards (drawn; the converter does not write them yet)
 

@@ -189,6 +189,13 @@ $styles['typography'] = array_merge(
 	)
 );
 $styles['elements']['link']['color']['text']        = 'var:preset|color|accent-3';
+// A link's focus ring is its own words' color: white on the band, the site's color on paper.
+$styles['elements']['link'][':focus']['outline']   = array(
+	'color'  => 'currentColor',
+	'style'  => 'solid',
+	'width'  => '2px',
+	'offset' => '2px',
+);
 $styles['elements']['heading']['typography']['fontWeight'] = '500';
 $styles['blocks']['core/heading']['spacing']['margin']    = array( 'top' => '2.25rem' );
 $title_now                                         = isset( $styles['blocks']['core/site-title']['typography'] ) ? $styles['blocks']['core/site-title']['typography'] : array();
@@ -207,28 +214,59 @@ $styles['blocks']['core/list-item']['spacing']['margin'] = array(
 	'bottom' => '0.5em',
 );
 
-// Styles, Additional CSS: topic cards.  A card made by md2blocks' [!TOPICS]
-// holds a Details block; the class "is-topics" is on the grid around them.
-// A tap or a key opens one as any Details block opens.  A mouse opens it by
-// pointing: the words drop below the card, over what follows, so nothing on
-// the page moves.  A browser without ::details-content just keeps the click.
+// Styles, Additional CSS.  First the focus rings and the menu's folds:
+// - On the band and the cover the words are white, and so is a field's or a
+//   button's ring there; the theme's own is dark, and can't be seen on them.
+// - A fold's toggle in the menu is drawn 9 pixels square.  It is given a
+//   24-pixel square to press, reaching into the space after it, so the menu
+//   is laid out as before; its ring is drawn round the arrow.
 $styles['css'] = implode(
+	'',
+	array(
+		':is(.is-style-section-4,.wp-block-cover) :is(input,button,.wp-element-button):focus-visible{outline:2px solid var(--wp--preset--color--base);outline-offset:2px}',
+		// WordPress's own "Skip to content" shows as a pale box over the header; its ring is drawn inside the box.
+		'#wp-skip-link:focus{outline-offset:-5px}',
+		'.wp-block-navigation .wp-block-navigation__submenu-icon{display:inline-flex;align-items:center;justify-content:flex-start;box-sizing:border-box;width:24px;height:24px;margin:calc((.6em - 24px)/2) calc(.6em - 24px) calc((.6em - 24px)/2) .25em}',
+		'.wp-block-navigation .wp-block-navigation__submenu-icon svg{flex:none;width:.6em;height:.6em}',
+		'.wp-block-navigation .wp-block-navigation__submenu-icon:focus-visible{outline:none}',
+		'.wp-block-navigation .wp-block-navigation__submenu-icon:focus-visible svg{outline:2px solid currentColor;outline-offset:1px}',
+	)
+);
+
+// The footer's map is two Page Lists, each under its heading: no bullets,
+// the words' own color, underlined when pointed at or focused.
+$styles['css'] .= implode(
+	'',
+	array(
+		'footer .wp-block-page-list{list-style:none;padding:0;display:flex;flex-direction:column;gap:var(--wp--preset--spacing--20)}',
+		'footer .wp-block-page-list a{color:inherit;text-decoration:none}',
+		'footer .wp-block-page-list a:is(:hover,:focus){text-decoration:underline}',
+	)
+);
+
+// Topic cards.  A card made by md2blocks' [!TOPICS] holds a Details block;
+// the class "is-topics" is on the grid around them.  A click, a tap or a key
+// opens one as any Details block opens, and its words show only then, so a
+// screen reader's "expanded" is always true.  Pointing lifts the card, to say
+// it can be opened; it shows no words, since words shown by pointing would
+// need a script to be closed by Escape.  Nothing turns or fades for someone
+// whose system asks for less motion.
+$styles['css'] .= implode(
 	'',
 	array(
 		'.is-topics .wp-block-details{align-self:stretch}',
 		'.is-topics .wp-block-details summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:baseline;gap:1rem;font-family:var(--wp--preset--font-family--literata);font-weight:500}',
 		'.is-topics .wp-block-details summary::-webkit-details-marker{display:none}',
-		'.is-topics .wp-block-details summary::after{content:"+";flex:none;font-size:1.5em;line-height:1;color:var(--wp--preset--color--accent-3);transition:transform .2s}',
+		'.is-topics .wp-block-details summary::after{content:"+";content:"+"/"";flex:none;font-size:1.5em;line-height:1;color:var(--wp--preset--color--accent-3)}',
 		'.is-topics .wp-block-details summary:focus-visible{outline:2px solid var(--wp--preset--color--accent-3);outline-offset:4px}',
 		'.is-topics .wp-block-details[open] summary::after{transform:rotate(45deg)}',
 		'.is-topics .wp-block-details p{margin-top:.75rem}',
 		'@media (hover:hover) and (pointer:fine){',
-		'.is-topics>.wp-block-group{position:relative;transition:box-shadow .2s}',
-		'.is-topics .wp-block-details,.is-topics .wp-block-details::details-content{background:inherit}',
-		'.is-topics>.wp-block-group:is(:hover,:has(summary:focus-visible),:has(details[open])){z-index:2;box-shadow:0 .75rem 2rem rgb(0 0 0/.14)}',
-		'.is-topics>.wp-block-group:is(:hover,:has(summary:focus-visible)) .wp-block-details::details-content{content-visibility:visible}',
-		'.is-topics>.wp-block-group:is(:hover,:has(summary:focus-visible)) .wp-block-details::details-content,.is-topics .wp-block-details[open]::details-content{position:absolute;left:0;right:0;top:100%;padding:0 var(--wp--preset--spacing--30) var(--wp--preset--spacing--30);box-shadow:0 .75rem 2rem rgb(0 0 0/.14);clip-path:inset(0 -2rem -2rem -2rem)}',
-		'.is-topics .wp-block-details p{margin-top:0}',
+		'.is-topics>.wp-block-group:is(:hover,:has(summary:focus-visible)){box-shadow:0 .75rem 2rem rgb(0 0 0/.14)}',
+		'}',
+		'@media (prefers-reduced-motion:no-preference){',
+		'.is-topics .wp-block-details summary::after{transition:transform .2s}',
+		'.is-topics>.wp-block-group{transition:box-shadow .2s}',
 		'}',
 	)
 );

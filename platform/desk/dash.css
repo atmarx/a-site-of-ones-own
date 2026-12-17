@@ -70,6 +70,8 @@
 .rwh-dash .bar-inst { opacity: 0.85; }
 .rwh-dash .bar-me { margin-left: auto; font-weight: var(--d-label-weight); }
 .rwh-dash .bar a { color: inherit; }
+/* The bar is the accent color in light, so a ring there takes the bar's words' color. */
+.rwh-dash .bar :focus-visible { outline-color: currentColor; }
 .rwh-dash[data-scheme="dark"] .bar { background: var(--d-surface); color: var(--d-ink); border-bottom: 2px solid var(--d-accent); }
 
 /* The page */
@@ -292,9 +294,10 @@
 .rwh-dash .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: var(--d-md) var(--d-xl); padding: var(--d-md) var(--d-lg); }
 .rwh-dash .card-title { font: 700 calc(var(--d-h2) * 1.15) / 1.15 var(--d-display); }
 .rwh-dash .card .site-where { margin-top: 2px; }
-/* The site's address is the way to it, in the list as on a card.  In a row it keeps the row's quiet color. */
-.rwh-dash .row .site-where a { color: inherit; }
-.rwh-dash .row .site-where a:hover, .rwh-dash .row .site-where a:focus-visible { color: var(--d-accent); }
+/* The site's address is the way to it on a card.  A row is the fold's button and holds no link, so the way to the
+   site is the same address as the opened sheet's first line, at least 24 pixels tall, to be pressed. */
+.rwh-dash .site-visit { font-size: var(--d-small); }
+.rwh-dash .site-visit a { display: inline-flex; align-items: center; min-height: 24px; }
 .rwh-dash .card-standing { margin-top: var(--d-xs); }
 .rwh-dash .card-go { display: flex; align-items: center; gap: var(--d-xs); max-width: 16rem; }
 .rwh-dash .card .sheet { padding: var(--d-md) var(--d-lg) var(--d-sm); }

@@ -67,18 +67,16 @@ class ApplyingTheGuidesDesign(unittest.TestCase):
         for section in ("site-pages", "how-it-works"):
             self.assertIn('<!-- wp:page-list {"parentPageID":{{id:%s}},"isNested":true} /-->' % section, header)
 
-    def test_the_footers_lists_are_menus_and_a_missing_section_takes_the_whole_menu(self):
+    def test_the_footers_lists_are_page_lists_and_a_missing_section_takes_the_whole_list(self):
         footer = (HERE / "footer.html").read_text()
-        for section, label in (("site-pages", "Site pages"), ("how-it-works", "How it works")):
+        # A Page List of its own, not inside a Navigation: there WordPress puts the page
+        # list's own <ul> straight inside the menu's, a list inside a list (WCAG 1.3.1).
+        self.assertNotIn("wp:navigation", footer)
+        for section in ("site-pages", "how-it-works"):
             lines = [line for line in footer.splitlines() if "{{id:%s}}" % section in line]
-            self.assertEqual(len(lines), 1, section)
-            # One line, opened and closed, so the line can go as a whole: a menu left
-            # empty would fill itself with every page on the site.
-            self.assertTrue(lines[0].startswith('<!-- wp:navigation {"overlayMenu":"never","ariaLabel":"%s",' % label), section)
-            self.assertIn('"orientation":"vertical"', lines[0])
-            self.assertIn('<!-- wp:page-list {"parentPageID":{{id:%s}}} /-->' % section, lines[0])
-            self.assertTrue(lines[0].endswith("<!-- /wp:navigation -->"), section)
-        self.assertIn("'/^<!-- wp:navigation(?:-submenu)? [^\\n]*\\{\\{id:", SCRIPT)
+            # One block on one line, so it goes whole: a Page List with no parent lists every page on the site.
+            self.assertEqual(lines, ['<!-- wp:page-list {"parentPageID":{{id:%s}},"fontSize":"medium"} /-->' % section])
+        self.assertIn("'/<!-- wp:page-list \\{\"parentPageID\":\\{\\{id:", SCRIPT)
 
     def test_the_color_is_the_institutions_to_give_and_a_gentle_blue_when_none_is(self):
         # xram, 2026-12-09: "the Violet is a little loud.  Let's let the org choose it.  We pick a

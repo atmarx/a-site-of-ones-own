@@ -274,13 +274,17 @@
 	}
 
 	/* ---- a site as a row of the outline ---- */
+	// The row is the fold's button, and a button holds no link: the address is words here, and the way to the
+	// site is the same address, a link, as the opened sheet's first line.  Each cell says its column's name to a
+	// screen reader, as the column heads are drawn for the eye alone.
 	const row = ( site ) => '<details id="site-' + esc( site.domain ) + '" class="site' + ( site.held ? ' site-held' : '' ) + '"><summary class="row">'
-		+ '<span class="cell-name"><span class="site-title">' + esc( site.title ) + ( site.held || ! site.public ? ' ' + view( site ) : '' ) + '</span><span class="site-where">' + visit( site ) + '</span></span>'
-		+ '<span class="cell-who">' + esc( faculty( site ) ) + '</span>'
+		+ '<span class="cell-name"><span class="site-title">' + esc( site.title ) + ( site.held || ! site.public ? ' ' + view( site ) : '' ) + '</span><span class="site-where">' + esc( site.domain ) + '</span></span>'
+		+ '<span class="cell-who"><span class="vh">Who runs it: </span>' + esc( faculty( site ) ) + '</span>'
 		// A site of files is published, not edited: the column says which kind it is, never "Not yet".
-		+ '<span class="cell-edited">' + ( site.changed ? esc( site.ago ) : ( files( site ) ? 'Files' : 'Not yet' ) ) + '</span>'
-		+ strip( [ site ], false ) + words( [ site ], false ) + '<span class="cell-space">' + space( site ) + '</span>'
-		+ '<span class="chev" aria-hidden="true"></span></summary>' + sheet( site ) + '</details>';
+		+ '<span class="cell-edited"><span class="vh">Last edited: </span>' + ( site.changed ? esc( site.ago ) : ( files( site ) ? 'Files' : 'Not yet' ) ) + '</span>'
+		+ strip( [ site ], false ) + words( [ site ], false ) + '<span class="cell-space"><span class="vh">Space used: </span>' + space( site ) + '</span>'
+		+ '<span class="chev" aria-hidden="true"></span></summary>'
+		+ sheet( site ).replace( '<div class="sheet">', '<div class="sheet"><p class="site-visit">' + visit( site ) + '</p>' ) + '</details>';
 
 	function branch( node, depth ) {
 		const all = sites.filter( ( s ) => under( node.code ).includes( s.node ) );

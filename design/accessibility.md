@@ -74,6 +74,6 @@ A check is only "passed" with the evidence of each:
 5. **Reduced motion:** the page emulated with `reducedMotion: 'reduce'`.  Nothing moves.
 6. **Contrast over pictures:** sample the brightest pixels behind hero text in a screenshot and compute the ratio.  axe can't see through images.
 
-axe finds about a third of real problems.  The rest need eyes: whether alt text is true, whether headings make sense read alone, whether the reading order matches the visual order.  Say which of those you looked at and which you didn't.
+axe tests only what a machine can decide, and on our own pages it has passed things the other five checks failed.  The rest need eyes: whether alt text is true, whether headings make sense read alone, whether the reading order matches the visual order.  Say which of those you looked at and which you didn't.
 
 **Not checked by us, ever, unless someone does it:** a real screen reader session (NVDA, VoiceOver), and real users.  Say so in every report.

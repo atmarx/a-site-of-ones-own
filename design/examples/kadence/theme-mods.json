@@ -1,0 +1,692 @@
+{
+    "theme": "kadence 1.6.0.2",
+    "theme_mods": {
+        "load_fonts_local": true,
+        "base_font": {
+            "size": {
+                "desktop": 19,
+                "tablet": 18,
+                "mobile": 18
+            },
+            "lineHeight": {
+                "desktop": 1.65
+            },
+            "family": "Source Sans Pro",
+            "google": true,
+            "weight": "400",
+            "variant": "regular",
+            "color": "palette4"
+        },
+        "load_base_italic": true,
+        "heading_font": {
+            "family": "Playfair Display",
+            "google": true,
+            "variant": [
+                "regular",
+                "500",
+                "600",
+                "700"
+            ]
+        },
+        "h1_font": {
+            "size": {
+                "desktop": 52,
+                "mobile": 38
+            },
+            "lineHeight": {
+                "desktop": 1.12
+            },
+            "family": "inherit",
+            "google": false,
+            "weight": "600",
+            "variant": "600",
+            "color": "palette3"
+        },
+        "h2_font": {
+            "size": {
+                "desktop": 36,
+                "mobile": 30
+            },
+            "lineHeight": {
+                "desktop": 1.2
+            },
+            "family": "inherit",
+            "google": false,
+            "weight": "600",
+            "variant": "600",
+            "color": "palette3"
+        },
+        "h3_font": {
+            "size": {
+                "desktop": 26,
+                "mobile": 23
+            },
+            "lineHeight": {
+                "desktop": 1.3
+            },
+            "family": "inherit",
+            "google": false,
+            "weight": "600",
+            "variant": "600",
+            "color": "palette3"
+        },
+        "h4_font": {
+            "size": {
+                "desktop": 21
+            },
+            "lineHeight": {
+                "desktop": 1.4
+            },
+            "family": "inherit",
+            "google": false,
+            "weight": "600",
+            "variant": "600",
+            "color": "palette3"
+        },
+        "brand_typography": {
+            "size": {
+                "desktop": 25,
+                "mobile": 22
+            },
+            "lineHeight": {
+                "desktop": 1.2
+            },
+            "family": "Playfair Display",
+            "google": true,
+            "weight": "600",
+            "variant": "600",
+            "color": "palette3"
+        },
+        "primary_navigation_typography": {
+            "size": {
+                "desktop": 17
+            },
+            "lineHeight": {
+                "desktop": ""
+            },
+            "family": "inherit",
+            "google": false,
+            "weight": "600",
+            "variant": "600"
+        },
+        "primary_navigation_color": {
+            "color": "palette4",
+            "hover": "palette1",
+            "active": "palette3"
+        },
+        "primary_navigation_style": "underline",
+        "buttons_typography": {
+            "size": {
+                "desktop": 17
+            },
+            "lineHeight": {
+                "desktop": ""
+            },
+            "family": "inherit",
+            "google": false,
+            "weight": "600",
+            "variant": "600"
+        },
+        "buttons_border_radius": {
+            "size": {
+                "mobile": "",
+                "tablet": "",
+                "desktop": 2
+            },
+            "unit": {
+                "mobile": "px",
+                "tablet": "px",
+                "desktop": "px"
+            }
+        },
+        "content_narrow_width": {
+            "size": 860,
+            "unit": "px"
+        },
+        "page_layout": "narrow",
+        "page_title_align": {
+            "mobile": "",
+            "tablet": "",
+            "desktop": "left"
+        },
+        "page_title_height": {
+            "size": {
+                "mobile": 180,
+                "tablet": "",
+                "desktop": 220
+            },
+            "unit": {
+                "mobile": "px",
+                "tablet": "px",
+                "desktop": "px"
+            }
+        },
+        "page_title_background": {
+            "desktop": {
+                "color": "palette7"
+            }
+        },
+        "page_title_font": {
+            "size": {
+                "desktop": 56,
+                "mobile": 38
+            },
+            "lineHeight": {
+                "desktop": 1.1
+            },
+            "family": "inherit",
+            "google": false,
+            "weight": "600",
+            "variant": "600",
+            "color": "palette3"
+        },
+        "post_archive_title_background": {
+            "desktop": {
+                "color": "palette7"
+            }
+        },
+        "post_archive_title_align": {
+            "mobile": "",
+            "tablet": "",
+            "desktop": "left"
+        },
+        "post_archive_title_height": {
+            "size": {
+                "mobile": 180,
+                "tablet": "",
+                "desktop": 220
+            },
+            "unit": {
+                "mobile": "px",
+                "tablet": "px",
+                "desktop": "px"
+            }
+        },
+        "post_archive_element_categories": {
+            "enabled": false,
+            "style": "normal",
+            "divider": "vline"
+        },
+        "post_archive_element_excerpt": {
+            "enabled": true,
+            "words": 30,
+            "fullContent": false
+        },
+        "post_archive_item_title_font": {
+            "size": {
+                "desktop": 26,
+                "mobile": 24
+            },
+            "lineHeight": {
+                "desktop": 1.25
+            },
+            "family": "inherit",
+            "google": false,
+            "weight": "",
+            "variant": ""
+        },
+        "post_title_element_categories": {
+            "enabled": false,
+            "style": "normal",
+            "divider": "vline"
+        },
+        "header_main_height": {
+            "size": {
+                "mobile": 72,
+                "tablet": "",
+                "desktop": 88
+            },
+            "unit": {
+                "mobile": "px",
+                "tablet": "px",
+                "desktop": "px"
+            }
+        },
+        "transparent_header_enable": true,
+        "transparent_header_archive": true,
+        "transparent_header_page": true,
+        "transparent_header_post": true,
+        "transparent_header_site_title_color": {
+            "color": "palette9"
+        },
+        "transparent_header_navigation_color": {
+            "color": "palette9",
+            "hover": "palette9",
+            "active": "palette9"
+        },
+        "header_popup_background": {
+            "desktop": {
+                "color": "palette3"
+            }
+        },
+        "mobile_navigation_color": {
+            "color": "palette9",
+            "hover": "palette9",
+            "active": "palette9"
+        },
+        "mobile_navigation_background": {
+            "color": "",
+            "hover": "",
+            "active": "palette1"
+        },
+        "mobile_navigation_typography": {
+            "size": {
+                "desktop": 19
+            },
+            "lineHeight": {
+                "desktop": ""
+            },
+            "family": "inherit",
+            "google": false,
+            "weight": "600",
+            "variant": "600"
+        },
+        "footer_items": {
+            "top": {
+                "top_1": [],
+                "top_2": [],
+                "top_3": [],
+                "top_4": [],
+                "top_5": []
+            },
+            "middle": {
+                "middle_1": [
+                    "footer-widget1"
+                ],
+                "middle_2": [
+                    "footer-widget2"
+                ],
+                "middle_3": [
+                    "footer-widget3"
+                ],
+                "middle_4": [],
+                "middle_5": []
+            },
+            "bottom": {
+                "bottom_1": [
+                    "footer-html"
+                ],
+                "bottom_2": [],
+                "bottom_3": [],
+                "bottom_4": [],
+                "bottom_5": []
+            }
+        },
+        "footer_wrap_background": {
+            "desktop": {
+                "color": "palette3"
+            }
+        },
+        "footer_middle_columns": "3",
+        "footer_middle_layout": {
+            "mobile": "row",
+            "tablet": "",
+            "desktop": "left-half"
+        },
+        "footer_middle_top_spacing": {
+            "size": {
+                "mobile": "48",
+                "tablet": "",
+                "desktop": "72"
+            },
+            "unit": {
+                "mobile": "px",
+                "tablet": "px",
+                "desktop": "px"
+            }
+        },
+        "footer_middle_bottom_spacing": {
+            "size": {
+                "mobile": "24",
+                "tablet": "",
+                "desktop": "40"
+            },
+            "unit": {
+                "mobile": "px",
+                "tablet": "px",
+                "desktop": "px"
+            }
+        },
+        "footer_middle_widget_content": {
+            "size": {
+                "desktop": 17
+            },
+            "lineHeight": {
+                "desktop": 1.6
+            },
+            "family": "inherit",
+            "google": false,
+            "weight": "",
+            "variant": "",
+            "color": "#D5DEE8"
+        },
+        "footer_middle_widget_content_color": {
+            "color": "#FFFFFF",
+            "hover": "#FFFFFF"
+        },
+        "footer_middle_widget_title": {
+            "size": {
+                "desktop": ""
+            },
+            "lineHeight": {
+                "desktop": ""
+            },
+            "family": "inherit",
+            "google": false,
+            "weight": "",
+            "variant": "",
+            "color": "#FFFFFF"
+        },
+        "footer_middle_link_style": "plain",
+        "footer_bottom_top_border": {
+            "desktop": {
+                "width": 1,
+                "unit": "px",
+                "style": "solid",
+                "color": "rgba(255,255,255,0.18)"
+            }
+        },
+        "footer_html_typography": {
+            "size": {
+                "desktop": 16
+            },
+            "lineHeight": {
+                "desktop": ""
+            },
+            "family": "inherit",
+            "google": false,
+            "weight": "",
+            "variant": "",
+            "color": "#D5DEE8"
+        },
+        "footer_html_link_color": {
+            "color": "#FFFFFF",
+            "hover": "#FFFFFF"
+        },
+        "footer_html_content": "{copyright} {year} {site-title}"
+    },
+    "options": {
+        "kadence_global_palette": {
+            "palette": [
+                {
+                    "color": "#2F5D8A",
+                    "slug": "palette1",
+                    "name": "Palette Color 1"
+                },
+                {
+                    "color": "#234869",
+                    "slug": "palette2",
+                    "name": "Palette Color 2"
+                },
+                {
+                    "color": "#14202E",
+                    "slug": "palette3",
+                    "name": "Palette Color 3"
+                },
+                {
+                    "color": "#243244",
+                    "slug": "palette4",
+                    "name": "Palette Color 4"
+                },
+                {
+                    "color": "#3E4C5E",
+                    "slug": "palette5",
+                    "name": "Palette Color 5"
+                },
+                {
+                    "color": "#56657A",
+                    "slug": "palette6",
+                    "name": "Palette Color 6"
+                },
+                {
+                    "color": "#E4ECF4",
+                    "slug": "palette7",
+                    "name": "Palette Color 7"
+                },
+                {
+                    "color": "#F3F6FA",
+                    "slug": "palette8",
+                    "name": "Palette Color 8"
+                },
+                {
+                    "color": "#FFFFFF",
+                    "slug": "palette9",
+                    "name": "Palette Color 9"
+                },
+                {
+                    "color": "#FfFfFf",
+                    "slug": "palette10",
+                    "name": "Palette Color Complement"
+                },
+                {
+                    "color": "#13612e",
+                    "slug": "palette11",
+                    "name": "Palette Color Success"
+                },
+                {
+                    "color": "#1159af",
+                    "slug": "palette12",
+                    "name": "Palette Color Info"
+                },
+                {
+                    "color": "#b82105",
+                    "slug": "palette13",
+                    "name": "Palette Color Alert"
+                },
+                {
+                    "color": "#f7630c",
+                    "slug": "palette14",
+                    "name": "Palette Color Warning"
+                },
+                {
+                    "color": "#f5a524",
+                    "slug": "palette15",
+                    "name": "Palette Color Rating"
+                }
+            ],
+            "second-palette": [
+                {
+                    "color": "#2F5D8A",
+                    "slug": "palette1",
+                    "name": "Palette Color 1"
+                },
+                {
+                    "color": "#234869",
+                    "slug": "palette2",
+                    "name": "Palette Color 2"
+                },
+                {
+                    "color": "#14202E",
+                    "slug": "palette3",
+                    "name": "Palette Color 3"
+                },
+                {
+                    "color": "#243244",
+                    "slug": "palette4",
+                    "name": "Palette Color 4"
+                },
+                {
+                    "color": "#3E4C5E",
+                    "slug": "palette5",
+                    "name": "Palette Color 5"
+                },
+                {
+                    "color": "#56657A",
+                    "slug": "palette6",
+                    "name": "Palette Color 6"
+                },
+                {
+                    "color": "#E4ECF4",
+                    "slug": "palette7",
+                    "name": "Palette Color 7"
+                },
+                {
+                    "color": "#F3F6FA",
+                    "slug": "palette8",
+                    "name": "Palette Color 8"
+                },
+                {
+                    "color": "#FFFFFF",
+                    "slug": "palette9",
+                    "name": "Palette Color 9"
+                },
+                {
+                    "color": "#FfFfFf",
+                    "slug": "palette10",
+                    "name": "Palette Color Complement"
+                },
+                {
+                    "color": "#13612e",
+                    "slug": "palette11",
+                    "name": "Palette Color Success"
+                },
+                {
+                    "color": "#1159af",
+                    "slug": "palette12",
+                    "name": "Palette Color Info"
+                },
+                {
+                    "color": "#b82105",
+                    "slug": "palette13",
+                    "name": "Palette Color Alert"
+                },
+                {
+                    "color": "#f7630c",
+                    "slug": "palette14",
+                    "name": "Palette Color Warning"
+                },
+                {
+                    "color": "#f5a524",
+                    "slug": "palette15",
+                    "name": "Palette Color Rating"
+                }
+            ],
+            "third-palette": [
+                {
+                    "color": "#2F5D8A",
+                    "slug": "palette1",
+                    "name": "Palette Color 1"
+                },
+                {
+                    "color": "#234869",
+                    "slug": "palette2",
+                    "name": "Palette Color 2"
+                },
+                {
+                    "color": "#14202E",
+                    "slug": "palette3",
+                    "name": "Palette Color 3"
+                },
+                {
+                    "color": "#243244",
+                    "slug": "palette4",
+                    "name": "Palette Color 4"
+                },
+                {
+                    "color": "#3E4C5E",
+                    "slug": "palette5",
+                    "name": "Palette Color 5"
+                },
+                {
+                    "color": "#56657A",
+                    "slug": "palette6",
+                    "name": "Palette Color 6"
+                },
+                {
+                    "color": "#E4ECF4",
+                    "slug": "palette7",
+                    "name": "Palette Color 7"
+                },
+                {
+                    "color": "#F3F6FA",
+                    "slug": "palette8",
+                    "name": "Palette Color 8"
+                },
+                {
+                    "color": "#FFFFFF",
+                    "slug": "palette9",
+                    "name": "Palette Color 9"
+                },
+                {
+                    "color": "#FfFfFf",
+                    "slug": "palette10",
+                    "name": "Palette Color Complement"
+                },
+                {
+                    "color": "#13612e",
+                    "slug": "palette11",
+                    "name": "Palette Color Success"
+                },
+                {
+                    "color": "#1159af",
+                    "slug": "palette12",
+                    "name": "Palette Color Info"
+                },
+                {
+                    "color": "#b82105",
+                    "slug": "palette13",
+                    "name": "Palette Color Alert"
+                },
+                {
+                    "color": "#f7630c",
+                    "slug": "palette14",
+                    "name": "Palette Color Warning"
+                },
+                {
+                    "color": "#f5a524",
+                    "slug": "palette15",
+                    "name": "Palette Color Rating"
+                }
+            ],
+            "active": "palette"
+        }
+    },
+    "nav_menu": {
+        "name": "Main",
+        "locations": [
+            "primary",
+            "mobile"
+        ],
+        "items": [
+            {
+                "label": "Research",
+                "page": "research"
+            },
+            {
+                "label": "People",
+                "page": "people"
+            },
+            {
+                "label": "Publications",
+                "page": "publications"
+            },
+            {
+                "label": "Join us",
+                "page": "join-us"
+            },
+            {
+                "label": "Contact",
+                "page": "contact"
+            }
+        ]
+    },
+    "footer_widgets": {
+        "footer1": [
+            "<!-- wp:group {\"layout\":{\"type\":\"default\"}} --><div class=\"wp-block-group\">\n<!-- wp:heading {\"level\":2,\"style\":{\"typography\":{\"fontSize\":\"1.75rem\",\"lineHeight\":\"1.2\"},\"color\":{\"text\":\"#FFFFFF\"}}} --><h2 class=\"wp-block-heading has-text-color\" style=\"color:#FFFFFF;font-size:1.75rem;line-height:1.2\">Example Group</h2><!-- /wp:heading -->\n<!-- wp:paragraph --><p>Department of Example Studies<br>Room 000, Example Hall<br>Your university</p><!-- /wp:paragraph -->\n</div><!-- /wp:group -->"
+        ],
+        "footer2": [
+            "<!-- wp:group {\"layout\":{\"type\":\"default\"}} --><div class=\"wp-block-group\"><!-- wp:heading {\"level\":2,\"style\":{\"typography\":{\"textTransform\":\"uppercase\",\"letterSpacing\":\"0.1em\",\"fontWeight\":\"700\",\"fontSize\":\"0.875rem\",\"lineHeight\":\"1.4\"},\"elements\":{\"link\":{\"color\":{\"text\":\"#FFFFFF\"}}},\"color\":{\"text\":\"#FFFFFF\"},\"spacing\":{\"margin\":{\"bottom\":\"1rem\"}}}} --><h2 class=\"wp-block-heading has-text-color has-link-color\" style=\"color:#FFFFFF;margin-bottom:1rem;font-size:0.875rem;font-weight:700;letter-spacing:0.1em;line-height:1.4;text-transform:uppercase\">The group</h2><!-- /wp:heading --><!-- wp:navigation {\"ariaLabel\":\"The group\",\"overlayMenu\":\"never\",\"layout\":{\"type\":\"flex\",\"orientation\":\"vertical\"},\"style\":{\"spacing\":{\"blockGap\":\"0.5rem\"}}} --><!-- wp:navigation-link {\"label\":\"Research\",\"url\":\"{{ site }}/research/\",\"kind\":\"custom\"} /--><!-- wp:navigation-link {\"label\":\"People\",\"url\":\"{{ site }}/people/\",\"kind\":\"custom\"} /--><!-- wp:navigation-link {\"label\":\"Principal investigator\",\"url\":\"{{ site }}/principal-investigator/\",\"kind\":\"custom\"} /--><!-- wp:navigation-link {\"label\":\"Publications\",\"url\":\"{{ site }}/publications/\",\"kind\":\"custom\"} /--><!-- /wp:navigation --></div><!-- /wp:group -->"
+        ],
+        "footer3": [
+            "<!-- wp:group {\"layout\":{\"type\":\"default\"}} --><div class=\"wp-block-group\"><!-- wp:heading {\"level\":2,\"style\":{\"typography\":{\"textTransform\":\"uppercase\",\"letterSpacing\":\"0.1em\",\"fontWeight\":\"700\",\"fontSize\":\"0.875rem\",\"lineHeight\":\"1.4\"},\"elements\":{\"link\":{\"color\":{\"text\":\"#FFFFFF\"}}},\"color\":{\"text\":\"#FFFFFF\"},\"spacing\":{\"margin\":{\"bottom\":\"1rem\"}}}} --><h2 class=\"wp-block-heading has-text-color has-link-color\" style=\"color:#FFFFFF;margin-bottom:1rem;font-size:0.875rem;font-weight:700;letter-spacing:0.1em;line-height:1.4;text-transform:uppercase\">Visit and join</h2><!-- /wp:heading --><!-- wp:navigation {\"ariaLabel\":\"Visit and join\",\"overlayMenu\":\"never\",\"layout\":{\"type\":\"flex\",\"orientation\":\"vertical\"},\"style\":{\"spacing\":{\"blockGap\":\"0.5rem\"}}} --><!-- wp:navigation-link {\"label\":\"Equipment and facilities\",\"url\":\"{{ site }}/equipment/\",\"kind\":\"custom\"} /--><!-- wp:navigation-link {\"label\":\"News\",\"url\":\"{{ site }}/news/\",\"kind\":\"custom\"} /--><!-- wp:navigation-link {\"label\":\"Join us\",\"url\":\"{{ site }}/join-us/\",\"kind\":\"custom\"} /--><!-- wp:navigation-link {\"label\":\"Contact\",\"url\":\"{{ site }}/contact/\",\"kind\":\"custom\"} /--><!-- wp:navigation-link {\"label\":\"Using Kadence well\",\"url\":\"{{ site }}/using-this-theme/\",\"kind\":\"custom\"} /--><!-- /wp:navigation --></div><!-- /wp:group -->"
+        ]
+    },
+    "additional_css": "/* Kadence's menu underlines on hover; this gives keyboard focus the same. */\n.header-navigation[class*=header-navigation-style-underline] .header-menu-container>ul>li>a:focus-visible:after{transform:scale(1,1) translate(50%,0)}\n/* The site's name underlines when pointed at or focused, like the menu. */\n.site-branding a.brand:is(:hover,:focus-visible) .site-title{text-decoration:underline;text-underline-offset:0.15em}\n/* A focus ring of 2px in the text's own color, which meets 3:1 wherever the text does. */\n:is(a,button,summary,input,select,textarea):focus-visible{outline:2px solid currentColor;outline-offset:3px}\n/* Form fields: a border you can find (Kadence's gray is 1.45:1 on white; Subtle text is 5.9:1). */\n:is(input:not([type=submit]):not([type=button]):not([type=hidden]),textarea,select){border-color:var(--global-palette6)}\n/* The foot's links: underlined on keyboard focus as on hover. */\n.site-footer .widget-area a:focus-visible{text-decoration:underline}\n",
+    "home_page_meta": {
+        "_kad_post_title": "hide",
+        "_kad_post_layout": "fullwidth",
+        "_kad_post_content_style": "unboxed",
+        "_kad_post_vertical_padding": "hide",
+        "_kad_post_transparent": "enable"
+    }
+}

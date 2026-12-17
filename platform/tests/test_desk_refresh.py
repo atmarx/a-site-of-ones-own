@@ -175,7 +175,7 @@ class ReadingWhatWasAsked(unittest.TestCase):
         self.assertEqual([one["by"] for one in found], ["p%d@example.test" % number for number in range(tool.REQUESTS_PER_RUN, tool.REQUESTS_PER_RUN + 5)])
         self.assertEqual(os.listdir(self.folder), [])
 
-    def test_who_asked_is_read_the_same_however_it_is_capitalised_and_broken_files_share_one_few(self):
+    def test_who_asked_is_read_the_same_however_it_is_capitalized_and_broken_files_share_one_few(self):
         for number in range(5):
             self.put("%03d.json" % number, json.dumps(dict(hold(), by=("Lee@Example.Test", " lee@example.test ")[number % 2])))
         for number in range(5):

@@ -114,7 +114,7 @@ components:
 
 The platform's own look, for a host whose institution has not given it one.
 Daylight pages, a white header, and one deep blue panel on the home page.  It
-says nothing about any university: no crest, no motto, no second colour.
+says nothing about any university: no crest, no motto, no second color.
 
 ## Colors
 

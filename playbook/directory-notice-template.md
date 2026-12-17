@@ -26,7 +26,7 @@ This page lists the research group sites that [Institution Name] hosts.  Each si
 
 ### What is collected
 
-**About the sites we host.**  When you read a site hosted here, the web server writes your network address, the time, the page asked for, your browser's name and the page you came from to a log, kept for about [five to six weeks **(verify)**] and read only by the hosting team.  The site may also count page views with a cookieless counter: no cookie, nothing that follows you from one site to another, no record of what you did on the page, nobody signed in counted, and the browser's "Do Not Track" honoured.  The group that owns the site sees the totals.  The full account is in the [privacy notice](privacy-notice-template.md) under *If you are visiting a site*.
+**About the sites we host.**  When you read a site hosted here, the web server writes your network address, the time, the page asked for, your browser's name and the page you came from to a log, kept for about [five to six weeks **(verify)**] and read only by the hosting team.  The site may also count page views with a cookieless counter: no cookie, nothing that follows you from one site to another, no record of what you did on the page, nobody signed in counted, and the browser's "Do Not Track" honored.  The group that owns the site sees the totals.  The full account is in the [privacy notice](privacy-notice-template.md) under *If you are visiting a site*.
 
 **About this page.**  The directory is counted the same way, with the same cookieless counter **(planned — the directory carries no counter today; add it, or delete this sentence)**.  The page sets no cookie and loads nothing from another service.  The light and dark switch is not remembered, so nothing is stored in your browser.
 

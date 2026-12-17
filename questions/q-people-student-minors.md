@@ -13,7 +13,7 @@ updated: 2026-12-05
 ---
 
 ## The question
-Dual-enrolled high-school students and summer-programme participants are minors.  Consent, parental rights and some privacy laws change for them.  The simplest answer may be no, but someone has to choose it.
+Dual-enrolled high-school students and summer-program participants are minors.  Consent, parental rights and some privacy laws change for them.  The simplest answer may be no, but someone has to choose it.
 
 ## In plain language
 A sixteen-year-old taking a course on campus wants to show their project.  Can they?

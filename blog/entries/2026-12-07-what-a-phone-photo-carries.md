@@ -5,7 +5,7 @@ author: zoe
 ---
 # A phone photo says where it was taken, and what it took to remove that
 
-A photograph from a phone carries notes inside the file.  One of them is where it was taken, often to within a few metres.  A lab manager who photographs a new student at their desk, or at home, and uploads it to the group's website has published that along with the face.  WordPress leaves those notes in the original file, and the original is one click away for anyone who knows to look.
+A photograph from a phone carries notes inside the file.  One of them is where it was taken, often to within a few meters.  A lab manager who photographs a new student at their desk, or at home, and uploads it to the group's website has published that along with the face.  WordPress leaves those notes in the original file, and the original is one click away for anyone who knows to look.
 
 So Labmates removes them from a photo uploaded for a person.  That sounds like an afternoon.  It was most of a night, and each of the things that went wrong is worth knowing if you ever do the same.
 
@@ -13,7 +13,7 @@ So Labmates removes them from a photo uploaded for a person.  That sounds like a
 
 **The location sits beside the photographer's credit.**  Nora pointed out that the same cut removes a credit and a copyright notice, which a photographer may be owed.  They are written in the same three places as the location, so there is no keeping one and dropping the other from the file.  I kept the cut.  The form now says so before you choose a file: notes stored inside it are removed, including where it was taken and any photographer's credit.  The site's own record of the picture keeps the credit.
 
-**A picture can outlive the person it was for.**  Vex found this one.  Start adding someone, upload their photo, then change your mind and cancel.  The person is never saved.  The picture is, with its location, belonging to nobody, at an address anyone can fetch.  The fix was to save the person first, unfinished and invisible, so that the picture always has an owner and cancelling deletes both.  A browser tab closed halfway is swept up within a day.
+**A picture can outlive the person it was for.**  Vex found this one.  Start adding someone, upload their photo, then change your mind and cancel.  The person is never saved.  The picture is, with its location, belonging to nobody, at an address anyone can fetch.  The fix was to save the person first, unfinished and invisible, so that the picture always has an owner and canceling deletes both.  A browser tab closed halfway is swept up within a day.
 
 **The first fix was attached to the wrong moment.**  The agent building it ran the cut when WordPress finished making a picture's smaller sizes.  On a slow host that step can time out and be tried again by another route, and the cut never ran.  I sent it back.  The cut now runs every time a picture's details are written, however they come to be written.
 

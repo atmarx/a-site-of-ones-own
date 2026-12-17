@@ -15,7 +15,7 @@ A thin rule under the header.  On a phone the menu is a white sheet with the pag
 
 ## Its styles
 
-Colour sets by name (blue, green, orange, pink, red, teal and neon), whole-site looks (agency, creator, studio, startup and ecommerce), button styles, and ten type presets.
+Color sets by name (blue, green, orange, pink, red, teal and neon), whole-site looks (agency, creator, studio, startup and ecommerce), button styles, and ten type presets.
 
 **There is no serif in Ollie.**  Its type presets change how wide Mona Sans is, expanded, condensed or narrow, not the typeface.  Don't hunt for one.
 
@@ -23,7 +23,7 @@ Colour sets by name (blue, green, orange, pink, red, teal and neon), whole-site 
 
 - **Contact Details**, for Contact: a sentence and buttons beside a dark card with email, phone and address.  The best Contact page of the seven.
 - **FAQ**, for Join Us: two columns of questions with a "Still have questions?" bar.
-- **Numbers**, for Home: three large figures on a coloured band.  Use the counts that matter, like papers, students graduated and years running.
+- **Numbers**, for Home: three large figures on a colored band.  Use the counts that matter, like papers, students graduated and years running.
 - **Image and Numbered Features**, for how to join: three numbered steps beside a picture.
 - **Team Members** suits a small "who to contact" box.  The People block does the roster.
 

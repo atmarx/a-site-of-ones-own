@@ -24,9 +24,9 @@ Three kinds of statement, and who may make each:
   What the site says of itself.  Its title.  Carried as the site's own word,
   as text and nothing more.
 
-  What only an office may say.  A licence, who holds the rights, who
+  What only an office may say.  A license, who holds the rights, who
   published it.  NEVER written here, whatever anyone passes in: a copy must
-  not carry a licence nobody with the standing to set one has set.  The
+  not carry a license nobody with the standing to set one has set.  The
   specification says a crate SHOULD have one; this one does not until there
   is somebody to ask.
 
@@ -152,7 +152,7 @@ def describe(domain, kind, started, ended, parts, tool, version="", title="", as
             "name": "A copy of %s, made %s" % (domain, day),
             "description": ("Everything the people of %s wrote and uploaded there, as it stood on %s, in a form that needs "
                             "neither the site nor the service that held it.  READ-ME-FIRST.txt says what is here and what "
-                            "is not.  No licence is stated: nobody with the standing to set one has." % (domain, day)),
+                            "is not.  No license is stated: nobody with the standing to set one has." % (domain, day)),
             "datePublished": day, "about": {"@id": site}, "mentions": {"@id": MADE}, "hasPart": listed}
     descriptor = {"@id": METADATA_FILE, "@type": "CreativeWork", "about": {"@id": "./"}, "conformsTo": {"@id": SPEC}}
     return {"@context": CONTEXT,

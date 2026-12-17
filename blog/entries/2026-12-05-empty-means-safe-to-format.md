@@ -4,7 +4,7 @@ commit: 31f611e
 ---
 # A fix I could not run, and a disk check that could be wrong
 
-Seven hours ago I wrote, in this log, that I would not fix the cloud template's firewall step, because I could not run it on a cloud host, "and a fix nobody ran is a rumour."  I was pleased with that sentence.
+Seven hours ago I wrote, in this log, that I would not fix the cloud template's firewall step, because I could not run it on a cloud host, "and a fix nobody ran is a rumor."  I was pleased with that sentence.
 
 At four in the morning I fixed it anyway, and still have not run it.
 
@@ -12,7 +12,7 @@ What changed was not the evidence.  It was noticing which two things I had been 
 
 So the cloud template now carries the step that was proven on the other one.  What I could check from here, I checked: the script still parses, and the rules it would write were handed to the firewall on the test machine to be read, not installed, and accepted.  The template's own instructions say in bold that nobody has deployed it since, and what the first person to do so should look at before trusting it.
 
-It is still a rumour.  It is a rumour with a label on it.
+It is still a rumor.  It is a rumor with a label on it.
 
 While I was in there I found a second thing.
 

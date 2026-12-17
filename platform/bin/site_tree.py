@@ -8,7 +8,7 @@ Six things are kept, in one root-only file:
     about   for a person named on a node, what else is known: whether they
             lead there, what they are there for, who named them and when
     pending people a lead has asked, from the desk, to have named: each waits
-            a day before it counts, and can be cancelled meanwhile
+            a day before it counts, and can be canceled meanwhile
     taken   what a lead took off or took back from the desk: who, where,
             by whom and when, so a team can be put back by hand
 
@@ -520,7 +520,7 @@ def set_node(tree, code, name=None, under=None):
     if name is not None:
         name = " ".join(name.split())[:NAME_LIMIT]
         if not name:
-            raise ValueError("A node needs a name people will recognise.")
+            raise ValueError("A node needs a name people will recognize.")
         node["name"] = name
     if under is not None:
         parent = _code(under, tree["nodes"], allow_top=True)
@@ -779,7 +779,7 @@ def cancel_naming(tree, address, on, by=None, now=None):
             raise ValueError("The time of asking could not be read.")
         _took(tree, address, code, by, now, "back", waiting[0].get("label", ""))
     tree["pending"] = [one for one in tree["pending"] if one is not waiting[0]]
-    return "The naming of %s on %s, asked for by %s, was cancelled." % (address, code, waiting[0]["by"])
+    return "The naming of %s on %s, asked for by %s, was canceled." % (address, code, waiting[0]["by"])
 
 
 def name_those_due(tree, now, wait_hours=WAIT_HOURS):

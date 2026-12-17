@@ -1,5 +1,5 @@
 /* Base: every page.  Thin, quiet chrome (header, tabs, footer), one reading
-   column, the type scale, links, focus.  Roles only: no colour, font or size
+   column, the type scale, links, focus.  Roles only: no color, font or size
    here that isn't a var(--rg-*). */
 
 /* A hairline.  The rule role on light; in a dark scheme the brands set rule to
@@ -86,7 +86,7 @@
   --md-default-bg-color--light: color-mix(in srgb, var(--rg-header-ink) 6%, var(--rg-header-bg));
 }
 
-/* The footer: the same quiet chrome, a hairline above.  Zensical colours its
+/* The footer: the same quiet chrome, a hairline above.  Zensical colors its
    links with --md-default-fg-color, so set that here; a link on header-bg
    takes header-title, the pair the build checks. */
 .md-footer,
@@ -111,7 +111,7 @@
 
 /* ---------- The reading column ---------- */
 
-/* Every page reads down one centred column of about 68 characters.  The home
+/* Every page reads down one centered column of about 68 characters.  The home
    pages widen it to make room for the margin (pages.css). */
 .md-content__inner {
   box-sizing: content-box;

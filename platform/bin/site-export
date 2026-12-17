@@ -36,7 +36,7 @@ Either kind also holds ro-crate-metadata.json, which says the same to a
 program that READ-ME-FIRST.txt says to a person: which site this is a copy
 of, when it was made, by what, for whom, and what each part is.  That makes
 the zip an RO-Crate, a form libraries and archives already read.  It states
-no licence, because nobody with the standing to set one has (see crate.py).
+no license, because nobody with the standing to set one has (see crate.py).
 
 Nothing in the zip is compressed.  The pictures that make up most of a copy
 are compressed already, a file that is only stored costs the host nothing to
@@ -273,7 +273,7 @@ def read_me(domain, kind, when, counts, skipped, plugins=()):
                 "were given it: a page that listed people or papers holds the list.",
                 "Where a page had a form, a map or a video from another site, a line",
                 "says it was there; those do not work in a copy.  The look of the site,",
-                "its colours and columns, is not here: these are the words and pictures.",
+                "its colors and columns, is not here: these are the words and pictures.",
                 "",
             ]
         if counts.get("pages_not_drawn"):
@@ -332,7 +332,7 @@ def read_me(domain, kind, when, counts, skipped, plugins=()):
         "ro-crate-metadata.json says to a program what this page says to you:",
         "which site this is a copy of, when it was made and by what.  You do not",
         "need it.  A library or an archive that is given this copy will.  It states",
-        "no licence: nobody with the standing to set one for this site has.",
+        "no license: nobody with the standing to set one for this site has.",
     ]
     lines += ["", "WHAT IS NOT HERE, AND WHY", ""]
     if kind == "wordpress":

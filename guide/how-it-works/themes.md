@@ -15,10 +15,10 @@ Each name below opens an example site in that theme.  The pages are the same in 
 - **[Twenty Twenty-Five](/examples/wordpress/twentytwentyfive/)**: made and kept up by WordPress itself.  Clean, simple, and hard to get wrong.  If you never think about themes at all, this is what you have, and it is a perfectly good choice.
 - **[Twenty Twenty-Four](/examples/wordpress/twentytwentyfour/)**: also made by WordPress.  Serif headings over plain text, with layouts for a team and for news built in.  The closest of the seven to a research group's site as it comes.
 - **[Ipsum](/examples/wordpress/ipsum/)**: the newest made by WordPress, with bold, oversized headings and layouts for a biography and a list of events.
-- **[Twenty Twenty-Three](/examples/wordpress/twentytwentythree/)**: also made by WordPress.  Spare and led by its type, with ten colour and font schemes to choose from.
+- **[Twenty Twenty-Three](/examples/wordpress/twentytwentythree/)**: also made by WordPress.  Spare and led by its type, with ten color and font schemes to choose from.
 - **[Extendable](/examples/wordpress/extendable/)**: more than forty ready-made styles, from quiet to bold, if you want a look that is less like anyone else's.  Choosing among a theme's styles is a request too: tell us which one.
 - **[Ollie](/examples/wordpress/ollie/)**: about seventy ready-made layouts, among them a team page, job openings, and several ways to lay out news.
-- **[Kadence](/examples/wordpress/kadence/)**: especially flexible control over headers, fonts and colours, for a group that knows what it wants.
+- **[Kadence](/examples/wordpress/kadence/)**: especially flexible control over headers, fonts and colors, for a group that knows what it wants.
 
 Any of the seven will make a handsome research group site.  If you cannot decide, keep the default and spend the time on your photographs instead.  It will do more good.
 

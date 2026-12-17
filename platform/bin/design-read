@@ -8,7 +8,7 @@
 
 An institution keeps its brand in a DESIGN.md, in its overlay.  This reads
 the file once and keeps only what passes: the design's name and its brand
-colours, each in the shape of a colour and each pair readable.  What it
+colors, each in the shape of a color and each pair readable.  What it
 kept is written whole to one file that only root writes, and the desk wears
 it from its next refresh.  design_tokens.py, beside this, says what is
 taken, what never is, and why.
@@ -59,10 +59,10 @@ def wearing(design):
     if not design:
         return "This host wears the platform's own design."
     source = design.get("source", {})
-    colours = len(design.get("colors", {})) + len(design.get("dark", {}))
-    return "This host wears %s: %d colour(s) of its own, from %s%s." % (
+    colors = len(design.get("colors", {})) + len(design.get("dark", {}))
+    return "This host wears %s: %d color(s) of its own, from %s%s." % (
         ("the design \"%s\"" % design["name"]) if design.get("name") else "an institution's design",
-        colours, source.get("file", "a file not named"),
+        colors, source.get("file", "a file not named"),
         (" (sha256 %s…)" % source["sha256"][:12]) if source.get("sha256") else "")
 
 
@@ -101,7 +101,7 @@ def main(argv=None, out=None):
         design["source"]["file"] = name
     kept = ["%s %s" % (key, value) for key, value in sorted(design["colors"].items())]
     kept += ["dark %s %s" % (key, value) for key, value in sorted(design["dark"].items())]
-    print("Kept: %s." % ("; ".join(kept) if kept else "no colours"))
+    print("Kept: %s." % ("; ".join(kept) if kept else "no colors"))
     for line in dropped:
         print("Not kept: %s." % line)
     print("Not read at all: type, spacing, corners and components.  The desk keeps its own.")

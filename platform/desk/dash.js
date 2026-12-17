@@ -19,7 +19,7 @@
 	const STANDING = { faculty: 'Faculty member', approver: 'Approver', proposer: 'Proposer' };
 	const plural = ( n, one, many ) => n + ' ' + ( 1 === n ? one : many );
 
-	// The four marks.  The shape is the reading; the colour only agrees with it.
+	// The four marks.  The shape is the reading; the color only agrees with it.
 	const SHAPE = {
 		fine: '<circle cx="8" cy="8" r="5.25" fill="currentColor"/>',
 		look: '<path d="M8 2.6 14 13H2Z" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',

@@ -1563,7 +1563,7 @@ def install_assets(group, directory=None, source=None, owner="root", design_file
         shutil.chown(temporary, owner, group)
         os.chmod(temporary, 0o640)
         os.replace(temporary, directory / name)
-    # The institution's own colours, if the host has kept a design: the desk's variables set again, after its own.
+    # The institution's own colors, if the host has kept a design: the desk's variables set again, after its own.
     # Made here from what root kept, never from the institution's file.
     worn = directory / DESIGN_NAME
     design = design_tokens.load(design_file)

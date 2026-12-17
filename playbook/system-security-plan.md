@@ -32,7 +32,7 @@ The content is public by intent, so most of what matters here is that it stays *
 
 **Suggested overall: Moderate.**  The secrets (each site's sign-in secret, the database passwords, the backup key, the credential that registers sites) are not an information type of their own.  They protect the rows above, and they are guarded accordingly: root-only files, one per purpose.  The backup key is the one that cannot be lost.
 
-That is a suggestion for the institution's own categorisation, not a finding of it.  The design assumes the top row stays true; if a group's content stops being public by intent, it belongs on a different platform (Lens: [System description](../security/docs/system-description.md), A-1).
+That is a suggestion for the institution's own categorization, not a finding of it.  The design assumes the top row stays true; if a group's content stops being public by intent, it belongs on a different platform (Lens: [System description](../security/docs/system-description.md), A-1).
 
 ## 2. The machines and the boundary
 
@@ -124,7 +124,7 @@ flowchart TB
     root -->|"replaces files as that account"| plain
 ```
 
-The wall between sites is the operating system's own accounts, not WordPress.  A site's code runs as that site's account with that site's database user and can read nothing of its neighbour's.  This is a shared-kernel design on purpose: it is what makes one host cheap to run for many sites, and it means **a kernel or PHP flaw is a flaw between every site on the host.**  That is why patching the host is the first thing on the calendar below (Lens: [ISO](../security/docs/per-site-isolation.md), [ROOT](../security/docs/root-and-a-sites-files.md)).
+The wall between sites is the operating system's own accounts, not WordPress.  A site's code runs as that site's account with that site's database user and can read nothing of its neighbor's.  This is a shared-kernel design on purpose: it is what makes one host cheap to run for many sites, and it means **a kernel or PHP flaw is a flaw between every site on the host.**  That is why patching the host is the first thing on the calendar below (Lens: [ISO](../security/docs/per-site-isolation.md), [ROOT](../security/docs/root-and-a-sites-files.md)).
 
 ## 3. Network
 
@@ -267,4 +267,4 @@ Where the design stops is said where it applies: root not defended against in se
 - [The system, drawn](architecture.md): every drawing this page uses, and the sign-in sequences.
 - [Running the host](running-the-host.md): the night shift in more detail.
 - [The runbook](runbook.md): the everyday jobs at the keyboard.
-- [The Security Lens](../security/docs/index.md): the record this page summarises.
+- [The Security Lens](../security/docs/index.md): the record this page summarizes.

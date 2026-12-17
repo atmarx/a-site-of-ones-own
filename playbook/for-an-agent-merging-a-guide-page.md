@@ -28,7 +28,7 @@ Ask your human for the output of the same command with `--dry-run --diff` in pla
 
 Compare **words, not markup**.  The site's editor rewrites a block's markup when someone saves the page (it adds classes, moves line breaks, wraps list items in blocks of their own) without anyone changing a word.  A block whose words are the same in `taken.html` and `site.html` was not edited by the institution, however different its markup looks.
 
-A **block** here is the smallest one that holds the words in question: a paragraph, a heading, a list item, a table, a button.  Groups, columns and lists are containers.  A container is not "changed" because something inside it was, and you never take a whole container from one side when only one thing inside it differs: that would carry off the other side's edit to its neighbour.  Go to the innermost block and apply the rules there.  A container itself counts only when one side added or removed the whole thing.
+A **block** here is the smallest one that holds the words in question: a paragraph, a heading, a list item, a table, a button.  Groups, columns and lists are containers.  A container is not "changed" because something inside it was, and you never take a whole container from one side when only one thing inside it differs: that would carry off the other side's edit to its neighbor.  Go to the innermost block and apply the rules there.  A container itself counts only when one side added or removed the whole thing.
 
 Work through the page block by block:
 

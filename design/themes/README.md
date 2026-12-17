@@ -12,9 +12,9 @@ It holds, and nothing else:
 
 - **The site's name and tagline,** on the left.
 - **The site's own pages,** as a Navigation block holding a Page List, on the right.  It keeps itself current as pages are published.
-- **A thin rule above,** in the theme's text colour.
+- **A thin rule above,** in the theme's text color.
 
-It names no colour, no font and no spacing preset of any theme, so each theme draws it in its own type and colours.  The name is set to one size (1.125 rem), because one theme draws a site's name at headline size.
+It names no color, no font and no spacing preset of any theme, so each theme draws it in its own type and colors.  The name is set to one size (1.125 rem), because one theme draws a site's name at headline size.
 
 **It is a starting point.**  Lay it once; a footer someone has since changed is theirs and is left alone.
 

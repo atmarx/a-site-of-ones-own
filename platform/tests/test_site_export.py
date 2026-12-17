@@ -233,7 +233,7 @@ class TheWholeCopy(unittest.TestCase):
         self.assertEqual(things["#copy-made"]["agent"], {"@id": "#hosting-team"})
         self.assertNotIn("wasAttributedTo", things["https://docs.example.test/"])
         self.assertIn("ro-crate-metadata.json", read_me)
-        self.assertIn("no licence", read_me)
+        self.assertIn("no license", read_me)
 
     def test_who_asked_and_whose_the_site_is_go_into_the_copy_when_they_are_known(self):
         described = self.static_copy(asked_by="pi@example.test", owner="pi@example.test")[1]
@@ -271,7 +271,7 @@ class TheWholeCopy(unittest.TestCase):
     def test_wordpress_may_only_write_so_much_as_its_export(self):
         self.assertIn("preexec_fn=limit_content)", SOURCE)
         self.assertLess(SOURCE.index("st_size >= CONTENT_LIMIT"), SOURCE.index('startswith(b"<?xml")'))
-        # The limit as the kernel keeps it: the file stops at the limit exactly, which is how it is recognised.
+        # The limit as the kernel keeps it: the file stops at the limit exactly, which is how it is recognized.
         with tempfile.NamedTemporaryFile() as handle, mock.patch.object(tool, "CONTENT_LIMIT", 4096):
             subprocess.run([sys.executable, "-c", "import sys\nwhile True: sys.stdout.buffer.write(b'x' * 1000); sys.stdout.buffer.flush()"],
                            stdout=handle, stderr=subprocess.DEVNULL, preexec_fn=tool.limit_content, timeout=60)

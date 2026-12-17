@@ -35,7 +35,7 @@ Settings the platform reads on the host.  Each is a file under `/etc`; the examp
 | `research-web-hosting-terms.json` | The terms of use and privacy notice people accept at sign-in, their version, and the short introduction to watch. | you |
 | `research-web-hosting-analytics.json` | Each site's identifier in your page-view counting service. | you |
 | `research-web-hosting-dials.json` | What the desk's dials are called and what each state means in your words: how long without an edit is too long, and the dials your own checking tools fill. | you |
-| `research-web-hosting-design.json` | Your institution's brand colours, as the host kept them from your DESIGN.md. | `host-prepare --design`, from the DESIGN.md in your overlay |
+| `research-web-hosting-design.json` | Your institution's brand colors, as the host kept them from your DESIGN.md. | `host-prepare --design`, from the DESIGN.md in your overlay |
 
 One more file is yours and lives nowhere on the host: **the list of your units**.  It is read in with `site-tree --load` and not kept; the tree it makes is.  Keep the list in the overlay, have the pipeline run `site-tree --load` after `host-prepare`, and a change to your units is a change to that one file.  If the institution already publishes such a list for another system, the overlay can fetch that one: `platform/units.example.yaml` gives the shape, and fields this does not know are not read.
 
@@ -46,9 +46,9 @@ sudo host-prepare --design /path/to/overlay/DESIGN.md      # or: --design none
 sudo design-read /path/to/overlay/DESIGN.md --check       # what would be kept, changing nothing
 ```
 
-The host reads it once and keeps only what passes, and says what it kept and what it did not.  Kept: the design's name, and seven brand colours (`primary`, `on-primary`, `secondary`, `tertiary`, `surface`, `on-surface`, `outline-variant`) with the same seven under `dark`.  Each has to be a colour written as `#` and six digits, and words have to be readable on their ground, 4.5 to 1.  `primary` is measured twice: under `on-primary`, as a button, and on `surface`, because the desk draws its links in it.  Not taken: `error` and `warning`, which stay the host's so that "on hold" always looks like "on hold"; a surface those cannot be read on; and type, spacing, corners and components, which the desk keeps its own for now.  A named font would be either files your overlay brings or a call to someone else's server from every visitor's browser, and the platform makes no such call.
+The host reads it once and keeps only what passes, and says what it kept and what it did not.  Kept: the design's name, and seven brand colors (`primary`, `on-primary`, `secondary`, `tertiary`, `surface`, `on-surface`, `outline-variant`) with the same seven under `dark`.  Each has to be a color written as `#` and six digits, and words have to be readable on their ground, 4.5 to 1.  `primary` is measured twice: under `on-primary`, as a button, and on `surface`, because the desk draws its links in it.  Not taken: `error` and `warning`, which stay the host's so that "on hold" always looks like "on hold"; a surface those cannot be read on; and type, spacing, corners and components, which the desk keeps its own for now.  A named font would be either files your overlay brings or a call to someone else's server from every visitor's browser, and the platform makes no such call.
 
-The desk wears what was kept.  The line across the top of every site and the guide's design do not read it yet: give the guide's design your colour by hand (`"colour=#16294a"`).  A logo is not taken yet either.  `launch-check` says which design the host wears and from which file.
+The desk wears what was kept.  The line across the top of every site and the guide's design do not read it yet: give the guide's design your color by hand (`"color=#16294a"`).  A logo is not taken yet either.  `launch-check` says which design the host wears and from which file.
 
 And the words:
 

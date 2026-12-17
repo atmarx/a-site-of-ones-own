@@ -1481,7 +1481,7 @@ add_filter(
  *   scrolls sideways there.  One rule, added to the form's own style, so it
  *   is on a page only when that style is.
  * - The button is a bare one, which a block theme draws as the browser's
- *   grey.  Given WordPress's own class for a button, each theme draws it as
+ *   gray.  Given WordPress's own class for a button, each theme draws it as
  *   its own.  Only a button nobody gave a class: one a group styled is theirs.
  *
  * Neither changes a form as it is saved.
@@ -1763,7 +1763,7 @@ add_filter(
  * photograph that is the wanted effect: the copy a page shows does not say
  * where it was taken.  Leaving such a picture as one file would hand that
  * to every visitor.  So the file is read first, and anything that looks
- * like a camera's record keeps the old behaviour.  A picture that cannot be
+ * like a camera's record keeps the old behavior.  A picture that cannot be
  * read is treated the same way.  The mistake this can make is a copy made
  * that was not needed, never a position served that was not before.
  *

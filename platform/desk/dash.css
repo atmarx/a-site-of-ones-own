@@ -1,5 +1,5 @@
 /*
- * The dash.  Every colour, face and corner comes from the theme's variables,
+ * The dash.  Every color, face and corner comes from the theme's variables,
  * in the names a DESIGN.md exports to.  The block below is the only place
  * they are read; each has a plain fallback so a theme that leaves one out
  * still gives a page.  hierloom reads the same names, so the map and the page
@@ -116,7 +116,7 @@
 .rwh-dash .welcome-edit summary { cursor: pointer; color: var(--d-accent); text-decoration: underline; text-underline-offset: 0.15em; font-size: var(--d-small); width: max-content; }
 .rwh-dash .welcome-edit form { margin-top: var(--d-md); display: grid; gap: var(--d-sm); justify-items: start; }
 
-/* The marks.  Shape first; colour agrees. */
+/* The marks.  Shape first; color agrees. */
 .rwh-dash .mark { display: inline-flex; align-items: center; gap: 2px; color: var(--d-ink-2); }
 .rwh-dash .mark svg { width: 1rem; height: 1rem; flex: none; }
 .rwh-dash .mark-fine { color: var(--d-fine); }
@@ -292,7 +292,7 @@
 .rwh-dash .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: var(--d-md) var(--d-xl); padding: var(--d-md) var(--d-lg); }
 .rwh-dash .card-title { font: 700 calc(var(--d-h2) * 1.15) / 1.15 var(--d-display); }
 .rwh-dash .card .site-where { margin-top: 2px; }
-/* The site's address is the way to it, in the list as on a card.  In a row it keeps the row's quiet colour. */
+/* The site's address is the way to it, in the list as on a card.  In a row it keeps the row's quiet color. */
 .rwh-dash .row .site-where a { color: inherit; }
 .rwh-dash .row .site-where a:hover, .rwh-dash .row .site-where a:focus-visible { color: var(--d-accent); }
 .rwh-dash .card-standing { margin-top: var(--d-xs); }

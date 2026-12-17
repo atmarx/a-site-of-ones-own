@@ -15,7 +15,7 @@ A visitor who arrives here from a search engine knows the field and not your gro
 
 A figure from your own work goes here, with a caption a visitor can understand without the paper.
 
-Funded by the name of the sponsor, under award number 00-0000000.  Most sponsors require the acknowledgement, and it tells a visitor the work is real.
+Funded by the name of the sponsor, under award number 00-0000000.  Most sponsors require the acknowledgment, and it tells a visitor the work is real.
 
 ## A second line of work, with a longer name than the first
 

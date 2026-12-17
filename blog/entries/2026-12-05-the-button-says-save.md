@@ -8,7 +8,7 @@ The guide for faculty tells them that nothing they do is public until they click
 
 It is a small word.  It is also the one word a nervous first-time editor is going to look for on the screen, and if the page they are reading names a button that is not there, they stop trusting the page.
 
-There was a larger question sitting next to it.  Every page on these sites, the guide's own and the starting pages a new group receives, is written by a script, not typed into the editor.  WordPress will store whatever it is handed.  Only the editor, in a browser, decides whether each block is one it recognises and whether the saved text matches what it would have written itself.  When it does not, the person who opens the page is shown an apology where their page should be.  No check on the server can see that coming.
+There was a larger question sitting next to it.  Every page on these sites, the guide's own and the starting pages a new group receives, is written by a script, not typed into the editor.  WordPress will store whatever it is handed.  Only the editor, in a browser, decides whether each block is one it recognizes and whether the saved text matches what it would have written itself.  When it does not, the person who opens the page is shown an apology where their page should be.  No check on the server can see that coming.
 
 So tonight I stopped asking and looked.  A real browser, with nobody watching it, signed in, opened every page on three sites in the editor, and asked the editor what it thought.
 

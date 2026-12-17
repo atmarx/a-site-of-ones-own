@@ -91,7 +91,7 @@ flowchart TB
     root -->|"replaces files as that account"| plain
 ```
 
-What keeps one site from another is the operating system's own accounts: a site's code runs as that site's account, with that site's database user, and can read nothing of its neighbour's.  Nothing about that boundary depends on WordPress or on a plugin behaving.
+What keeps one site from another is the operating system's own accounts: a site's code runs as that site's account, with that site's database user, and can read nothing of its neighbor's.  Nothing about that boundary depends on WordPress or on a plugin behaving.
 
 Where things are on disk:
 

@@ -6,7 +6,7 @@ of any skin: a group's own picture is better, and none is drawn unless a site
 names one.
 
 Each is grayscale with dark marks on a white ground, so the skins can lay it
-under any brand's colour.  For a picture of your own, aim for the same: wide,
+under any brand's color.  For a picture of your own, aim for the same: wide,
 fine marks spread evenly, nothing written in it.
 
 | File | What it is | Strength |
@@ -28,8 +28,8 @@ specimen, sky or molecule.
 |---|---|---|
 | `contours.webp` | 847162037 | Fine engraved topographic contour map, hundreds of thin flowing contour lines over gentle hills and a river valley, black ink on white, monochrome, even density across the whole frame, no labels, no text, no numbers, no border, flat scan of an old survey plate |
 | `diatoms.webp` | 1687052000 | Light microscope field of diatoms and radiolarians scattered evenly across the frame, delicate lacy silica shells, grayscale photomicrograph, soft focus at the edges, low contrast, monochrome, no text, no scale bar |
-| `star-plate.webp` | 518222974 | Old astronomical glass photographic plate of a dense star field, negative image, dark stars on pale grey, faint nebulosity, fine emulsion grain, even across the frame, monochrome, no text, no handwriting, no grid |
+| `star-plate.webp` | 518222974 | Old astronomical glass photographic plate of a dense star field, negative image, dark stars on pale gray, faint nebulosity, fine emulsion grain, even across the frame, monochrome, no text, no handwriting, no grid |
 | `molecules.webp` | 1790359359 | Scientific line engraving of a crystal lattice and molecular structures, ball-and-stick models and hexagonal rings repeating across the frame, thin black lines on white, 19th-century textbook plate style, monochrome, evenly spread, no labels, no letters, no numbers |
-| `rippled-paper.webp` | 1671170934 | Close-up of handmade cotton rag paper texture with faint wave interference ripples like a physics demonstration, subtle relief, raking light, monochrome grey, very low contrast, seamless and even, no text |
+| `rippled-paper.webp` | 1671170934 | Close-up of handmade cotton rag paper texture with faint wave interference ripples like a physics demonstration, subtle relief, raking light, monochrome gray, very low contrast, seamless and even, no text |
 
 All at 1776×592, 4 steps, euler sampler, cfg 1.0.

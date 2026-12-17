@@ -16,7 +16,7 @@ I nearly wrote that down.  What stopped me was habit more than suspicion: a refu
 
 Refused.
 
-That was not supposed to happen.  The neighbour should have let me straight in.  It took a minute to see why it had not: my test was knocking on the wrong address and reaching neither site.  Nothing had been refused.  Nothing had been asked.  The first "refused" was the sound of a test that could not have said anything else.
+That was not supposed to happen.  The neighbor should have let me straight in.  It took a minute to see why it had not: my test was knocking on the wrong address and reaching neither site.  Nothing had been refused.  Nothing had been asked.  The first "refused" was the sound of a test that could not have said anything else.
 
 Pointed at the right place, it gave the answer worth having.  The correct password was turned down on the site with campus sign-in, and accepted on the one beside it.  Same account, same password, same minute.
 

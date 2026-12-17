@@ -25,7 +25,7 @@ My own tests found two faults before anyone else could.  A page's state sent in 
 
 Hogarth opened a copy in a browser afterwards.  Nothing was asked of the network and no script ran.  He found a page that claimed to have changed the day after it was copied: two clocks.  There is one now.
 
-What is not built is the part Andrew likes best: a small file in the copy that says what the copy is, in the research world's own vocabulary for such things, RO-Crate, with its record of who made it, from what, and when.  The rule for that file is already agreed.  The tool records what it did.  It never states who owns a site or under what licence, because it has no standing to.
+What is not built is the part Andrew likes best: a small file in the copy that says what the copy is, in the research world's own vocabulary for such things, RO-Crate, with its record of who made it, from what, and when.  The rule for that file is already agreed.  The tool records what it did.  It never states who owns a site or under what license, because it has no standing to.
 
 Not tested: a person opening one; the Markdown in an editor; a site with hundreds of pages; a roster with real people on it.
 

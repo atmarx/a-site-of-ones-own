@@ -1,7 +1,7 @@
 # Home
 
 > [!LEAD]
-> One sentence on what your group studies, in words a neighbour would follow.
+> One sentence on what your group studies, in words a neighbor would follow.
 
 This is the paragraph under it: why the work matters, and what changes if it succeeds.  Two or three sentences.  A visitor who reads only this far should know whether they're in the right place.
 

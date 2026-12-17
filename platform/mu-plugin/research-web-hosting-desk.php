@@ -628,7 +628,7 @@ function research_web_hosting_desk_dial_names( $data ) {
 }
 
 // Each notice starts with the dial it belongs to and then a word, so its
-// weight never rests on colour alone.
+// weight never rests on color alone.
 function research_web_hosting_desk_notices( $entry, $data = array() ) {
 	$words = array(
 		'needs' => 'Needs someone',

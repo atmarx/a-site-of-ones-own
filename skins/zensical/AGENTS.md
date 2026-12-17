@@ -8,8 +8,8 @@ so to your human instead of patching them.
 ## Read first
 
 1. The whole `DESIGN.md`: the YAML front matter **and** the prose.  The prose
-   carries the rules the YAML can't: which colours are for marks only, what
-   the dark scheme is, where the accent goes, which colour never sets text.
+   carries the rules the YAML can't: which colors are for marks only, what
+   the dark scheme is, where the accent goes, which color never sets text.
 2. `brands/default/`, the platform's own gentle blue, and `brands/fernbank/`,
    a field station built nothing like it.  Their `roles.yml` files are the
    reference mappings.
@@ -25,7 +25,7 @@ missing.
 - **If the YAML has no token for a role,** use a literal with its source:
   `{ value: ..., from: "DESIGN.md section" }`.  Font stacks are the usual case,
   because DESIGN.md typography names one family and the prose gives the stack.
-  Don't invent a colour that isn't in the file.  If you need one, stop and ask.
+  Don't invent a color that isn't in the file.  If you need one, stop and ask.
 - **Schemes.**  `light` and `dark` each need: `surface`, `raised` (cards and
   panels), `ink`, `ink-muted`, `heading`, `rule` (hairlines, decorative), `link`,
   `link-hover`, `focus`, `accent` (non-text marks: the rule under a title),
@@ -35,7 +35,7 @@ missing.
 - **Chrome** is the header, tabs, footer and the home page hero.  It doesn't
   change with the scheme.  Read where the brand puts its header: dark-on-light
   brands get a light header, like `second-brand`.  The hero is the one bold
-  place on the site: the brand's strongest ground with its title colour.
+  place on the site: the brand's strongest ground with its title color.
 - **Type.**  Three stacks (`heading-stack`, `body-stack`, `mono-stack`) and ten
   levels: `display` (the group's name, scaled up by the theme), `h1`, `h2`,
   `h3`, `lede`, `body`, `small`, `label`, `caption`, `code`.  Each level references
@@ -44,7 +44,7 @@ missing.
 - **Assets** are optional brand files: `hero-texture` (behind the hero) and
   `mark` (the favicon and logo).  Each needs `file` and `from`.  A texture can
   take `position` and `mirror: true`, to keep a strong point clear of the name.
-- **Respect the "never" lines.**  If the DESIGN.md says a colour never sets
+- **Respect the "never" lines.**  If the DESIGN.md says a color never sets
   text on light ground, it can't be a light `link`, `ink-muted` or `heading`,
   even if it passes contrast.
 

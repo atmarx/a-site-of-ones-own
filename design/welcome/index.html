@@ -208,7 +208,7 @@ main { flex: 1; width: min(72rem, 100%); margin: 0 auto; padding: clamp(1.5rem, 
 			<div class="field">
 				<label for="blurb">In a sentence, what does your group study? <span class="tag">from your chat</span></label>
 				<textarea id="blurb" data-bind="blurb" maxlength="240" placeholder="We study how…"></textarea>
-				<span class="hint">Words a neighbour would follow.  It goes at the top of your home page and in the campus directory of research groups.</span>
+				<span class="hint">Words a neighbor would follow.  It goes at the top of your home page and in the campus directory of research groups.</span>
 				<span class="count" id="blurb-count"></span>
 			</div>
 		</div>
@@ -266,7 +266,7 @@ main { flex: 1; width: min(72rem, 100%); margin: 0 auto; padding: clamp(1.5rem, 
 			<p class="from-chat notice" style="max-width:40rem"><span class="notice__mark" aria-hidden="true">Assistant</span><span><b>The assistant suggested Ollie</b>, because you said you wanted it "clean, with room for pictures".  Pick any other if you like.</span></p>
 			<p class="kicker">3 of 5 · A look</p>
 			<h1 id="h3">Pick the one that feels like your group.</h1>
-			<p class="lede">Your words stay put if you switch later, so this isn't a big decision.  The campus colours are already in, whichever you choose.</p>
+			<p class="lede">Your words stay put if you switch later, so this isn't a big decision.  The campus colors are already in, whichever you choose.</p>
 			<div class="looks" id="looks" role="radiogroup" aria-label="Looks"></div>
 		</div>
 	</section>
@@ -348,7 +348,7 @@ const LOOKS = [
 	[ 'twentytwentyfour', 'Twenty Twenty-Four', 'Serif titles, generous space.  A classic.' ],
 	[ 'twentytwentythree', 'Twenty Twenty-Three', 'Spare.  For a group that says little and well.' ],
 	[ 'ipsum', 'Ipsum', 'Friendly and rounded.  Good with photographs.' ],
-	[ 'extendable', 'Extendable', 'Bold headings, strong colour blocks.' ],
+	[ 'extendable', 'Extendable', 'Bold headings, strong color blocks.' ],
 	[ 'ollie', 'Ollie', 'Clean, with room for pictures and big sections.' ],
 	[ 'kadence', 'Kadence', 'Most to adjust, for whoever enjoys adjusting.' ],
 ];
@@ -388,7 +388,7 @@ function draw() {
 	c.classList.toggle( 'is-long', n > 160 );
 	const papers = $( '#papers' );
 	papers.innerHTML = state.orcid.trim()
-		? '<p><b>23 papers found</b></p><ul><li>Kim S, Natarajan P. <i>Fin rays count their neighbours.</i> 2026.</li><li>Reyes T, Kim S. <i>Time-lapse of a regrowing fin.</i> 2025.</li><li>…and 21 more</li></ul>'
+		? '<p><b>23 papers found</b></p><ul><li>Kim S, Natarajan P. <i>Fin rays count their neighbors.</i> 2026.</li><li>Reyes T, Kim S. <i>Time-lapse of a regrowing fin.</i> 2025.</li><li>…and 21 more</li></ul>'
 		: '<p class="empty">Your papers will be listed here, newest first, grouped by year.</p>';
 	const look = LOOKS.find( l => l[ 0 ] === state.look );
 	$( '#done-look' ).textContent = look ? look[ 1 ] : 'Twenty Twenty-Five';

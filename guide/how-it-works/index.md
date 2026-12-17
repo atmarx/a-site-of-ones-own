@@ -15,7 +15,7 @@ Only the people your group names can get into the dashboard.  Here is your first
 > - **[Save, and look](the-editor.md)**  **Save draft** keeps your work and keeps it private.  The laptop icon shows the page as a visitor will see it.
 > - **[Undo anything](the-editor.md)**  The curved arrow undoes your last change, and every save is kept.  You cannot really break it.
 
-> [!TIP] Practise on a page nobody will see
+> [!TIP] Practice on a page nobody will see
 > Open any draft and try every move once: a heading, a list, a link, a picture.  Then undo them all.  Ten minutes of that and the editor stops being mysterious.
 
 [Open the editor, hands on →](the-editor.md)

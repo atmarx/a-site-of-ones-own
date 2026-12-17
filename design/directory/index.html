@@ -5,26 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Research Group Sites at Northwinds</title>
 <style>
-/* One colour is the institution's to give; everything coloured here comes from it.  No script, no font fetched. */
+/* One color is the institution's to give; everything colored here comes from it.  No script, no font fetched. */
 :root {
   color-scheme: light dark;
-  --colour: #3d6a96; --colour-deep: #1e354b;
-  --ink: #1c2126; --quiet: #5b646b; --rule: #d9dcd6; --paper: #f6f7f4; --card: #fff; --mark: var(--colour);
+  --color: #3d6a96; --color-deep: #1e354b;
+  --ink: #1c2126; --quiet: #5b646b; --rule: #d9dcd6; --paper: #f6f7f4; --card: #fff; --mark: var(--color);
   --serif: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --ink: #e9ebe7; --quiet: #a2aaa5; --rule: #30373c; --paper: #14181b; --card: #1b2024; --mark: color-mix(in srgb, var(--colour) 45%, #fff); }
+  :root { --ink: #e9ebe7; --quiet: #a2aaa5; --rule: #30373c; --paper: #14181b; --card: #1b2024; --mark: color-mix(in srgb, var(--color) 45%, #fff); }
 }
 /* The reader's own choice, made with the switch at the foot, wins over the system's. */
-:root:has(#look-light:checked) { color-scheme: light; --ink: #1c2126; --quiet: #5b646b; --rule: #d9dcd6; --paper: #f6f7f4; --card: #fff; --mark: var(--colour); }
-:root:has(#look-dark:checked)  { color-scheme: dark;  --ink: #e9ebe7; --quiet: #a2aaa5; --rule: #30373c; --paper: #14181b; --card: #1b2024; --mark: color-mix(in srgb, var(--colour) 45%, #fff); }
+:root:has(#look-light:checked) { color-scheme: light; --ink: #1c2126; --quiet: #5b646b; --rule: #d9dcd6; --paper: #f6f7f4; --card: #fff; --mark: var(--color); }
+:root:has(#look-dark:checked)  { color-scheme: dark;  --ink: #e9ebe7; --quiet: #a2aaa5; --rule: #30373c; --paper: #14181b; --card: #1b2024; --mark: color-mix(in srgb, var(--color) 45%, #fff); }
 
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 .wrap { max-width: 72rem; margin: 0 auto; padding: 0 1.5rem; }
 
-/* ---- The band: the institution's mark and colour, the page's name, and the colleges as a menu ---- */
-header.band { background: linear-gradient(180deg, var(--colour) 0%, var(--colour-deep) 100%); color: #fff; }
+/* ---- The band: the institution's mark and color, the page's name, and the colleges as a menu ---- */
+header.band { background: linear-gradient(180deg, var(--color) 0%, var(--color-deep) 100%); color: #fff; }
 .masthead { display: flex; align-items: center; gap: 1.5rem; padding-top: 2.75rem; padding-bottom: 2.25rem; }
 .crest { flex: none; width: 76px; height: auto; }
 h1 { font: 600 clamp(2rem, 4.5vw, 3rem)/1.08 var(--serif); letter-spacing: -.01em; margin: 0 0 .5rem; }
@@ -52,8 +52,8 @@ a.site:focus-visible { outline: 2px solid var(--mark); outline-offset: 3px; }
 .line { display: block; margin-top: .2rem; font-size: .9rem; color: var(--quiet); }
 /* Who leads the group: small, at the foot of the card, level across a row whatever the line's length. */
 .pi { display: block; margin-top: auto; font-size: .8rem; color: var(--quiet); }
-/* A hairline over it, the way a catalogue card rules off its last line.  The card carries no stripe of colour:
-   colour comes to it only when it is pointed at or focused. */
+/* A hairline over it, the way a catalog card rules off its last line.  The card carries no stripe of color:
+   color comes to it only when it is pointed at or focused. */
 a.site > .pi::before { content: ""; display: block; height: 1px; margin: .75rem 0 .55rem; background: var(--rule); }
 a.site:hover > .name, a.site:focus-visible > .name { color: var(--mark); text-decoration: underline; text-underline-offset: .18em; text-decoration-thickness: 1px; }
 
@@ -62,7 +62,7 @@ a.site:hover > .name, a.site:focus-visible > .name { color: var(--mark); text-de
   background: var(--card); border: 1px solid var(--mark); border-radius: 8px; box-shadow: 0 14px 36px rgba(0,0,0,.22); overflow: hidden;
   opacity: 0; visibility: hidden; transform: translateY(4px) scale(.98); transition: opacity .15s .12s, transform .15s .12s, visibility 0s .27s; pointer-events: none; }
 .peek img, .peek .tile { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; border-bottom: 1px solid var(--rule); }
-.peek .tile { display: flex; align-items: flex-end; padding: 1rem; background: color-mix(in srgb, var(--colour) 12%, var(--card)); color: var(--mark); font: 600 1.6rem/1.15 var(--serif); }
+.peek .tile { display: flex; align-items: flex-end; padding: 1rem; background: color-mix(in srgb, var(--color) 12%, var(--card)); color: var(--mark); font: 600 1.6rem/1.15 var(--serif); }
 .peek .name, .peek .line, .peek .pi, .peek .host { padding: 0 1.1rem; }
 .peek .name { margin-top: .8rem; font-size: 1.2rem; }
 .peek .pi { margin-top: .6rem; padding-top: 0; }
@@ -123,7 +123,7 @@ footer.foot a { color: var(--mark); text-underline-offset: .15em; }
 <div class="dept">
 <h3>History</h3>
 <ul class="sites">
-<li><a class="site" href="#"><span class="name">Medieval Manuscripts Group</span><span class="line">Reading the margins: who owned a book, who wrote in it, and where it travelled.</span><span class="pi">PI: Orvida Tonsley</span></a></li>
+<li><a class="site" href="#"><span class="name">Medieval Manuscripts Group</span><span class="line">Reading the margins: who owned a book, who wrote in it, and where it traveled.</span><span class="pi">PI: Orvida Tonsley</span></a></li>
 </ul>
 </div>
 </section>

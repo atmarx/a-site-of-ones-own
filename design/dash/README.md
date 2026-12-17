@@ -55,7 +55,7 @@ The words are Piper's, in `welcome-and-request.md`.  What is drawn from them:
 Three things, none of which a theme changes.
 
 - **The strip of dials.**  One mark per dial, in the same order everywhere: at the head with its name and a count, on every unit with its worst reading and how many sites share it, on every site.  The columns keep one width down the whole outline, so a dial is found by running the eye down.
-- **Four shapes.**  A filled green circle is fine.  A triangle wants a look.  A filled square needs someone.  A short dash is no reading.  The colour agrees with the shape and is never the only signal, and each mark carries its words for a screen reader.
+- **Four shapes.**  A filled green circle is fine.  A triangle wants a look.  A filled square needs someone.  A short dash is no reading.  The color agrees with the shape and is never the only signal, and each mark carries its words for a screen reader.
 - **Pencil.**  A piece that is not on the page yet has a dashed edge and hatching, under a heading that says which kind it is.  It is never a control.  The one thing in it that takes focus is the button that says what it waits on.
 
 ## What is drawn live, and what is in pencil
@@ -112,9 +112,9 @@ For a college's admin and the web team, the same tree is drawn as a map above th
 
 ## The theme
 
-The page reads its colours, faces and corners from CSS variables and from nowhere else.  They are all read in one block at the top of `dash.css`, each with a fallback, so a theme that leaves one out still gives a page.
+The page reads its colors, faces and corners from CSS variables and from nowhere else.  They are all read in one block at the top of `dash.css`, each with a fallback, so a theme that leaves one out still gives a page.
 
-- `DESIGN.md` is the theme the platform ships: **Neutral**.  It has no brand colour.  Its primary is a dark slate, so the only colour on a quiet page is none.
+- `DESIGN.md` is the theme the platform ships: **Neutral**.  It has no brand color.  Its primary is a dark slate, so the only color on a quiet page is none.
 - `themes/northwinds.DESIGN.md` is an invented institution's theme, here to show the swap.
 - `tools/design-to-css.py` writes a `DESIGN.md`'s tokens out as variables.  It is the mock's tool and checks nothing.
 
@@ -160,4 +160,4 @@ hierloom reads the same names for paper, ink, primary, error, warning, rules, fa
 - Secondary text's contrast is by arithmetic (about 6 to 1 on Neutral's paper), not measured on the page.
 - Eighteen sites.  An institution has hundreds; the outline has not been tried at that size, and nothing here pages or searches.
 - The forms do nothing.
-- A theme with a light primary on a light page, or one whose primary is close to its error colour, would read badly.  Nothing here stops it.
+- A theme with a light primary on a light page, or one whose primary is close to its error color, would read badly.  Nothing here stops it.

@@ -235,7 +235,7 @@ def main(argv=None):
         return 0
     for line in said:
         record(line, by)
-        # Never recapitalised: a line can begin with an address, and an address is not a sentence.
+        # Never recapitalized: a line can begin with an address, and an address is not a sentence.
         print(line if line.endswith(("/", ".")) else line + ".")
     trouble = rebuild()
     if trouble:

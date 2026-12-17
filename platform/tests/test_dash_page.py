@@ -205,7 +205,7 @@ class ServingIt(unittest.TestCase):
 
 
 class TheMarks(unittest.TestCase):
-    """Four shapes, and the colour only agrees.  Fine is a filled green circle: a ring read as empty."""
+    """Four shapes, and the color only agrees.  Fine is a filled green circle: a ring read as empty."""
 
     def test_fine_is_filled_and_green_and_still_its_own_shape(self):
         self.assertIn("""fine: '<circle cx="8" cy="8" r="5.25" fill="currentColor"/>',""", SCRIPT)

@@ -1,9 +1,9 @@
 # Using Extendable well
 
 > [!LEAD]
-> The boldest look of the seven: heavy titles, a site name in capitals, and colour.
+> The boldest look of the seven: heavy titles, a site name in capitals, and color.
 
-Extendable looks least like a WordPress default.  It suits a group that wants to be noticed: a centre, a project with a public face, a lab that runs outreach.
+Extendable looks least like a WordPress default.  It suits a group that wants to be noticed: a center, a project with a public face, a lab that runs outreach.
 
 ## What it looks like as it comes
 
@@ -13,11 +13,11 @@ Inter throughout, with heavy headings.  The site's name is in capitals.  Buttons
 
 ## Its header and menu
 
-On a wide screen the menu leaves out Home: the site's name is the way home.  On a phone the menu is a white sheet with the site's name and the pages in a plain list on the left.  It's the most readable phone menu of the WordPress themes here.  Eleven other headers come with it (a centred logo, a search bar, social links, a button) and twelve footers, under **Appearance**, then **Editor**, then **Patterns**.
+On a wide screen the menu leaves out Home: the site's name is the way home.  On a phone the menu is a white sheet with the site's name and the pages in a plain list on the left.  It's the most readable phone menu of the WordPress themes here.  Eleven other headers come with it (a centered logo, a search bar, social links, a button) and twelve footers, under **Appearance**, then **Editor**, then **Patterns**.
 
 ## Its styles
 
-Thirteen numbered colour sets, from Evergreen to Rosewood, many type pairings, and presets for buttons, cards and images.  Too many to try them all.  **Odesa** and **Merlot** both give Source Serif titles over plain text on white.  Start with one of those.
+Thirteen numbered color sets, from Evergreen to Rosewood, many type pairings, and presets for buttons, cards and images.  Too many to try them all.  **Odesa** and **Merlot** both give Source Serif titles over plain text on white.  Start with one of those.
 
 ## Patterns
 

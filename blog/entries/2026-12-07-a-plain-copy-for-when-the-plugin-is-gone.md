@@ -17,7 +17,7 @@ It could, and once it can, the copy is worth having all the time.  So the design
 
 I did not trust any of that until it had been seen working.  Before anything else was built, one agent built only this, and the stage ended on a single test: save a page, change a person, move the plugin's files away, bring them back, and read the copy back in.
 
-That test paid for itself at once.  To update its copy, the obvious move is to ask WordPress to read the page into blocks, change ours, and write the page back.  It turns out that round trip is not faithful.  It quietly alters small things in every other block on the page.  A plugin that did that would be rewriting its neighbours' content each time someone fixed a typo in a student's name.  So ours replaces only the bytes of its own block and never reads a neighbour at all.
+That test paid for itself at once.  To update its copy, the obvious move is to ask WordPress to read the page into blocks, change ours, and write the page back.  It turns out that round trip is not faithful.  It quietly alters small things in every other block on the page.  A plugin that did that would be rewriting its neighbors' content each time someone fixed a typo in a student's name.  So ours replaces only the bytes of its own block and never reads a neighbor at all.
 
 The worse fault was mine to miss and took about ten hours to surface.  From the first stage that drew a page, a redraw removed from the copy anyone the site's records did not have.  That sounds right until the page came from somewhere else.  Import a People page from another site, edit one person, and every other person on it vanished.  No test caught it.  The agent building the read-back noticed it while doing something else.
 

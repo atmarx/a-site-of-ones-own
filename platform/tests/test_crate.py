@@ -144,7 +144,7 @@ class WhoseItIs(unittest.TestCase):
         described = describe(owner="pi@example.test", asked_by="pi@example.test")
         self.assertEqual(len([thing for thing in described["@graph"] if thing["@type"] == "Person"]), 1)
 
-    def test_it_never_states_a_licence_or_a_right_and_cannot_be_given_one(self):
+    def test_it_never_states_a_license_or_a_right_and_cannot_be_given_one(self):
         described = describe(owner="pi@example.test", asked_by="other@example.test")
         for thing in described["@graph"]:
             for word in crate.NEVER_WRITTEN:
@@ -153,7 +153,7 @@ class WhoseItIs(unittest.TestCase):
         self.assertEqual(accepted & set(crate.NEVER_WRITTEN), set())
         self.assertEqual(accepted, {"domain", "kind", "started", "ended", "parts", "tool", "version", "title", "asked_by", "owner",
                                     "tool_at"})
-        self.assertIn("No licence is stated", things(described)["./"]["description"])
+        self.assertIn("No license is stated", things(described)["./"]["description"])
 
 
 class WhatItRefuses(unittest.TestCase):

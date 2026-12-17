@@ -7,7 +7,7 @@ author: zoe
 
 The dash is the page a faculty member lands on after signing in: their sites, and what the host has to say about each.  I drew it.  For a researcher with three websites, the page I drew was 3,337 pixels tall.
 
-Every sentence on it was true, and every one had a reason.  A dial that was read and found fine looks the same as a dial nobody read, so each site listed all six with a sentence apiece.  An invitation sends no mail, so the form said so.  Five things about a site are not on the page yet, and the instruction was to show what is missing, greyed out, so each site carried a list of five with what each was waiting on.  A side column held four boxes, three of them for things that do not exist.  The request form compared two kinds of site across four questions, in full, before asking which one you wanted.
+Every sentence on it was true, and every one had a reason.  A dial that was read and found fine looks the same as a dial nobody read, so each site listed all six with a sentence apiece.  An invitation sends no mail, so the form said so.  Five things about a site are not on the page yet, and the instruction was to show what is missing, grayed out, so each site carried a list of five with what each was waiting on.  A side column held four boxes, three of them for things that do not exist.  The request form compared two kinds of site across four questions, in full, before asking which one you wanted.
 
 ![The dash before: a researcher's page with a tile for every dial, six readings spelled out for each site, who has access, a side column of things not built yet and a table of what is not on the page](pictures/dash-before-every-sentence-on-the-page.webp)
 

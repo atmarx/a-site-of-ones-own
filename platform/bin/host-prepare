@@ -69,7 +69,7 @@ set -Eeuo pipefail
 #
 # --design gives the host its institution's DESIGN.md, the file a brand office
 # keeps, from the overlay.  The host reads it once and keeps only what passes:
-# the design's name and its brand colours, each in the shape of a colour and
+# the design's name and its brand colors, each in the shape of a color and
 # each pair readable.  The desk wears what was kept.  `none` goes back to the
 # platform's own.  design-read does the reading and says what it kept; a file
 # it cannot read stops this before anything else is changed.

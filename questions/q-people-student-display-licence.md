@@ -19,4 +19,4 @@ Students ordinarily own what they make, subject to the institution's policy and 
 A student shows their project on our page.  What do we have permission to do with it, and for how long?
 
 ## Our answer
-Recommendation, not a ruling.  The student keeps ownership and grants a revocable licence to show the entry while it is listed.  Clearing course, sponsor or employer restrictions is the student's responsibility, and the notice says so.
+Recommendation, not a ruling.  The student keeps ownership and grants a revocable license to show the entry while it is listed.  Clearing course, sponsor or employer restrictions is the student's responsibility, and the notice says so.

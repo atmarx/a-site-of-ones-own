@@ -18,7 +18,7 @@ Three things are true at every question:
 - **It shows you the exact command before it runs it.**  That line is the thing to paste into a ticket, so the next person can see precisely what was done.
 - **Looking is never asked about; changing always is.**  The answer to "Run it?" is no unless you type `y`.
 
-If you want to practise, `sudo sites --dry-run` asks the same questions and runs nothing that changes anything.
+If you want to practice, `sudo sites --dry-run` asks the same questions and runs nothing that changes anything.
 
 When a command stops with an error, `sites` says so and runs nothing after it.  The lines just above say why, in a sentence.  Read them before trying again; most are a name typed wrong or a site that is not in the state you thought.
 
@@ -63,7 +63,7 @@ For any of those:
 
 One more line is neither housekeeping nor an intrusion, and has its own answer: **"N MB left of its disk limit"**.
 
-- **What it means.**  Every site has a limit on disk.  As shipped it is the control panel's own default, 2 GB, and the site's database counts toward it.  A site at its limit keeps answering and its neighbours notice nothing, but its owners can no longer upload, and the nightly update fails on it: WordPress unpacks a new release beside the old one before it changes anything, and there is no room to.  The site stays whole and stops being patched.  The line appears when less than about 200 MB is left, which is before any of that happens.
+- **What it means.**  Every site has a limit on disk.  As shipped it is the control panel's own default, 2 GB, and the site's database counts toward it.  A site at its limit keeps answering and its neighbors notice nothing, but its owners can no longer upload, and the nightly update fails on it: WordPress unpacks a new release beside the old one before it changes anything, and there is no room to.  The site stays whole and stops being patched.  The line appears when less than about 200 MB is left, which is before any of that happens.
 - **Ask first.**  Tell the site's owners how much is left.  It is usually photographs kept at full size, or a recording that could be a link.  Removing them from the media library frees the room.
 - **Or raise the limit for that one site.**  The number is in KiB, so this is 4 GB:
 

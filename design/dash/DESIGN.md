@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Neutral
-description: The dash's own theme, for an institution that has not supplied one.  It has no brand colour.  Ink, paper, and colour only where the host has something to say.
+description: The dash's own theme, for an institution that has not supplied one.  It has no brand color.  Ink, paper, and color only where the host has something to say.
 colors:
   primary: "#243447"
   on-primary: "#ffffff"
@@ -123,15 +123,15 @@ components:
 
 ## Overview
 
-This is the theme the dash wears until an institution gives it one.  It is meant to be replaced: an institution keeps its own `DESIGN.md` with its other settings and the dash takes its colours, faces and corners from that.
+This is the theme the dash wears until an institution gives it one.  It is meant to be replaced: an institution keeps its own `DESIGN.md` with its other settings and the dash takes its colors, faces and corners from that.
 
 The page's character does not come from this file.  It comes from three things no theme changes: the outline of units, the strip of dials read in one order everywhere, and unbuilt pieces drawn in pencil.  A theme supplies the ink.
 
 ## Colors
 
-Neutral has no brand colour.  Its primary is a dark slate that reads as ink, so that the only colour on a quiet page is none at all.
+Neutral has no brand color.  Its primary is a dark slate that reads as ink, so that the only color on a quiet page is none at all.
 
-- **Primary (#243447):** the bar across the head, buttons, links.  An institution's own colour goes here and the page becomes theirs.
+- **Primary (#243447):** the bar across the head, buttons, links.  An institution's own color goes here and the page becomes theirs.
 - **On-primary (#ffffff):** words on the primary.
 - **Surface (#ffffff) and on-surface (#1c2128):** paper and ink.  The page's background, secondary text and hatching are mixed from these two, so they sit right on any theme.
 - **Outline-variant (#d3d8de):** rules and the edges of sheets.
@@ -167,7 +167,7 @@ Corners come from the theme: `md` for buttons and marks' frames, `lg` for sheets
 
 ## Voice & Content Strategy
 
-The host speaks plainly and says what it knows.  A notice starts with the dial it belongs to and a word for how much it matters.  Colour never carries a reading alone.
+The host speaks plainly and says what it knows.  A notice starts with the dial it belongs to and a word for how much it matters.  Color never carries a reading alone.
 
 A piece that is not built says "Not yet" and what it waits on, and never when.  A piece the hosting team can already do by hand says "By asking".
 
@@ -182,7 +182,7 @@ A piece that is not built says "Not yet" and what it waits on, and never when.  
 
 ## Do's and Don'ts
 
-- Do change every colour, face and corner here.
+- Do change every color, face and corner here.
 - Do keep error and warning readable as text on your surface (4.5 to 1).
-- Don't give `primary` a colour close to `error` or `warning`: the page would cry wolf.
-- Don't rely on your colours to tell fine from failing.  The shapes and the words do that; leave them.
+- Don't give `primary` a color close to `error` or `warning`: the page would cry wolf.
+- Don't rely on your colors to tell fine from failing.  The shapes and the words do that; leave them.

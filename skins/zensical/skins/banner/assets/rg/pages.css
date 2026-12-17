@@ -37,7 +37,7 @@
   background-repeat: no-repeat;
 }
 /* A picture the site chose (extra.group.hero_image), never one the skin forces.
-   Its own element, so its url() resolves against the page.  Grayscale, laid under the brand colour the way tokens.css says, so it can only
+   Its own element, so its url() resolves against the page.  Grayscale, laid under the brand color the way tokens.css says, so it can only
    add contrast; quieter under the text, fuller where the band is empty. */
 .rg-hero__image {
   position: absolute;

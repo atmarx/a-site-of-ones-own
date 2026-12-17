@@ -40,7 +40,7 @@ None of this is anyone's fault.  Keeping a website safe, current and readable is
 > - **Security?**  Boring.  We update the software every night, and your site is kept apart from everyone else's.
 > - **Certificates and addresses?**  Boring.  Your site has an address and a padlock from the first day.  If your group has its own domain, point it at us and we do the rest.
 > - **Accessibility?**  Boring.  A checker flags problems as you write, before a visitor ever meets them.
-> - **Backups?**  Boring.  Every night, kept off-site, and we practise bringing sites back from them.
+> - **Backups?**  Boring.  Every night, kept off-site, and we practice bringing sites back from them.
 > - **Your research?**  That is the interesting part, and it is yours.
 
 You will never need to install anything, renew anything, or fix anything at 2am.

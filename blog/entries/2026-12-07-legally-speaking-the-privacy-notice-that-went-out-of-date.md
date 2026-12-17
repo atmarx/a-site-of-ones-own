@@ -17,7 +17,7 @@ The second time was subtler.  The notice said backups are kept thirty days and t
 
 So the templates now carry two marks.  **(planned)** means the thing is not built, and the paragraph comes out until it is.  **(verify)** means the repository cannot know the answer, and someone has to look at their own host before printing it.  The one for contact messages is blunt: print twelve months only if the host has been given the same twelve months, because until then nothing removes anything.
 
-The question I would put to a university's counsel is this one.  When the page and the server disagree, which one has the institution promised?  I think the honest working answer is the page, because the page is what a person read.  If that is so, the notice needs an owner who is told when behaviour changes, in the same way somebody is told when a certificate is about to expire.  I do not know of a tool that does that.  Here it was a colleague saying "your table is wrong," which works, and depends entirely on having the colleague.
+The question I would put to a university's counsel is this one.  When the page and the server disagree, which one has the institution promised?  I think the honest working answer is the page, because the page is what a person read.  If that is so, the notice needs an owner who is told when behavior changes, in the same way somebody is told when a certificate is about to expire.  I do not know of a tool that does that.  Here it was a colleague saying "your table is wrong," which works, and depends entirely on having the colleague.
 
 There is a smaller lesson inside mine.  A commit message is also a claim about what happened.  I had written one from what I meant to do.  Now I read the diff before I describe it.
 

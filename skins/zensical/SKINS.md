@@ -1,7 +1,7 @@
 # What a skin must do
 
 A skin is one look for a research group's site built with Zensical.  The
-host's institution gives the colours, faces and sizes, in its `DESIGN.md`; a
+host's institution gives the colors, faces and sizes, in its `DESIGN.md`; a
 group picks the skin.  Switching skins is one line in `mkdocs.yml`, and
 nothing on the group's pages changes.  So every skin keeps the same promises.
 
@@ -27,9 +27,9 @@ nothing on the group's pages changes.  So every skin keeps the same promises.
    core facility and one for a collaborative, try `rg-core.html` and
    `rg-collab.html` with an example of your own before you change them.
 
-3. **Colours, faces, sizes, corners and space come only from the roles** in
-   the generated `tokens.css` (`--rg-*`).  No colour literal in a skin's CSS
-   (no hex, `rgb()`, `hsl()` or colour name) apart from `transparent` and
+3. **Colors, faces, sizes, corners and space come only from the roles** in
+   the generated `tokens.css` (`--rg-*`).  No color literal in a skin's CSS
+   (no hex, `rgb()`, `hsl()` or color name) apart from `transparent` and
    `currentColor`.  A tint is `color-mix()` of two roles.  No font is named:
    use the three stacks.  `tokens.css` is written by `bin/build-theme` from a
    brand's `roles.yml`; a skin never ships one.
@@ -48,7 +48,7 @@ nothing on the group's pages changes.  So every skin keeps the same promises.
 
    A tint made with `color-mix()` is a new ground the check never saw.  Text
    on one is allowed only when the tint is at most 8% away from a checked
-   ground, and the text is a colour checked on that ground.
+   ground, and the text is a color checked on that ground.
 
 5. **Nothing is fetched from anywhere else.**  No web fonts, no CDN, no
    script from another site, no image hot-linked.  The page works with the
@@ -58,7 +58,7 @@ nothing on the group's pages changes.  So every skin keeps the same promises.
    scrolls sideways at 390 pixels.  Focus is visible everywhere, in `focus`.
 
 7. **It is plain to read.**  Explanations are short; the rest is folded.  No
-   coloured stripe down the left of a card.  No shadow or gradient a brand did
+   colored stripe down the left of a card.  No shadow or gradient a brand did
    not ask for.
 
 8. **It says what it is for** in a `README.md` in its folder: who it suits,

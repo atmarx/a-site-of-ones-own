@@ -1,8 +1,8 @@
 # Example: a writing site on Twenty Twenty-Five
 
-This is the design of Hogarth's Press, the project's build log, as the example site for the Twenty Twenty-Five theme.  The log is short entries of plain prose with no pictures, by several writers, each filed under one or two categories.  The design treats the front page as a book's jacket, a category's page as a chapter's opening, and every other page as the pages inside: a full block of warm colour carrying the name, the tagline and the newest entry, then paper.
+This is the design of Hogarth's Press, the project's build log, as the example site for the Twenty Twenty-Five theme.  The log is short entries of plain prose with no pictures, by several writers, each filed under one or two categories.  The design treats the front page as a book's jacket, a category's page as a chapter's opening, and every other page as the pages inside: a full block of warm color carrying the name, the tagline and the newest entry, then paper.
 
-**Nothing here is code.**  Every line below is a choice made in the Site Editor or in Settings, using fonts, colours and blocks the theme ships.  The six `.html` files are the templates as the editor saves them, kept here so the site can be rebuilt.  A site owner cannot apply them alone: changing a template needs an Administrator, so on this platform it is something a group asks the hosting team for.
+**Nothing here is code.**  Every line below is a choice made in the Site Editor or in Settings, using fonts, colors and blocks the theme ships.  The six `.html` files are the templates as the editor saves them, kept here so the site can be rebuilt.  A site owner cannot apply them alone: changing a template needs an Administrator, so on this platform it is something a group asks the hosting team for.
 
 It was worked out on a throwaway WordPress 7.1.5 in a container with the log's entries loaded (23 at first, 53 when the categories were drawn), and looked at in one browser.
 
@@ -10,7 +10,7 @@ It was worked out on a throwaway WordPress 7.1.5 in a container with the log's e
 
 1. **Typography:** choose the pairing **Platypi & Ysabeau Office**.  Titles are in a serif, the text is in a sans.
 2. **Colors:** choose the palette **Noon**.
-3. **Colors, Text:** set to **Contrast**.  Noon sets the text to a mid grey.
+3. **Colors, Text:** set to **Contrast**.  Noon sets the text to a mid gray.
 4. **Typography, Text:** size **Large**, appearance **Regular**, line height **1.65**, letter spacing **0**.
 5. **Blocks, Site Title:** font **Platypi**, appearance **Extra Bold**, letter case **None**, size 30 pixels.  The pairing sets the site's name in small capitals in the sans; this puts it back in the serif.
 
@@ -24,11 +24,11 @@ It was worked out on a throwaway WordPress 7.1.5 in a container with the log's e
 
 | Template in the editor | File | What it is |
 |---|---|---|
-| Blog Home | `home.html` and `home-category.html` | The jacket: one full-width block in the theme's section style **Style 2** (the palette's apricot, black type) holding the menu, the site's name at 100 pixels and centred so it stacks in two lines like a title page, the tagline in italic, and the newest entry with its byline and opening lines.  Then, on paper, three short sections where there used to be one long list: **Latest**, the next six entries as cards (category, title, opening words, writer and date); **By category**, a block for each category with its name, its count, its one line and its newest three titles; **By month**, WordPress's own list of months. |
+| Blog Home | `home.html` and `home-category.html` | The jacket: one full-width block in the theme's section style **Style 2** (the palette's apricot, black type) holding the menu, the site's name at 100 pixels and centered so it stacks in two lines like a title page, the tagline in italic, and the newest entry with its byline and opening lines.  Then, on paper, three short sections where there used to be one long list: **Latest**, the next six entries as cards (category, title, opening words, writer and date); **By category**, a block for each category with its name, its count, its one line and its newest three titles; **By month**, WordPress's own list of months. |
 | Single Posts | `single.html` | Title, then one small line: the date, who wrote it, and the categories it is filed under.  The text, with the space between paragraphs set to 1.4 em on the Content block.  Links to the entries before and after. |
 | All Archives | `archive.html` | A category or a month, as a chapter's opening: the header's band carries on down in the same Style 2 and holds the category's name in the serif and its one line in italic, the way the jacket holds the tagline.  Then the same rows as the front page, or "Nothing is filed here yet."  Past a hundred rows, links to newer and older. |
 | Author Archives | `author.html` | A writer's page: the same opening, holding their name and their own paragraph on the left and their picture on the right, then rows that show each entry's categories where the other lists show the writer.  The paragraph is the Biography block and the picture is the Avatar block at 160 pixels, square corners; on a writer's page both find the writer by themselves.  A writer with no picture, no paragraph or neither still gets a page that lines up: the name sits on the list's left edge either way.  On a phone the picture falls under the paragraph. |
-| Header (a template part) | `header.html` | The theme's ordinary header in the same Style 2, so every page carries a band of the jacket's colour.  The row is set to wrap, so the menu drops under the name when the two do not fit on one line. |
+| Header (a template part) | `header.html` | The theme's ordinary header in the same Style 2, so every page carries a band of the jacket's color.  The row is set to wrap, so the menu drops under the name when the two do not fit on one line. |
 | Footer (a template part) | `footer.html` | The same Style 2, read as a printer's colophon: who makes the log, that Northwinds is fictional, and that the portraits are generated.  **Both paragraphs are this log's own;** another log changes them in the editor, or in the file before the command is run.  It can end in a line of links.  The folder holds no address of anyone's: the links are given to the command, and a site given none has no such line. |
 
 The rows in the lists on a category's and a writer's page are the theme's "Text blog" row with these block settings changed: the title's appearance is Medium and its letter spacing is 0; the row is set to wrap; and the title has a fixed width of 30 rem.  On a desktop the title, the writer and the date sit on one line.  On a phone the title is wider than the screen allows, so it takes the line to itself and the writer and date fall under it.  That is the whole of the phone layout, and it needs no code.
@@ -37,7 +37,7 @@ The rows in the lists on a category's and a writer's page are the theme's "Text 
 
 **A Query Loop names a category by its number,** as it does when a person picks one in the editor, and the number differs from site to site.  So `home-category.html` is one category's block with the number left out, and `apply.php` writes it into the front page once for each category that has entries, in the order of the site's menu.  By hand, it is the same block copied and its category picked.  A new category appears on the front page when the command is next run.
 
-Changing the jacket's colour is one choice: the palette, or which of the five section styles the four blocks use.  The palette Morning with Style 3 gives a cornflower-blue jacket on stone-grey paper.
+Changing the jacket's color is one choice: the palette, or which of the five section styles the four blocks use.  The palette Morning with Style 3 gives a cornflower-blue jacket on stone-grey paper.
 
 ## Applying it by command
 
@@ -63,7 +63,7 @@ It has been run on two sites on one host, WordPress 7.1.5, and looked at in one 
 
 ## Content
 
-**The menu is the categories.**  Twenty Twenty-Five's Navigation block shows the site's menu wherever it is placed, so the menu is content and no template names a category.  This site's menu is its categories in a chosen order, then About.  On the jacket it is centred above the name; on every other page it sits in the band; on a phone it folds behind the theme's menu button.
+**The menu is the categories.**  Twenty Twenty-Five's Navigation block shows the site's menu wherever it is placed, so the menu is content and no template names a category.  This site's menu is its categories in a chosen order, then About.  On the jacket it is centered above the name; on every other page it sits in the band; on a phone it folds behind the theme's menu button.
 
 **A category follows who writes.**  Each writer has their own ground, the menu says it in one plain word, and an entry may be filed under two.  As drawn:
 
@@ -87,7 +87,7 @@ It has been run on two sites on one host, WordPress 7.1.5, and looked at in one 
 
 These are findings about the theme, which is the point of an example that uses no code.
 
-- **Its serif text is hard to read at length.**  The Literata the theme ships is the cut drawn for large sizes, its pairings tighten the letters, and Noon sets it in mid grey at a light weight.  Paragraphs close up into blocks.  This design uses the theme's sans for the text and opens the lines and the paragraphs.
+- **Its serif text is hard to read at length.**  The Literata the theme ships is the cut drawn for large sizes, its pairings tighten the letters, and Noon sets it in mid gray at a light weight.  Paragraphs close up into blocks.  This design uses the theme's sans for the text and opens the lines and the paragraphs.
 - **Every pairing tightens the letter spacing of the text** and sets the lines at 1.5 or closer.  Step 4 above undoes both.
 - **None of the theme's post templates shows a date.**  The default shows the writer and the topic; the "Text blog" one shows the topic alone.  A log dated to the work needs the date, so `single.html` adds the Date block to the byline.
 - **The theme's "Text blog archive" is a different width and weight from its "Text blog home".**  `archive.html` is assembled to match the front page.

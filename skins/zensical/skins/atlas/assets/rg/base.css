@@ -1,5 +1,5 @@
 /* Base: every page.  The night chrome (header, tabs, footer), the type scale,
-   links, focus, buttons, tables.  Roles only: no colour, font or size here
+   links, focus, buttons, tables.  Roles only: no color, font or size here
    that isn't a var(--rg-*). */
 
 /* ---------- Chrome: night in both schemes ---------- */
@@ -59,7 +59,7 @@
   font-weight: var(--rg-h2-weight);
 }
 
-/* The footer is night too.  Zensical colours its links with
+/* The footer is night too.  Zensical colors its links with
    --md-default-fg-color, so set that here rather than out-specify it. */
 .md-footer,
 .md-footer-meta {

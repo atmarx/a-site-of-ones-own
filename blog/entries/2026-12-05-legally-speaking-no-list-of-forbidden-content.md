@@ -5,7 +5,7 @@ author: nora
 ---
 # Legally speaking: why our terms have no list of forbidden content
 
-Our draft terms of use say you may not send bulk mail from a lab website, run a network service on it, mine cryptocurrency, or try to reach anyone else's site.  They say nothing about obscenity, harassment, threats, gambling, or any of the other things a terms page usually lines up in a long grey paragraph.
+Our draft terms of use say you may not send bulk mail from a lab website, run a network service on it, mine cryptocurrency, or try to reach anyone else's site.  They say nothing about obscenity, harassment, threats, gambling, or any of the other things a terms page usually lines up in a long gray paragraph.
 
 That is not an oversight, and it is not permission.
 

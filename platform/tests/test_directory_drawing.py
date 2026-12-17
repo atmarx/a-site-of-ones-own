@@ -18,14 +18,14 @@ class TheDirectoryDrawing(unittest.TestCase):
         self.assertNotIn("@import", self.style)
         self.assertNotIn("url(", self.style)
 
-    def test_it_carries_no_institutions_logo_or_colour(self):
+    def test_it_carries_no_institutions_logo_or_color(self):
         # A brand is a setting on a host.  The folder holds the drawing and nothing of anybody's.
         self.assertEqual(sorted(p.name for p in DRAWING.iterdir()), ["README.md", "index.html"])
         # The comment that marks the logo's place names the tag; no tag is drawn.
         self.assertNotIn("<img", re.sub(r"<!--.*?-->", "", self.page, flags=re.S))
-        self.assertIn("--colour: #3d6a96;", self.style)
+        self.assertIn("--color: #3d6a96;", self.style)
 
-    def test_a_card_has_no_stripe_of_colour_down_its_side(self):
+    def test_a_card_has_no_stripe_of_color_down_its_side(self):
         self.assertNotRegex(self.style, r"border-left\s*:")
 
     def test_every_card_is_one_link_with_a_name_a_line_and_a_pi(self):

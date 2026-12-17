@@ -6,7 +6,7 @@ report anything the editor does not accept.
 
 Pages made by a script (the starter pages, an imported guide) are block
 markup written by hand.  WordPress stores whatever it is given; only the
-editor, in a browser, decides whether each block is one it recognises and
+editor, in a browser, decides whether each block is one it recognizes and
 whether the saved markup matches what that block would have written.  When
 it does not, the person who opens the page meets "This block contains
 unexpected or invalid content" where their page should be.  No test on the

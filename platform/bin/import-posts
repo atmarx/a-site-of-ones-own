@@ -41,7 +41,7 @@ late one.  The date in the header
 is the date the post carries, so an entry written afterwards about earlier
 work sits where the work happened.  Say so in the entry.
 
-Entries are recognised on later runs by their file name, so importing again
+Entries are recognized on later runs by their file name, so importing again
 updates rather than duplicates.  An entry somebody has edited on the site
 since the last import is left alone and reported; --overwrite replaces it.
 --drafts creates new entries as drafts, for someone to read before they are

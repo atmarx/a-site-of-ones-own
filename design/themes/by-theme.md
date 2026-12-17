@@ -24,7 +24,7 @@ Two kinds of fact below.  **Seen** was on screen.  **In its files** was read fro
 
 **Header and menu (seen):** one line, name and menu.  On a phone the menu is a full-screen white sheet with the pages right-aligned.  Its files hold two other headers to swap in: a large title, and a vertical header down the left.
 
-**Styles (in its files, two seen):** eight colour sets (Evening, Noon, Dusk, Afternoon, Twilight, Morning, Sunrise, Midnight) and seven type pairings, kept apart, so colour and type are chosen separately.
+**Styles (in its files, two seen):** eight color sets (Evening, Noon, Dusk, Afternoon, Twilight, Morning, Sunrise, Midnight) and seven type pairings, kept apart, so color and type are chosen separately.
 - **Literata & Fira Sans** (seen): thin Literata titles over Fira Sans text.  The closest of all seven themes to serif titles over sans text; light and elegant.
 - **Literata & Ysabeau Office** (seen): the same idea but the titles are black-weight Literata, heavy.
 - **Beiruti & Literata** (seen): the other way round, sans titles over serif text.
@@ -47,19 +47,19 @@ Two kinds of fact below.  **Seen** was on screen.  **In its files** was read fro
 
 **Good at:** the quietest of the seven.  Built for writing; very little to get wrong.
 
-**As it comes (seen):** Inter throughout, titles 35 px at 500, text 18 px.  Text column 640 px.  The site name is small (14 px) with the tagline beside it, on one line with the menu.  The quote is a pale grey box.  A long heading wraps cleanly.
+**As it comes (seen):** Inter throughout, titles 35 px at 500, text 18 px.  Text column 640 px.  The site name is small (14 px) with the tagline beside it, on one line with the menu.  The quote is a pale gray box.  A long heading wraps cleanly.
 
-**Header and menu (seen):** on a phone the menu is a black full-screen sheet with the site's name and tagline on top and the pages centred in large capitals.  The most finished phone menu of the seven.  Its files hold collapsed, sticky and vertical headers too.
+**Header and menu (seen):** on a phone the menu is a black full-screen sheet with the site's name and tagline on top and the pages centered in large capitals.  The most finished phone menu of the seven.  Its files hold collapsed, sticky and vertical headers too.
 
 **A search button floats** at the bottom right of every page (seen).  On a phone it sits over the text: on the People page it covered part of the Principal Investigator's biography.  Worth saying how to take it out, or that it is there.
 
-**Styles (in its files, two seen):** seven colour sets named for times of day (Blue Hour to After Hours) and five type choices: Archivo, Archivo Condensed, Besley, STIX Two Text, JetBrains Mono.
+**Styles (in its files, two seen):** seven color sets named for times of day (Blue Hour to After Hours) and five type choices: Archivo, Archivo Condensed, Besley, STIX Two Text, JetBrains Mono.
 - **Besley** and **STIX Two Text** (seen) set everything in the serif, titles and text alike.  Ipsum has no serif-over-sans pairing.
 
 **Patterns (seen):** 42.  For a group:
 - **Text FAQs**: questions that open and close, for Join Us.
 - **Page Bio**: a short biography on a black panel, for the Principal Investigator.
-- **Hero Colophon**: a greeting and the menu in a grey box.
+- **Hero Colophon**: a greeting and the menu in a gray box.
 - Eight ways to list posts ("Archive" Compact, Full, Lead, Minimal and more), for News.
 - **Text Alternating** and **About Row** lean on pictures; About Row drew a full black band.
 
@@ -73,13 +73,13 @@ Two kinds of fact below.  **Seen** was on screen.  **In its files** was read fro
 
 **Good at:** serif titles over sans text **as it comes**: Cardo titles over Inter, nothing to choose.  The closest of the seven to xram's taste out of the box.
 
-**As it comes (seen):** page titles centred, Cardo 52 px; text Inter 16.8 px.  Text column 620 px.  Labmates' names come out in Cardo.  The quote is italic Cardo in a white rounded card.  A long heading wraps to three lines at this size.
+**As it comes (seen):** page titles centered, Cardo 52 px; text Inter 16.8 px.  Text column 620 px.  Labmates' names come out in Cardo.  The quote is italic Cardo in a white rounded card.  A long heading wraps to three lines at this size.
 
 **Header and menu (seen):** name left, menu right.  On a phone, a white sheet with the pages right-aligned.
 
 **News, as it comes (seen):** an architecture firm's home page ("A commitment to innovation and sustainability"), 5,300 px of it.  The catalog lays the theme's plain list of posts over it; the example must be built with that in place.
 
-**Styles (in its files):** seven whole-site variations (Ember, Fossil, Ice, Maelstrom, Mint, Onyx, Rust) that change colour and type together.  The 12-09 advice stands: name none; it is already serif over sans.  Its files also hold page templates with a sidebar and with a wide image.
+**Styles (in its files):** seven whole-site variations (Ember, Fossil, Ice, Maelstrom, Mint, Onyx, Rust) that change color and type together.  The 12-09 advice stands: name none; it is already serif over sans.  Its files also hold page templates with a sidebar and with a wide image.
 
 **Patterns (seen):** 38, all about an architecture firm.  For a group:
 - **Team members, 4 columns**: names and roles four across.  No photographs drew.  Labmates does this job better; say so.
@@ -115,7 +115,7 @@ Two kinds of fact below.  **Seen** was on screen.  **In its files** was read fro
 
 ## Extendable (`extendable`)
 
-**Good at:** the boldest look of the seven: heavy titles, uppercase site name, colour.  The one that looks least like a WordPress default.
+**Good at:** the boldest look of the seven: heavy titles, uppercase site name, color.  The one that looks least like a WordPress default.
 
 **As it comes (seen):** Inter for everything, headings heavy.  Text 18 px, column 672 px.  Site name in capitals.  Buttons are purple pills.  Tables are open lines, no box.
 
@@ -123,9 +123,9 @@ Two kinds of fact below.  **Seen** was on screen.  **In its files** was read fro
 
 **Heavy headings break words (seen):** on the home page, "Publications" as a three-column heading broke to "Publication / s".  A heading in a narrow column needs fewer letters or a smaller size.
 
-**Header and menu (seen):** on a wide screen the menu leaves out Home, since the site's name is the link home.  On a phone, a white sheet with the site's name and the pages in a plain list on the left: the most readable phone menu of the WordPress themes.  Its files hold eleven other headers (centred logo, search bar, social links, a button) and twelve footers.
+**Header and menu (seen):** on a wide screen the menu leaves out Home, since the site's name is the link home.  On a phone, a white sheet with the site's name and the pages in a plain list on the left: the most readable phone menu of the WordPress themes.  Its files hold eleven other headers (centered logo, search bar, social links, a button) and twelve footers.
 
-**Styles (in its files, Odesa and Merlot seen 12-09):** thirteen numbered colour sets (Evergreen to Rosewood), many named type pairings, and button, card and image presets.  Too many to show; name two.  **Odesa** and **Merlot** give Source Serif titles over a sans, on white.
+**Styles (in its files, Odesa and Merlot seen 12-09):** thirteen numbered color sets (Evergreen to Rosewood), many named type pairings, and button, card and image presets.  Too many to show; name two.  **Odesa** and **Merlot** give Source Serif titles over a sans, on white.
 
 **Patterns (seen):** thirteen, mostly headers and footers; a call to action and a list of posts drew.  The rest of its look is in the variations and presets, not patterns.
 
@@ -145,7 +145,7 @@ Two kinds of fact below.  **Seen** was on screen.  **In its files** was read fro
 
 **No serif at all (in its files).**  Its type presets change Mona Sans's width (expanded, condensed, narrow), not its family.  Say so, so nobody hunts for one.
 
-**Styles (in its files):** colour sets by name (blue, green, orange, pink, red, teal, neon), whole-site looks (agency, creator, studio, startup, ecommerce), button styles, ten type presets.
+**Styles (in its files):** color sets by name (blue, green, orange, pink, red, teal, neon), whole-site looks (agency, creator, studio, startup, ecommerce), button styles, ten type presets.
 
 **Patterns worth starting from (seen):**
 - **Team Members**: three photographs with name and role over them.  The photographs are stock pictures of real people; replace them.  Labmates does the roster; this suits a small "who to contact" block.
@@ -163,9 +163,9 @@ Two kinds of fact below.  **Seen** was on screen.  **In its files** was read fro
 
 ## Kadence (`kadence`), watch
 
-**Good at:** settings.  It is the one theme here set from the Customizer, not the site editor: fonts, colours, header and footer are panels of options.  It has no patterns of its own without the Kadence Blocks plugin, which is not in the catalog (Piper, 12-09).
+**Good at:** settings.  It is the one theme here set from the Customizer, not the site editor: fonts, colors, header and footer are panels of options.  It has no patterns of its own without the Kadence Blocks plugin, which is not in the catalog (Piper, 12-09).
 
-**As it comes (seen):** the system font.  Each page's title sits centred in a tinted band; the page sits in a white card on pale blue.  Site name 26 px.  Text 17 px.
+**As it comes (seen):** the system font.  Each page's title sits centered in a tinted band; the page sits in a white card on pale blue.  Site name 26 px.  Text 17 px.
 
 **Its faults (seen), each the host's to fix where Kadence goes on:**
 - **The menu drops pages:** with no menu made it shows the first five.  Contact and News were missing.
@@ -174,8 +174,8 @@ Two kinds of fact below.  **Seen** was on screen.  **In its files** was read fro
 
 **Header and menu (seen):** name left, menu right; on a phone, a dark drawer from the right with the pages in a list.  The header and footer builders are Customizer panels.
 
-**Styles:** none in the WordPress sense.  Fonts and colours are Customizer settings; serif titles over sans text is two settings (Transom did it on 12-09).
+**Styles:** none in the WordPress sense.  Fonts and colors are Customizer settings; serif titles over sans text is two settings (Transom did it on 12-09).
 
 **Leave alone:** "WordPress Theme by Kadence WP" in the footer is a setting, not a template part.
 
-**Laying it out:** where the Customizer's type, colour and header panels are; that blocks and WordPress's own patterns are what build each page.
+**Laying it out:** where the Customizer's type, color and header panels are; that blocks and WordPress's own patterns are what build each page.

@@ -12,7 +12,7 @@ version yet.  Nothing is deleted and no site is edited.  One file on the host
 lists what is switched off, and two things read it:
 
   - the platform's rules on every site stop a listed plugin from loading, and
-    stand a listed theme down in favour of the default theme;
+    stand a listed theme down in favor of the default theme;
   - Nginx refuses every request for a listed plugin's or theme's own files,
     which matters because those files answer requests whether or not
     WordPress has the plugin switched on.

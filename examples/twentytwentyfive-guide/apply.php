@@ -63,13 +63,13 @@ $choice = function ( $path, $title ) use ( $read ) {
 $pairing = $choice( $theme->get_stylesheet_directory() . '/styles/typography/typography-preset-7.json', 'Literata & Fira Sans' );
 
 /*
- * The site's colour.  One colour carries the header, the band under it, the
+ * The site's color.  One color carries the header, the band under it, the
  * links and the rule above each card, and it is the institution's to choose:
- * give it as a further argument written "colour=#1f4e79".  With none given it
- * is a gentle blue.  White words sit on it and it is the links' colour on a
+ * give it as a further argument written "color=#1f4e79".  With none given it
+ * is a gentle blue.  White words sit on it and it is the links' color on a
  * white page, so one too pale to read either way is refused.
  */
-$colour = '#3d6a96';
+$color = '#3d6a96';
 $others = array();
 foreach ( array_slice( $args, 1 ) as $given ) {
 	if ( ! preg_match( '/^colou?r=(.*)$/i', $given, $found ) ) {
@@ -77,11 +77,11 @@ foreach ( array_slice( $args, 1 ) as $given ) {
 		continue;
 	}
 	if ( ! preg_match( '/^#[0-9a-f]{6}$/i', $found[1] ) ) {
-		WP_CLI::error( 'Not a colour: ' . $given . '.  Write it as "colour=#1f4e79", six digits.  Nothing was changed.' );
+		WP_CLI::error( 'Not a color: ' . $given . '.  Write it as "color=#1f4e79", six digits.  Nothing was changed.' );
 	}
-	$colour = strtolower( $found[1] );
+	$color = strtolower( $found[1] );
 }
-$channels = array_map( 'hexdec', str_split( substr( $colour, 1 ), 2 ) );
+$channels = array_map( 'hexdec', str_split( substr( $color, 1 ), 2 ) );
 $weighed  = array();
 foreach ( $channels as $channel ) {
 	$share     = $channel / 255;
@@ -89,23 +89,23 @@ foreach ( $channels as $channel ) {
 }
 $against_white = 1.05 / ( 0.2126 * $weighed[0] + 0.7152 * $weighed[1] + 0.0722 * $weighed[2] + 0.05 );
 if ( $against_white < 4.5 ) {
-	WP_CLI::error( sprintf( 'White words on %s would be hard to read: it measures %.1f to 1 and 4.5 is the least.  Choose a deeper colour.  Nothing was changed.', $colour, $against_white ) );
+	WP_CLI::error( sprintf( 'White words on %s would be hard to read: it measures %.1f to 1 and 4.5 is the least.  Choose a deeper color.  Nothing was changed.', $color, $against_white ) );
 }
-// The front page's cover runs from the colour down to the same colour at half its light.
+// The front page's cover runs from the color down to the same color at half its light.
 $deep = sprintf( '#%02x%02x%02x', intdiv( $channels[0], 2 ), intdiv( $channels[1], 2 ), intdiv( $channels[2], 2 ) );
 
-// The colour takes the place of the theme's Accent 3, as when a person changes that one swatch in the editor.
+// The color takes the place of the theme's Accent 3, as when a person changes that one swatch in the editor.
 $shipped = json_decode( $read( $theme->get_stylesheet_directory() . '/theme.json' ), true );
 $palette = isset( $shipped['settings']['color']['palette'] ) && is_array( $shipped['settings']['color']['palette'] ) ? $shipped['settings']['color']['palette'] : array();
 $placed  = false;
 foreach ( $palette as $at => $swatch ) {
 	if ( isset( $swatch['slug'] ) && 'accent-3' === $swatch['slug'] ) {
-		$palette[ $at ]['color'] = $colour;
+		$palette[ $at ]['color'] = $color;
 		$placed                  = true;
 	}
 }
 if ( ! $placed ) {
-	WP_CLI::error( 'The theme\'s palette has no Accent 3 for the site\'s colour to take the place of.  Nothing was changed.' );
+	WP_CLI::error( 'The theme\'s palette has no Accent 3 for the site\'s color to take the place of.  Nothing was changed.' );
 }
 
 $contents = array();
@@ -134,7 +134,7 @@ if ( $links ) {
 		. '<!-- /wp:paragraph -->';
 }
 $contents['footer.html'] = str_replace( "{{links}}\n", '' === $line ? '' : $line . "\n", $contents['footer.html'] );
-$contents['front-page.html'] = str_replace( array( '{{colour}}', '{{colour-deep}}' ), array( $colour, $deep ), $contents['front-page.html'] );
+$contents['front-page.html'] = str_replace( array( '{{color}}', '{{color-deep}}' ), array( $color, $deep ), $contents['front-page.html'] );
 
 /*
  * The menu's two folds and the footer's two lists show a section's pages, and
@@ -171,7 +171,7 @@ kses_remove_filters();
 /*
  * Styles.  Step 1 of the README is the theme's own pairing, laid down as the
  * editor does; the other steps are set on top.  The palette is the theme's
- * default with one swatch changed: Accent 3 is the site's colour.
+ * default with one swatch changed: Accent 3 is the site's color.
  */
 $part = function ( $made, $key ) {
 	return isset( $made[ $key ] ) && is_array( $made[ $key ] ) ? $made[ $key ] : array();
@@ -258,7 +258,7 @@ if ( is_wp_error( $saved ) ) {
 	WP_CLI::error( 'The styles were not saved: ' . $saved->get_error_message() );
 }
 WP_CLI::log( 'Styles: Literata & Fira Sans, and the four settings on top.' );
-WP_CLI::log( 'Colour: ' . $colour . ( in_array( 'colour=' . $colour, array_map( 'strtolower', str_replace( 'color=', 'colour=', array_slice( $args, 1 ) ) ), true ) ? ', as given.' : ', the gentle blue it comes with; none was given.' ) );
+WP_CLI::log( 'Color: ' . $color . ( in_array( 'color=' . $color, array_map( 'strtolower', str_replace( 'color=', 'color=', array_slice( $args, 1 ) ) ), true ) ? ', as given.' : ', the gentle blue it comes with; none was given.' ) );
 
 /*
  * Templates.  One the site already has under the same name is replaced; the

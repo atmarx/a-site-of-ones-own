@@ -30,7 +30,7 @@
   display: contents;
 }
 @media screen and (min-width: 60em) {
-  /* Centred while there is room either side; when there isn't, the empty
+  /* Centered while there is room either side; when there isn't, the empty
      left side gives way first and the margin keeps its width. */
   .rg-paper {
     max-width: none;
@@ -390,7 +390,7 @@
   overflow-wrap: anywhere;
 }
 
-/* The acknowledgement: set off by space and two hairlines, not a box. */
+/* The acknowledgment: set off by space and two hairlines, not a box. */
 [dir] .md-typeset .rg-cite {
   margin: var(--rg-space-sm) 0 0;
   padding: var(--rg-space-sm) 0;

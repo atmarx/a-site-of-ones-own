@@ -155,7 +155,7 @@ class KeptByTheMonth(unittest.TestCase):
                                                        "long@example.edu": "2026-09-20T09:00:02Z"})
         self.assertEqual([who for who, _ in desk_hellos.since("2026-10-01", self.log)], ["kept@example.edu", "new@example.edu"])
 
-    def test_a_neighbour_that_is_not_the_records_is_not_read_and_a_spoilt_month_costs_only_itself(self):
+    def test_a_neighbor_that_is_not_the_records_is_not_read_and_a_spoiled_month_costs_only_itself(self):
         desk_hellos.hear("new@example.edu", "2026-12-15T09:00:00Z", at(15), self.log)
         line = json.dumps({"heard": "2026-11-03T09:00:02Z", "by": "other@example.edu", "said": "not a time"}) + "\n"
         with open(os.path.join(self.folder.name, "hellos.logs"), "w", encoding="utf-8") as handle:

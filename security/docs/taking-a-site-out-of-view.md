@@ -38,7 +38,7 @@ Which state to use is the security decision.  A hold is for content.  For a site
 - **VIEW-L1.  A hold is for content, not for a break-in.**  WordPress's own stylesheets and scripts are still served on a held site, because the sign-in page needs them before anyone has signed in.  So a file an intruder drops in WordPress's own two folders stays fetchable.  The nightly look at each site's files reports exactly that kind of file ([WATCH-6](watching-the-house.md)).
 - **VIEW-L2.  A hold depends on the site's own WordPress.**  Somebody with the site's file access can undo that half.  Closing does not depend on it.
 - **VIEW-L3.  The owners' route was read, not attacked, from the owner's side.**  The attacking agent had no account the test sites' sign-in would accept.  The route's checks were read line by line and the owner's experience was confirmed separately in a browser.
-- **VIEW-L4.  The host cannot make a front door honour VIEW-7.**
+- **VIEW-L4.  The host cannot make a front door honor VIEW-7.**
 
 Finding against this family: [F-01](findings.md).
 

@@ -15,7 +15,7 @@ On a phone the menu opens as a full white sheet with the pages along the right. 
 
 ## Its styles
 
-Colour and type are chosen separately.  Under **Appearance**, then **Editor**, then **Styles**, there are eight colour sets (Evening, Noon, Dusk, Afternoon, Twilight, Morning, Sunrise and Midnight) and seven type pairings.
+Color and type are chosen separately.  Under **Appearance**, then **Editor**, then **Styles**, there are eight color sets (Evening, Noon, Dusk, Afternoon, Twilight, Morning, Sunrise and Midnight) and seven type pairings.
 
 **Literata & Fira Sans** gives thin serif titles over plain text.  It's the closest any theme here comes to serif titles over a sans body.  **Literata & Ysabeau Office** is the same idea with heavy titles.  **Beiruti & Literata** turns it round: plain titles over serif text.
 
@@ -23,7 +23,7 @@ Colour and type are chosen separately.  Under **Appearance**, then **Editor**, t
 
 - **CV/bio**, for the Principal Investigator page.  It opens with a huge "Hey,": put the person's name there instead.
 - **FAQs**, for Join Us: questions and answers in two columns.
-- **Contact location and link**, for Contact: the address set large on a coloured band.
+- **Contact location and link**, for Contact: the address set large on a colored band.
 - **Heading and paragraph with image on the right**, for a line of work with a figure.
 
 **A pattern is a layout to keep.**  Every word and picture in it is somebody else's, and all of them are to be replaced.  The CV pattern, for instance, arrives as someone else's biography.

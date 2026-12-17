@@ -256,12 +256,12 @@ class DepartmentsUnderColleges(unittest.TestCase):
         self.assertNotIn("B Lab", department)
 
     def test_a_site_placed_on_a_college_is_listed_before_its_departments(self):
-        centre = site("centre", "A Centre")
-        units, _, pages = self.build([centre, site("chem_a", "A Lab")], placed={centre["domain"]: "eng"})
+        center = site("center", "A Center")
+        units, _, pages = self.build([center, site("chem_a", "A Lab")], placed={center["domain"]: "eng"})
         index = pages["index.html"]
         self.assertEqual([unit["code"] for unit in units], ["eng", "chem"])
-        self.assertLess(index.index('<h2 id="eng">'), index.index("A Centre"))
-        self.assertLess(index.index("A Centre"), index.index('<h3 id="chem">'))
+        self.assertLess(index.index('<h2 id="eng">'), index.index("A Center"))
+        self.assertLess(index.index("A Center"), index.index('<h3 id="chem">'))
 
     def test_where_the_tree_put_a_site_wins_over_its_account_name(self):
         moved = site("chem_a", "A Lab")

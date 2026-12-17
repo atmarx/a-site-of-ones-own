@@ -1,6 +1,6 @@
 # atlas
 
-For collaboratives, centres and outreach-minded labs: the site a funder or a
+For collaboratives, centers and outreach-minded labs: the site a funder or a
 prospective student lands on first.  The home page opens like the top half of
 a poster, the group's name set very large across the whole width with the lede
 under it, and who leads it, how to start or whom it works with in a row

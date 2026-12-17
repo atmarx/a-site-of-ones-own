@@ -19,7 +19,7 @@
  * It refuses a site holding any Labmates person it did not make: it is for
  * the examples' throwaway site, never a group's.  Safe to run twice.
  *
- * Licence: GPL-2.0-or-later, as code that runs inside WordPress.
+ * License: GPL-2.0-or-later, as code that runs inside WordPress.
  *
  * @package SoOO
  */

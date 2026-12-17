@@ -942,7 +942,7 @@ class ALeadNamesPeople(unittest.TestCase):
         with self.assertRaises(ValueError, msg="a take-back from the desk is kept with its moment, so it needs one"):
             site_tree.cancel_naming(tree, "sam@example.test", "ece", by="pat@example.test")
         self.assertEqual(tree["taken"], [])
-        self.assertIn("cancelled", site_tree.cancel_naming(tree, "sam@example.test", "ece", by="Pat@Example.test", now=self.NOW))
+        self.assertIn("canceled", site_tree.cancel_naming(tree, "sam@example.test", "ece", by="Pat@Example.test", now=self.NOW))
         self.assertEqual(tree["taken"], [{"address": "sam@example.test", "node": "ece", "by": "pat@example.test",
                                           "when": self.NOW, "what": "back"}])
         site_tree.ask_to_name(tree, "lee@example.test", "sam@example.test", "ece", self.NOW, self.OURS)

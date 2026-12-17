@@ -3,15 +3,15 @@
 > [!LEAD]
 > Settings: this theme is set from panels of options, not the site editor.
 
-Kadence is the one theme here set from the **Customizer**: fonts, colours, the header and the footer are each a panel of options.  It suits someone who would rather choose from settings than arrange blocks.
+Kadence is the one theme here set from the **Customizer**: fonts, colors, the header and the footer are each a panel of options.  It suits someone who would rather choose from settings than arrange blocks.
 
 ## What it looks like as it comes
 
-The system font.  Each page's title sits centred in a tinted band, and the page sits in a white card on pale blue.
+The system font.  Each page's title sits centered in a tinted band, and the page sits in a white card on pale blue.
 
 ## Where its settings are
 
-Under **Appearance**, then **Customize**.  Type, colours, the header builder and the footer builder are each a panel there.  Serif titles over plain text are two settings: one for headings, one for the body.
+Under **Appearance**, then **Customize**.  Type, colors, the header builder and the footer builder are each a panel there.  Serif titles over plain text are two settings: one for headings, one for the body.
 
 ## Its header and menu
 

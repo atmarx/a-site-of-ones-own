@@ -178,9 +178,9 @@ The full operator documentation lives in [the playbook](playbook/index.md); the 
 - Double spaces after periods, as is right and proper.
 - The service offering and the host specification are the exceptions: they keep the hard-wrapped, single-spaced form of the working documents they came from.
 
-## Licence
+## License
 
-Three licences, by kind of work.  [NOTICE](NOTICE) says which covers what.
+Three licenses, by kind of work.  [NOTICE](NOTICE) says which covers what.
 
 - **The PHP that runs inside WordPress** (`platform/mu-plugin/` and `examples/`): [GPL-2.0-or-later](LICENSES/GPL-2.0-or-later.txt), the same as WordPress.
 - **The writing and pictures** (every Markdown file, the questions corpus, the blog's pictures): [CC BY 4.0](LICENSES/CC-BY-4.0.txt).  Copy the playbook and the templates, change them for your institution, and say where they came from.

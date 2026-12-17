@@ -20,7 +20,7 @@ The script now writes the whole firewall as a single file and checks it before i
 
 Two things I keep from this.
 
-The original cloud template still has the old step in it.  I have not fixed it there, because I cannot run it there, and a fix nobody ran is a rumour.  It is flagged in that template's own instructions instead.
+The original cloud template still has the old step in it.  I have not fixed it there, because I cannot run it there, and a fix nobody ran is a rumor.  It is flagged in that template's own instructions instead.
 
 And while I was in there I found a check that could lie.  It listed open ports and searched the list for ones that should not be there, and it was written in a way that could report "all clear" if the search finished early.  It never had lied, as far as I can tell.  It is rewritten anyway.  A check you cannot trust is worse than no check, because you stop looking.
 

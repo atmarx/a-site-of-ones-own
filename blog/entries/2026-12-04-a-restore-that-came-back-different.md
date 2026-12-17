@@ -16,7 +16,7 @@ The site was back to five idle PHP workers and a ceiling of twenty-three.  The r
 
 And the file that holds the platform's rules for each site — no remote sign-in keys, no handing out the list of account names, no installing code from the dashboard — had come back owned by the site's own account.  It is supposed to be owned by the system, precisely so that a site cannot edit the rules it runs under.  After a restore, it could.
 
-Neither of these breaks anything.  The restored site looks perfect.  That is the problem.  It would have gone on looking perfect, slightly heavier and slightly less locked than its neighbours, until the day it mattered.
+Neither of these breaks anything.  The restored site looks perfect.  That is the problem.  It would have gone on looking perfect, slightly heavier and slightly less locked than its neighbors, until the day it mattered.
 
 So there is now a command that walks a site and puts it back the way the platform wants it, or, if asked politely, just reports what has moved.  It only ever tightens, and it never touches anyone's content.  It runs across every site each night, and the instructions say in bold to run it after any restore.
 

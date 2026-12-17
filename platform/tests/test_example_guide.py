@@ -56,7 +56,7 @@ class ApplyingTheGuidesDesign(unittest.TestCase):
     def test_the_bands_words_are_set_white_not_left_to_the_section_style(self):
         for name in ("header.html", "page.html"):
             self.assertIn('"className":"is-style-section-4","textColor":"base"', (HERE / name).read_text(), name)
-        # The trail is links, and the site's links are the band's own colour: on the band they are set white.
+        # The trail is links, and the site's links are the band's own color: on the band they are set white.
         self.assertIn('"elements":{"link":{"color":{"text":"var:preset|color|base"}}}', (HERE / "page.html").read_text())
 
     def test_the_menu_is_short_labels_and_its_folds_fill_themselves(self):
@@ -80,20 +80,20 @@ class ApplyingTheGuidesDesign(unittest.TestCase):
             self.assertTrue(lines[0].endswith("<!-- /wp:navigation -->"), section)
         self.assertIn("'/^<!-- wp:navigation(?:-submenu)? [^\\n]*\\{\\{id:", SCRIPT)
 
-    def test_the_colour_is_the_institutions_to_give_and_a_gentle_blue_when_none_is(self):
+    def test_the_color_is_the_institutions_to_give_and_a_gentle_blue_when_none_is(self):
         # xram, 2026-12-09: "the Violet is a little loud.  Let's let the org choose it.  We pick a
         # gentle blue for the default, but the school styles it."
-        self.assertIn("$colour = '#3d6a96';", SCRIPT)
+        self.assertIn("$color = '#3d6a96';", SCRIPT)
         self.assertIn("preg_match( '/^colou?r=(.*)$/i', $given, $found )", SCRIPT)
-        # Refused before anything is written: a malformed colour, and one white words cannot be read on.
+        # Refused before anything is written: a malformed color, and one white words cannot be read on.
         first_write = SCRIPT.index("kses_remove_filters()")
-        for refusal in ("Not a colour: ", "would be hard to read", "has no Accent 3"):
+        for refusal in ("Not a color: ", "would be hard to read", "has no Accent 3"):
             self.assertLess(SCRIPT.index(refusal), first_write, refusal)
         self.assertIn("if ( $against_white < 4.5 ) {", SCRIPT)
-        # One swatch carries it: nothing in the folder names a colour of its own.
+        # One swatch carries it: nothing in the folder names a color of its own.
         self.assertIn("$settings['color']['palette']['theme'] = $palette;", SCRIPT)
         front = (HERE / "front-page.html").read_text()
-        self.assertEqual(front.count("linear-gradient(180deg,{{colour}} 0%,{{colour-deep}} 100%)"), 2)
+        self.assertEqual(front.count("linear-gradient(180deg,{{color}} 0%,{{color-deep}} 100%)"), 2)
         for name in ("header.html", "page.html", "front-page.html", "footer.html"):
             words = (HERE / name).read_text()
             self.assertIsNone(re.search(r"#[0-9a-fA-F]{6}\b|rgb\(", words), name)

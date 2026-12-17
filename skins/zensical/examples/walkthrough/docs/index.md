@@ -2,10 +2,10 @@
 template: rg-lab.html
 title: Home
 hide: [navigation, toc]
-lede: One sentence on what your group studies, in words a neighbour would follow.  This one runs to the length a real one does, so you can see where it breaks.
+lede: One sentence on what your group studies, in words a neighbor would follow.  This one runs to the length a real one does, so you can see where it breaks.
 themes:
   - title: What you are trying to find out
-    text: Each of these is one line of work.  Give it a heading a visitor would recognise, then two sentences on what you're after and why it's hard.  The full story belongs on a page of its own.
+    text: Each of these is one line of work.  Give it a heading a visitor would recognize, then two sentences on what you're after and why it's hard.  The full story belongs on a page of its own.
   - title: A second line of work, with a longer name than the first
     text: Headings wrap.  Look at this one at phone width before you decide it's too long.
   - title: A third, if there is one

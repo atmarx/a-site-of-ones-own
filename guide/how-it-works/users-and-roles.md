@@ -25,7 +25,7 @@ When a person with an account leaves the group, tell us and we will remove the a
 
 Removing someone takes away every way they had into your site, at once.  If they never wrote anything on it, their account goes entirely.  If they did, the account stays with no role, so that their posts and pages keep their name: that is why a person who has left can still appear as the author of a news post.  They can't sign in to your site or change anything on it.
 
-> [!TIP] Someone on your site you don't recognise?
+> [!TIP] Someone on your site you don't recognize?
 > If a name you don't know turns up in a list on your dashboard, ask us who it is.  We keep a record of everyone let in to each site, and when.
 
 Accounts and content are separate on purpose.  Students graduate, staff move on, and the site sails forward regardless.

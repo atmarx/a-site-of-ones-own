@@ -33,7 +33,7 @@ Several of ISO-1 to ISO-4 are settings that a restore from backup, or a default 
 | Read another site's files, list its home, pull its code out of PHP's shared cache | P-3 | Run | All refused |
 | Ask the web server, from inside one site, for a file in another site's folder | P-3 | Run | Refused |
 | Ask the host for a name that is not a site | P-1 | Run | Connection refused |
-| Three throwaway sites each filled to its disk limit, one at a time, and the nightly update run on each | The hosting team | Run, by the building agent | The full site kept answering and so did its neighbour.  Uploads were refused.  The update failed, left every file matching its release, and the night's report said so.  With the limit raised, the next run brought the site up to date |
+| Three throwaway sites each filled to its disk limit, one at a time, and the nightly update run on each | The hosting team | Run, by the building agent | The full site kept answering and so did its neighbor.  Uploads were refused.  The update failed, left every file matching its release, and the night's report said so.  With the limit raised, the next run brought the site up to date |
 
 ## Limits
 

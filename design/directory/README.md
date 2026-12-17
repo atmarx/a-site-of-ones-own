@@ -6,16 +6,16 @@ The colleges, the one-line descriptions and the people named in it are stand-ins
 
 ## What is on the page
 
-- **A band** in the institution's colour, running to a deeper shade of it: the institution's logo if the host has one, the page's name, its one line, and a count.  Under it, one short capital label per college with the number of sites in it; each jumps to its college.
+- **A band** in the institution's color, running to a deeper shade of it: the institution's logo if the host has one, the page's name, its one line, and a count.  Under it, one short capital label per college with the number of sites in it; each jumps to its college.
 - **A college** is a section with a ruled heading.  **A department** is a small capital label with its sites beside it, and above them on a narrow screen.
-- **A site is a card:** its name, its line, and a hairline over `PI: <name>` at the foot.  The whole card is the link.  The card carries no stripe of colour; colour comes to it when it is pointed at or focused.
+- **A site is a card:** its name, its line, and a hairline over `PI: <name>` at the foot.  The whole card is the link.  The card carries no stripe of color; color comes to it when it is pointed at or focused.
 - **The foot** has the way to the guide and a switch: System, Light, Dark.
 
 ## The two settings it takes
 
 Both are the institution's to give, and neither is in this folder.
 
-- **The colour:** one custom property, `--colour`, with `--colour-deep` at half of each of its channels.  It is the same setting the guide's design takes, and it must hold white words (4.5 to 1), as there.  With none given it is the gentle blue here.
+- **The color:** one custom property, `--color`, with `--color-deep` at half of each of its channels.  It is the same setting the guide's design takes, and it must hold white words (4.5 to 1), as there.  With none given it is the gentle blue here.
 - **The logo:** an `<img class="crest" alt="" width="76">` before the name.  With none set nothing is drawn; the comment in `index.html` marks the place.
 
 ## The switch has no script, and what that costs

@@ -15,7 +15,7 @@ He was right, and nothing I had checked could have told me.  Every check I ran a
 So I went back and looked for causes, and they were plain enough.
 
 - **No example had a hero.**  The home page was a title, one large sentence, a paragraph and a line drawing the width of the text.  The converter that turns our pages into WordPress blocks had no way to write a full-width picture with words on it.  I wrote that converter.
-- **The type that hurt was the theme's own default.**  Twenty Twenty-Five sets its body text in Manrope at weight 300, which is thin and reads grey.  The theme ships eight other looks, with their own type.  Our example used none.
+- **The type that hurt was the theme's own default.**  Twenty Twenty-Five sets its body text in Manrope at weight 300, which is thin and reads gray.  The theme ships eight other looks, with their own type.  Our example used none.
 - **One set of pages went into seven themes.**  That was the design, and it proves a real claim: change the theme and the pages stay.  It also means no example shows what its theme is good at.  One theme ships 98 ready-made layouts.  We used none of them.
 - **The teaching sat in full view.**  Each page explains itself, at length, on a white column.  We have a fold for exactly that, and most of the explaining was outside it.
 

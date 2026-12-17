@@ -21,7 +21,7 @@ italic, code and links.  Anything else stops the build with the file and
 line, rather than guessing.
 
 A few constructs give a page some shape, each still made of core blocks a
-person could have made by hand, coloured from the theme's own palette:
+person could have made by hand, colored from the theme's own palette:
 
 - "---" on its own line is a separator.
 - A link alone on a line whose text ends in "→" is a button.
@@ -38,7 +38,7 @@ person could have made by hand, coloured from the theme's own palette:
                                      card's words open when it is pointed
                                      at, tapped or reached by keyboard
       > [!FOLD] Laying it out        a Details block, closed: the title shows,
-                                     the rest opens when asked.  No colour of
+                                     the rest opens when asked.  No color of
                                      its own, so it wears any theme
   A card's line is "**[Title](link)**  what it is", or "**Title**  what it is".
   A topic's title takes no link: it is the button that opens the words.
@@ -178,7 +178,7 @@ _PADDING_CSS = ("padding-top:var(--wp--preset--spacing--30);padding-right:var(--
 
 
 def panel(kind, title, lines, resolve):
-    """A tip, note or warning: a group coloured from the theme's palette."""
+    """A tip, note or warning: a group colored from the theme's palette."""
     label = title or _PANEL_DEFAULT_TITLE[kind]
     # A heading, not a bold paragraph: it is one, and the accessibility
     # checker rightly flags a bold paragraph standing in for a heading.
@@ -196,7 +196,7 @@ def panel(kind, title, lines, resolve):
         if line is not None:
             inner += paragraph(line, resolve)
     if kind in ("TIP", "NOTE"):
-        # A tint and a hairline all round.  Never a coloured bar down one
+        # A tint and a hairline all round.  Never a colored bar down one
         # side: it reads as a machine's idea of emphasis.
         return group(
             inner,

@@ -1,4 +1,4 @@
-"""An institution's DESIGN.md is read for the host: its brand colours, checked, and nothing else (design_tokens.py, design-read)."""
+"""An institution's DESIGN.md is read for the host: its brand colors, checked, and nothing else (design_tokens.py, design-read)."""
 
 import contextlib
 import importlib.machinery
@@ -24,15 +24,15 @@ NORTHWINDS = (REPOSITORY / "design" / "dash" / "themes" / "northwinds.DESIGN.md"
 NEUTRAL = (REPOSITORY / "design" / "dash" / "DESIGN.md").read_text(encoding="utf-8")
 
 
-def design(colours="", dark="", name="A School", after=""):
-    body = "---\nname: %s\ncolors:\n%s" % (name, colours)
+def design(colors="", dark="", name="A School", after=""):
+    body = "---\nname: %s\ncolors:\n%s" % (name, colors)
     if dark:
         body += "  dark:\n" + dark
     return body + "---\n" + after
 
 
 class WhatIsTaken(unittest.TestCase):
-    def test_the_worked_example_gives_its_brand_colours_light_and_dark(self):
+    def test_the_worked_example_gives_its_brand_colors_light_and_dark(self):
         kept, said = design_tokens.read(NORTHWINDS)
         self.assertEqual(kept["name"], "Northwinds")
         self.assertEqual(kept["colors"]["primary"], "#0c5a4a")
@@ -40,13 +40,13 @@ class WhatIsTaken(unittest.TestCase):
         self.assertEqual(set(kept["colors"]), set(design_tokens.BRAND))
         self.assertTrue(all("host's to set" in line for line in said), said)
 
-    def test_the_platforms_own_design_read_back_gives_the_platforms_own_colours(self):
+    def test_the_platforms_own_design_read_back_gives_the_platforms_own_colors(self):
         kept, _ = design_tokens.read(NEUTRAL)
-        light, dark = design_tokens.own_colours()
+        light, dark = design_tokens.own_colors()
         self.assertEqual(kept["colors"], {key: light[key] for key in design_tokens.BRAND})
         self.assertEqual(kept["dark"], {key: dark[key] for key in design_tokens.BRAND if key in dark})
 
-    def test_one_colour_alone_is_enough(self):
+    def test_one_color_alone_is_enough(self):
         kept, said = design_tokens.read(design('  primary: "#16294a"\n'))
         self.assertEqual((kept["colors"], kept["dark"], said), ({"primary": "#16294a"}, {}, []))
 
@@ -56,17 +56,17 @@ class WhatIsTaken(unittest.TestCase):
 
 
 class WhatIsNeverTaken(unittest.TestCase):
-    def test_the_status_colours_stay_the_hosts(self):
+    def test_the_status_colors_stay_the_hosts(self):
         kept, said = design_tokens.read(design('  error: "#ffffff"\n  warning: "#ffffff"\n  primary: "#16294a"\n'))
         self.assertEqual(kept["colors"], {"primary": "#16294a"})
         self.assertEqual(len([line for line in said if "is the host's to set" in line]), 2)
 
-    def test_a_colour_is_six_hex_digits_and_nothing_else_is_one(self):
+    def test_a_color_is_six_hex_digits_and_nothing_else_is_one(self):
         for never in ("red", "#abc", "#16294a80", "rgb(1,2,3)", "#16294a; } body { background: url(https://x.example/) ", "var(--x)",
                       "#16294g", "", "url(https://x.example/a.png)", "#16294a /* x */", "expression(alert(1))"):
             kept, said = design_tokens.read(design('  primary: "%s"\n' % never))
             self.assertEqual(kept["colors"], {}, never)
-            self.assertTrue(any("not a colour written as # and six digits" in line for line in said), never)
+            self.assertTrue(any("not a color written as # and six digits" in line for line in said), never)
 
     def test_a_name_that_is_not_a_plain_one_is_dropped_and_never_printed(self):
         kept, said = design_tokens.read(design('  primary: "#16294a"\n', name='"Evil</style><script>alert(1)</script>"'))
@@ -75,7 +75,7 @@ class WhatIsNeverTaken(unittest.TestCase):
         for odd in ("x */ body{display:none} /*", "a" * 61, "{}", "x;y"):
             self.assertEqual(design_tokens.read(design("", name='"%s"' % odd))[0]["name"], "", odd)
 
-    def test_a_colours_own_name_is_never_printed_unless_plain(self):
+    def test_a_colors_own_name_is_never_printed_unless_plain(self):
         kept, said = design_tokens.read(design('  "x; } @import url(https://e.example/a.css); {": "#000000"\n'))
         self.assertEqual(kept["colors"], {})
         self.assertNotIn("import", " ".join(said))
@@ -90,7 +90,7 @@ class WhatIsNeverTaken(unittest.TestCase):
         self.assertEqual(kept["colors"], {"primary": "#16294a"})
         self.assertNotIn("Evil", json.dumps(kept))
 
-    def test_something_nested_under_a_colour_other_than_dark_is_not_taken_for_a_colour(self):
+    def test_something_nested_under_a_color_other_than_dark_is_not_taken_for_a_color(self):
         kept, _ = design_tokens.read("---\ncolors:\n  primary: \"#16294a\"\n  brand:\n    surface: \"#000000\"\n  dark:\n    primary: \"#c6d2e0\"\n    deeper:\n      surface: \"#ffffff\"\n---\n")
         self.assertEqual((kept["colors"], kept["dark"]), ({"primary": "#16294a"}, {"primary": "#c6d2e0"}))
 
@@ -113,19 +113,19 @@ class WordsCanBeRead(unittest.TestCase):
         self.assertEqual(kept["colors"], {})
         self.assertTrue(any("on-primary on primary" in line for line in said))
 
-    def test_a_surface_the_hosts_status_colours_cannot_be_read_on_is_not_taken(self):
-        """The file cannot set "failed" to the colour of the paper, and cannot set the paper to the colour of "failed" either."""
-        light, _ = design_tokens.own_colours()
+    def test_a_surface_the_hosts_status_colors_cannot_be_read_on_is_not_taken(self):
+        """The file cannot set "failed" to the color of the paper, and cannot set the paper to the color of "failed" either."""
+        light, _ = design_tokens.own_colors()
         kept, said = design_tokens.read(design('  surface: "%s"\n  on-surface: "#ffffff"\n  primary: "#16294a"\n' % light["error"]))
         self.assertEqual(kept["colors"], {"primary": "#16294a"})
-        self.assertTrue(any('the host\'s colour for "error" could not be read on it' in line for line in said))
+        self.assertTrue(any('the host\'s color for "error" could not be read on it' in line for line in said))
 
     def test_primary_is_also_the_words_of_a_link_and_is_read_on_the_surface(self):
         """White links on white paper passed when primary was only measured as a button's ground."""
         kept, said = design_tokens.read(design('  primary: "#ffffff"\n  on-primary: "#1c2128"\n  secondary: "#445566"\n'))
         self.assertEqual(kept["colors"], {"secondary": "#445566"})
         self.assertTrue(any("primary on surface has a contrast of" in line and "neither was taken" in line for line in said))
-        _, dark = design_tokens.own_colours()
+        _, dark = design_tokens.own_colors()
         kept, said = design_tokens.read(design('  secondary: "#445566"\n', dark='    primary: "%s"\n    on-primary: "#ffffff"\n' % dark["surface"]))
         self.assertEqual(kept["dark"], {})
         self.assertTrue(any(line.startswith("dark primary on dark surface has a contrast of 1.0 to 1") for line in said))
@@ -137,7 +137,7 @@ class WordsCanBeRead(unittest.TestCase):
 
     def test_what_is_left_is_measured_again_after_a_drop(self):
         """Dropping a surface puts the host's own under the file's words.  Words only readable on the file's surface go too."""
-        light, _ = design_tokens.own_colours()
+        light, _ = design_tokens.own_colors()
         kept, said = design_tokens.read(design('  surface: "#101418"\n  on-surface: "#f2f2f2"\n  primary: "#101418"\n  on-primary: "#ffffff"\n'))
         for words, ground in design_tokens.PAIRS:
             pair = (kept["colors"].get(words, light[words]), kept["colors"].get(ground, light[ground]))
@@ -179,7 +179,7 @@ class WhatTheHostKeeps(unittest.TestCase):
         kept = json.loads(self.kept.read_text(encoding="utf-8"))
         self.assertEqual(kept["source"], {"file": "DESIGN.md", "sha256": design_tokens.print_of(NORTHWINDS.encode("utf-8"))})
         self.assertEqual(os.stat(self.kept).st_mode & 0o777, 0o644)
-        self.assertIn('This host wears the design "Northwinds": 12 colour(s) of its own, from DESIGN.md (sha256 ', out)
+        self.assertIn('This host wears the design "Northwinds": 12 color(s) of its own, from DESIGN.md (sha256 ', out)
         self.assertIn("Not read at all: type, spacing, corners and components.", out)
 
     def test_looked_at_only_keeps_nothing(self):
@@ -207,7 +207,7 @@ class WhatTheHostKeeps(unittest.TestCase):
         self.assertEqual(self.run_command()[1].strip(), "This host wears the platform's own design.")
 
     def test_what_was_kept_is_believed_only_in_the_shape_it_is_written_in(self):
-        """The desk's stylesheet is made from this file.  If it were ever written by something else, nothing in it becomes CSS but a colour."""
+        """The desk's stylesheet is made from this file.  If it were ever written by something else, nothing in it becomes CSS but a color."""
         self.kept.write_text(json.dumps({
             "name": "x */ body{display:none} /*",
             "colors": {"primary": "#16294a; } body { display: none ", "surface": "#fdfcf9", "error": "#ffffff", "x;}": "#000000"},

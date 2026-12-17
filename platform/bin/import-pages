@@ -9,7 +9,7 @@ Run it as the site's own Unix user, never as root:
 
     sudo -u SITEUSER import-pages /path/to/build --path /home/SITEUSER/public_html
 
-Each page is created once and recognised afterwards by a marker stored with
+Each page is created once and recognized afterwards by a marker stored with
 it, so running the import again updates pages instead of duplicating them.
 
 A page that somebody has edited on the site since the last import is left

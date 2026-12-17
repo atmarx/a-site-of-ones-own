@@ -163,7 +163,7 @@ class Switching(unittest.TestCase):
         self.assertEqual(self.switch(site, "extendable"), (1, None))
         self.assertIn("has no WordPress in it", self.said[0])
 
-    def test_a_reason_printed_in_colour_is_said_plainly(self):
+    def test_a_reason_printed_in_color_is_said_plainly(self):
         done = types.SimpleNamespace(stderr="\x1b[31;1mError:\x1b[0m No such theme.\n", stdout="")
         self.assertEqual(tool.last_line(done), "Error: No such theme.")
 

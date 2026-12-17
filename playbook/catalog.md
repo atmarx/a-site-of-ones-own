@@ -14,7 +14,7 @@ An entry earns its place by clearing all of these.  None of them is about featur
 - **It has shipped a release in the last six months** and declares itself tested against the WordPress version the fleet runs.  WordPress's own themes follow WordPress's release cycle: for them both rules are measured against the WordPress release they ship with, not the calendar.
 - **Its security record shows fixes, promptly, with advisories.**  A history of vulnerabilities is not disqualifying; nearly everything popular has one.  Silent fixes and slow ones are.
 - **It does not sell to faculty inside their own dashboard.**  A free edition that exists to advertise the paid one turns every login into a sales call.
-- **It keeps working when nobody is watching.**  No account at a third party, no licence key that expires, no content held anywhere but the site's own database.
+- **It keeps working when nobody is watching.**  No account at a third party, no license key that expires, no content held anywhere but the site's own database.
 - **It does one job the site actually needs.**  One blessed path per need.  Two plugins for the same job is two things to patch and a question at every office hour.
 
 An entry that slips on one measure goes on **watch**.  An entry kept only because nothing better has been proven is **provisional**, and says what its weakness is.  The catalog is allowed to contain provisional entries.  It is not allowed to pretend they are sound.
@@ -53,7 +53,7 @@ No premium themes and no page builders.  The reasons are in the guide, written f
 | People page | **Labmates** | This project | Kept from a file, see below |
 | Publications list | **teachPress** | One developer | Provisional |
 
-**Editoria11y** checks a page as its author works on it and explains each problem in plain words.  It was released in November 2026 and is tested against current WordPress.  Its install count is small, which we accept because its maintainers are an organisation with the checker as their purpose, and because a checker that breaks takes no content with it.
+**Editoria11y** checks a page as its author works on it and explains each problem in plain words.  It was released in November 2026 and is tested against current WordPress.  Its install count is small, which we accept because its maintainers are an organization with the checker as their purpose, and because a checker that breaks takes no content with it.
 
 **Contact Form 7** is the most widely installed form plugin there is, sells nothing, and stays aggressively current: its latest release requires WordPress 7.1 and PHP 8.3, which a patched fleet already has.  Its forms are written in a small markup language that no faculty member should have to learn, so the starter contact page arrives with the form already on it.
 
@@ -105,9 +105,9 @@ Everything else the platform enforces — no file editing, no self-installed plu
 ## What is not on the list, and why
 
 - **Security plugins.**  Security and backups live at the platform layer.  A scanner is an incident-response tool the support team reaches for, not a resident on every site.
-- **Page builders and premium themes.**  Lock-in, per-site licences, and content that turns to shortcode rubble when the plugin goes.
+- **Page builders and premium themes.**  Lock-in, per-site licenses, and content that turns to shortcode rubble when the plugin goes.
 - **Anything that feeds live from a personal account.**  A publications list that depends on one student's profile dies at graduation.  Content is imported into the site.
-- **SVG uploads.**  Not accepted, so no sanitiser plugin is needed.
+- **SVG uploads.**  Not accepted, so no sanitizer plugin is needed.
 - **An analytics plugin.**  Page views are counted at the platform layer or not at all.  If you run a self-hosted, cookieless counting service (the platform's tag is Umami's), the host is told where it is, one file gives each site its identifier there, and the platform's rules add the tag.  Page views travel through the site that was visited, so a visitor's browser talks to nobody else and the service never faces the public.  Signed-in editors are not counted.  No plugin, no account for faculty to manage, no consent banner.
 - **WPForms Lite**, considered for forms: capable, and it fills the dashboard with prompts to upgrade.  **Sa11y**, considered for accessibility: a good tool whose last release was July 2026.
 

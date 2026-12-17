@@ -1,7 +1,7 @@
 A Site of One's Own
 Copyright 2026 Andrew Marx
 
-This repository is under three licences, by kind of work:
+This repository is under three licenses, by kind of work:
 
 - The PHP that runs inside WordPress -- everything under platform/mu-plugin/
   and examples/ -- is under the GNU General Public License, version 2 or

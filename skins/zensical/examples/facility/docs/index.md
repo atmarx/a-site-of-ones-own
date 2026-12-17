@@ -36,7 +36,7 @@ rates:
     - [A service, Sample, "$25", "$40"]
     - [Training, Session, "$60", "$90"]
   note: Example rates.  Give the real ones, the year they apply to, and who approved them.
-acknowledge: The sentence users put in their papers' acknowledgements, word for word, so it is easy to copy.  Name the facility and whoever funds it.
+acknowledge: The sentence users put in their papers' acknowledgments, word for word, so it is easy to copy.  Name the facility and whoever funds it.
 ---
 
 This paragraph follows the instruments.  Use it for the one thing users most often get wrong, such as where data goes after a session, what may not go on a stage, or who to call after hours.

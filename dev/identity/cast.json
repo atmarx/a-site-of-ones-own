@@ -1,5 +1,5 @@
 {
-  "about": "A small cast for the development identity stack.  Northwinds University is fictional and so is everyone in it.  Names, addresses, departments and titles are taken from the Northwinds University repository (governance/org/seats.yaml at commit 8d07975), which is published under CC BY-SA 4.0; this file is derived from it and carries the same licence.  Replace it with your own cast.",
+  "about": "A small cast for the development identity stack.  Northwinds University is fictional and so is everyone in it.  Names, addresses, departments and titles are taken from the Northwinds University repository (governance/org/seats.yaml at commit 8d07975), which is published under CC BY-SA 4.0; this file is derived from it and carries the same license.  Replace it with your own cast.",
   "institution": {
     "name": "Northwinds University",
     "domain": "northwinds.edu"

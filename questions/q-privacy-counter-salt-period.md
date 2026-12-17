@@ -13,10 +13,10 @@ updated: 2026-12-06
 ---
 
 ## The question
-The counter turns a visitor's address, browser and the site into a scrambled value with a secret that changes on a schedule, and stores no address.  A shorter period means the same person cannot be recognised across days; a longer one makes 'unique visitors this month' accurate, which is the figure owners want.  Either way it never links a person across sites.
+The counter turns a visitor's address, browser and the site into a scrambled value with a secret that changes on a schedule, and stores no address.  A shorter period means the same person cannot be recognized across days; a longer one makes 'unique visitors this month' accurate, which is the figure owners want.  Either way it never links a person across sites.
 
 ## In plain language
-To count how many different people read a page, the counter has to recognise a returning visitor for a while.  How long?
+To count how many different people read a page, the counter has to recognize a returning visitor for a while.  How long?
 
 ## Our answer
 Recommendation, not a ruling.  Monthly, the counter's own default.  It matches the figure owners want, the address is never stored, and nothing crosses sites.  Say the period plainly in the notice.

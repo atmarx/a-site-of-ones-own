@@ -7,7 +7,7 @@ Twenty Twenty-Four sets titles in Cardo and text in Inter from the start.  It su
 
 ## What it looks like as it comes
 
-Page titles are centred and large, in Cardo.  The text is Inter at a modest size.  Names on the People page come out in Cardo too.  A quote is italic Cardo in a white rounded card.
+Page titles are centered and large, in Cardo.  The text is Inter at a modest size.  Names on the People page come out in Cardo too.  A quote is italic Cardo in a white rounded card.
 
 ## Its header and menu
 
@@ -15,7 +15,7 @@ The site's name sits on the left and the menu on the right.  On a phone the menu
 
 ## Its styles
 
-Seven whole-site variations (Ember, Fossil, Ice, Maelstrom, Mint, Onyx and Rust) change colour and type together.  You don't need one: it's already serif over sans.  Page templates with a sidebar, and with a wide image, are in **Appearance**, then **Editor**, then **Templates**.
+Seven whole-site variations (Ember, Fossil, Ice, Maelstrom, Mint, Onyx and Rust) change color and type together.  You don't need one: it's already serif over sans.  Page templates with a sidebar, and with a wide image, are in **Appearance**, then **Editor**, then **Templates**.
 
 ## Patterns worth starting from
 

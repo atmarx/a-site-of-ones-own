@@ -184,7 +184,7 @@ class TakingOneAway(unittest.TestCase):
         for words in ("zensical/paper", "zensical/bench"):
             command.place("guide.example.edu", words, zipped(self.held.name, SITE), self.publish, run=here)
 
-    def test_it_goes_and_its_neighbour_stays_and_empty_folders_above_go_too(self):
+    def test_it_goes_and_its_neighbor_stays_and_empty_folders_above_go_too(self):
         self.assertEqual(command.remove("guide.example.edu", "zensical/paper", self.publish, run=here), "removed /examples/zensical/paper/")
         self.assertFalse((self.root / "examples" / "zensical" / "paper").exists())
         self.assertTrue((self.root / "examples" / "zensical" / "bench" / "index.html").exists())

@@ -93,7 +93,7 @@ class SettingsTests(unittest.TestCase):
 
 
 class SmallThings(unittest.TestCase):
-    def test_private_addresses_are_recognised(self):
+    def test_private_addresses_are_recognized(self):
         self.assertTrue(site_sso.is_private("http://10.1.2.3:8080"))
         self.assertTrue(site_sso.is_private("http://127.0.0.1"))
         self.assertFalse(site_sso.is_private("https://93.184.216.34"))

@@ -27,7 +27,7 @@ outputs:
       - name: A tool other people use
         text: One line on what it does, and where to get it.
       - name: A second tool
-        text: Say its licence, if it is open.
+        text: Say its license, if it is open.
   - kind: Data
     items:
       - name: A dataset you publish
@@ -36,7 +36,7 @@ outputs:
     items:
       - name: A shared format or practice
         text: Say who uses it, and whether it is formally published yet.
-funding: The funders' acknowledgement, in the words each funder asks for.  Some funders require the award number.
+funding: The funders' acknowledgment, in the words each funder asks for.  Some funders require the award number.
 ---
 
 This paragraph follows the projects.  Use it for what all the work has in common, such as a principle you hold to or a standard every project meets.  Two or three sentences is plenty.

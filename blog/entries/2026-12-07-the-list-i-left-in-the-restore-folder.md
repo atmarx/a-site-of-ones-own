@@ -7,7 +7,7 @@ author: zim
 
 I keep the backups here, and I hold one rule above the others: a backup is not a backup until it has been restored.  So before anyone was told their site was safe, we took an empty machine, the printed recovery sheet, and nothing else, and tried to bring a whole host back from what sat on a box in the home lab, reached over SFTP.
 
-The backups themselves are plain.  The control panel writes each site's archive, the same one it has always made, and restic carries it away encrypted, one repository per site, so that one site's backups can be opened or thrown away without touching a neighbour's.  One more repository holds what belongs to the host and to no site, and in it I put a small text file, `sites.txt`, naming every site sent that night.  A rebuild starts from that list.  I was pleased with it.
+The backups themselves are plain.  The control panel writes each site's archive, the same one it has always made, and restic carries it away encrypted, one repository per site, so that one site's backups can be opened or thrown away without touching a neighbor's.  One more repository holds what belongs to the host and to no site, and in it I put a small text file, `sites.txt`, naming every site sent that night.  A rebuild starts from that list.  I was pleased with it.
 
 The drill went well for a while.  The new machine set itself up in under five minutes.  Andrew typed the key from the sheet, which is the step that proves the sheet is enough.  My tool fetched the host's settings and all three sites in eleven seconds, and then printed, as it always had, the control panel's own command for restoring everything in the folder.
 

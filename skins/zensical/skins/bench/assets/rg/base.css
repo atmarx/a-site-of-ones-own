@@ -1,6 +1,6 @@
 /* Base: every page, in the bench skin.  The brand's chrome (header, tabs,
    footer), a tighter type scale, links, focus, tables and code as first-class
-   things.  Roles only: no colour, font or size that isn't a var(--rg-*).
+   things.  Roles only: no color, font or size that isn't a var(--rg-*).
    Hairlines, not shadows; no gradients. */
 
 /* A hairline that shows on raised too: in dark, the brands set rule equal to
@@ -66,7 +66,7 @@
   font-weight: var(--rg-h2-weight);
 }
 
-/* The footer is night too.  Zensical colours its links with
+/* The footer is night too.  Zensical colors its links with
    --md-default-fg-color, so set that here rather than out-specify it. */
 .md-footer,
 .md-footer-meta {

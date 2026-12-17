@@ -1,4 +1,4 @@
-"""An institution's DESIGN.md, read for the host: its brand colours and nothing else.
+"""An institution's DESIGN.md, read for the host: its brand colors and nothing else.
 
 A DESIGN.md is a brand office's file.  Somebody without root writes it, the
 hosting team copies it in, and what it says ends up on the desk in front of
@@ -9,14 +9,14 @@ never the file.
 What is taken, in this first cut:
 
   - the design's name;
-  - seven brand colours from the front matter's `colors`, and the same seven
+  - seven brand colors from the front matter's `colors`, and the same seven
     under `colors.dark`.
 
 What is never taken:
 
   - anything outside the front matter.  The prose under it is for people.
-  - the status colours, `error` and `warning`.  An institution chooses its
-    brand.  It does not get to make "on hold" or a failed backup the colour
+  - the status colors, `error` and `warning`.  An institution chooses its
+    brand.  It does not get to make "on hold" or a failed backup the color
     of the paper.  They stay the host's, and a surface they cannot be read
     on is refused.
   - type, spacing and radii.  A named font is either a file the overlay
@@ -25,8 +25,8 @@ What is never taken:
     bring the files, the desk keeps its own type.
   - anything from `components`.
 
-Each value kept has the shape of its kind: a colour is `#` and six hex
-digits, and nothing else is a colour here.  That alone keeps `url(`, a
+Each value kept has the shape of its kind: a color is `#` and six hex
+digits, and nothing else is a color here.  That alone keeps `url(`, a
 brace or a semicolon out of the stylesheet this becomes.  A value that does
 not pass is dropped and said, and the host's own stands in its place.
 
@@ -35,9 +35,9 @@ a contrast of 4.5 to 1, which is what the accessibility guidelines ask of
 body text.  `primary` is a ground under `on-primary` and it is also words:
 the desk draws every link, every fold's "more" and its quiet buttons in it,
 on the surface.  So it is measured both ways.  A design that passed only the
-first could make every link on the desk the colour of the paper.
+first could make every link on the desk the color of the paper.
 
-Dropping one colour puts the host's own in its place, which changes what its
+Dropping one color puts the host's own in its place, which changes what its
 partner is read against.  So the pairs are measured again until a whole pass
 drops nothing.
 
@@ -56,7 +56,7 @@ DESIGN_FILE = Path("/etc/research-web-hosting-design.json")
 OWN_THEME = Path(__file__).resolve().parent.parent / "desk" / "theme.css"
 
 LARGEST = 256 * 1024
-COLOUR = re.compile(r"\A#[0-9a-fA-F]{6}\Z")
+COLOR = re.compile(r"\A#[0-9a-fA-F]{6}\Z")
 NAME = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9 .&'-]{0,59}\Z")
 BRAND = ("primary", "on-primary", "secondary", "tertiary", "surface", "on-surface", "outline-variant")
 STATUS = ("error", "warning")
@@ -92,7 +92,7 @@ def scalar(text):
 
 
 def given(lines):
-    """What the front matter says of its name and its colours: (name or None, {colour: value}, {dark colour: value}).
+    """What the front matter says of its name and its colors: (name or None, {color: value}, {dark color: value}).
 
     Not a YAML reader.  It follows two levels of indentation under `colors`
     and reads nothing else, so there is nothing in the rest of the file for
@@ -128,8 +128,8 @@ def given(lines):
     return name, light, dark
 
 
-def own_colours(path=None):
-    """The desk's own colours, from its own stylesheet: ({name: value}, {dark name: value})."""
+def own_colors(path=None):
+    """The desk's own colors, from its own stylesheet: ({name: value}, {dark name: value})."""
     text = Path(path or OWN_THEME).read_text(encoding="utf-8")
     light, dark = {}, {}
     for key, value in re.findall(r"--color-([a-z-]+):\s*(#[0-9a-fA-F]{6})\s*;", text):
@@ -140,8 +140,8 @@ def own_colours(path=None):
     return light, dark
 
 
-def luminance(colour):
-    parts = [int(colour[index:index + 2], 16) / 255 for index in (1, 3, 5)]
+def luminance(color):
+    parts = [int(color[index:index + 2], 16) / 255 for index in (1, 3, 5)]
     red, green, blue = [part / 12.92 if part <= 0.04045 else ((part + 0.055) / 1.055) ** 2.4 for part in parts]
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue
 
@@ -152,29 +152,29 @@ def contrast(one, other):
 
 
 def judged(asked, own, said, which):
-    """The colours of one palette that are kept, each in the shape of one and each pair readable."""
+    """The colors of one palette that are kept, each in the shape of one and each pair readable."""
     kept = {}
     for key in sorted(asked):
         value = asked[key]
         if key in STATUS:
             said.append("%s%s is the host's to set, and was not taken" % (which, key))
         elif key not in BRAND:
-            said.append("%s%s is not a colour this reads, and was not taken" % (which, plain(key)))
-        elif not isinstance(value, str) or not COLOUR.match(value):
-            said.append("%s%s is not a colour written as # and six digits, and was not taken" % (which, key))
+            said.append("%s%s is not a color this reads, and was not taken" % (which, plain(key)))
+        elif not isinstance(value, str) or not COLOR.match(value):
+            said.append("%s%s is not a color written as # and six digits, and was not taken" % (which, key))
         else:
             kept[key] = value.lower()
-    # Each drop puts the host's own colour where the file's was, so what is left is measured again.
-    # It ends: every pass that goes round again has dropped something, and there are seven colours.
+    # Each drop puts the host's own color where the file's was, so what is left is measured again.
+    # It ends: every pass that goes round again has dropped something, and there are seven colors.
     dropped = True
     while dropped:
         dropped = False
-        # The host's own status colours are read on the surface.  A surface they cannot be read on is not taken.
+        # The host's own status colors are read on the surface.  A surface they cannot be read on is not taken.
         # This is asked first: such a surface is at fault by itself, and nothing else should fall for being read on it.
         if "surface" in kept:
             for status in STATUS:
                 if status in own and contrast(own[status], kept["surface"]) < READABLE:
-                    said.append("%ssurface was not taken, and %son-surface with it: the host's colour for \"%s\" could not be read on it (%.1f to 1)"
+                    said.append("%ssurface was not taken, and %son-surface with it: the host's color for \"%s\" could not be read on it (%.1f to 1)"
                                 % (which, which, status, contrast(own[status], kept["surface"])))
                     kept.pop("surface", None)
                     kept.pop("on-surface", None)
@@ -204,7 +204,7 @@ def read(text, own=None):
 
     Raises Unreadable if it has no front matter at all.
     """
-    own_light, own_dark = own if own is not None else own_colours()
+    own_light, own_dark = own if own is not None else own_colors()
     name, light, dark = given(front_matter(text))
     said = []
     if name is not None and not NAME.match(name):
@@ -229,7 +229,7 @@ def load(path=None):
             "colors": {}, "dark": {}, "source": {}}
     for which in ("colors", "dark"):
         for key, value in (data.get(which) if isinstance(data.get(which), dict) else {}).items():
-            if key in BRAND and isinstance(value, str) and COLOUR.match(value):
+            if key in BRAND and isinstance(value, str) and COLOR.match(value):
                 kept[which][key] = value.lower()
     source = data.get("source") if isinstance(data.get("source"), dict) else {}
     if isinstance(source.get("sha256"), str) and re.match(r"\A[0-9a-f]{64}\Z", source["sha256"]):
@@ -246,7 +246,7 @@ def css(design):
     for prefix, which in (("", "colors"), ("dark-", "dark")):
         for key in BRAND:
             value = design.get(which, {}).get(key)
-            if isinstance(value, str) and COLOUR.match(value):
+            if isinstance(value, str) and COLOR.match(value):
                 lines.append("  --color-%s%s: %s;" % (prefix, key, value.lower()))
     lines.append("}")
     return "\n".join(lines) + "\n"

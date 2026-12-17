@@ -2,9 +2,9 @@
 
 Say in one sentence what people may do with what you make.  "Everything here is free to use, and we'd like to hear when you do" is a fine start.
 
-## Licences
+## Licenses
 
-Say what licence each kind of output carries, such as code under one and data under another.  Link to each licence's text.
+Say what license each kind of output carries, such as code under one and data under another.  Link to each license's text.
 
 ## Citing it
 

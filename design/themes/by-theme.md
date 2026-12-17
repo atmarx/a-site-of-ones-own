@@ -143,7 +143,7 @@ Two kinds of fact below.  **Seen** was on screen.  **In its files** was read fro
 
 **Header and menu (seen):** a thin rule under the header.  On a phone, a white sheet with the pages in a list and the current page on a tint.  Its patterns include sixteen ready-made menus and menu panels.
 
-**No serif at all (in its files).**  Its type presets change Mona Sans's width (expanded, condensed, narrow), not its family.  Say so, so nobody hunts for one.
+**It has serifs, in its type presets (seen, 1.6.6).**  Fraunces, Source Serif and Montagu Slab ship alongside Mona Sans; the example's after uses Preset 6, Fraunces titles over Mona Sans.  An earlier note here said it had none; that was wrong.
 
 **Styles (in its files):** color sets by name (blue, green, orange, pink, red, teal, neon), whole-site looks (agency, creator, studio, startup, ecommerce), button styles, ten type presets.
 

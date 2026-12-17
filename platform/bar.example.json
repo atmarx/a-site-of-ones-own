@@ -3,6 +3,7 @@
   "url": "https://sites.example.edu/",
   "notice": "",
   "except": [],
+  "accessibility": "https://sites.example.edu/accessibility/",
   "links": [
     { "text": "All sites", "url": "https://sites.example.edu/" },
     { "text": "Site guide", "url": "https://guide.sites.example.edu/" }

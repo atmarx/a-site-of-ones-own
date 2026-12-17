@@ -152,6 +152,15 @@ class BarTests(unittest.TestCase):
         self.assertNotIn("Terms</a>", off)
         self.assertNotIn("Privacy</a>", off)
 
+    def test_the_accessibility_statement_is_in_the_bar_when_the_bar_names_it(self):
+        bar = {"label": "Sites", "accessibility": "https://sites.example.edu/accessibility/"}
+        with_it = tool.render([], settings(_bar=bar))["index.html"]
+        self.assertIn('<a href="https://sites.example.edu/accessibility/">Accessibility</a>', with_it)
+        self.assertNotIn("Terms</a>", with_it)
+        for bad in ("http://sites.example.edu/a/", "javascript:alert(1)", 7, None):
+            page = tool.render([], settings(_bar={"label": "Sites", "accessibility": bad}))["index.html"]
+            self.assertNotIn("Accessibility</a>", page)
+
     def test_half_a_notice_or_an_address_without_https_shows_nothing(self):
         for body in ({"terms": "https://a.example.edu/t/"}, {"terms": "https://a/", "privacy": "http://a/p/"},
                      {"terms": "javascript:alert(1)", "privacy": "https://a/p/"}, [], "x"):

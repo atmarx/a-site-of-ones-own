@@ -64,6 +64,8 @@ None of these can be read from the repository.
 9. **People pages.**  If your catalog carries Labmates, keep the privacy notice's section on being listed on a People page, check what it says against the version on your host, and name the contact page that removals go to.  If it does not, delete the section.
 10. **Listings added for an owner.**  If your host lists sites hosted elsewhere and lets staff add one for an owner, check that the owner's message and the confirmation page say what is kept and checked (the domain lookup, the certificate dates, a picture of the home page), because that confirmation is where the owner agrees to it.  Keep or delete the privacy notice's section on being listed for you to match.
 
+11. **The accessibility statement.**  Optional under the federal rule, and we think worth having.  Fill in [the template](accessibility-statement-template.md), and delete the claims you have not checked on your host: it says what the platform's own checks covered and no more.  Publish it like the others, and put its address in the bar's file as `accessibility`; the bar then shows "Accessibility" beside "Terms" and "Privacy".  Nobody accepts it, so it is not in the terms file.  Name a person who answers a report of a barrier, and a number of working days; a statement that promises a reply nobody sends is worse than none.
+
 ## 4. Get the approvals, then publish
 
 Counsel reads it.  The service owner approves every number.  Privacy officer or equivalent signs the notice, if you have one.  Record who approved what in the [decision register](governance-and-launch-gates.md), not in the page.

@@ -142,6 +142,11 @@ add_action(
 			$policy[] = '<a href="' . esc_url( $asked['links']['terms'] ) . '">' . esc_html__( 'Terms' ) . '</a>';
 			$policy[] = '<a href="' . esc_url( $asked['links']['privacy'] ) . '">' . esc_html__( 'Privacy' ) . '</a>';
 		}
+		// The accessibility statement is not accepted by anyone, so it is not in
+		// the terms file; the bar's own file names it, over https, or it is absent.
+		if ( ! empty( $bar['accessibility'] ) && is_string( $bar['accessibility'] ) && 0 === strpos( $bar['accessibility'], 'https://' ) ) {
+			$policy[] = '<a href="' . esc_url( $bar['accessibility'] ) . '">' . esc_html__( 'Accessibility' ) . '</a>';
+		}
 		if ( $links || $policy ) {
 			$parts[] = '<span class="rwh-bar-links">' . implode( ' ', $links )
 				. ( $policy ? '<span class="rwh-bar-policy">' . implode( ' ', $policy ) . '</span>' : '' ) . '</span>';

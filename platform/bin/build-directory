@@ -333,10 +333,15 @@ def render_bar(bar, terms=None):
         for link in bar.get("links") or []
         if isinstance(link, dict) and link.get("text") and link.get("url")
     ]
-    policy = ""
+    policy = []
     if terms:
-        policy = '<span class="rwh-bar-policy"><a href="%s">Terms</a> <a href="%s">Privacy</a></span>' % (
-            html.escape(terms["terms"], quote=True), html.escape(terms["privacy"], quote=True))
+        policy += ["Terms", terms["terms"]], ["Privacy", terms["privacy"]]
+    statement = bar.get("accessibility")
+    if isinstance(statement, str) and statement.startswith("https://"):
+        policy.append(["Accessibility", statement])
+    policy = '<span class="rwh-bar-policy">%s</span>' % " ".join(
+        '<a href="%s">%s</a>' % (html.escape(url, quote=True), name) for name, url in policy
+    ) if policy else ""
     if links or policy:
         parts.append('<span class="rwh-bar-links">%s%s</span>' % (" ".join(links), policy))
     return '<div class="rwh-bar" role="region" aria-label="About this site&#8217;s host">%s</div>\n' % "".join(parts)

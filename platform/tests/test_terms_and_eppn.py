@@ -148,6 +148,7 @@ class TheRuleOnEverySite(unittest.TestCase):
         self.assertIn("if ( $asked ) {", bar)
         self.assertIn("esc_url( $asked['links']['terms'] )", bar)
         self.assertIn("esc_url( $asked['links']['privacy'] )", bar)
+        self.assertIn("0 === strpos( $bar['accessibility'], 'https://' )", bar)
 
     def test_due_the_first_time_on_a_new_version_and_after_a_year(self):
         due = TERMS[TERMS.index("function research_web_hosting_terms_due"):TERMS.index("function research_web_hosting_terms_page")]

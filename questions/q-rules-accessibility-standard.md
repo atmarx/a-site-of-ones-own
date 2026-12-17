@@ -29,6 +29,6 @@ Pages must work for people using screen readers and keyboards.  Which written st
 - **The terms name the institution's standard and date in one sentence** and say that the platform's own target is WCAG 2.2 AA, which contains 2.1 AA.  That is what the platform builds and checks against (`design/accessibility.md`).  Say "target," not "conformant," until a site has been audited.
 - **It applies to every lab site,** with no carve-out for being small.
 - **The terms give a person to tell and a time to answer** when a page is hard to use.  The institution's own ADA coordinator is the natural one.
-- **A short accessibility statement is optional.**  If the host publishes one: the standard, what is known not to work yet, and how to report a barrier.  Put it beside the terms, not inside them.
+- **A short accessibility statement is optional,** and [a draft is written](../playbook/accessibility-statement-template.md): the standard, what was checked and what was not, what is known not to work, and how to report a barrier.  It sits beside the terms, not inside them, and the bar links it.
 
 Counsel decides the standard and the date.  Nothing here is a reading of the law for your institution.

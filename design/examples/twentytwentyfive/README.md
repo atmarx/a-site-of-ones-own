@@ -1,8 +1,10 @@
 # Twenty Twenty-Five example: the "after"
 
+xram, 2026-12-17, on this drawing: *"YES YES YES! that's absolutely the right direction! that's gorgeous!"*
+
 xram, 2026-12-16, on the eleven examples: *"something about them all is so... underwhelming.  faculty want heros (and the newer sites all have ken burns style moving heros from a few images), but these are so text heavy with no contrast, and the fonts on 2025 just hurt my eyes."*
 
-This is the redesign for **Twenty Twenty-Five only**.  The other six wait until xram has seen this one.  Everything here is built from WordPress's own blocks and Twenty Twenty-Five's own options, plus one block style that the host provides.  Nothing is installed.
+This is the redesign for **Twenty Twenty-Five only**, and the pattern the other six follow.  Everything here is built from WordPress's own blocks and Twenty Twenty-Five's own options, plus one block style that the host provides.  Nothing is installed.
 
 It was drawn on a throwaway WordPress 7.2 with the example loaded as `examples/wordpress/build` loads it, plus `tools/scratch-after.php`.  The files here are what that site ended up holding, with addresses replaced by `{{ site }}` and `{{ picture: NAME }}`.
 
@@ -10,15 +12,16 @@ It was drawn on a throwaway WordPress 7.2 with the example loaded as `examples/w
 
 | | Before | After | Where |
 |---|---|---|---|
-| Type | Manrope 300 at 22px, thin and grey | The theme's own **Literata & Fira Sans** pairing: Literata 500 titles over Fira Sans 400 at 20px | `global-styles.json` |
-| Colour | Default palette, violet accent unused | Same palette; "Accent 3" is a gentle blue (#2F5D8A), the slot a school's colour goes in | `global-styles.json` |
+| Type | Manrope 300 at 22px, thin and gray | The theme's own **Literata & Fira Sans** pairing: Literata 500 titles over Fira Sans 400 at 20px | `global-styles.json` |
+| Color | Default palette, violet accent unused | Same palette; "Accent 3" is a gentle blue (#2F5D8A), the slot a school's color goes in | `global-styles.json` |
 | Menu | Ten pages on two lines | Five: Research, People, Publications, Join us, Contact.  The rest go in the foot | a Navigation menu |
-| Home | Title "Home", a sentence, a drawing at column width | A full-width **moving hero**, then bands: white, cream, dark, white | `home.html` |
+| Home | Title "Home", a sentence, a drawing at column width | A full-width **moving hero**, then bands: white, cream, dark | `home.html` |
 | Every other page | Title in the text column | Title on a cream band ("Style 1"), text column 760px instead of 645px | `page.html` (template) |
-| Foot | One line | Dark ("Style 5"), a map of the site in two lists | `footer.html` (template part) |
-| Teaching | Open on the page | Folded, under "About this example" | `home.html` |
+| Foot | One line | Dark ("Style 5"), a map of the site in two vertical Navigation blocks, meeting the last band with no white seam | `footer.html` (template part) |
+| Teaching | Open on the page | Folded, under "About this example", at the foot of the cream band | `home.html` |
+| Links | Underlined everywhere | Titles and menus underline only when pointed at or focused; a link inside running text keeps its underline | `global-styles.json` |
 
-The coloured bands are Twenty Twenty-Five's own section styles.  "Style 1" is the cream band and "Style 5" is the dark one, and anyone can choose them in the editor's Styles panel.  Contrast comes from changing the band, never from a coloured border.
+The colored bands are Twenty Twenty-Five's own section styles.  "Style 1" is the cream band and "Style 5" is the dark one, and anyone can choose them in the editor's Styles panel.  Contrast comes from changing the band, never from a colored border.
 
 ## The hero
 
@@ -54,11 +57,12 @@ A **Cover block, full width, 82% of the screen's height**, with its words on the
 | Picture | Size | Used in |
 |---|---|---|
 | 1 to 3 **wide photographs** of the group's work: a bench, a field site, an instrument | 1600×900 or larger, WebP, under 300 KB each | The hero |
-| The same pictures, reused | | The three cards below (Research, People, Join us) |
+| Two of the same, reused | | The Research and Join us cards |
+| One **photograph of where the group meets**, with nobody in it | 3:2, same limits | The People card |
 
 - **The hero has no people in it.**  The words sit on the left third, so pictures with calm space on the left work best, and faces under text read badly.
-- **My stand-ins** (`bench`, `field`, `scope`) came from the image service.  They're in `/tmp/zoe-tt25/hero/` and are not in this repository.  The real ones are xram's, in the host's own pictures folder.
-- **The People card keeps the pen drawing** of a group at a bench.  That's the "your group photo here" picture.
+- **My stand-ins** (`bench`, `field`, `scope`, `meeting`) came from the image service.  They're in `/tmp/zoe-tt25/hero/` and are not in this repository.  The real ones are xram's, in the host's own pictures folder.
+- **All three cards are photographs.**  The pen drawing beside two photographs read as a mistake, so the People card shows a meeting room just after a lab meeting: a whiteboard of graphs, laptops and mugs, nobody in it.  A real group photograph goes on the People page itself, where Labmates puts a face to each name.
 
 ## What Hogarth builds from this
 
@@ -69,9 +73,8 @@ A **Cover block, full width, 82% of the screen's height**, with its words on the
 3. **Per theme:** the global styles, page template and footer part.  These are Twenty Twenty-Five's; each other theme gets its own once this one is agreed.
 4. **The bands on Home:**
    - white: "Why it matters"
-   - cream: three cards with pictures
-   - dark: News, the three latest posts
-   - white: the folded teaching
+   - cream: three cards with pictures, then the folded teaching
+   - dark: News, as a Query Loop of the three latest posts.  Each title is the link, so there's no underlined "Read more" in the running text
 5. **The menu:** five items, the rest in the foot.
 
 ## What it does not do yet

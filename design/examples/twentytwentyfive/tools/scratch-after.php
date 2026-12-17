@@ -23,16 +23,16 @@ $p = array(
 	'bench' => $pic( 'bench.webp', 'A lab bench in late afternoon light, with flasks of pale blue liquid' ),
 	'field' => $pic( 'field.webp', 'A survey frame laid over tide pools on a rocky shore at low tide' ),
 	'scope' => $pic( 'scope.webp', 'A microscope lit blue from below in a dim room' ),
-	'home'  => $pic( 'home.png', 'Drawing of a group of people around a bench' ),
+	'meeting' => $pic( 'meeting.webp', 'A meeting room just after a lab meeting: a whiteboard of graphs, laptops and mugs left on the table' ),
 );
 $url = fn( $k, $size = 'full' ) => wp_get_attachment_image_url( $p[ $k ], $size );
 
 // 3. Global styles: the theme's own "Literata & Fira Sans" pairing, at weights you can read,
-//    and its palette with the loud violet swapped for a gentle blue (the school's colour goes here).
+//    and its palette with the loud violet swapped for a gentle blue (the school's color goes here).
 $preset = json_decode( file_get_contents( $theme_dir . '/styles/typography/typography-preset-7.json' ), true );
 $palette = json_decode( file_get_contents( $theme_dir . '/theme.json' ), true )['settings']['color']['palette'];
 foreach ( $palette as &$c ) {
-	if ( 'accent-3' === $c['slug'] ) { $c['color'] = '#2F5D8A'; $c['name'] = 'Accent 3 (the school colour)'; }
+	if ( 'accent-3' === $c['slug'] ) { $c['color'] = '#2F5D8A'; $c['name'] = 'Accent 3 (the school color)'; }
 	if ( 'accent-2' === $c['slug'] ) { $c['color'] = '#DCE7F2'; }
 }
 unset( $c );
@@ -48,6 +48,13 @@ $styles['blocks']['core/post-title']['typography']['fontWeight'] = '500';
 $styles['blocks']['core/site-title']['typography'] = array( 'fontFamily' => 'var:preset|font-family|literata', 'fontSize' => '1.375rem', 'fontWeight' => '600', 'letterSpacing' => '-0.01em', 'textTransform' => 'none' );
 $styles['blocks']['core/navigation']['typography'] = array( 'fontSize' => '1rem', 'fontWeight' => '500' );
 $styles['blocks']['core/quote']['typography']['fontWeight'] = '400';
+// Titles and menus that are links: no underline until pointed at.  A link inside running text keeps its underline.
+$quiet = array( 'typography' => array( 'textDecoration' => 'none' ), ':hover' => array( 'typography' => array( 'textDecoration' => 'underline' ) ), ':focus' => array( 'typography' => array( 'textDecoration' => 'underline' ) ) );
+$styles['blocks']['core/post-title']['elements']['link'] = $quiet;
+$styles['blocks']['core/navigation']['elements']['link'] = $quiet;
+$styles['blocks']['core/heading']['elements']['link'] = $quiet;
+// The foot meets the last band with no white seam.
+$styles['blocks']['core/template-part']['spacing']['margin'] = array( 'top' => '0' );
 $styles['blocks']['core/pullquote']['typography']['fontWeight'] = '400';
 $user = array(
 	'version' => 3,
@@ -67,7 +74,8 @@ foreach ( get_posts( array( 'post_type' => 'wp_navigation', 'posts_per_page' => 
 wp_insert_post( array( 'post_type' => 'wp_navigation', 'post_status' => 'publish', 'post_title' => 'Main', 'post_content' => $menu ) );
 
 // 5. The foot, dark, as a map of the site.
-$foot_link = fn( $label, $slug ) => sprintf( '<li><a href="%s">%s</a></li>', home_url( "/$slug/" ), $label );
+$foot_link = fn( $label, $slug ) => sprintf( '<!-- wp:navigation-link {"label":"%s","url":"%s","kind":"custom"} /-->', $label, home_url( "/$slug/" ) );
+$foot_nav  = fn( $label, $links ) => '<!-- wp:navigation {"ariaLabel":"' . $label . '","overlayMenu":"never","layout":{"type":"flex","orientation":"vertical"},"style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"fontSize":"small"} -->' . $links . '<!-- /wp:navigation -->';
 $footer = '<!-- wp:group {"align":"full","className":"is-style-section-5","style":{"spacing":{"padding":{"top":"var:preset|spacing|70","bottom":"var:preset|spacing|60","left":"var:preset|spacing|50","right":"var:preset|spacing|50"},"margin":{"top":"0"}}},"layout":{"type":"constrained","contentSize":"1340px"}} -->
 <div class="wp-block-group alignfull is-style-section-5" style="margin-top:0;padding-top:var(--wp--preset--spacing--70);padding-right:var(--wp--preset--spacing--50);padding-bottom:var(--wp--preset--spacing--60);padding-left:var(--wp--preset--spacing--50)">
 <!-- wp:columns {"style":{"spacing":{"blockGap":{"left":"var:preset|spacing|60"}}}} -->
@@ -78,11 +86,11 @@ $footer = '<!-- wp:group {"align":"full","className":"is-style-section-5","style
 </div><!-- /wp:column -->
 <!-- wp:column --><div class="wp-block-column">
 <!-- wp:heading {"level":2,"style":{"typography":{"textTransform":"uppercase","letterSpacing":"0.08em","fontWeight":"600"}},"fontFamily":"fira-sans","fontSize":"small"} --><h2 class="wp-block-heading has-fira-sans-font-family has-small-font-size" style="font-weight:600;letter-spacing:0.08em;text-transform:uppercase">The group</h2><!-- /wp:heading -->
-<!-- wp:list {"className":"is-style-default","style":{"spacing":{"padding":{"left":"0"}},"typography":{"lineHeight":"2"}}} --><ul class="wp-block-list" style="padding-left:0;line-height:2;list-style:none">' . $foot_link( 'Research', 'research' ) . $foot_link( 'People', 'people' ) . $foot_link( 'Principal investigator', 'principal-investigator' ) . $foot_link( 'Publications', 'publications' ) . '</ul><!-- /wp:list -->
+' . $foot_nav( 'The group', $foot_link( 'Research', 'research' ) . $foot_link( 'People', 'people' ) . $foot_link( 'Principal investigator', 'principal-investigator' ) . $foot_link( 'Publications', 'publications' ) ) . '
 </div><!-- /wp:column -->
 <!-- wp:column --><div class="wp-block-column">
 <!-- wp:heading {"level":2,"style":{"typography":{"textTransform":"uppercase","letterSpacing":"0.08em","fontWeight":"600"}},"fontFamily":"fira-sans","fontSize":"small"} --><h2 class="wp-block-heading has-fira-sans-font-family has-small-font-size" style="font-weight:600;letter-spacing:0.08em;text-transform:uppercase">Visit and join</h2><!-- /wp:heading -->
-<!-- wp:list {"style":{"spacing":{"padding":{"left":"0"}},"typography":{"lineHeight":"2"}}} --><ul class="wp-block-list" style="padding-left:0;line-height:2;list-style:none">' . $foot_link( 'Equipment and facilities', 'equipment' ) . $foot_link( 'News', 'news' ) . $foot_link( 'Join us', 'join-us' ) . $foot_link( 'Contact', 'contact' ) . $foot_link( 'Using Twenty Twenty-Five well', 'using-this-theme' ) . '</ul><!-- /wp:list -->
+' . $foot_nav( 'Visit and join', $foot_link( 'Equipment and facilities', 'equipment' ) . $foot_link( 'News', 'news' ) . $foot_link( 'Join us', 'join-us' ) . $foot_link( 'Contact', 'contact' ) . $foot_link( 'Using Twenty Twenty-Five well', 'using-this-theme' ) ) . '
 </div><!-- /wp:column -->
 </div><!-- /wp:columns -->
 </div><!-- /wp:group -->';
@@ -131,7 +139,7 @@ $home = '<!-- wp:cover {"url":"' . esc_url( $url( 'bench' ) ) . '","id":' . $p['
 <!-- wp:group {"layout":{"type":"constrained","contentSize":"760px","justifyContent":"left"}} --><div class="wp-block-group">
 <!-- wp:paragraph {"style":{"typography":{"textTransform":"uppercase","letterSpacing":"0.12em","fontWeight":"500"}},"fontSize":"small"} --><p class="has-small-font-size" style="font-weight:500;letter-spacing:0.12em;text-transform:uppercase">Department of Example Studies</p><!-- /wp:paragraph -->
 <!-- wp:heading {"level":1,"style":{"typography":{"fontSize":"clamp(2.75rem, 6vw, 5rem)","lineHeight":"1.02","fontWeight":"500"},"spacing":{"margin":{"top":"var:preset|spacing|20"}}}} --><h1 class="wp-block-heading" style="margin-top:var(--wp--preset--spacing--20);font-size:clamp(2.75rem, 6vw, 5rem);font-weight:500;line-height:1.02">Example Group</h1><!-- /wp:heading -->
-<!-- wp:paragraph {"style":{"typography":{"fontSize":"clamp(1.2rem, 2vw, 1.5rem)","lineHeight":"1.45"}}} --><p style="font-size:clamp(1.2rem, 2vw, 1.5rem);line-height:1.45">One sentence on what your group studies, in words a neighbour would follow.</p><!-- /wp:paragraph -->
+<!-- wp:paragraph {"style":{"typography":{"fontSize":"clamp(1.2rem, 2vw, 1.5rem)","lineHeight":"1.45"}}} --><p style="font-size:clamp(1.2rem, 2vw, 1.5rem);line-height:1.45">One sentence on what your group studies, in words a neighbor would follow.</p><!-- /wp:paragraph -->
 <!-- wp:buttons {"style":{"spacing":{"margin":{"top":"var:preset|spacing|50"}}}} --><div class="wp-block-buttons" style="margin-top:var(--wp--preset--spacing--50)">
 <!-- wp:button {"backgroundColor":"base","textColor":"contrast"} --><div class="wp-block-button"><a class="wp-block-button__link has-contrast-color has-base-background-color has-text-color has-background wp-element-button" href="' . home_url( '/research/' ) . '">Our research</a></div><!-- /wp:button -->
 <!-- wp:button {"textColor":"base","className":"is-style-outline"} --><div class="wp-block-button is-style-outline"><a class="wp-block-button__link has-base-color has-text-color wp-element-button" href="' . home_url( '/join-us/' ) . '">Join us</a></div><!-- /wp:button -->
@@ -157,9 +165,14 @@ $home = '<!-- wp:cover {"url":"' . esc_url( $url( 'bench' ) ) . '","id":' . $p['
 <div class="wp-block-group alignfull is-style-section-1" style="margin-top:0;padding-top:var(--wp--preset--spacing--70);padding-right:var(--wp--preset--spacing--50);padding-bottom:var(--wp--preset--spacing--70);padding-left:var(--wp--preset--spacing--50)">
 <!-- wp:columns {"style":{"spacing":{"blockGap":{"left":"var:preset|spacing|40"}}}} --><div class="wp-block-columns">
 <!-- wp:column --><div class="wp-block-column">' . $card( 'field', 'Research', 'research', 'What you work on, in plain words.' ) . '</div><!-- /wp:column -->
-<!-- wp:column --><div class="wp-block-column">' . $card( 'home', 'People', 'people', 'Who does the work, with a face each.' ) . '</div><!-- /wp:column -->
+<!-- wp:column --><div class="wp-block-column">' . $card( 'meeting', 'People', 'people', 'Who does the work, with a face each.' ) . '</div><!-- /wp:column -->
 <!-- wp:column --><div class="wp-block-column">' . $card( 'scope', 'Join us', 'join-us', 'Whether you\'re taking people, and how to ask.' ) . '</div><!-- /wp:column -->
 </div><!-- /wp:columns -->
+<!-- wp:group {"style":{"spacing":{"margin":{"top":"var:preset|spacing|60"},"blockGap":"var:preset|spacing|20"}},"layout":{"type":"constrained","contentSize":"760px","justifyContent":"left"}} --><div class="wp-block-group" style="margin-top:var(--wp--preset--spacing--60)">
+<!-- wp:paragraph {"style":{"typography":{"textTransform":"uppercase","letterSpacing":"0.08em","fontWeight":"600"}},"textColor":"accent-4","fontSize":"small"} --><p class="has-accent-4-color has-text-color has-small-font-size" style="font-weight:600;letter-spacing:0.08em;text-transform:uppercase">About this example</p><!-- /wp:paragraph -->
+<!-- wp:details --><details class="wp-block-details"><summary>Laying it out in Twenty Twenty-Five</summary><!-- wp:paragraph --><p>' . $theme_words . '</p><!-- /wp:paragraph --></details><!-- /wp:details -->
+<!-- wp:details --><details class="wp-block-details"><summary>Keeping it true</summary><!-- wp:paragraph --><p><strong>A visitor reads the date on the newest news before anything else.</strong>  If it\'s a year old, they assume the group is gone.  Add one post a month, even a small one, or take the news off the front page.</p><!-- /wp:paragraph --><!-- wp:paragraph --><p><strong>Read the opening sentence again every autumn.</strong>  Groups drift, and this sentence is the one that has to keep up.</p><!-- /wp:paragraph --></details><!-- /wp:details -->
+</div><!-- /wp:group -->
 </div><!-- /wp:group -->
 
 <!-- wp:group {"align":"full","className":"is-style-section-5","style":{"spacing":{"padding":{"top":"var:preset|spacing|70","bottom":"var:preset|spacing|70","left":"var:preset|spacing|50","right":"var:preset|spacing|50"},"margin":{"top":"0"}}},"layout":{"type":"constrained","contentSize":"1340px"}} -->
@@ -168,14 +181,12 @@ $home = '<!-- wp:cover {"url":"' . esc_url( $url( 'bench' ) ) . '","id":' . $p['
 <!-- wp:heading {"style":{"typography":{"fontSize":"clamp(1.9rem, 3.2vw, 2.6rem)"}}} --><h2 class="wp-block-heading" style="font-size:clamp(1.9rem, 3.2vw, 2.6rem)">News</h2><!-- /wp:heading -->
 <!-- wp:paragraph --><p><a href="' . home_url( '/news/' ) . '">All the news →</a></p><!-- /wp:paragraph -->
 </div><!-- /wp:group -->
-<!-- wp:latest-posts {"postsToShow":3,"displayPostContent":true,"excerptLength":24,"displayPostDate":true,"postLayout":"grid","columns":3} /-->
-</div><!-- /wp:group -->
-
-<!-- wp:group {"align":"full","style":{"spacing":{"padding":{"top":"var:preset|spacing|60","bottom":"var:preset|spacing|70","left":"var:preset|spacing|50","right":"var:preset|spacing|50"},"margin":{"top":"0"}}},"layout":{"type":"constrained"}} -->
-<div class="wp-block-group alignfull" style="margin-top:0;padding-top:var(--wp--preset--spacing--60);padding-right:var(--wp--preset--spacing--50);padding-bottom:var(--wp--preset--spacing--70);padding-left:var(--wp--preset--spacing--50)">
-<!-- wp:paragraph {"style":{"typography":{"textTransform":"uppercase","letterSpacing":"0.08em","fontWeight":"600"}},"textColor":"accent-4","fontSize":"small"} --><p class="has-accent-4-color has-text-color has-small-font-size" style="font-weight:600;letter-spacing:0.08em;text-transform:uppercase">About this example</p><!-- /wp:paragraph -->
-<!-- wp:details --><details class="wp-block-details"><summary>Laying it out in Twenty Twenty-Five</summary><!-- wp:paragraph --><p>' . $theme_words . '</p><!-- /wp:paragraph --></details><!-- /wp:details -->
-<!-- wp:details --><details class="wp-block-details"><summary>Keeping it true</summary><!-- wp:paragraph --><p><strong>A visitor reads the date on the newest news before anything else.</strong>  If it\'s a year old, they assume the group is gone.  Add one post a month, even a small one, or take the news off the front page.</p><!-- /wp:paragraph --><!-- wp:paragraph --><p><strong>Read the opening sentence again every autumn.</strong>  Groups drift, and this sentence is the one that has to keep up.</p><!-- /wp:paragraph --></details><!-- /wp:details -->
+<!-- wp:query {"queryId":1,"query":{"perPage":3,"pages":0,"offset":0,"postType":"post","order":"desc","orderBy":"date","inherit":false}} --><div class="wp-block-query">
+<!-- wp:post-template {"layout":{"type":"grid","columnCount":3},"style":{"spacing":{"blockGap":"var:preset|spacing|50"}}} -->
+<!-- wp:post-date {"style":{"typography":{"textTransform":"uppercase","letterSpacing":"0.08em"}},"fontSize":"small"} /-->
+<!-- wp:post-title {"level":3,"isLink":true,"style":{"typography":{"lineHeight":"1.25"},"spacing":{"margin":{"top":"var:preset|spacing|20"}}},"fontSize":"large"} /-->
+<!-- wp:post-excerpt {"excerptLength":24} /-->
+<!-- /wp:post-template --></div><!-- /wp:query -->
 </div><!-- /wp:group -->';
 
 $front = (int) get_option( 'page_on_front' );

@@ -361,7 +361,7 @@
      },
      {
       "color": "#2F5D8A",
-      "name": "Accent 3 (the school colour)",
+      "name": "Accent 3 (the school color)",
       "slug": "accent-3"
      },
      {
@@ -395,6 +395,23 @@
    "core/post-title": {
     "typography": {
      "fontWeight": "500"
+    },
+    "elements": {
+     "link": {
+      "typography": {
+       "textDecoration": "none"
+      },
+      ":hover": {
+       "typography": {
+        "textDecoration": "underline"
+       }
+      },
+      ":focus": {
+       "typography": {
+        "textDecoration": "underline"
+       }
+      }
+     }
     }
    },
    "core/pullquote": {
@@ -431,6 +448,49 @@
     "typography": {
      "fontSize": "1rem",
      "fontWeight": "500"
+    },
+    "elements": {
+     "link": {
+      "typography": {
+       "textDecoration": "none"
+      },
+      ":hover": {
+       "typography": {
+        "textDecoration": "underline"
+       }
+      },
+      ":focus": {
+       "typography": {
+        "textDecoration": "underline"
+       }
+      }
+     }
+    }
+   },
+   "core/heading": {
+    "elements": {
+     "link": {
+      "typography": {
+       "textDecoration": "none"
+      },
+      ":hover": {
+       "typography": {
+        "textDecoration": "underline"
+       }
+      },
+      ":focus": {
+       "typography": {
+        "textDecoration": "underline"
+       }
+      }
+     }
+    }
+   },
+   "core/template-part": {
+    "spacing": {
+     "margin": {
+      "top": "0"
+     }
     }
    }
   },

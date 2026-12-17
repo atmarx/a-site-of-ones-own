@@ -37,7 +37,7 @@ The rows in the lists on a category's and a writer's page are the theme's "Text 
 
 **A Query Loop names a category by its number,** as it does when a person picks one in the editor, and the number differs from site to site.  So `home-category.html` is one category's block with the number left out, and `apply.php` writes it into the front page once for each category that has entries, in the order of the site's menu.  By hand, it is the same block copied and its category picked.  A new category appears on the front page when the command is next run.
 
-Changing the jacket's color is one choice: the palette, or which of the five section styles the four blocks use.  The palette Morning with Style 3 gives a cornflower-blue jacket on stone-grey paper.
+Changing the jacket's color is one choice: the palette, or which of the five section styles the four blocks use.  The palette Morning with Style 3 gives a cornflower-blue jacket on stone-gray paper.
 
 ## Applying it by command
 

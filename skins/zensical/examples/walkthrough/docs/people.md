@@ -20,7 +20,7 @@ sections:
       - name: Graduate student
         role: PhD student, second year
         line: Write the year as it stands, and move it on every September.
-      - name: A name with an accent, spelt right
+      - name: A name with an accent, spelled right
         role: PhD student
         line: Copy it from the way they write it themselves.  Ask if you aren't sure.
       - name: Graduate student, co-advised

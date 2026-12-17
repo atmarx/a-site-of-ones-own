@@ -12,7 +12,7 @@ sections:
       - name: Research programmer
         role: Research software engineer
         line: Name what they build.  "The test harness every dashboard passes" beats "software development".
-      - name: A name with an accent, spelt right
+      - name: A name with an accent, spelled right
         role: PhD student
         line: Copy it from the way they write it themselves.  Ask if you aren't sure.
       - name: A longer name, with a middle initial and a hyphen-joined surname

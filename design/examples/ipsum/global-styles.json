@@ -1,0 +1,165 @@
+{
+ "version": 3,
+ "isGlobalStylesUserThemeJSON": true,
+ "settings": {
+  "color": {
+   "palette": {
+    "theme": [
+     {
+      "color": "#fcfcfc",
+      "name": "Base",
+      "slug": "base"
+     },
+     {
+      "color": "#000000bf",
+      "name": "Contrast",
+      "slug": "contrast"
+     },
+     {
+      "color": "#2F5D8A",
+      "name": "Accent (the school color)",
+      "slug": "accent-1"
+     },
+     {
+      "color": "#000000",
+      "name": "Strong Contrast",
+      "slug": "accent-3"
+     },
+     {
+      "color": "#2F5D8A1A",
+      "name": "Surface",
+      "slug": "accent-5"
+     },
+     {
+      "color": "#0a0a0a33",
+      "name": "Border",
+      "slug": "accent-6"
+     }
+    ]
+   }
+  }
+ },
+ "styles": {
+  "typography": {
+   "fontFamily": "var:preset|font-family|inter",
+   "fontSize": "var:preset|font-size|medium",
+   "fontWeight": "400",
+   "lineHeight": "1.6"
+  },
+  "elements": {
+   "heading": {
+    "typography": {
+     "fontFamily": "var:preset|font-family|besley",
+     "fontWeight": "500",
+     "letterSpacing": "-0.01em"
+    }
+   },
+   "h1": {
+    "typography": {
+     "letterSpacing": "-0.02em"
+    }
+   },
+   "button": {
+    "typography": {
+     "fontSize": "1rem"
+    },
+    ":focus": {
+     "outline": {
+      "color": "currentColor",
+      "offset": "-5px",
+      "style": "dotted",
+      "width": "2px"
+     }
+    }
+   }
+  },
+  "blocks": {
+   "core/site-title": {
+    "typography": {
+     "fontSize": "1.125rem"
+    },
+    "elements": {
+     "link": {
+      "typography": {
+       "textDecoration": "none"
+      },
+      ":hover": {
+       "typography": {
+        "textDecoration": "underline"
+       }
+      },
+      ":focus": {
+       "typography": {
+        "textDecoration": "underline"
+       }
+      }
+     }
+    }
+   },
+   "core/navigation": {
+    "elements": {
+     "link": {
+      "typography": {
+       "textDecoration": "none"
+      },
+      ":hover": {
+       "typography": {
+        "textDecoration": "underline"
+       }
+      },
+      ":focus": {
+       "typography": {
+        "textDecoration": "underline"
+       }
+      }
+     }
+    }
+   },
+   "core/post-title": {
+    "elements": {
+     "link": {
+      "typography": {
+       "textDecoration": "none"
+      },
+      ":hover": {
+       "typography": {
+        "textDecoration": "underline"
+       }
+      },
+      ":focus": {
+       "typography": {
+        "textDecoration": "underline"
+       }
+      }
+     }
+    }
+   },
+   "core/heading": {
+    "elements": {
+     "link": {
+      "typography": {
+       "textDecoration": "none"
+      },
+      ":hover": {
+       "typography": {
+        "textDecoration": "underline"
+       }
+      },
+      ":focus": {
+       "typography": {
+        "textDecoration": "underline"
+       }
+      }
+     }
+    }
+   },
+   "core/template-part": {
+    "spacing": {
+     "margin": {
+      "top": "0"
+     }
+    }
+   }
+  }
+ }
+}

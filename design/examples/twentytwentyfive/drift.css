@@ -35,6 +35,20 @@
 .wp-block-cover.is-style-drift .drift-frames > .wp-block-image:only-child { opacity: 1; animation: none; }
 .wp-block-cover.is-style-drift .drift-frames > .wp-block-image:only-child img { animation: drift-breathe 30s infinite alternate ease-in-out; }
 .wp-block-cover.is-style-drift .drift-frames figcaption { display: none; }
+/*
+ * A second wash, over the pictures and under the Cover's own.  The words sit on
+ * the left, but on a phone or a tablet they reach right across, where the
+ * Cover's wash has faded.  This keeps white words at 4.5:1 or better over the
+ * brightest moment of the brightest picture.  (WCAG 1.4.3)
+ */
+.wp-block-cover.is-style-drift .drift-frames::after {
+	content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+	background: linear-gradient(90deg, rgb(10 16 24 / 0.25) 0, rgb(10 16 24 / 0.5) min(880px, 92%), rgb(10 16 24 / 0) min(1300px, 100%));
+}
+/* On a wide screen the words keep to the left third, so the wash can be light there and the picture keeps its color. */
+@media (min-width: 1200px) {
+	.wp-block-cover.is-style-drift .drift-frames::after { background: linear-gradient(90deg, rgb(10 16 24 / 0.1) 0, rgb(10 16 24 / 0.3) 50%, rgb(10 16 24 / 0) 85%); }
+}
 
 @keyframes drift-fade { 0% { opacity: 0 } 5% { opacity: 1 } 33% { opacity: 1 } 39% { opacity: 0 } 100% { opacity: 0 } }
 @keyframes drift-zoom { 0% { transform: scale(1) } 39% { transform: scale(1.1) } 100% { transform: scale(1.1) } }
@@ -46,14 +60,20 @@
 	margin: 0; font-size: 0.8125rem;
 }
 .wp-block-cover.is-style-drift .drift-still > summary {
-	list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 0.5em;
-	padding: 0.4em 0.9em; border: 1px solid rgb(255 255 255 / 0.55); border-radius: 999px;
-	background: rgb(0 0 0 / 0.25); color: #fff; backdrop-filter: blur(2px);
+	list-style: none; cursor: pointer; display: inline-block;
+	padding: 0.4em 0.9em; border: 1px solid rgb(255 255 255 / 0.7); border-radius: 999px;
+	background: rgb(10 16 24 / 0.72); color: #fff; backdrop-filter: blur(2px);
 }
+/* Its words say what it will do: "Pause" while moving, "Play" while still. */
+.wp-block-cover.is-style-drift .drift-still[open] .drift-say-moving,
+.wp-block-cover.is-style-drift .drift-still:not([open]) .drift-say-still { display: none; }
 .wp-block-cover.is-style-drift .drift-still > summary::-webkit-details-marker { display: none; }
-.wp-block-cover.is-style-drift .drift-still > summary::before { content: ""; width: 0.6em; height: 0.7em; border-left: 0.2em solid currentColor; border-right: 0.2em solid currentColor; box-sizing: border-box; }
+.wp-block-cover.is-style-drift .drift-still > summary::before { content: ""; display: inline-block; vertical-align: -0.05em; margin-right: 0.5em; width: 0.6em; height: 0.7em; border-left: 0.2em solid currentColor; border-right: 0.2em solid currentColor; box-sizing: border-box; }
 .wp-block-cover.is-style-drift .drift-still[open] > summary::before { width: 0; height: 0; border: 0; border-left: 0.6em solid currentColor; border-top: 0.36em solid transparent; border-bottom: 0.36em solid transparent; }
-.wp-block-cover.is-style-drift .drift-still > summary:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+/* Focus over a picture: a white ring with a dark one inside it, so one of them always shows.  (WCAG 2.4.7, 1.4.11) */
+.wp-block-cover.is-style-drift :is(.wp-block-button__link, .drift-still > summary):focus-visible {
+	outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 2px rgb(10 16 24);
+}
 .wp-block-cover.is-style-drift .drift-still > :not(summary) { display: none; }
 .wp-block-cover.is-style-drift:has(.drift-still[open]) .drift-frames *,
 .wp-block-cover.is-style-drift:has(.drift-still[open]) .drift-frames > .wp-block-image { animation-play-state: paused !important; }

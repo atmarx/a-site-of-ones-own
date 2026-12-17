@@ -53,6 +53,11 @@ $quiet = array( 'typography' => array( 'textDecoration' => 'none' ), ':hover' =>
 $styles['blocks']['core/post-title']['elements']['link'] = $quiet;
 $styles['blocks']['core/navigation']['elements']['link'] = $quiet;
 $styles['blocks']['core/heading']['elements']['link'] = $quiet;
+// The focus ring takes the words' own color, so it shows on the dark bands too.  Left alone,
+// Chromium draws it near-black, which vanishes on "Style 5" and the foot.  (WCAG 2.4.7, 1.4.11)
+$styles['elements']['link'][':focus']['outline'] = array( 'color' => 'currentColor', 'style' => 'solid', 'width' => '2px', 'offset' => '2px' );
+// The contact form's fields are 40 characters wide; at 320px that runs off the side.  (WCAG 1.4.10)
+$styles['css'] = '.wpcf7-form-control:not([type=submit]){max-width:100%;box-sizing:border-box}';
 // The foot meets the last band with no white seam.
 $styles['blocks']['core/template-part']['spacing']['margin'] = array( 'top' => '0' );
 $styles['blocks']['core/pullquote']['typography']['fontWeight'] = '400';
@@ -72,6 +77,30 @@ $link = fn( $label, $slug ) => sprintf( '<!-- wp:navigation-link {"label":"%s","
 $menu = implode( "\n", array( $link( 'Research', 'research' ), $link( 'People', 'people' ), $link( 'Publications', 'publications' ), $link( 'Join us', 'join-us' ), $link( 'Contact', 'contact' ) ) );
 foreach ( get_posts( array( 'post_type' => 'wp_navigation', 'posts_per_page' => -1, 'post_status' => 'any' ) ) as $old ) { wp_delete_post( $old->ID, true ); }
 wp_insert_post( array( 'post_type' => 'wp_navigation', 'post_status' => 'publish', 'post_title' => 'Main', 'post_content' => $menu ) );
+
+// 4b. The head: Twenty Twenty-Five's own, with the menu named, since the foot has two more.  (WCAG 1.3.1)
+$header = '<!-- wp:group {"align":"full","layout":{"type":"default"}} -->
+<div class="wp-block-group alignfull">
+<!-- wp:group {"layout":{"type":"constrained"}} -->
+<div class="wp-block-group">
+<!-- wp:group {"align":"wide","style":{"spacing":{"padding":{"top":"var:preset|spacing|30","bottom":"var:preset|spacing|30"}}},"layout":{"type":"flex","flexWrap":"nowrap","justifyContent":"space-between"}} -->
+<div class="wp-block-group alignwide" style="padding-top:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--30)">
+<!-- wp:site-title {"level":0} /-->
+<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|10"}},"layout":{"type":"flex","flexWrap":"nowrap","justifyContent":"right"}} -->
+<div class="wp-block-group">
+<!-- wp:navigation {"ariaLabel":"Main","overlayBackgroundColor":"base","overlayTextColor":"contrast","layout":{"type":"flex","justifyContent":"right","flexWrap":"wrap"}} /-->
+</div>
+<!-- /wp:group -->
+</div>
+<!-- /wp:group -->
+</div>
+<!-- /wp:group -->
+</div>
+<!-- /wp:group -->';
+foreach ( get_posts( array( 'post_type' => 'wp_template_part', 'name' => 'header', 'posts_per_page' => -1, 'post_status' => 'any' ) ) as $old ) { wp_delete_post( $old->ID, true ); }
+$head = wp_insert_post( array( 'post_type' => 'wp_template_part', 'post_status' => 'publish', 'post_name' => 'header', 'post_title' => 'Header', 'post_content' => wp_slash( $header ) ) );
+wp_set_post_terms( $head, 'twentytwentyfive', 'wp_theme' );
+wp_set_post_terms( $head, 'header', 'wp_template_part_area' );
 
 // 5. The foot, dark, as a map of the site.
 $foot_link = fn( $label, $slug ) => sprintf( '<!-- wp:navigation-link {"label":"%s","url":"%s","kind":"custom"} /-->', $label, home_url( "/$slug/" ) );
@@ -124,7 +153,8 @@ $tid = wp_insert_post( array( 'post_type' => 'wp_template', 'post_status' => 'pu
 wp_set_post_terms( $tid, 'twentytwentyfive', 'wp_theme' );
 
 // 6. Home.
-$frame = fn( $k ) => sprintf( '<!-- wp:image {"id":%1$d,"sizeSlug":"full","linkDestination":"none"} --><figure class="wp-block-image size-full"><img src="%2$s" alt="%3$s" class="wp-image-%1$d"/></figure><!-- /wp:image -->', $p[ $k ], esc_url( $url( $k ) ), esc_attr( get_post_meta( $p[ $k ], '_wp_attachment_image_alt', true ) ) );
+// The hero's pictures are decoration: the words over them carry the meaning, so alt="".  (WCAG 1.1.1)
+$frame = fn( $k ) => sprintf( '<!-- wp:image {"id":%1$d,"sizeSlug":"full","linkDestination":"none"} --><figure class="wp-block-image size-full"><img src="%2$s" alt="" class="wp-image-%1$d"/></figure><!-- /wp:image -->', $p[ $k ], esc_url( $url( $k ) ) );
 $card = fn( $k, $title, $slug, $line ) => '<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|30","padding":{"bottom":"var:preset|spacing|40"}},"border":{"radius":"6px"},"dimensions":{"minHeight":"100%"}},"backgroundColor":"base","layout":{"type":"default"}} -->
 <div class="wp-block-group has-base-background-color has-background" style="border-radius:6px;min-height:100%;padding-bottom:var(--wp--preset--spacing--40)">
 <!-- wp:image {"id":' . $p[ $k ] . ',"aspectRatio":"3/2","scale":"cover","sizeSlug":"large","linkDestination":"none","style":{"border":{"radius":{"topLeft":"6px","topRight":"6px"}}}} --><figure class="wp-block-image size-large has-custom-border"><img src="' . esc_url( $url( $k, 'large' ) ) . '" alt="" class="wp-image-' . $p[ $k ] . '" style="border-top-left-radius:6px;border-top-right-radius:6px;aspect-ratio:3/2;object-fit:cover"/></figure><!-- /wp:image -->
@@ -134,7 +164,7 @@ $card = fn( $k, $title, $slug, $line ) => '<!-- wp:group {"style":{"spacing":{"b
 
 $theme_words = 'The site\'s name and menu share one line, so keep the name short enough to leave the menu room.  The opening sentence sets large and light here, which suits a sentence and not a paragraph.';
 $home = '<!-- wp:cover {"url":"' . esc_url( $url( 'bench' ) ) . '","id":' . $p['bench'] . ',"dimRatio":100,"customGradient":"linear-gradient(90deg,rgba(10,16,24,0.82) 0%,rgba(10,16,24,0.55) 45%,rgba(10,16,24,0.12) 100%)","minHeight":82,"minHeightUnit":"vh","contentPosition":"center left","align":"full","className":"is-style-drift","style":{"spacing":{"padding":{"top":"var:preset|spacing|70","bottom":"var:preset|spacing|70","left":"var:preset|spacing|50","right":"var:preset|spacing|50"},"margin":{"top":"0","bottom":"0"}}},"layout":{"type":"constrained","contentSize":"1340px"}} -->
-<div class="wp-block-cover alignfull has-custom-content-position is-position-center-left is-style-drift" style="margin-top:0;margin-bottom:0;padding-top:var(--wp--preset--spacing--70);padding-right:var(--wp--preset--spacing--50);padding-bottom:var(--wp--preset--spacing--70);padding-left:var(--wp--preset--spacing--50);min-height:82vh"><img class="wp-block-cover__image-background wp-image-' . $p['bench'] . '" alt="" src="' . esc_url( $url( 'bench' ) ) . '" data-object-fit="cover"/><span aria-hidden="true" class="wp-block-cover__background has-background-dim-100 has-background-dim has-background-gradient" style="background:linear-gradient(90deg,rgba(10,16,24,0.82) 0%,rgba(10,16,24,0.55) 45%,rgba(10,16,24,0.12) 100%)"></span><div class="wp-block-cover__inner-container">
+<div class="wp-block-cover alignfull has-custom-content-position is-position-center-left is-style-drift" style="margin-top:0;margin-bottom:0;padding-top:var(--wp--preset--spacing--70);padding-right:var(--wp--preset--spacing--50);padding-bottom:var(--wp--preset--spacing--70);padding-left:var(--wp--preset--spacing--50);min-height:82vh"><img class="wp-block-cover__image-background wp-image-' . $p['bench'] . '" alt="" src="' . esc_url( $url( 'bench' ) ) . '" data-object-fit="cover"/><span aria-hidden="true" class="wp-block-cover__background has-background-dim-100 has-background-dim wp-block-cover__gradient-background has-background-gradient" style="background:linear-gradient(90deg,rgba(10,16,24,0.82) 0%,rgba(10,16,24,0.55) 45%,rgba(10,16,24,0.12) 100%)"></span><div class="wp-block-cover__inner-container">
 <!-- wp:gallery {"linkTo":"none","className":"drift-frames"} --><figure class="wp-block-gallery has-nested-images columns-default is-cropped drift-frames">' . $frame( 'bench' ) . $frame( 'field' ) . $frame( 'scope' ) . '</figure><!-- /wp:gallery -->
 <!-- wp:group {"layout":{"type":"constrained","contentSize":"760px","justifyContent":"left"}} --><div class="wp-block-group">
 <!-- wp:paragraph {"style":{"typography":{"textTransform":"uppercase","letterSpacing":"0.12em","fontWeight":"500"}},"fontSize":"small"} --><p class="has-small-font-size" style="font-weight:500;letter-spacing:0.12em;text-transform:uppercase">Department of Example Studies</p><!-- /wp:paragraph -->
@@ -145,7 +175,7 @@ $home = '<!-- wp:cover {"url":"' . esc_url( $url( 'bench' ) ) . '","id":' . $p['
 <!-- wp:button {"textColor":"base","className":"is-style-outline"} --><div class="wp-block-button is-style-outline"><a class="wp-block-button__link has-base-color has-text-color wp-element-button" href="' . home_url( '/join-us/' ) . '">Join us</a></div><!-- /wp:button -->
 </div><!-- /wp:buttons -->
 </div><!-- /wp:group -->
-<!-- wp:details {"className":"drift-still"} --><details class="wp-block-details drift-still"><summary>Pause the moving pictures</summary><!-- wp:paragraph --><p>Paused.</p><!-- /wp:paragraph --></details><!-- /wp:details -->
+<!-- wp:details {"className":"drift-still"} --><details class="wp-block-details drift-still"><summary><span class="drift-say-moving">Pause</span><span class="drift-say-still">Play</span> the moving pictures</summary><!-- wp:paragraph --><p>Paused.</p><!-- /wp:paragraph --></details><!-- /wp:details -->
 </div></div>
 <!-- /wp:cover -->
 
@@ -192,4 +222,4 @@ $home = '<!-- wp:cover {"url":"' . esc_url( $url( 'bench' ) ) . '","id":' . $p['
 $front = (int) get_option( 'page_on_front' );
 wp_update_post( array( 'ID' => $front, 'post_content' => wp_slash( $home ) ) );
 update_post_meta( $front, '_wp_page_template', 'page-no-title' );
-WP_CLI::success( 'after: home ' . $front . ', footer part ' . $part . ', styles ' . $gs );
+WP_CLI::success( 'after: home ' . $front . ', header part ' . $head . ', footer part ' . $part . ', styles ' . $gs );

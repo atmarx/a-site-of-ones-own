@@ -88,11 +88,12 @@
 
 /* Words that explain, behind a small button.  The page says the short thing;
    the button holds the rest. */
-.rwh-dash .info { display: inline-block; position: relative; vertical-align: middle; margin-left: 0.4rem; font: 400 var(--d-small) / 1.45 var(--d-body); letter-spacing: 0; text-align: left; color: var(--d-ink); }
-.rwh-dash .info > summary { list-style: none; cursor: pointer; width: 1.15rem; height: 1.15rem; display: grid; place-items: center; border: 1px solid var(--d-pencil); border-radius: 50%; color: var(--d-ink-2); }
+.rwh-dash .info { display: inline-block; flex: none; position: relative; vertical-align: middle; margin: -0.175rem 0 -0.175rem 0.225rem; font: 400 var(--d-small) / 1.45 var(--d-body); letter-spacing: 0; text-align: left; color: var(--d-ink); }
+/* The mark is drawn at 1.15rem; the box that takes the tap is 24px, the least a finger is owed (WCAG 2.5.8).  The details' own margins give the height back, so a line with one in it is no taller. */
+.rwh-dash .info > summary { list-style: none; cursor: pointer; box-sizing: border-box; width: 1.5rem; height: 1.5rem; display: grid; place-items: center; border-radius: 50%; color: var(--d-ink-2); }
 .rwh-dash .info > summary::-webkit-details-marker { display: none; }
-.rwh-dash .info > summary::before { content: "i"; font: italic 700 0.78rem / 1 var(--d-display); }
-.rwh-dash .info > summary:hover, .rwh-dash .info[open] > summary { background: var(--d-accent); border-color: var(--d-accent); color: var(--d-on-accent); }
+.rwh-dash .info > summary::before { content: "i"; box-sizing: border-box; width: 1.15rem; height: 1.15rem; display: grid; place-items: center; border: 1px solid var(--d-pencil); border-radius: 50%; font: italic 700 0.78rem / 1 var(--d-display); }
+.rwh-dash .info > summary:hover::before, .rwh-dash .info[open] > summary::before { background: var(--d-accent); border-color: var(--d-accent); color: var(--d-on-accent); }
 .rwh-dash .info-say { position: absolute; z-index: 20; top: calc(100% + 0.45rem); left: -0.6rem; width: max-content; max-width: min(22rem, calc(100vw - 2rem)); padding: 0.6rem 0.8rem; background: var(--d-surface); border: 1px solid var(--d-pencil); border-radius: var(--d-r); box-shadow: 0 6px 18px color-mix(in srgb, var(--d-ink) 14%, transparent); white-space: normal; }
 .rwh-dash .info-end .info-say { left: auto; right: -0.6rem; }
 .rwh-dash .legend { display: flex; flex-wrap: wrap; gap: 2px var(--d-md); margin-bottom: var(--d-sm); font-weight: var(--d-label-weight); }
@@ -115,7 +116,7 @@
 .rwh-dash .welcome { margin: 0 0 var(--d-lg); padding: var(--d-md) var(--d-lg); background: color-mix(in srgb, var(--d-accent) 5%, var(--d-surface)); border: 1px solid var(--d-rule); border-radius: var(--d-r-lg); }
 .rwh-dash .welcome-text { max-width: 52rem; font: 400 calc(var(--d-text) * 1.13) / 1.55 var(--d-display); margin-bottom: var(--d-xs); }
 .rwh-dash .welcome-edit { margin-top: var(--d-sm); }
-.rwh-dash .welcome-edit summary { cursor: pointer; color: var(--d-accent); text-decoration: underline; text-underline-offset: 0.15em; font-size: var(--d-small); width: max-content; }
+.rwh-dash .welcome-edit > summary { cursor: pointer; color: var(--d-accent); text-decoration: underline; text-underline-offset: 0.15em; font-size: var(--d-small); width: max-content; }
 .rwh-dash .welcome-edit form { margin-top: var(--d-md); display: grid; gap: var(--d-sm); justify-items: start; }
 
 /* The marks.  Shape first; color agrees. */
@@ -148,6 +149,8 @@
 .rwh-dash .team { margin: 0 0 var(--d-lg); padding: 0 var(--d-lg); background: var(--d-surface); border: 1px solid var(--d-rule); border-radius: var(--d-r-lg); }
 .rwh-dash .team-named { padding: var(--d-sm) var(--d-lg); }
 .rwh-dash .team h3 { display: flex; align-items: baseline; gap: var(--d-xs); font: var(--d-label-weight) var(--d-label) / 1.3 var(--d-body); margin: var(--d-md) 0 var(--d-xs); }
+.rwh-dash .team-head { display: flex; align-items: center; gap: var(--d-xs); margin: var(--d-md) 0 var(--d-xs); }
+.rwh-dash .team-head h3 { margin: 0; }
 .rwh-dash .team-units { display: grid; gap: 0; }
 .rwh-dash .team-unit + .team-unit { border-top: 1px solid var(--d-rule); }
 .rwh-dash .team-unit > .small { margin-bottom: var(--d-sm); }
@@ -245,22 +248,24 @@
 .rwh-dash .space-needs .space-said { color: var(--d-needs); font-weight: var(--d-label-weight); }
 
 /* A site, opened: what is not fine, then three folded lines. */
-.rwh-dash .sheet { padding: var(--d-md); border-top: 1px solid var(--d-rule); display: grid; gap: var(--d-md); }
+.rwh-dash .sheet { padding: var(--d-md); border-top: 1px solid var(--d-rule); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--d-md); }
 .rwh-dash .held { padding: var(--d-sm) var(--d-md); border: 1px solid var(--d-needs); border-radius: var(--d-r); }
 .rwh-dash .held strong { color: var(--d-needs); }
 .rwh-dash .all-fine { display: flex; align-items: center; gap: var(--d-sm); color: var(--d-ink-2); }
-.rwh-dash .says { display: grid; }
+/* One column that may shrink: without the 0, a long address in a reading sets the width and a phone scrolls sideways (WCAG 1.4.10). */
+.rwh-dash .says { display: grid; grid-template-columns: minmax(0, 1fr); }
 .rwh-dash .say { display: grid; grid-template-columns: 1.25rem 9.5rem minmax(0, 1fr); column-gap: var(--d-sm); align-items: baseline; padding: 0.35rem 0; }
 .rwh-dash .fold .say { border-top: 1px solid var(--d-rule); }
 .rwh-dash .fold .say:first-child { border-top: 0; }
 .rwh-dash .say .mark { align-self: center; }
 .rwh-dash .say-dial { font-weight: var(--d-label-weight); }
-.rwh-dash .say-text { color: var(--d-ink-2); }
+.rwh-dash .say-text { color: var(--d-ink-2); overflow-wrap: anywhere; }
 .rwh-dash .say-look .say-word { color: var(--d-look); font-weight: var(--d-label-weight); }
 .rwh-dash .say-needs .say-word { color: var(--d-needs); font-weight: 700; }
 .rwh-dash .say-look .say-text, .rwh-dash .say-needs .say-text { color: var(--d-ink); }
 .rwh-dash .facts { display: grid; gap: 0.4rem; margin-top: var(--d-md); }
-.rwh-dash .facts div { display: grid; grid-template-columns: 7rem 1fr; column-gap: var(--d-sm); align-items: baseline; }
+.rwh-dash .facts dd { overflow-wrap: anywhere; }
+.rwh-dash .facts div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); column-gap: var(--d-sm); align-items: baseline; }
 .rwh-dash .facts dt { color: var(--d-ink-2); font-size: var(--d-small); }
 .rwh-dash .facts .view { margin-left: 0; }
 .rwh-dash .people { display: grid; gap: 0.3rem; }
@@ -296,8 +301,8 @@
 .rwh-dash .card .site-where { margin-top: 2px; }
 /* The site's address is the way to it on a card.  A row is the fold's button and holds no link, so the way to the
    site is the same address as the opened sheet's first line, at least 24 pixels tall, to be pressed. */
-.rwh-dash .site-visit { font-size: var(--d-small); }
-.rwh-dash .site-visit a { display: inline-flex; align-items: center; min-height: 24px; }
+.rwh-dash .site-visit { font-size: var(--d-small); overflow-wrap: anywhere; }
+.rwh-dash .site-visit a { display: inline-flex; align-items: center; min-height: 24px; max-width: 100%; }
 .rwh-dash .card-standing { margin-top: var(--d-xs); }
 .rwh-dash .card-go { display: flex; align-items: center; gap: var(--d-xs); max-width: 16rem; }
 .rwh-dash .card .sheet { padding: var(--d-md) var(--d-lg) var(--d-sm); }
@@ -354,8 +359,8 @@
 .rwh-dash .asks-team .chev { margin-left: auto; }
 .rwh-dash .asks-team .ask-list { padding: 0 var(--d-md) var(--d-md); }
 .rwh-dash .asks-team .ask { background: var(--d-ground); }
-.rwh-dash .ask-list { display: grid; gap: var(--d-sm); }
-.rwh-dash .ask { background: var(--d-surface); border: 1px solid var(--d-rule); border-radius: var(--d-r); padding: var(--d-md) var(--d-lg); display: grid; gap: var(--d-xs); }
+.rwh-dash .ask-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--d-sm); }
+.rwh-dash .ask { background: var(--d-surface); border: 1px solid var(--d-rule); border-radius: var(--d-r); padding: var(--d-md) var(--d-lg); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--d-xs); }
 .rwh-dash .ask-question { border-color: var(--d-look); }
 .rwh-dash .ask-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--d-sm); }
 .rwh-dash .ask-head .mark { align-self: center; }

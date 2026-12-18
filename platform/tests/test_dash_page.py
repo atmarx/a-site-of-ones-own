@@ -124,6 +124,29 @@ class TheReaderIsWhoTheHostSays(unittest.TestCase):
         self.assertIn("fold( 'Who has access', site.people.length, who, who.includes( 'class=\"refused\"' ) )", SCRIPT)
         self.assertIn("no + ' refused</span>'", SCRIPT)
 
+    def test_what_a_walkthrough_found_with_every_fold_open(self):
+        """2026-12-17: the first accessibility pass measured the page with its folds closed.  Opened, four things failed."""
+        style = (DESK / "dash.css").read_text(encoding="utf-8")
+        # An (i) takes a tap in a 24px box (WCAG 2.5.8); the mark inside it is drawn smaller.
+        self.assertIn(".rwh-dash .info > summary { list-style: none; cursor: pointer; box-sizing: border-box; width: 1.5rem; height: 1.5rem;", style)
+        self.assertIn('.rwh-dash .info > summary::before { content: "i"; box-sizing: border-box; width: 1.15rem; height: 1.15rem;', style)
+        # A rule for one fold's own summary must not reach an (i) inside it: that squeezed one to 18px.
+        self.assertIn(".rwh-dash .welcome-edit > summary {", style)
+        self.assertNotIn(".rwh-dash .welcome-edit summary {", style)
+        # A grid's one column may shrink, or a long address sets the width and a phone scrolls sideways (WCAG 1.4.10).
+        for rule in (".rwh-dash .says { display: grid; grid-template-columns: minmax(0, 1fr); }",
+                     "display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--d-md); }",
+                     ".rwh-dash .ask-list { display: grid; grid-template-columns: minmax(0, 1fr);",
+                     ".rwh-dash .facts dd { overflow-wrap: anywhere; }"):
+            self.assertIn(rule, style)
+        # An (i) is beside a heading, never in it: inside, the heading's name is the whole folded paragraph.
+        self.assertNotRegex(SCRIPT, r"<h[1-6][^>]*>[^<]*' \+ info\(")
+        self.assertIn("'<div class=\"team-head\"><h3>Asking to help</h3>' + info( 'answering',", SCRIPT)
+        # A button that repeats down a list says whom it is about, to a screen reader: "No: Dana Whitfield".
+        self.assertIn("const about = ( p ) => '<span class=\"vh\">: ' + esc( p.name || p.address ) + '</span>';", SCRIPT)
+        for word in ("Name them", "No", "A site of their own", "Take back", "Take off"):
+            self.assertRegex(SCRIPT, r">%s' \+ about\( [awp] \) \+ '</button>" % word)
+
     def test_the_adapter_hands_over_the_hosts_list_and_nothing_else(self):
         self.assertIn("const list = window.RWH_DESK || {};", ADAPT)
         self.assertIn("viewer: viewer,", ADAPT)

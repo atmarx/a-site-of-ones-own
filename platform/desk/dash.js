@@ -389,6 +389,8 @@
 		// The tree knows an address.  A name is shown when the host has one, with the address beside it.
 		const person = ( p ) => '<span class="person">' + esc( p.name || p.address ) + '</span>' + ( p.name ? '<span class="small team-at">' + esc( p.address ) + '</span>' : '' );
 		const tag = ( label ) => label ? '<span class="team-tag">' + esc( label ) + '</span>' : '';
+		// Said to a screen reader after a button's word, so "No" is "No: Dana Whitfield" and not one of six the same.
+		const about = ( p ) => '<span class="vh">: ' + esc( p.name || p.address ) + '</span>';
 		const whom = ( by ) => by === me.address ? 'you' : esc( by );
 		const utc = ( moment ) => esc( moment ) + ' UTC';
 
@@ -406,33 +408,34 @@
 		const order = under( me.root );
 		// A naming asked by someone else is the one the reader would not expect, so the part opens by itself for it.
 		const surprise = waiting.some( ( w ) => w.by !== me.address );
-		const wait = waiting.length ? '<h3>Waiting a day' + info( 'waiting', 'A yes counts a day after it is given, so the other leads over that unit and the hosting team can still say no.  Until then any of them can take it back.' ) + '</h3>'
+		// The (i) is beside the heading, never in it: inside, the heading's name would be the whole folded paragraph.
+		const wait = waiting.length ? '<div class="team-head"><h3>Waiting a day</h3>' + info( 'waiting', 'A yes counts a day after it is given, so the other leads over that unit and the hosting team can still say no.  Until then any of them can take it back.' ) + '</div>'
 			+ '<ul class="team-list">' + waiting.map( ( w ) => '<li' + ( w.by !== me.address ? ' class="team-other"' : '' ) + '><span class="team-who">' + person( w ) + tag( w.label ) + '</span>'
 				+ '<span class="small team-when">' + ( w.by !== me.address ? mark( 'look', 'Not your yes.' ) : '' ) + 'On ' + esc( unitName( w.on ) ) + '.  Yes from ' + whom( w.by ) + ' ' + utc( w.asked ) + '; counts from ' + utc( w.counts ) + '.</span>'
-				+ '<button type="button" class="link" data-ask="cancel-naming" data-on="' + esc( w.on ) + '" data-who="' + esc( w.address ) + '">Take back</button></li>' ).join( '' ) + '</ul>' : '';
+				+ '<button type="button" class="link" data-ask="cancel-naming" data-on="' + esc( w.on ) + '" data-who="' + esc( w.address ) + '">Take back' + about( w ) + '</button></li>' ).join( '' ) + '</ul>' : '';
 		const units = order.map( ( code ) => {
 			const here = named.filter( ( p ) => p.on === code );
 			return '<li class="team-unit"><h3>' + esc( unitName( code ) ) + '</h3>'
 				+ ( here.length ? '<ul class="team-list">' + here.map( ( p ) => '<li><span class="team-who">' + person( p ) + tag( p.label ) + ( p.lead ? '<span class="team-lead">Lead</span>' : '' ) + '</span>'
 					+ '<span class="small team-when">Named by ' + whom( p.by ) + ', ' + esc( p.day ) + '</span>'
 					// A lead is taken off by the hosting team only, and the reader is never offered themselves.
-					+ ( p.lead ? '' : '<button type="button" class="link" data-ask="unname" data-on="' + esc( p.on ) + '" data-who="' + esc( p.address ) + '">Take off</button>' ) + '</li>' ).join( '' ) + '</ul>'
+					+ ( p.lead ? '' : '<button type="button" class="link" data-ask="unname" data-on="' + esc( p.on ) + '" data-who="' + esc( p.address ) + '">Take off' + about( p ) + '</button>' ) + '</li>' ).join( '' ) + '</ul>'
 					: '<p class="small">Nobody is named here.  Those named above it read it too.</p>' ) + '</li>';
 		} ).join( '' );
 		// Each asked to help, after signing in.  The first answer from a lead over that unit, or from the hosting team, stands.
 		const askers = t.asking || [];
-		const answers = askers.length ? '<h3>Asking to help' + info( 'answering', 'Each signed in here and asked to be named on a unit you lead over.  Their name and address are what the sign-in gave.  '
+		const answers = askers.length ? '<div class="team-head"><h3>Asking to help</h3>' + info( 'answering', 'Each signed in here and asked to be named on a unit you lead over.  Their name and address are what the sign-in gave.  '
 				+ '<strong>Name them</strong>: it counts a day later, so the other leads over that unit and the hosting team can still say no.  <strong>No</strong>: they are told no.  '
 				+ '<strong>A site of their own</strong>: for someone who chose the wrong door.  Their ask is closed and they are shown the form for a site.  '
-				+ ( t.mail ? 'Each answer is sent to them by mail, and a yes to the other leads over that unit.' : 'This host sends no mail: they see the answer when they next sign in.' ) ) + '</h3>'
+				+ ( t.mail ? 'Each answer is sent to them by mail, and a yes to the other leads over that unit.' : 'This host sends no mail: they see the answer when they next sign in.' ) ) + '</div>'
 			+ '<ul class="team-list team-asking">' + askers.map( ( a ) => '<li><span class="team-who">' + person( a ) + tag( a.label ) + '</span>'
 				+ '<span class="small team-when">For ' + esc( unitName( a.on ) ) + '.  Asked ' + esc( a.asked ) + '.</span>'
 				+ ( a.note ? '<span class="small team-note">“' + esc( a.note ) + '”</span>' : '' )
 				+ '<form class="team-answer" data-ask="help-answer" data-request="' + esc( a.id ) + '" onsubmit="return false">'
 				+ '<label class="team-as"><span class="small">As</span><input type="text" name="label" maxlength="20" list="team-labels" value="' + esc( a.label || '' ) + '" autocapitalize="off" spellcheck="false" aria-label="What they are there for"></label>'
-				+ '<button type="submit" name="answer" value="yes" class="button">Name them</button>'
-				+ '<button type="submit" name="answer" value="no" class="link">No</button>'
-				+ '<button type="submit" name="answer" value="other" class="link">A site of their own</button></form></li>' ).join( '' ) + '</ul>'
+				+ '<button type="submit" name="answer" value="yes" class="button">Name them' + about( a ) + '</button>'
+				+ '<button type="submit" name="answer" value="no" class="link">No' + about( a ) + '</button>'
+				+ '<button type="submit" name="answer" value="other" class="link">A site of their own' + about( a ) + '</button></form></li>' ).join( '' ) + '</ul>'
 			+ '<datalist id="team-labels">' + ( t.labels || [] ).map( ( l ) => '<option value="' + esc( l ) + '">' ).join( '' ) + '</datalist>' : '';
 		const count = plural( named.length, 'person named', 'people named' ) + ( askers.length ? ', ' + askers.length + ' asking' : '' ) + ( waiting.length ? ', ' + waiting.length + ' waiting' : '' );
 		return '<section class="team">' + fold( 'People named here', esc( count ),

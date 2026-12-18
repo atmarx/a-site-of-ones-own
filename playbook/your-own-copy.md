@@ -52,7 +52,7 @@ The desk wears what was kept.  The line across the top of every site and the gui
 
 And the words:
 
-- **The guide's facts.**  The guide names no institution.  Where only you can say something, a page has a phrase in brackets: what the desk is called, how to reach your team, how long an answer takes, what people call your sign-in page.  Say each once, in the overlay's `guide/words.json`, and give that file to `md2blocks --words` when you build the guide.  Your pages then say your facts and are still the release's pages, so the next release's guide loads over them with nothing to bring together.  Editing a page on the site is for what the release could not have known to leave a place for: your office hours, your own photographs.
+- **The guide's facts.**  The guide names no institution.  Where only you can say something, a page has a phrase in brackets: what the desk is called, how to reach your team, how long an answer takes, what people call your sign-in page, where a group clones each Zensical starter from.  Say each once, in the overlay's `guide/words.json`, and give that file to `md2blocks --words` when you build the guide.  Your pages then say your facts and are still the release's pages, so the next release's guide loads over them with nothing to bring together.  Editing a page on the site is for what the release could not have known to leave a place for: your office hours, your own photographs.
 - **Your terms of use and privacy notice**, adapted from the [templates](terms-of-use-template.md).
 - **The pin.**  One line naming the upstream tag your hosts are built from.
 

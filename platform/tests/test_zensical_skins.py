@@ -148,3 +148,47 @@ class ASitesHeroPictureIsTheSitesAndOnlyAddsContrast(unittest.TestCase):
                           (root / "main.html").read_text(), skin)
             for home in ("rg-lab.html", "rg-core.html", "rg-collab.html"):
                 self.assertIn("{% block rg_page_hero %}{% endblock %}", (root / home).read_text(), f"{skin}/{home}")
+
+
+class AStarterIsTheExampleAsFilesOfTheGroupsOwn(unittest.TestCase):
+    """bin/starter writes what a group clones: the example's pages and the skin in the brand, wired to each other."""
+
+    KIT = Path(__file__).resolve().parents[2] / "skins" / "zensical"
+
+    def run_starter(self, *arguments):
+        import subprocess
+        return subprocess.run([str(self.KIT / "bin" / "starter"), *arguments], capture_output=True, text=True)
+
+    def test_it_writes_a_site_that_stands_alone(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "zensical-paper"
+            run = self.run_starter("paper", str(out))
+            self.assertEqual(run.returncode, 0, run.stderr)
+            settings = (out / "mkdocs.yml").read_text()
+            self.assertIn("  custom_dir: theme\n", settings)
+            self.assertNotIn("../", settings)
+            self.assertTrue((out / "theme" / "rg-lab.html").is_file())
+            self.assertTrue((out / "theme" / "assets" / "rg" / "tokens.css").is_file(), "the brand is built into the theme")
+            self.assertTrue((out / "docs" / "index.md").is_file())
+            pages = "".join(p.read_text() for p in (out / "docs").glob("*.md")) + settings
+            self.assertNotRegex(pages, r"@[ty]-\d", "every relative date is a date")
+            self.assertIn("zensical serve", (out / "README.md").read_text())
+            self.assertEqual((out / ".gitignore").read_text().splitlines()[0], "site/")
+
+    def test_it_refreshes_its_own_starter_keeping_git_and_refuses_any_other_folder(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            mine, theirs = Path(d) / "mine", Path(d) / "theirs"
+            self.assertEqual(self.run_starter("banner", str(mine)).returncode, 0)
+            (mine / ".git").mkdir()
+            (mine / ".git" / "HEAD").write_text("kept")
+            (mine / "docs" / "stray.md").write_text("from an old release")
+            self.assertEqual(self.run_starter("banner", str(mine)).returncode, 0)
+            self.assertEqual((mine / ".git" / "HEAD").read_text(), "kept")
+            self.assertFalse((mine / "docs" / "stray.md").exists(), "a refresh replaces everything but .git")
+            theirs.mkdir()
+            (theirs / "notes.txt").write_text("someone's work")
+            run = self.run_starter("banner", str(theirs))
+            self.assertNotEqual(run.returncode, 0)
+            self.assertEqual([p.name for p in theirs.iterdir()], ["notes.txt"], "a folder it did not write is left alone")

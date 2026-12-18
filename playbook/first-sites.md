@@ -70,7 +70,7 @@ python3 platform/bin/md2blocks.py guide /tmp/guide-build --words ~/our-overlay/g
 scp -r /tmp/guide-build admin@HOST:/tmp/
 ```
 
-`guide/words.json` is where your overlay says the four things the guide cannot know: what you call the desk, how to reach your team, how long an answer takes, and what people call your sign-in page.  The build stops at one you have not filled in.  Without `--words` the guide still builds, and says each of them as a phrase in brackets.
+`guide/words.json` is where your overlay says what the guide cannot know: what you call the desk, how to reach your team, how long an answer takes, what people call your sign-in page, and where a group clones each Zensical skin's starter from (see the runbook, "Starters for sites built from files").  The build stops at one you have not filled in.  Without `--words` the guide still builds, and says each of them as a phrase in brackets.
 
 On the host:
 

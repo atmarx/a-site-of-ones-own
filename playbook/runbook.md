@@ -226,6 +226,19 @@ sudo site-examples guide.example.edu zensical/paper --remove
 
 **An example built from files:** `skins/zensical/bin/pack walkthrough OUT` builds the walkthrough in every skin and leaves one archive each, with the line that places it.
 
+## Starters for sites built from files
+
+A starter is a skin's example as files a group clones and makes its own: the walkthrough's pages, where every line says what belongs in its place, and the skin wearing your brand.  The guide names one per skin, from your overlay's `guide/words.json`.
+
+```bash
+skins/zensical/bin/starter banner ~/starters/zensical-banner [EXAMPLE] [BRAND]   # BRAND: your overlay's roles.yml
+cd ~/starters/zensical-banner && git init && git add -A && git commit -m "Banner starter" && git push ...
+```
+
+- **One repository per skin,** wherever your groups can clone from.  Then fill `the banner starter`, `the paper starter`, `the bench starter` and `the atlas starter` in `guide/words.json` with each one's address as a link, and rebuild the guide.  If you'd rather hand them out yourselves, say so there instead ("ask the hosting team for it").
+- **A new release of the kit** is the same command over the same folder, and a new commit.  It keeps `.git` and replaces the rest.  It refuses any folder it did not write.
+- **A group's own copy doesn't change with yours.**  Once cloned, the site and its `theme/` are theirs.  A group that wants a later skin takes the new `theme/` from the starter.
+
 **The examples this repository carries, one per theme,** are built and placed by one command, run on the host with `sudo` from your own account, from a copy of the repository that only root can change:
 
 ```bash

@@ -4,6 +4,10 @@
     "the dash": "REPLACE_WITH_WHAT_YOU_CALL_THE_DESK_AS_A_LINK_SUCH_AS [the hosting desk](https://desk.example.edu/)",
     "two working days": "REPLACE_WITH_HOW_LONG_AN_ANSWER_TAKES_SUCH_AS two working days",
     "how to reach support": "REPLACE_WITH_HOW_TO_REACH_YOUR_TEAM_SUCH_AS write to webhelp@example.edu",
-    "your campus sign-in page": "REPLACE_WITH_WHAT_PEOPLE_CALL_YOUR_SIGN_IN_PAGE"
+    "your campus sign-in page": "REPLACE_WITH_WHAT_PEOPLE_CALL_YOUR_SIGN_IN_PAGE",
+    "the banner starter": "REPLACE_WITH_THE_ADDRESS_TO_CLONE_THE_BANNER_STARTER_FROM_AS_A_LINK_SUCH_AS [git.example.edu/web/zensical-banner](https://git.example.edu/web/zensical-banner), OR_SAY ask the hosting team for it",
+    "the paper starter": "REPLACE_WITH_THE_ADDRESS_TO_CLONE_THE_PAPER_STARTER_FROM_AS_A_LINK_SUCH_AS [git.example.edu/web/zensical-paper](https://git.example.edu/web/zensical-paper), OR_SAY ask the hosting team for it",
+    "the bench starter": "REPLACE_WITH_THE_ADDRESS_TO_CLONE_THE_BENCH_STARTER_FROM_AS_A_LINK_SUCH_AS [git.example.edu/web/zensical-bench](https://git.example.edu/web/zensical-bench), OR_SAY ask the hosting team for it",
+    "the atlas starter": "REPLACE_WITH_THE_ADDRESS_TO_CLONE_THE_ATLAS_STARTER_FROM_AS_A_LINK_SUCH_AS [git.example.edu/web/zensical-atlas](https://git.example.edu/web/zensical-atlas), OR_SAY ask the hosting team for it"
   }
 }

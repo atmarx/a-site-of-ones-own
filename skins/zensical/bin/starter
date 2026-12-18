@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Write one skin's starter: a whole small site a group clones and makes its own.
+#   bin/starter SKIN OUT [EXAMPLE] [BRAND]    EXAMPLE: a folder under examples/ (walkthrough).  BRAND: as for bin/preview.
+# OUT is ready to be a repository: mkdocs.yml, docs/, the skin wearing the brand in theme/, and a README for the
+# group.  Every line of the pages says what belongs in its place, so replacing each line is a basic site.
+# Push OUT to the repository the guide names for this skin ([the SKIN starter] in the overlay's guide/words.json).
+# OUT may be new, empty, or a starter this wrote before, kept with its .git: everything else in it is replaced, so a
+# new release of the kit is a new commit to the same repository.  Any other folder is refused.
+set -euo pipefail
+KIT=$(cd "$(dirname "$0")/.." && pwd)
+skin=${1:?name a skin: $(ls "$KIT/skins" | tr '\n' ' ')}
+out=${2:?name a folder to write the starter in}
+ex=${3:-walkthrough}
+brand=${4:-default}
+[ -d "$KIT/skins/$skin" ] || { echo "no skin '$skin'" >&2; exit 2; }
+[ -f "$KIT/examples/$ex/mkdocs.yml" ] || { echo "no example '$ex'" >&2; exit 2; }
+if [ -f "$brand" ]; then roles=$(cd "$(dirname "$brand")" && pwd)/$(basename "$brand"); else roles=$KIT/brands/$brand/roles.yml; fi
+[ -f "$roles" ] || { echo "no brand '$brand'" >&2; exit 2; }
+MARK=.zensical-starter
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
+if [ -n "$(ls -A "$out" | grep -v '^\.git$' || true)" ] && [ ! -f "$out/$MARK" ]; then
+  echo "$out has files in it and is not a starter this wrote; name a new or empty folder" >&2; exit 2
+fi
+find "$out" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+
+cp -r "$KIT/examples/$ex/docs" "$out/docs"
+cp -r "$KIT/skins/$skin" "$out/theme"
+rm -f "$out/theme/README.md"
+"$KIT/bin/build-theme" "$roles" --out "$out/theme/assets/rg" >/dev/null
+sed -e "s#^  custom_dir: .*#  custom_dir: theme#" \
+    -e "1,/^site_name:/{/^#/d}" \
+    -e "s#^copyright: .*#copyright: Your group's name#" \
+    "$KIT/examples/$ex/mkdocs.yml" > "$out/mkdocs.yml"
+if [ -f "$out/theme/assets/rg/brand/mark.svg" ]; then
+  sed -i 's#^  font: false#  favicon: assets/rg/brand/mark.svg\n  logo: assets/rg/brand/mark.svg\n  font: false#' "$out/mkdocs.yml"
+fi
+python3 -I "$KIT/bin/fresh-dates" "$out"
+printf 'site/\n.cache/\n__pycache__/\n' > "$out/.gitignore"
+printf '%s %s\n' "$skin" "$ex" > "$out/$MARK"
+
+cat > "$out/README.md" <<EOF
+# Your group's site
+
+A starter for a research group's site, in the **$skin** look.  Every line on
+its pages says what belongs in its place: replace each one with what it asks
+for, and you have a basic site.
+
+## See it as you go
+
+You need Python 3.  Once:
+
+    pip install zensical==0.1.7
+
+Then, in this folder:
+
+    zensical serve
+
+and open the address it prints.  The page changes as you save.
+
+## What to change
+
+- **\`mkdocs.yml\`**, under \`extra: group:\`: your group's name, what kind of
+  group it is, its home, and who leads it.
+- **\`docs/\`**: one file per page.  \`index.md\` is the home page.  Each page's
+  settings sit between the two \`---\` lines at its top.
+- **The picture at the top**, \`docs/assets/hero.webp\`, is a stand-in.  Put
+  your own in its place, wide and with nothing written in it, or take the
+  \`hero_image\` line out of \`mkdocs.yml\` to have none.
+- **\`theme/\`** is how the site looks, in your institution's colors.  Leave
+  it be.  For another look, swap this folder for another starter's
+  \`theme/\`; your pages stay as they are.
+
+## Publish it
+
+    zensical build
+
+writes the finished site into \`site/\`.  Zip that folder and drop the zip on
+your site's card.  The guide says how, under "Publish a site built from files".
+EOF
+echo "$out"

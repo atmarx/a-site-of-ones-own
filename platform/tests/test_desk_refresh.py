@@ -1858,7 +1858,7 @@ class TheOpenDoor(unittest.TestCase):
 
 
 class TheDesksOwnWords(unittest.TestCase):
-    """The service's name, the institution's, and three phrases on the request form are the host's settings."""
+    """The service's name, the institution's, three phrases on the request form and the word for a site's owner are the host's settings."""
 
     def test_they_are_read_from_the_hosts_settings_and_kept_plain_and_short(self):
         told = tool.desk_settings("DESK_OPEN_TO='any'\nSERVICE_NAME='Research web hosting'\nINSTITUTION='Example University'\n"
@@ -1879,12 +1879,30 @@ class TheDesksOwnWords(unittest.TestCase):
         self.assertIn("research_web_hosting_desk_read( 'settings.json' )", words)
         self.assertNotIn("get_option", words)
         adapt = (PLATFORM / "desk" / "adapt.js").read_text(encoding="utf-8")
-        self.assertIn("[ 'within', 'suggest', 'also' ].forEach(", adapt)
+        self.assertIn("[ 'within', 'suggest', 'also', 'leader' ].forEach(", adapt)
+
+    def test_what_a_sites_owner_is_called_is_the_institutions_word_and_group_leader_when_it_says_nothing(self):
+        # Asked for by someone who leads a group and is not the PI on a grant: "faculty member" and "PI" each
+        # told somebody the service was not for them.
+        told = tool.desk_settings("OWNER_CALLED='Principal investigator'\n")
+        self.assertEqual(told["words"], {"leader": "Principal investigator"})
+        self.assertEqual(len(tool.desk_settings("OWNER_CALLED='%s'\n" % ("x" * 60))["words"]["leader"]), 40, "a label beside a name")
+        self.assertNotIn("leader", tool.desk_settings("OWNER_CALLED=''\n")["words"], "unset is left to the page's own")
+        page = (PLATFORM / "desk" / "dash.js").read_text(encoding="utf-8")
+        self.assertIn("leader: 'Group leader' }, D.words );", page)
+        self.assertIn("STANDING.faculty = SAYS.leader;", page)
+        # Inside a sentence the word is lower-case, unless it is initials: "its group leader", "its PI".
+        self.assertIn("/^.[A-Z]/.test( SAYS.leader ) ? SAYS.leader : SAYS.leader.charAt( 0 ).toLowerCase() + SAYS.leader.slice( 1 );", page)
+        self.assertNotIn("aculty member", page, "the desk names nobody's rank")
+        self.assertIn("'Who leads the group', either( 'Research group leaders and PIs: whoever leads the group, whether or not they are the PI on a grant.", page)
+        prepare = (PLATFORM / "bin" / "host-prepare").read_text(encoding="utf-8")
+        self.assertIn("OWNER_CALLED='${owner_called}'", prepare)
+        self.assertIn("(( ${#owner_called} > 40 ))", prepare)
 
     def test_host_prepare_refuses_words_that_could_end_their_quotes(self):
         prepare = (PLATFORM / "bin" / "host-prepare").read_text(encoding="utf-8")
         self.assertIn("SERVICE_NAME='${service_name}'", prepare)
-        self.assertIn('for words in "${service_name}" "${institution}" "${answer_within}" "${suggested_generator}" "${other_generators}"; do', prepare)
+        self.assertIn('for words in "${service_name}" "${institution}" "${answer_within}" "${suggested_generator}" "${other_generators}" "${owner_called}"; do', prepare)
         check = prepare[prepare.index("# The few words on the desk that are an institution's own."):prepare.index("# Who may sign in to the desk without")]
         self.assertIn("(( ${#words} > 80 ))", check)
         # Found on a real host: an apostrophe in one option's message paired with the next one's and swallowed that option.

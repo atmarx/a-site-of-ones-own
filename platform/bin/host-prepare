@@ -89,8 +89,11 @@ set -Eeuo pipefail
 # and tagline.  --answer-within is how long someone asking for a site is told
 # to expect to wait ("two working days").  --suggested-generator and
 # --other-generators are what the request form names for a site built from
-# files ("Zensical"; "MkDocs, Hugo and Jekyll").  Each is plain words, and an
-# empty value ("") goes back to the platform's own.
+# files ("Zensical"; "MkDocs, Hugo and Jekyll").  --owner-called is what the
+# desk calls the person a site belongs to: "Group leader" unless you say
+# otherwise ("Principal investigator", "PI", "Lab director"), up to 40
+# characters.  Each is plain words, and an empty value ("") goes back to the
+# platform's own.
 #
 # --requests-at names the form on which your institution takes requests for
 # a site, where it has one of its own (a service desk, say): an https
@@ -230,6 +233,7 @@ INSTITUTION=''
 ANSWER_WITHIN=''
 SUGGESTED_GENERATOR=''
 OTHER_GENERATORS=''
+OWNER_CALLED=''
 MAP_SHA256=''
 if [[ -f "${SETTINGS_FILE}" ]]; then
   # shellcheck source=/dev/null
@@ -264,6 +268,7 @@ institution=${INSTITUTION}
 answer_within=${ANSWER_WITHIN}
 suggested_generator=${SUGGESTED_GENERATOR}
 other_generators=${OTHER_GENERATORS}
+owner_called=${OWNER_CALLED}
 map_sha=${MAP_SHA256}
 map_given=''
 refusal_page_given=''
@@ -304,6 +309,7 @@ while (( $# > 0 )); do
     --answer-within) answer_within=${2?--answer-within needs words such as "two working days"}; shift 2 ;;
     --suggested-generator) suggested_generator=${2?--suggested-generator needs a name}; shift 2 ;;
     --other-generators) other_generators=${2?--other-generators needs names, in quotes}; shift 2 ;;
+    --owner-called) owner_called=${2?--owner-called needs a word or two, such as "Principal investigator"}; shift 2 ;;
     --asks-for-others) asks_for_others=${2:?--asks-for-others needs addresses with commas between, or the word nobody}; shift 2 ;;
     --requests-at) requests_at=${2:?--requests-at needs the https address of the form, or the word here}; shift 2 ;;
     --platform-at) platform_at=${2:?--platform-at needs an https address, or the word none}; shift 2 ;;
@@ -458,12 +464,17 @@ if [[ "${owners_may_invite}" == own ]]; then
 fi
 # The few words on the desk that are an institution's own.  Plain words, kept
 # short, and nothing that could end the quotes they are kept in.
-for words in "${service_name}" "${institution}" "${answer_within}" "${suggested_generator}" "${other_generators}"; do
+for words in "${service_name}" "${institution}" "${answer_within}" "${suggested_generator}" "${other_generators}" "${owner_called}"; do
   if (( ${#words} > 80 )) || [[ "${words}" =~ [[:cntrl:]] ]] || [[ "${words}" == *[\'\"\\\$\<\>\`]* ]]; then
     echo "Not words the desk can show: ${words:0:90}.  Up to 80 characters, with no quotes, backslashes, dollar signs or angle brackets." >&2
     exit 2
   fi
 done
+# The word for whoever a site belongs to is a label beside a name, so it is shorter still.
+if (( ${#owner_called} > 40 )); then
+  echo "Not a word the desk can call a site's owner: ${owner_called:0:50}.  Up to 40 characters, such as \"Principal investigator\"." >&2
+  exit 2
+fi
 
 # Who may sign in to the desk without the hosting team having made them an
 # account: nobody (the default), anyone the campus sign-in knows, or anyone
@@ -1289,7 +1300,7 @@ for kept in "${tls_mode}" "${front_door}" "${never_ban}" "${canary}" "${support_
             "${metrics_from}" "${counting}" "${mail_relay}" "${mail_from}" "${mail_domains}" "${messages_kept}" "${os_updates}" \
             "${reboot_window}" "${admin_networks}" "${site_limit}" "${upload_limit}" "${owners_may_invite}" "${asks_for_others}" \
             "${requests_at}" "${platform_at}" "${site_timezone}" "${desk_open_to}" "${service_name}" "${institution}" \
-            "${answer_within}" "${suggested_generator}" "${other_generators}" "${map_sha}"; do
+            "${answer_within}" "${suggested_generator}" "${other_generators}" "${owner_called}" "${map_sha}"; do
   if [[ "${kept}" == *\'* || "${kept}" == *$'\n'* ]]; then
     echo 'A setting holds a quote or a line break, so the settings file was not written.  Nothing it would have said is kept.' >&2
     exit 2
@@ -1327,6 +1338,7 @@ INSTITUTION='${institution}'
 ANSWER_WITHIN='${answer_within}'
 SUGGESTED_GENERATOR='${suggested_generator}'
 OTHER_GENERATORS='${other_generators}'
+OWNER_CALLED='${owner_called}'
 MAP_SHA256='${map_sha}'
 SETTINGS
 chmod 0644 "${SETTINGS_FILE}"

@@ -82,7 +82,7 @@ class TheSettingsFileIsReadByRootAsShell(unittest.TestCase):
                   "requests_at": "https://help.example.edu/request/site?form=3&x=1", "platform_at": "https://research.example.edu/web",
                   "site_timezone": "America/New_York", "desk_open_to": "any", "service_name": "Research Group Sites",
                   "institution": "Example University", "answer_within": "two working days", "suggested_generator": "Zensical",
-                  "other_generators": "Hugo, Jekyll", "map_sha": "ab" * 32}
+                  "other_generators": "Hugo, Jekyll", "owner_called": "Principal investigator", "map_sha": "ab" * 32}
         filled = re.sub(r"\$\{([a-z_]+)\}", lambda match: honest[match.group(1)], written)
         read = tool.settings_in(filled, hosts_own=True)
         self.assertEqual(len(read), len(tool.KEYS) + 1)

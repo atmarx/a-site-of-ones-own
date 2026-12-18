@@ -1357,7 +1357,8 @@ def desk_settings(text=None):
 
     def words(name):
         return clean(setting(text, name))[:80]
-    said = {"within": words("ANSWER_WITHIN"), "suggest": words("SUGGESTED_GENERATOR"), "also": words("OTHER_GENERATORS")}
+    said = {"within": words("ANSWER_WITHIN"), "suggest": words("SUGGESTED_GENERATOR"), "also": words("OTHER_GENERATORS"),
+            "leader": words("OWNER_CALLED")[:40]}
     return {"open_to": open_to(text), "service": words("SERVICE_NAME"), "institution": words("INSTITUTION"),
             "requests_at": requests_at(text), "words": {key: value for key, value in said.items() if value}}
 

@@ -86,11 +86,11 @@
 		} ) ),
 		checks: Array.isArray( list.checks ) ? list.checks.filter( ( check ) => 'string' === typeof check ) : [],
 		invite_hint: text( page.invite_hint ),
-		// Three phrases an institution may set; the page has its own for any that are not.
+		// Four phrases an institution may set; the page has its own for any that are not.
 		words: ( function () {
 			const said = page.words && 'object' === typeof page.words ? page.words : {};
 			const kept = {};
-			[ 'within', 'suggest', 'also' ].forEach( ( key ) => {
+			[ 'within', 'suggest', 'also', 'leader' ].forEach( ( key ) => {
 				if ( text( said[ key ] ) ) {
 					kept[ key ] = text( said[ key ] );
 				}

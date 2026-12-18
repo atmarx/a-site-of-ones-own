@@ -336,15 +336,16 @@ Nothing else changes.  The person who works the ticket names the faculty or staf
 
 **Who can ask, and who a site belongs to.**  Who asks does not matter: it is often a student asking for the person who leads the group.  Who the site will belong to does.  **A site is owned by a member of the faculty or staff.**  The host does not know who is one.  You check, before you make the site, and `site-requests R12` reminds you.
 
-**The desk's own words.**  Five things on the desk are your institution's to say, and are host settings:
+**The desk's own words.**  Six things on the desk are your institution's to say, and are host settings:
 
 ```bash
 sudo host-prepare --service-name "Research web hosting" --institution "Example University"
 sudo host-prepare --answer-within "two working days"
 sudo host-prepare --suggested-generator "Zensical" --other-generators "MkDocs, Hugo and Jekyll"
+sudo host-prepare --owner-called "Principal investigator"
 ```
 
-The first two are the names at the head of every page of the desk.  The third is how long someone asking for a site is told to expect to wait; say what you can keep.  The last two are what the request form names for a site built from files.  Give any of them as `""` to go back to the platform's own words.  Until the first two are set, the desk shows its own site's title and tagline.
+The first two are the names at the head of every page of the desk.  The third is how long someone asking for a site is told to expect to wait; say what you can keep.  The next two are what the request form names for a site built from files.  The last is what the desk calls the person a site belongs to: **"Group leader"** unless you say otherwise, because not everyone who leads a group is the PI on a grant, and the form says so ("Research group leaders and PIs").  It is a label beside a name, so it is 40 characters at most.  Give any of them as `""` to go back to the platform's own words.  Until the first two are set, the desk shows its own site's title and tagline.
 
 **What one person can do to the desk, and cannot.**  Anyone who can sign in to the desk can post requests to it, and the host assumes some will post a great many.  Each person has three read in a run; more than that at once are removed unread, and the record tells them so.  Other people's requests wait their turn and are never dropped to make room.  The host does only so many holds, invitations, takings-off and welcomes in an hour, whoever asks, and counts them from its own tally (`/var/lib/research-web-hosting/desk-tally.json`).  You are told of each thing the desk carried out; of refusals you are told together, at most once in ten minutes, and each is in the desk's record and in `journalctl -u research-web-hosting-desk`.
 

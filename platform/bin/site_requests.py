@@ -278,7 +278,7 @@ def ask(data, by, kind, name, unit, owner, helper, note, now, ref="", for_others
         raise Refused("A request needs the group's name, as it should appear on the site.")
     whose = site_access.person(owner) if owner else who
     if whose is None:
-        raise Refused("The faculty member responsible is given by their address: plain letters, digits and . _ + - before the @.")
+        raise Refused("The person who leads the group is given by their address: plain letters, digits and . _ + - before the @.")
     helping = ""
     if helper:
         helping = site_access.person(helper)

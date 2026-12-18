@@ -55,11 +55,11 @@ You sign in and edit your pages in WordPress, the way you would write a document
 **Where the group sits**
 *The college and department.*  [A list of the institution's units.]
 
-**The faculty member responsible**
-*The person who leads the group.  The site will be theirs: they decide what goes on it and who may help.  If you are asking for someone else, name them here, and the hosting team will check with them before the site is made.*
+**Who leads the group**
+*Research group leaders and PIs: whoever leads the group, whether or not they are the PI on a grant.  The site will be theirs: they decide what goes on it and who may help.  If you are asking for someone else, name them here, and the hosting team will check with them before the site is made.*
 
 **Who will do the day-to-day work** (optional)
-*A student, a staff member, or the faculty member themselves.  They can be invited once the site exists.*
+*A student, a staff member, or the group's leader themselves.  They can be invited once the site exists.*
 
 **Anything we should know** (optional)
 *An old site you are replacing, a date you are working towards, or why you are not sure which kind to choose.*

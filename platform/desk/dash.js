@@ -16,7 +16,7 @@
 	const esc = ( s ) => String( s ).replace( /[&<>"]/g, ( c ) => ( { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ c ] ) );
 	const WORD = { fine: 'Fine', look: 'Look at', needs: 'Needs someone', none: 'No reading' };
 	const RANK = { fine: 0, none: 1, look: 2, needs: 3 };
-	const STANDING = { faculty: 'Faculty member', approver: 'Approver', proposer: 'Proposer' };
+	const STANDING = { faculty: 'Group leader', approver: 'Approver', proposer: 'Proposer' };
 	const plural = ( n, one, many ) => n + ' ' + ( 1 === n ? one : many );
 
 	// The four marks.  The shape is the reading; the color only agrees with it.
@@ -65,7 +65,11 @@
 	const fresh = 'researcher' === me.kind && ! sites.length;
 	// What an institution fills in.  The host may hand over its own; these are the words for a host that does not.
 	const BUILT = { wordpress: 'WordPress', files: 'Plain files or a site generator', other: 'Something else: a hosting service’s own site builder, or another system', unsure: 'Not sure' };
-	const SAYS = Object.assign( { within: 'two working days', suggest: 'Zensical', also: 'MkDocs, Hugo and Jekyll' }, D.words );
+	const SAYS = Object.assign( { within: 'two working days', suggest: 'Zensical', also: 'MkDocs, Hugo and Jekyll', leader: 'Group leader' }, D.words );
+	// What the person a site belongs to is called here: a word the institution may set.  STANDING.faculty is that
+	// word as a label; leader is the same word inside a sentence, where "PI" keeps its capitals and "Group leader" does not.
+	STANDING.faculty = SAYS.leader;
+	const leader = /^.[A-Z]/.test( SAYS.leader ) ? SAYS.leader : SAYS.leader.charAt( 0 ).toLowerCase() + SAYS.leader.slice( 1 );
 
 	const reading = ( site, dial ) => site.readings[ dial.code ] || 'none';
 	function worst( list, dial ) {
@@ -217,9 +221,9 @@
 			// The owner by name, and everyone else as their roles and a number.  Names stay with the site and the hosting team.
 			const n = ( level ) => site.people.filter( ( p ) => level === p.standing ).length;
 			const rest = [ [ 'approver', 'approvers' ], [ 'proposer', 'proposers' ] ].filter( ( [ one ] ) => n( one ) ).map( ( [ one, many ] ) => plural( n( one ), one, many ) );
-			return '<ul class="people"><li><span class="person">' + esc( faculty( site ) ) + '</span><span class="standing">Faculty member</span></li>'
+			return '<ul class="people"><li><span class="person">' + esc( faculty( site ) ) + '</span><span class="standing">' + esc( SAYS.leader ) + '</span></li>'
 				+ ( rest.length ? '<li><span class="standing">and ' + rest.join( ', ' ) + '</span></li>' : '' ) + '</ul>'
-				+ '<div class="small">The others’ names are kept by the site and the hosting team.' + info( 'who is shown', 'Some of the people on a site are students, and the host cannot tell who.  So you are shown the faculty member and a count.  If you need a name to sort something out, ask the hosting team: they look it up and record that they did.' ) + '</div>';
+				+ '<div class="small">The others’ names are kept by the site and the hosting team.' + info( 'who is shown', 'Some of the people on a site are students, and the host cannot tell who.  So you are shown the ' + esc( leader ) + ' and a count.  If you need a name to sort something out, ask the hosting team: they look it up and record that they did.' ) + '</div>';
 		}
 		let out = '<ul class="people">' + site.people.map( ( p ) => '<li><span class="person">' + esc( p.name ) + '</span>'
 			+ '<span class="standing">' + STANDING[ p.standing ] + ( p.since ? ', invited ' + esc( p.since ) : '' ) + '</span>'
@@ -239,7 +243,7 @@
 				+ '<div class="send"><button type="submit" class="button">Invite</button>'
 				+ info( 'inviting someone', 'They will find this site on their own page the next time they sign in.  No mail is sent.' ) + '</div></form></details>';
 		} else if ( standing( site ) ) {
-			out += '<p class="small">Only a site’s faculty member invites people to it.</p>';
+			out += '<p class="small">Only a site’s ' + esc( leader ) + ' invites people to it.</p>';
 		}
 		return out;
 	}
@@ -492,7 +496,7 @@
 	/* ---- a researcher's page: their sites, each a card ---- */
 	const card = ( site ) => '<article class="card' + ( site.held ? ' site-held' : '' ) + ( files( site ) ? ' card-files' : '' ) + '"><header class="card-head">'
 		+ '<div><h3 class="card-title">' + esc( site.title ) + '</h3><div class="site-where">' + visit( site ) + ' ' + view( site ) + '</div>'
-		+ '<div class="small card-standing">You are ' + ( 'faculty' === standing( site ) ? 'its faculty member' : ( 'approver' === standing( site ) ? 'an approver' : 'a proposer' ) + ' here, invited by ' + esc( faculty( site ) ) ) + '.</div></div>'
+		+ '<div class="small card-standing">You are ' + ( 'faculty' === standing( site ) ? 'its ' + esc( leader ) : ( 'approver' === standing( site ) ? 'an approver' : 'a proposer' ) + ' here, invited by ' + esc( faculty( site ) ) ) + '.</div></div>'
 		// On a host the door is the site's own sign-in, which knows a reader who came from here.  A site that is files has
 		// none: where the door would be, the card says what the site is, and the next version is sent from under it.
 		+ ( files( site ) ? '<div class="card-go card-kind"><div><span class="card-kind-name">Built from files</span><span class="small">' + version( site ) + '</span></div>'
@@ -739,8 +743,8 @@
 			+ '<label class="check"><input type="checkbox" name="redirect" value="1" checked> Links to the old address should keep working.' + info( 'old links', 'If the old address is the university’s, the hosting team points it here once you are happy with the copy.  If it belongs to someone else, its owner has to do that; we tell you exactly what to ask for.' ) + '</label></div>'
 			+ field( 'line', 'One line about it <em>optional</em>', 'Printed under the group’s name in the directory.  Up to 160 characters.', '<input type="text" name="line" id="ask-line" maxlength="160">', false, 'field-listed' )
 			+ field( 'unit', 'Where the group sits', units.length ? 'If it is somewhere else, leave this and say where in the note.' : 'The college and department.', where )
-			+ field( 'owner', 'The faculty or staff member responsible', either( 'The person who leads the group.  The site will be theirs: they decide what goes on it and who may help.  A site here belongs to a member of the faculty or staff.  Leave this empty only if that is you.  If you are asking for someone else, as students often do, give their campus address, and the hosting team will check with them before the site is made.',
-				'The person who leads the group.  The listing is in their name, and it is theirs to change or take out.  Leave this empty only if that is you.  If you are asking for someone else, give their campus address, and the hosting team will check with them before it is listed.' ),
+			+ field( 'owner', 'Who leads the group', either( 'Research group leaders and PIs: whoever leads the group, whether or not they are the PI on a grant.  The site will be theirs: they decide what goes on it and who may help.  A site here belongs to a member of the faculty or staff.  Leave this empty only if that is you.  If you are asking for someone else, as students often do, give their campus address, and the hosting team will check with them before the site is made.',
+				'Research group leaders and PIs: whoever leads the group.  The listing is in their name, and it is theirs to change or take out.  Leave this empty only if that is you.  If you are asking for someone else, give their campus address, and the hosting team will check with them before it is listed.' ),
 				'<input type="email" name="owner" id="ask-owner" placeholder="' + hint + '"><span class="small">Leave this empty only if that is you.</span>' )
 			+ field( 'helper', 'Someone to manage the site with them <em>optional</em>', 'One person who can act for them on this site: write, publish and approve.  Often the person filling in this form.  The hosting team checks with the site’s owner first, and that person is let in when the site is made.  The owner can add more people from this page afterwards.',
 				'<label class="check"><input type="checkbox" name="helper_me" value="1" onchange="this.form.querySelector(\'[name=helper]\').disabled = this.checked"> That is me: I will be setting the site up.</label>'
@@ -821,7 +825,7 @@
 	// Someone with no site: two sentences, and the rest of the welcome one press away.
 	const hello = '<div class="lede">' + ( asks.length ? '' : 'You do not have a site here yet.  Which brings you here?'
 		+ info( 'asking', 'A person on the hosting team reads every request, so it is not instant: expect an answer within ' + esc( SAYS.within ) + '.  The answer appears on this page.  Nothing is sent by email.' ) ) + '</div>'
-		+ '<details class="more"><summary>What this service is</summary><p>This is the university’s service for research websites: one site for each lab, group, project or center, on a university address, kept up to date and backed up every night by the hosting team.  The site belongs to the group.  The faculty member who leads the group decides what goes on it and who else may work on it.</p></details>';
+		+ '<details class="more"><summary>What this service is</summary><p>This is the university’s service for research websites: one site for each lab, group, project or center, on a university address, kept up to date and backed up every night by the hosting team.  The site belongs to the group.  Whoever leads the group decides what goes on it and who else may work on it.</p></details>';
 
 	const columns = '<div class="row row-head" aria-hidden="true"><span class="cell-name">Site</span><span class="cell-who">Who runs it</span><span class="cell-edited">Last edited</span>'
 		+ '<span class="strip strip-head">' + D.dials.map( ( d ) => '<span><i>' + esc( d.name ) + '</i></span>' ).join( '' ) + '</span><span class="cell-space">Space used</span><span class="chev"></span></div>';

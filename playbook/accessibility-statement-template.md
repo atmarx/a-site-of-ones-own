@@ -6,9 +6,9 @@ The federal rule for public institutions does not require one.  We think a host 
 
 Same warning as the others: a draft from people who run the platform, not legal advice.  Text outside `[square brackets]` follows what the platform does and what we checked; bracketed text is yours to supply; lines marked **(verify)** are things the repository cannot know about your deployment.  Counsel reads it before it is published, because a published statement is a representation.
 
-Checked against the platform: 2026-12-17, from [the audit of that day](../design/audits/2026-12-17-accessibility.md).  **What the audit covered is the guide's theme, the desk and one theme's example, in one browser, by machine and keyboard, with no screen reader.**  The statement below says that.  Where your host runs other themes, and until each has been through the same checks, delete the claim for it or keep it in "not yet checked."
+Checked against the platform: 2026-12-17, from [the audit of that day](../design/audits/2026-12-17-accessibility.md).  **What the audit covered is the guide's theme, the desk and one theme's example, in one browser, by machine and keyboard, with no screen reader.**  Since then the other six theme examples and the four Zensical skins have passed the same six checks, but as designs on throwaway copies; the examples as built on a host have not been checked again.  The statement below says what was checked.  Where your host runs other themes, and until each has been through the same checks on your host, delete the claim for it or keep it in "not yet checked."
 
-Where it goes: the page's address in the site bar's file, as `"accessibility"` (see `bar.example.json`).  It then appears beside "Terms" and "Privacy" on every site and on the directory.  The bar's link is the *same place on every page*, which is also what WCAG 2.2 asks of a help link (3.2.6).
+Where it goes: the page's address in the site bar's file, as `"accessibility"` (see `bar.example.json`).  It then appears beside "Terms" and "Privacy" on every site and on the directory.  The bar's link is the *same place on every page*, which is also what WCAG 2.2 asks of a help link (3.2.6).  It counts as help only because the statement carries a way to reach a person; if you take the contact out of the page, take the claim out too.
 
 ---
 
@@ -24,7 +24,7 @@ If something on a site is hard or impossible for you to use, tell [contact].  A 
 
 ### What we do
 
-- **The software we set up** is checked, not just built.  Pages of the guide's site (five so far, which share every part of the template with the other twenty), the desk (the page where people manage their sites) and [the directory **(verify)**] have been run through an automated checker, then walked with a keyboard alone, then looked at at phone width and with text spacing widened and with motion turned off.  A page counts as passing only when each of those does, and the machine alone has passed pages the keyboard check failed.
+- **The software we set up** is checked, not just built.  Pages of the guide's site (five so far; the other twenty use the same template, but their own tables and folded sections have not each been run), the desk (the page where people manage their sites) and [the directory **(verify)**] have been run through an automated checker, then walked with a keyboard alone, then looked at at phone width and with text spacing widened and with motion turned off.  A page counts as passing only when each of those does, and the machine alone has passed pages the keyboard check failed.
 - **Keyboard and focus.**  Everything works without a mouse, in a sensible order, and what has focus can always be seen.
 - **Color and size.**  Text and the edges of controls meet the minimum contrast.  Buttons and links are at least 24 by 24 pixels or spaced so they can be pressed.  Pages reflow to a phone's width without scrolling sideways.
 - **Motion.**  Nothing flashes.  Anything that moves for more than five seconds has a way to stop it, and nothing moves for a person whose device asks for less motion.
@@ -35,7 +35,9 @@ If something on a site is hard or impossible for you to use, tell [contact].  A 
 
 - **A screen reader, in use.**  The names and roles we say are right come from the browser's own description of the page, not from listening to NVDA, JAWS or VoiceOver.  **We have not had anyone who relies on a screen reader use these sites.**  [If your institution has done this, say so and when.]
 - **Other browsers.**  The checks ran in one browser.  Firefox and Safari are [not yet checked **(verify)**].
-- **Windows high-contrast mode** and **zoom to 200 percent.**
+- **Windows high-contrast mode.**
+- **Text-only zoom to 200 percent.**  What we did check is reflow at 320 pixels wide, which is the 400-percent case: nothing scrolls sideways.
+- **Dark variations of the WordPress themes.**  The Zensical skins were checked light and dark; the WordPress ones in light only.
 - **Every theme.**  [List the themes your host offers that have been through the checks, and say that the rest have not **(verify)**.]
 - **Pages groups write.**  We cannot read every page, and we do not.
 
@@ -44,7 +46,8 @@ If something on a site is hard or impossible for you to use, tell [contact].  A 
 [List what is true on your host today.  An empty list is a claim: write "none known" only if someone has looked.  What we know of in the platform:]
 
 - **A hero picture that moves** (a slow drift behind a heading) has a "Pause" control, and honors a device's request for less motion.  [If a group has set up one of another kind, it may not **(verify)**.]
-- **Contact forms** come from a plugin.  We have checked that its fields do not scroll sideways at phone width; we have **not** checked its error messages with a screen reader.
+- **Contact forms** come from a plugin.  We have checked that its fields do not scroll sideways at phone width; we have **not** checked its error messages with a screen reader, and its "sending" spinner still spins when a device asks for less motion.
+- **The search button on a Zensical site, at phone width,** cannot be reached with a keyboard.  The fault is upstream, in the tool that builds those sites, and has not been reported yet.  A host that offers the file-built sites has it today.
 - **The publications list** comes from a plugin and raises alerts of its own, such as links that open a new tab without saying so (see [what is not built yet](../guide/not-built-yet.md)).
 - **Video, maps and surveys from other services** are not ours to fix.  A group is asked to put captions on video and a transcript with audio.  A site that embeds one may have a barrier we did not make and cannot repair.
 - **Documents.**  A PDF a group uploads, such as a poster or a paper, is only as accessible as the file it was made from.  A flyer saved as one picture has no text for a screen reader at all.

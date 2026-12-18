@@ -79,9 +79,17 @@ def others_over(tree, code, *apart):
     return found
 
 
-def asked(tree, settings, lead, address, code, label, counts):
-    """A lead asked from the desk for someone to be named.  It counts in a day."""
+def asked(tree, settings, lead, address, code, label, counts, they_asked=False):
+    """A lead asked from the desk for someone to be named.  It counts in a day.
+
+    they_asked is for someone who signed in and asked to help, and was
+    told yes by a lead: the same three letters, saying so.  The person's
+    own is then the one that turns a forged ask into an alarm, since the
+    account that asked is the one a forgery would have to borrow.
+    """
     desk = _desk(settings)
+    if they_asked:
+        return _said_yes(tree, settings, lead, address, code, label, counts)
     letters = [(address, _subject("You are to be named on %s" % _short(tree, code)), "\n".join([
         "%s has asked for you to be named on %s%s, on %s.  %s" % (
             lead, _unit(tree, code), _for(label), _service(settings), MEANS),
@@ -121,6 +129,68 @@ def asked(tree, settings, lead, address, code, label, counts):
     return letters
 
 
+def _said_yes(tree, settings, lead, address, code, label, counts):
+    """Someone asked at the desk to help look after a unit's sites, and a lead said yes from the desk."""
+    desk = _desk(settings)
+    reply = " by replying to this message" if settings.get("SUPPORT_EMAIL", "") else ""
+    letters = [(address, _subject("You asked to help look after %s, and the answer is yes" % _short(tree, code)), "\n".join([
+        "You signed in%s and asked to be named on %s, on %s.  %s has said yes%s.  %s" % (
+            " at " + desk if desk else "", _unit(tree, code), _service(settings), lead, _for(label), MEANS),
+        "",
+        "You will be shown every site under it from %s, when you sign in." % _when(counts),
+        "",
+        "It waits a day on purpose, so that the other leads over that unit and the hosting team see it before it counts.",
+        "",
+        "If you did not ask, somebody has asked in your name.  Tell the hosting team at once%s: the desk may not be safe." % reply,
+        "",
+        "If you did, nothing is asked of you.",
+        ""]))]
+    letters.append((lead, _subject("You said yes to %s, who asked to be named on %s" % (address, _short(tree, code))), "\n".join([
+        "You said yes, at the desk, to %s, who asked to be named on %s%s.  It counts from %s." % (
+            address, _unit(tree, code), _for(label), _when(counts)),
+        "",
+        "If you did, nothing is asked of you.",
+        "",
+        "If you did not, somebody has answered in your name.  Take it back%s, and tell the hosting team at once%s: "
+        "the desk may not be safe." % (" at " + desk if desk else "", reply),
+        ""])))
+    for other in others_over(tree, code, lead, address):
+        letters.append((other, _subject("%s is to be named on %s" % (address, _short(tree, code))), "\n".join([
+            "%s signed in and asked to be named on %s%s, and %s has said yes.  It counts from %s." % (
+                address, _unit(tree, code), _for(label), lead, _when(counts)),
+            "",
+            "You lead that unit or one over it, so you can take it back before then%s, and so can the hosting team.  "
+            "The day's wait is there for a wrong yes to be noticed." % (" at " + desk if desk else ""),
+            "",
+            "If it is right, nothing is asked of you.",
+            ""])))
+    return letters
+
+
+def answered(tree, settings, address, code, answer):
+    """Someone who asked to help was told no, or pointed to the form for a site, by a lead at the desk.
+
+    answer is "no" or "other".  Who answered is not said: a lead is named
+    to someone only once that person is to be on their unit.  Nothing the
+    lead typed is here, because a lead types nothing.
+    """
+    desk = _desk(settings)
+    reply = ", by replying to this message" if settings.get("SUPPORT_EMAIL", "") else ""
+    if answer == "other":
+        words = ["You asked to be named on %s, on %s.  Whoever answered thought you meant to ask for a site of your own, "
+                 "so that request is closed." % (_unit(tree, code), _service(settings)),
+                 "",
+                 "The form for a site is there when you sign in%s." % (" at " + desk if desk else ""),
+                 "",
+                 "If looking after that unit's sites is your work, ask again and say so in the note."]
+    else:
+        words = ["You asked to be named on %s, on %s.  The answer is no." % (_unit(tree, code), _service(settings)),
+                 "",
+                 "Nothing has changed for you.  To ask why, write to the hosting team%s." % reply]
+    words += ["", "If you never asked, somebody asked in your name: tell the hosting team.", ""]
+    return [(address, _subject("About your asking to help look after %s" % _short(tree, code)), "\n".join(words))]
+
+
 def wants_to_help(tree, settings, address, code):
     """Someone signed in at the desk and asked to help look after a unit's sites.  Its leads are told.
 
@@ -133,9 +203,11 @@ def wants_to_help(tree, settings, address, code):
         "%s has signed in%s and asked to be named on %s, on %s.  %s" % (
             address, " at " + desk if desk else "", _unit(tree, code), _service(settings), MEANS),
         "",
-        "You lead that unit or one over it.  Nothing changes until someone says yes, and the hosting team has the "
-        "request and can answer it.  If you know this person and that looking after those sites is their work, "
-        "or that it is not, tell the hosting team.",
+        "You lead that unit or one over it.  Nothing changes until someone says yes.  You can answer%s: yes, no, "
+        "or that they meant to ask for a site of their own.  Say yes only if you know that looking after those "
+        "sites is their work.  A yes counts a day later, and until then you, another lead over that unit or the "
+        "hosting team can take it back.  The hosting team has the request too, and can answer it." % (
+            " at " + desk if desk else " at the desk"),
         "",
         "Someone helping a single group is invited onto that group's site by its owner, and is not named on a unit.",
         "",

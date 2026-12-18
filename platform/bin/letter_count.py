@@ -35,8 +35,8 @@ import site_access
 FILE = Path("/var/lib/research-web-hosting/letters.json")
 PER_HOUR = 40
 # What a letter can be about.  A letter of any other kind is not counted, and is sent.
-ASKED, TAKEN_BACK, TAKEN_OFF, HELP = "asked", "taken-back", "taken-off", "help"
-KINDS = (ASKED, TAKEN_BACK, TAKEN_OFF, HELP)
+ASKED, TAKEN_BACK, TAKEN_OFF, HELP, ANSWERED = "asked", "taken-back", "taken-off", "help", "answered"
+KINDS = (ASKED, TAKEN_BACK, TAKEN_OFF, HELP, ANSWERED)
 MOMENT = "%Y-%m-%dT%H:%M:%SZ"
 HOUR, DAY = "hour", "day"
 WHY = {HOUR: "the host had sent its %d letters for the hour" % PER_HOUR,

@@ -465,6 +465,29 @@ def _close_approved(data, address, unit, status, now):
     return None
 
 
+def settle_help(data, tree, now):
+    """Bring every yes that is waiting level with the tree: [(the request, "named" or "let go")].
+
+    A lead's yes waits a day in the tree.  When the day is over the person
+    is named there, and the request is done.  If the naming was taken back,
+    or lapsed because whoever said yes no longer leads, it is in the tree
+    no more and the request ends as a no.  The tree is what is true: this
+    reads it, and the tree never reads this.
+    """
+    settled = []
+    for one in data["requests"]:
+        if one["kind"] != HELP or one["status"] != APPROVED:
+            continue
+        who, code = one["by"], one["unit"]
+        if who in tree["staff"].get(code, []):
+            one["status"], one["answered"] = MADE, now
+            settled.append((one, "named"))
+        elif not any(waiting["address"] == who and waiting["node"] == code for waiting in tree["pending"]):
+            one["status"], one["answered"] = DECLINED, now
+            settled.append((one, "let go"))
+    return settled
+
+
 def asking(data, tree, lead):
     """The requests to help that this lead may answer, oldest first: those for a unit they lead or one beneath, not their own."""
     who = site_access.person(lead)

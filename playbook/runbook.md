@@ -448,7 +448,18 @@ Check that it is their work before you say yes: the host cannot.  If they cannot
 
 - **The second door is drawn only for an address that is your institution's own.**  Say which those are: `sudo host-prepare --sign-in-domains example.edu,med.example.edu`.  Each is matched whole.  Left unset, the endings `--desk-open-to` lists are used.  With neither, or with the desk open to `any`, nobody is offered that door and the host refuses the ask; you name people at the host.
 - **One request at a time for one person.**  Asking again while the first waits takes its place, and nobody is written to a second time.  A person asks three times in a day at most, and the host reads sixty such asks in a day.
-- **A lead cannot answer from the desk yet.**  The letter tells them so and asks them to tell you what they know.  The answer is yours, with the lines above.
+- **A lead over that unit can answer from the desk, and so can you, with the lines above.**  The first answer stands.  A lead presses one of three buttons and types nothing but, with a yes, one short word.  A lead never answers their own request.
+
+**A lead's yes names nobody for a day.**  What you do at the host counts at once; what a lead does at the desk waits.
+
+- **The yes is a naming asked from the desk.**  The person who asked is written to ("you asked, and the answer is yes; if you did not ask, tell the hosting team"), so is the lead whose yes it is, and so is every other lead over the unit.  You are told by mail.  It is in `sudo site-tree --named-from-desk --since YYYY-MM-DD` as "waiting".
+- **Any of them can take it back before it counts.**  A lead, with "Take back" on their page.  You, with `sudo site-tree --cancel ADDRESS --on CODE`.  The request then ends as a no.
+- **It counts within the hour after the day is over.**  The desk's own job names whoever is due each time it runs, and it runs hourly and whenever something is asked.  Nothing else has to be run.
+- **A no and "a site of their own" close the request at once.**  The person is told by mail, and is not told who answered.
+- **A lead can take off anyone on their units who is not a lead**, at once, with "Take off".  The person and the other leads are written to, and you are told.  Who was taken off and by whom is kept: `site-tree --named-from-desk` lists it, with the line that names them again.
+- **Only you make a lead, and only at the host.**  Nothing on the desk does.
+- **Limits, for the whole host:** twenty answers an hour, and twenty takings back or off an hour.  Past either, the page says so and you can do it at the host.
+- **One letter of a kind to one person in a day** holds here too.  A lead who says yes to two people in a day is sent their own "you said yes" letter for the first only; the second is held back and `last-night` says so.
 
 **The letters the host sends after something asked at the desk are counted.**  At most forty in an hour across the host, and one of a kind to one person in a day.  A letter over either is not sent, and `last-night` says who was not told and why.  That many asks in an hour is worth a look: `site-tree --named-from-desk --since YYYY-MM-DD`.  What you do at the host yourself is not counted.
 

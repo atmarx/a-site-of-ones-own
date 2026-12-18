@@ -622,7 +622,7 @@
 				+ ( listed
 					? '<p class="small">Answered at the host: <code>site-requests ' + esc( a.id ) + '</code> says what to check and prints the line that lists it; then <code>--listed L…</code>, or <code>--question --say "…"</code>, or <code>--decline --say "…"</code>.</p>'
 					: '<p class="small">Answered at the host: <code>site-requests ' + esc( a.id ) + ' ' + ( 'approved' === a.status ? '--made ADDRESS' : '--approve' ) + '</code>, or <code>--question --say "…"</code>, or <code>--decline --say "…"</code>.</p>' );
-		} else if ( 'waiting' === a.status ) {
+		} else if ( 'waiting' === a.status && 'help' !== a.kind ) {
 			// Waiting again after a question: show what the hosting team asked and what was said back, each as its own.
 			then = a.reply ? '<p class="small">The hosting team asked: “' + esc( a.answer ) + '”  You answered, ' + esc( a.replied ) + ': “' + esc( a.reply ) + '”</p>' : '';
 			more = info( 'waiting', 'A person reads every request.  Expect an answer within ' + esc( SAYS.within ) + ', on this page.' );
@@ -631,7 +631,8 @@
 				+ '<label class="field"><span>Your answer</span><textarea name="text" rows="3" maxlength="600" required></textarea></label>'
 				+ '<div class="send"><button type="submit" class="button">Send the answer</button>'
 				+ info( 'answering', 'Up to 600 characters, in plain words.  It goes to the hosting team, and the request waits for them again.' ) + '</div></form>';
-		} else if ( 'approved' === a.status ) {
+		} else if ( 'approved' === a.status && 'help' !== a.kind ) {
+			// A request to help is answered further down, in its own words: nobody is making anything for it.
 			more = info( 'an approved request', listed ? 'The hosting team is listing it.  It appears in the directory when that is done.'
 				: 'move' === a.kind ? 'The hosting team is moving it here.  The copy appears under “Your sites” for you to check, and the old one keeps running until you say the copy is right.'
 					: 'The hosting team is making it.  It appears under “Your sites” when it is ready.' );
@@ -648,7 +649,8 @@
 			// Answered by a lead over the unit or by the hosting team, with one of three buttons: no words of theirs reach the asker.
 			const who = esc( a.answered_by || 'The hosting team' );
 			then = { approved: '<p class="small">' + who + ' said yes on ' + esc( a.answered ) + '.  It counts from ' + esc( a.counts ) + ' UTC, unless another lead over it or the hosting team says no before then.</p>',
-				made: '<p class="small">You are named on ' + esc( unitName( a.unit ) ) + '.  Its sites are on this page.</p>',
+				// What was done and when, and never "you are named": a lead or the hosting team can take someone off afterwards.
+				made: '<p class="small">You were named on ' + esc( unitName( a.unit ) ) + ( a.answered ? ' on ' + esc( a.answered ) : '' ) + '.</p>',
 				declined: '<p class="small">' + who + ' said no on ' + esc( a.answered ) + '.  To ask why, write to the hosting team.</p>',
 				other: '<p class="small">' + who + ' thought you meant to ask for a site of your own, so that form is below.</p>' }[ a.status ] || '';
 			more = 'waiting' === a.status ? info( 'waiting', 'A lead over ' + esc( unitName( a.unit ) ) + ', or the hosting team, answers.  They see your name and campus address from your sign-in.  The answer appears on this page.' ) : '';
@@ -814,7 +816,7 @@
 		if ( ! asked.length ) {
 			return '';
 		}
-		const ASKED = { hold: 'A hold on ', release: 'Release of ', invite: 'An invitation to ', 'take-off': 'Taking someone off ', publish: 'A new version of ', site: 'A new site', reply: 'An answer to the hosting team', welcome: 'A unit’s welcome', many: 'Several requests at once' };
+		const ASKED = { hold: 'A hold on ', release: 'Release of ', invite: 'An invitation to ', 'take-off': 'Taking someone off ', publish: 'A new version of ', site: 'A new site', reply: 'An answer to the hosting team', welcome: 'A unit’s welcome', many: 'Several requests at once', help: 'Asking to help look after a unit’s sites', 'help-answer': 'An answer to someone who asked to help', unname: 'Taking someone off a unit', 'cancel-naming': 'Taking back a yes' };
 		// Folded to a line that counts the refusals.  It opens by itself when the newest answer is a refusal
 		// that is said nowhere else: one about an invitation or a new version is already said on its site.
 		const no = asked.filter( ( r ) => 'done' !== r.outcome ).length;

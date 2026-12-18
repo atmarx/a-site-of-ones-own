@@ -74,6 +74,19 @@ The page's own rules stop anything on the desk site from changing one, so
 an address that changed without the hosting team's doing means those rules
 were not in force; people named on "top" are told for two weeks.
 
+A lead and the people named on their units.  The hosting team makes a
+lead, at the host, and only there.  From the desk a lead can answer someone
+who signed in and asked to help look after a unit's sites (yes, no, or "you
+want a site of your own"), take back a yes that is still waiting, and take
+off someone who is not a lead.  No address is typed for any of it: a lead
+answers people who asked, and the page shows a lead only those.  A yes
+names nobody.  It is handed to site-tree as a naming asked from the desk:
+the person, the lead and every other lead over the unit are written to, it
+is in `site-tree --named-from-desk`, the hosting team is told, and it
+counts a day later unless one of them takes it back.  Every run names
+whoever's day is over, so it counts within the hour after.  Twenty answers
+an hour and twenty undoings an hour, for the whole host.
+
 The rules.  A request is refused unless all of these hold:
 
   - it asks for a hold or a release, and nothing else.  Closing a site, and
@@ -269,10 +282,17 @@ INVITES_PER_HOUR = 20
 TAKINGS_OFF_PER_HOUR = 40
 ACCESS_ACTIONS = ("invite", "take-off")
 WELCOMES_PER_HOUR = 10
+# What a lead does about the people named on their units: answers someone who asked to help, takes back a yes that
+# is still waiting, takes someone off.  For the whole host, like the rest: a desk that had been broken into
+# answers in any lead's name.
+HELP_ANSWERS_PER_HOUR = 20
+NAMINGS_UNDONE_PER_HOUR = 20
+UNDOING_ACTIONS = ("unname", "cancel-naming")
+TEAM_ACTIONS = ("help-answer",) + UNDOING_ACTIONS
 # What became of these is shown to whoever asked and to the hosting team, not to everyone who can see a site.
-PERSONAL_ACTIONS = ACCESS_ACTIONS + ("welcome", "site", "reply", "many", "publish", "help")
+PERSONAL_ACTIONS = ACCESS_ACTIONS + ("welcome", "site", "reply", "many", "publish", "help") + TEAM_ACTIONS
 # What the host does only so many times an hour, whoever asks.
-LIMITED_ACTIONS = ("hold", "invite", "take-off", "welcome", "publish")
+LIMITED_ACTIONS = ("hold", "invite", "take-off", "welcome", "publish") + TEAM_ACTIONS
 # What is kept in the hourly count from one run to the next: those, and each archive root copied to look at.
 COUNTED_ACTIONS = LIMITED_ACTIONS + ("publish-try",)
 NOT_TAKEN = "The site did not take the change, so nothing was changed.  The hosting team has been told."
@@ -604,6 +624,206 @@ def own_domains(path=None):
         return []
 
 
+class NotNamed(Exception):
+    """A yes that the tree would not take.  Leaving by this writes nothing, so the request still waits."""
+
+
+NO_SUCH_ASK = "there is no such request for you to answer"
+
+
+def take_help_answer(request, tree, accounts, results, now, path=None, run=None):
+    """A lead's yes, no or "a site of their own", from the desk, to someone who asked to help.  Returns (the request, "") or (None, why not).
+
+    Who answers is an address with an account on the desk who leads the
+    unit asked about, or one over it, by the host's own tree.  Anyone else
+    is told there is no such request, whether or not there is: the page
+    shows a request only to those who may answer it, and neither does this
+    say which numbers are in use.
+
+    A no and "a site of their own" close the request at once.  A yes does
+    not name anyone.  It is handed to the tree as a naming asked from the
+    desk, which waits a day, is written to the person, to the lead whose
+    yes it is and to every other lead over the unit, and can be taken back
+    by any of them or by the hosting team until it counts.  The tree's
+    command is asked before the request is written as answered: if it
+    refuses, nothing is changed and the request still waits.
+
+    A lead types nothing but, with a yes, one short word for what the
+    person is there for.  The word the person offered stands unless the
+    lead gives another.
+    """
+    if not isinstance(request, dict) or request.get("action") != "help-answer":
+        return None, "the request could not be read"
+    by = request.get("by")
+    by = by.strip().lower() if isinstance(by, str) else ""
+    if not EMAIL.match(by) or by not in accounts:
+        return None, "nobody with that address may ask for this"
+    answer, identifier = request.get("answer"), request.get("request")
+    if answer not in (site_requests.YES, site_requests.NO, site_requests.OTHER):
+        return None, "an answer is yes, no, or a site of their own instead"
+    identifier = identifier.strip().upper() if isinstance(identifier, str) else ""
+    if not site_requests.ID.match(identifier):
+        return None, NO_SUCH_ASK
+    if carried_out_in_the_past_hour(results, now, ("help-answer",)) >= HELP_ANSWERS_PER_HOUR:
+        return None, ("%d people who asked to help have been answered from the desk in the past hour, which is the limit for "
+                      "the whole host.  The hosting team can answer at the host" % HELP_ANSWERS_PER_HOUR)
+    label = request.get("label") if answer == site_requests.YES and isinstance(request.get("label"), str) else None
+    run = run or (lambda command: subprocess.run(command, capture_output=True, text=True))
+    try:
+        with site_requests.changing(path or site_requests.REQUESTS_FILE) as data:
+            known = next((one for one in data["requests"] if one["id"] == identifier and one["kind"] == site_requests.HELP), None)
+            if known is None or not site_tree.may_name(tree, by, known["unit"]):
+                return None, NO_SUCH_ASK
+            one = site_requests.answer_help(data, identifier, answer, now.strftime("%Y-%m-%dT%H:%M:%SZ"), tree, by=by, label=label)
+            if answer == site_requests.YES:
+                # Each word is one argument, and the label is joined to its option: nothing here is read by a shell.
+                command = [str(TOOLS / "site-tree"), "--ask-name", one["by"], "--on", one["unit"], "--by", by, "--they-asked", "--from-desk"]
+                if one["label"]:
+                    command.append("--label=%s" % one["label"])
+                ran = run(command)
+                if ran.returncode != 0:
+                    # The tree's own sentence when it refused; a fixed one when it failed some other way.
+                    raise NotNamed(clean((ran.stderr or "").strip().splitlines()[-1])[:300] if ran.returncode == 1 and (ran.stderr or "").strip()
+                                   else "the yes could not be written down, so the request still waits; the hosting team has been told")
+            return dict(one), ""
+    except site_requests.Refused as refusal:
+        return None, str(refusal)
+    except NotNamed as refusal:
+        return None, str(refusal)
+    except site_requests.Unreadable:
+        return None, "the hosting team's list of requests cannot be read, so nothing can be answered until they have put it right"
+
+
+def judge_undoing(request, tree, accounts, results, now):
+    """Decide a lead's request to take someone off a unit, or to take back a yes that still waits.  Returns (command, "") or (None, why not).
+
+    The tree's own command checks all of it again and writes the letters:
+    that whoever asks leads the unit or one over it, that the person is
+    named or waiting there, and that nobody takes off a lead.  This checks
+    enough to refuse what could never be carried out, and counts.
+    """
+    action = request.get("action") if isinstance(request, dict) else None
+    if action not in UNDOING_ACTIONS:
+        return None, "the request could not be read"
+    by = request.get("by")
+    by = by.strip().lower() if isinstance(by, str) else ""
+    if not EMAIL.match(by) or by not in accounts:
+        return None, "nobody with that address may ask for this"
+    code, who = request.get("on"), site_access.person(request.get("who"))
+    if not isinstance(code, str) or not (code == site_tree.TOP or (site_tree.CODE.match(code) and code in tree["nodes"])):
+        return None, "there is no such unit on this host"
+    if who is None:
+        return None, "say whom, by the address they sign in with"
+    if not site_tree.may_name(tree, by, code):
+        return None, "only a lead of that unit, or of a unit over it, does this"
+    if carried_out_in_the_past_hour(results, now, UNDOING_ACTIONS) >= NAMINGS_UNDONE_PER_HOUR:
+        return None, ("%d namings have been taken back or taken off from the desk in the past hour, which is the limit for the "
+                      "whole host.  The hosting team can do it at the host" % NAMINGS_UNDONE_PER_HOUR)
+    return [str(TOOLS / "site-tree"), "--ask-unname" if action == "unname" else "--ask-cancel", who, "--on", code, "--by", by, "--from-desk"], ""
+
+
+def settle_namings(tree, now, path=None, run=None, load_tree=None):
+    """Name whoever's day of waiting is over, and bring the requests to help level with the tree.  Returns (the tree now, [what was done]).
+
+    A naming asked from the desk waits in the tree.  Nothing names the
+    person when the day is over unless something looks, and this is what
+    looks: every time the desk's list is brought up to date, so within the
+    hour.  The tree's own command does the naming and writes its own line.
+
+    Then each yes to someone who asked to help is read against the tree:
+    named there now, it is done; no longer waiting there, it was taken
+    back or lapsed, and ends as a no.
+    """
+    stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    run = run or (lambda command: subprocess.run(command, capture_output=True, text=True))
+    said = []
+    if any(site_tree.counts_from(one) <= stamp for one in tree["pending"]):
+        ran = run([str(TOOLS / "site-tree"), "--name-due", "--from-desk"])
+        if ran.returncode == 0:
+            said += [clean(line)[:300] for line in (ran.stdout or "").splitlines() if line.strip()]
+            fresh, wrong = (load_tree or site_tree.load)()
+            if not wrong:
+                tree = fresh
+        else:
+            said.append("PROBLEM: those whose day of waiting is over could not be named (site-tree exit %d); they still wait" % ran.returncode)
+    path = path or site_requests.REQUESTS_FILE
+    try:
+        data, _ = site_requests.load(path)
+        if any(one["kind"] == site_requests.HELP and one["status"] == site_requests.APPROVED for one in data["requests"]):
+            with site_requests.changing(path) as data:
+                for one, what in site_requests.settle_help(data, tree, stamp):
+                    said.append("%s: %s, who asked to help look after %s, %s" % (
+                        one["id"], one["by"], one["unit"],
+                        "is named there now" if what == "named" else "is not waiting to be named there any more, so the request ends as a no"))
+    except (site_requests.Unreadable, OSError):
+        said.append("PROBLEM: the requests for sites could not be read, so a yes that has counted or was taken back is not marked on them")
+    return tree, said
+
+
+def when(moment):
+    """2026-12-14T09:40:00Z as the page prints a moment: 2026-12-14 09:40."""
+    return "%s %s" % (moment[:10], moment[11:16])
+
+
+def team_of(address, tree, accounts, asking=(), mail=False):
+    """A person's place among the people named on units, for their own page.  {} for someone named nowhere.
+
+    Someone named who leads nothing is told where they are named, as what,
+    and who the nearest lead over them is, so they know whom to ask.
+    Nobody else's name is here.
+
+    A lead is shown what a lead can change: everyone named on the units
+    they lead and on every unit beneath, with who named them and the day;
+    each yes still waiting there, whoever gave it; and each person who has
+    asked to help there, with the note they wrote.  These are addresses.
+    A lead needs them: an address is the only thing a person is named by.
+
+    Who named someone is said as an address only when that was a lead at
+    the desk.  What the hosting team did at the host is "the hosting team".
+    """
+    on = site_tree.nodes_naming(tree, address)
+    if not on:
+        return {}
+
+    def person(who):
+        return {"address": who, "name": named(who, accounts) if who in accounts else ""}
+
+    def by_whom(said):
+        return said["by"] if said.get("via") == "desk" and said.get("by") else "the hosting team"
+    led = [code for code in on if site_tree.is_lead(tree, address, code)]
+    if not led:
+        here = site_tree.highest(tree, on)[0]
+        said = site_tree.about(tree, address, here)
+        team = {"me": {"on": here, "label": said.get("label", ""), "by": by_whom(said), "day": said.get("on", "")}}
+        for step in reversed(site_tree.path_to(tree, here)):
+            over = [lead for lead in site_tree.leads(tree, step) if lead != address]
+            if over and step != site_tree.TOP:
+                team["leads"] = [dict(person(lead), on=step) for lead in over]
+                break
+        return team
+    root = site_tree.highest(tree, led)[0]
+    mine = site_tree.about(tree, address, root)
+    people = []
+    for code in [site_tree.TOP] + sorted(tree["nodes"]):
+        if not site_tree.may_name(tree, address, code):
+            continue
+        for who in sorted(tree["staff"].get(code, [])):
+            said = site_tree.about(tree, who, code)
+            entry = dict(person(who), on=code, label=said.get("label", ""), by=by_whom(said), day=said.get("on", ""))
+            if said.get("lead"):
+                entry["lead"] = True
+            if said.get("via") == "desk":
+                entry["via"] = "desk"
+            people.append(entry)
+    waiting = [dict(person(one["address"]), on=one["node"], label=one.get("label", ""), by=one["by"],
+                    asked=when(one["asked"]), counts=when(site_tree.counts_from(one)))
+               for one in tree["pending"] if site_tree.may_name(tree, address, one["node"])]
+    return {"lead": {"on": root, "affirmed": mine.get("affirmed") or mine.get("on", "")}, "labels": site_tree.labels(tree), "mail": bool(mail),
+            "asking": [dict(person(one["by"]), id=one["id"], on=one["unit"], label=one["label"], asked=one["at"][:10], note=one["note"])
+                       for one in asking],
+            "named": people, "waiting": waiting}
+
+
 def write_to(letters, kind, now, send=None, count=None):
     """Hand the host's own letters to send-mail, counted: [what became of them].  See letter_count."""
     send = send or (lambda to, subject, words: subprocess.run(
@@ -722,7 +942,12 @@ def asks_of(address, on_top, accounts, path=None, waiting_listings=None):
             # The same: where the site is now is printed as their words, and linked nowhere.
             entry.update(address=one["address"], built=one["built"], access=one["access"], redirect=one["redirect"], by_date=one["move_by"])
         if one["kind"] == site_requests.HELP:
-            entry.update(label=one["label"], counts=one["counts"])
+            entry.update(label=one["label"], counts=when(one["counts"]) if one["counts"] else "")
+            if one.get("answered_by"):
+                # A lead answered.  Their name is said with a yes, when the person is to be on their unit and has
+                # been written to with it; with a no it is not, and the page says "a lead over" the unit.
+                entry["answered_by"] = named(one["answered_by"], accounts) if one["status"] in (site_requests.APPROVED, site_requests.MADE) \
+                    else "A lead over %s" % one["name"]
         if with_addresses:
             entry.update(by=one["by"], owner=one["owner"], helper=one["helper"], note=one["note"])
         return entry
@@ -1449,8 +1674,18 @@ def units_to_ask_about(tree, names=None):
             for code in codes]
 
 
+def sends_mail(text=None):
+    """Whether this host writes to people: it does when the hosting team has named a mail relay."""
+    if text is None:
+        try:
+            text = SETTINGS.read_text(encoding="utf-8")
+        except OSError:
+            return False
+    return bool(setting(text, "MAIL_RELAY").strip())
+
+
 def pages(whole, tree, accounts, names=None, results=(), moved=(), access=None, access_problem=None, door=None, others=None,
-          domains=None):
+          domains=None, requests=None, mail=None):
     """Every file the desk page may read, as {name: contents}.
 
     whole is the host's full list.  accounts is who has an account on the
@@ -1485,6 +1720,13 @@ def pages(whole, tree, accounts, names=None, results=(), moved=(), access=None, 
     # Whose addresses are the institution's own: only they can be named on a unit through the desk.
     own_addresses = set(own_domains() if domains is None else domains)
     pick, words = units_to_ask_about(tree, names), site_tree.labels(tree)
+    # Who has asked to help: a lead is shown those asking about a unit they lead or one beneath, and nobody else is.
+    if requests is None:
+        try:
+            requests, _ = site_requests.load()
+        except site_requests.Unreadable:
+            requests = site_requests.empty()
+    mail = sends_mail() if mail is None else mail
     held = listings_waiting()
     for address, account in sorted(accounts.items()):
         sees_all = address in top or (not by_tree and address in askers)
@@ -1524,6 +1766,11 @@ def pages(whole, tree, accounts, names=None, results=(), moved=(), access=None, 
         if kind == "college":
             document["viewer"]["root"] = view["roots"][0]["code"]
             document["viewer"]["above"] = view["roots"][0]["above"]
+        place = team_of(address, tree, accounts, asking=site_requests.asking(requests, tree, address), mail=mail) if by_tree else {}
+        if place:
+            # Where they are named, and for a lead the people a lead can change.  Their own address goes with it, so
+            # the page can tell the reader's own yes from another lead's.
+            document["viewer"]["team"], document["viewer"]["address"] = place, address
         if kind == "researcher" and not entries and pick and address.rpartition("@")[2] in own_addresses:
             # Someone with nothing, who could be named on a unit: the units to choose from when asking to help, and
             # the words people named here already carry.  With these the page draws its second door; without them
@@ -1936,6 +2183,76 @@ def main():
                 elif wanting:
                     print("it takes the place of %s, which still waited, so nobody was written to again" % replaced["id"])
                 continue
+            if shown.get("action") == "help-answer":
+                # A lead answers someone who asked to help.  The tree as it is now: an earlier request may have changed it.
+                tree_now, tree_wrong = site_tree.load()
+                lead = clean(shown.get("by")).strip().lower()
+                stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+                answered, refusal = (None, UNREADABLE) if tree_wrong else take_help_answer(request, tree_now, accounts, counted, now)
+                if answered and answered["status"] == site_requests.APPROVED:
+                    detail = ("Yes to %s, for %s.  It counts from %s UTC, unless a lead over that unit or the hosting team takes it "
+                              "back before then." % (answered["by"], answered["name"], when(answered["counts"])))
+                elif answered:
+                    detail = ("No to %s, who asked about %s." if answered["status"] == site_requests.DECLINED
+                              else "%s, who asked about %s, was pointed to the form for a site of their own.") % (answered["by"], answered["name"])
+                results.append({"at": stamp, "action": "help-answer", "site": "", "by": lead[:254],
+                                "outcome": "done" if answered else "refused", "detail": detail if answered else refusal})
+                print("%s an answer to someone who asked to help, from %s: %s" % (results[-1]["outcome"], lead or "?", results[-1]["detail"]))
+                if not answered:
+                    refused.append("%s, an answer to someone who asked to help: %s" % (lead or "nobody named", refusal))
+                    continue
+                counted.append({"at": stamp, "action": "help-answer", "outcome": "done"})
+                if answered["status"] == site_requests.APPROVED:
+                    # The tree's command wrote to the person, to this lead and to the other leads over the unit.
+                    tree_changed = True
+                    tell("[%s] From the desk: a lead said yes to someone who asked to help: %s" % (os.uname().nodename, answered["id"]),
+                         "Through the desk at %s, in the name of %s.\n\n%s asked to be named on %s (%s)%s.\n"
+                         "The yes counts from %s UTC.  Until then it names nobody.\n\n"
+                         "To take it back before then:   site-tree --cancel %s --on %s\n"
+                         "Everything the desk has named or has waiting:   site-tree --named-from-desk --since %s\n" % (
+                             desk, lead, answered["by"], answered["name"], answered["unit"],
+                             ", for %s" % answered["label"] if answered["label"] else "", when(answered["counts"]),
+                             answered["by"], answered["unit"], stamp[:10]))
+                else:
+                    # Nothing the lead typed is in it, because a lead types nothing; and it does not say who answered.
+                    for sentence in write_to(tree_letters.answered(tree_now, letter_settings(), answered["by"], answered["unit"],
+                                                                   site_requests.NO if answered["status"] == site_requests.DECLINED
+                                                                   else site_requests.OTHER), letter_count.ANSWERED, now):
+                        print(sentence)
+                continue
+            if shown.get("action") in UNDOING_ACTIONS:
+                # A lead takes someone off a unit, or takes back a yes that still waits.  The tree's command decides and writes the letters.
+                tree_now, tree_wrong = site_tree.load()
+                lead = clean(shown.get("by")).strip().lower()
+                stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+                command, refusal = (None, UNREADABLE) if tree_wrong else judge_undoing(request, tree_now, accounts, counted, now)
+                done, for_the_host = False, ""
+                if command:
+                    ran = subprocess.run(command, capture_output=True, text=True)
+                    done = ran.returncode == 0
+                    lines = [line for line in ((ran.stdout if done else ran.stderr) or "").strip().splitlines() if line.strip()]
+                    # The tree's own first sentence when it did it, its own refusal when it refused, and a fixed one otherwise.
+                    refusal = clean(lines[0])[:300] if done and lines else (
+                        clean(lines[-1])[:300] if ran.returncode == 1 and lines else "it could not be done; the hosting team has been told")
+                    if ran.returncode not in (0, 1):
+                        for_the_host = clean(" ".join((ran.stderr or ran.stdout or "").split()))[:400]
+                results.append({"at": stamp, "action": shown["action"], "site": "", "by": lead[:254],
+                                "node": clean(shown.get("on"))[:40], "outcome": "done" if done else "refused", "detail": refusal})
+                print("%s %s on %s, asked for by %s: %s" % (results[-1]["outcome"], shown["action"], results[-1]["node"] or "?", lead or "?", refusal))
+                if done:
+                    counted.append({"at": stamp, "action": shown["action"], "outcome": "done"})
+                    tree_changed = True
+                if done or for_the_host:
+                    tell("[%s] From the desk: %s was %s" % (
+                        os.uname().nodename, "taking someone off a unit" if shown["action"] == "unname" else "taking back a yes that waited",
+                        "done" if done else "not done"),
+                         "Through the desk at %s, in the name of %s.\n\n%s\n%s\n"
+                         "Everything the desk has named, has waiting or has taken off:   site-tree --named-from-desk --since %s\n" % (
+                             desk, lead or "nobody named", refusal,
+                             "\nAt the host, the command said: %s\n" % for_the_host if for_the_host else "", stamp[:10]))
+                else:
+                    refused.append("%s, %s on %s: %s" % (lead or "nobody named", shown["action"], results[-1]["node"] or "nothing named", refusal))
+                continue
             if about_site:
                 asking = clean(shown.get("by")).strip().lower()
                 asked_for, refusal = take_site_request(
@@ -2070,13 +2387,17 @@ def main():
         print("The desk's lists were left as they were.  `site-tree` says what is wrong with %s; put it right, then run desk-refresh."
               % site_tree.TREE_FILE, file=sys.stderr)
         return 1
+    # Whoever's day of waiting is over is named now, and each yes to someone who asked to help is read against the tree.
+    tree, settled = settle_namings(tree, datetime.datetime.now(datetime.timezone.utc))
+    for sentence in settled:
+        print(sentence, file=sys.stderr if sentence.startswith("PROBLEM:") else sys.stdout)
     try:
         age = datetime.datetime.now().timestamp() - WHOLE_LIST.stat().st_mtime
     except OSError:
         age = STALE_AFTER + 1
-    if requests_only and not asked and age <= STALE_AFTER:
+    if requests_only and not asked and not settled and age <= STALE_AFTER:
         return 0
-    if whole is not None and (cut_only or (requests_only and asked and age <= STALE_AFTER)):
+    if whole is not None and (cut_only or (requests_only and (asked or settled) and age <= STALE_AFTER)):
         # Something was just asked for, or the tree was just changed.  The
         # person is waiting to see it, and asking every site about itself
         # again takes a while on a full host, so only what can have changed is

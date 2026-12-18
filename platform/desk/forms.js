@@ -9,9 +9,11 @@
  *
  * Connected: inviting someone to a site, taking someone off it, a unit's
  * welcome, asking for a new site, answering a question about that request,
- * asking for a hold (with its reason, on this page) and for its release, and
- * asking to help look after a unit's sites.  A form that is not connected
- * says so when pressed, beside its button.
+ * asking for a hold (with its reason, on this page) and for its release,
+ * asking to help look after a unit's sites, and what a lead does about the
+ * people named on their units: answering someone who asked to help, taking
+ * back a yes that still waits, taking someone off.  A form that is not
+ * connected says so when pressed, beside its button.
  */
 ( function () {
 	const page = window.RWH_PAGE || {};
@@ -118,6 +120,23 @@
 				send( { what: 'welcome', node: form.dataset.node, text: words ? words.value : '' } );
 				return;
 			}
+			if ( 'help-answer' === form.dataset.ask ) {
+				// A lead's answer to someone who asked to help.  Which of the three buttons was pressed is the answer; with
+				// no button to go by, nothing is sent.  The one short word goes only with a yes.
+				const pressed = event.submitter && 'answer' === event.submitter.name ? event.submitter : null;
+				const as = form.querySelector( 'input[name="label"]' );
+				const word = as ? as.value.trim().toLowerCase() : '';
+				if ( ! pressed || -1 === [ 'yes', 'no', 'other' ].indexOf( pressed.value ) ) {
+					note( button, 'Press one of the three answers.' );
+					return;
+				}
+				if ( 'yes' === pressed.value && word && ! /^[a-z][a-z0-9-]{0,19}$/.test( word ) ) {
+					note( pressed, 'What they are there for is one short word: letters, digits and hyphens, starting with a letter.' );
+					return;
+				}
+				send( { what: 'help-answer', request: form.dataset.request, answer: pressed.value, label: 'yes' === pressed.value ? word : '' } );
+				return;
+			}
 			if ( 'hold' === form.dataset.ask ) {
 				// A hold is asked for where the reader is, with its reason.  The host decides whether they may.
 				const why = form.querySelector( 'input[name="reason"]' );
@@ -157,6 +176,14 @@
 				}
 			} else if ( 'release' === ask ) {
 				send( { what: 'release', site: site } );
+			} else if ( 'unname' === ask || 'cancel-naming' === ask ) {
+				// A lead takes someone off a unit, or takes back a yes that still waits.  Twice, as for a site.
+				if ( 'yes' !== button.dataset.sure ) {
+					button.dataset.sure = 'yes';
+					button.textContent = 'unname' === ask ? 'Press again to take ' + button.dataset.who + ' off' : 'Press again to take back the yes to ' + button.dataset.who;
+				} else {
+					send( { what: ask, on: button.dataset.on, who: button.dataset.who } );
+				}
 			}
 		} );
 	} );

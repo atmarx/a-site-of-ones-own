@@ -372,7 +372,7 @@ add_action(
 	function () {
 		check_admin_referer( 'research_web_hosting_desk_request' );
 		$what = isset( $_POST['what'] ) ? sanitize_key( wp_unslash( $_POST['what'] ) ) : 'hold';
-		$what = in_array( $what, array( 'hold', 'release', 'invite', 'take-off', 'welcome', 'site', 'reply', 'publish', 'help' ), true ) ? $what : 'hold';
+		$what = in_array( $what, array( 'hold', 'release', 'invite', 'take-off', 'welcome', 'site', 'reply', 'publish', 'help', 'help-answer', 'unname', 'cancel-naming' ), true ) ? $what : 'hold';
 		// Inviting someone to a site, or taking them off it, is the site's owner's to ask.  This page does not know
 		// who owns what and does not decide: it writes down who asked, and the host reads its own record.
 		$access  = in_array( $what, array( 'invite', 'take-off' ), true );
@@ -385,7 +385,11 @@ add_action(
 		// Someone who looks after a unit's sites asks to be named on its team.  Nobody types an address: the person
 		// asking is whoever is signed in.  Nothing is decided here; the host writes it down for a person to answer.
 		$helping = 'help' === $what;
-		if ( ! $access && ! $welcome && ! $wanted && ! $reply && ! $publish && ! $helping && ! research_web_hosting_desk_may_ask() ) {
+		// A lead answers someone who asked to help, takes back a yes that still waits, or takes someone off a unit.
+		// Whether the person signed in leads anything is the host's to know, from its own tree; this writes down who asked.
+		$answering = 'help-answer' === $what;
+		$undoing   = in_array( $what, array( 'unname', 'cancel-naming' ), true );
+		if ( ! $access && ! $welcome && ! $wanted && ! $reply && ! $publish && ! $helping && ! $answering && ! $undoing && ! research_web_hosting_desk_may_ask() ) {
 			wp_die( esc_html( 'Your account here can look at the list but cannot ask for a hold.' ), '', array( 'response' => 403 ) );
 		}
 		$dash = isset( $_POST['from'] ) && 'dash' === $_POST['from'] && research_web_hosting_desk_has_dash();
@@ -457,7 +461,17 @@ add_action(
 		if ( $reply && ( '' === $about || '' === trim( $text ) || strlen( $text ) > 2400 ) ) {
 			$back( 'incomplete' );
 		}
-		if ( $wanted || $reply || $helping ? false : ( $welcome ? ( '' === $node || strlen( $text ) > 2400 )
+		// A lead's answer is one of three words about one request.  A yes may carry one short word; nothing else is typed.
+		$answer = isset( $_POST['answer'] ) ? sanitize_key( wp_unslash( $_POST['answer'] ) ) : '';
+		if ( $answering && ( '' === $about || ! in_array( $answer, array( 'yes', 'no', 'other' ), true ) ) ) {
+			$back( 'incomplete' );
+		}
+		// Taking someone off, or a yes back: the unit by the host's short name for it, and the person by their address.
+		$on = isset( $_POST['on'] ) ? substr( sanitize_key( wp_unslash( $_POST['on'] ) ), 0, 64 ) : '';
+		if ( $undoing && ( '' === $on || '' === $who ) ) {
+			$back( 'incomplete' );
+		}
+		if ( $wanted || $reply || $helping || $answering || $undoing ? false : ( $welcome ? ( '' === $node || strlen( $text ) > 2400 )
 			: ( ! $known || ( 'hold' === $what && '' === $reason ) || ( $access && '' === $who )
 				|| ( 'invite' === $what && ! in_array( $level, array( 'approver', 'proposer' ), true ) ) ) ) ) {
 			$back( 'incomplete' );
@@ -528,6 +542,25 @@ add_action(
 				'unit'   => $place,
 				'label'  => $label,
 				'note'   => $note,
+				'by'     => wp_get_current_user()->user_email,
+				'at'     => gmdate( 'Y-m-d\TH:i:s\Z' ),
+			);
+		}
+		if ( $answering ) {
+			$request = array(
+				'action'  => 'help-answer',
+				'request' => $about,
+				'answer'  => $answer,
+				'label'   => $label,
+				'by'      => wp_get_current_user()->user_email,
+				'at'      => gmdate( 'Y-m-d\TH:i:s\Z' ),
+			);
+		}
+		if ( $undoing ) {
+			$request = array(
+				'action' => $what,
+				'on'     => $on,
+				'who'    => $who,
 				'by'     => wp_get_current_user()->user_email,
 				'at'     => gmdate( 'Y-m-d\TH:i:s\Z' ),
 			);

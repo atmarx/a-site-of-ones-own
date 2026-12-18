@@ -396,6 +396,8 @@ def main(argv=None):
     parser.add_argument("--undo", action="store_true")
     # For desk-refresh, carrying what a lead asked from the desk.  --by is the lead, and the desk's word for it.
     parser.add_argument("--ask-name", metavar="EMAIL", help=argparse.SUPPRESS)
+    # With --ask-name: the person signed in and asked to help, and a lead's yes is what is being carried out.
+    parser.add_argument("--they-asked", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--ask-unname", metavar="EMAIL", help=argparse.SUPPRESS)
     parser.add_argument("--ask-cancel", metavar="EMAIL", help=argparse.SUPPRESS)
     parser.add_argument("--name-due", action="store_true", help=argparse.SUPPRESS)
@@ -423,6 +425,9 @@ def main(argv=None):
         return 2
     if arguments.named_from_desk and not arguments.since:
         print("Since which day?  --named-from-desk --since YYYY-MM-DD.", file=sys.stderr)
+        return 2
+    if arguments.they_asked and not arguments.ask_name:
+        print("--they-asked goes with --ask-name.", file=sys.stderr)
         return 2
     if (arguments.ask_name or arguments.ask_unname or arguments.ask_cancel) and not (arguments.by.strip() and arguments.on):
         print("What is asked from the desk says who asked and where: --by EMAIL --on CODE.", file=sys.stderr)
@@ -579,7 +584,7 @@ def main(argv=None):
                                              label=arguments.label)
                 one = [one for one in tree["pending"] if one["address"] == person and one["node"] == where][0]
                 letters = tree_letters.asked(tree, host_settings(), one["by"], person, where, one.get("label", ""),
-                                             site_tree.counts_from(one))
+                                             site_tree.counts_from(one), they_asked=arguments.they_asked)
             elif arguments.ask_unname:
                 kind = letter_count.TAKEN_OFF
                 said = site_tree.unname_from_desk(tree, arguments.by, arguments.ask_unname, arguments.on, now)

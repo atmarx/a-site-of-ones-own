@@ -1571,8 +1571,9 @@ class ThePageAsksAndDoesNotDecide(unittest.TestCase):
     def test_every_request_is_checked_for_having_come_from_this_site(self):
         self.assertLess(self.HANDLER.index("check_admin_referer( 'research_web_hosting_desk_request' );"), self.HANDLER.index("$_POST['what']"))
 
-    def test_only_nine_things_can_be_asked(self):
-        self.assertIn("in_array( $what, array( 'hold', 'release', 'invite', 'take-off', 'welcome', 'site', 'reply', 'publish', 'help' ), true ) ? $what : 'hold';", self.HANDLER)
+    def test_only_twelve_things_can_be_asked(self):
+        self.assertIn("in_array( $what, array( 'hold', 'release', 'invite', 'take-off', 'welcome', 'site', 'reply', 'publish', 'help', "
+                      "'help-answer', 'unname', 'cancel-naming' ), true ) ? $what : 'hold';", self.HANDLER)
 
     def test_what_a_person_will_read_is_not_promised_in_minutes(self):
         self.assertIn("$back( $written ? ( $wanted || $reply || $helping ? 'person' : 'yes' ) : 'failed' );", self.HANDLER)
@@ -1580,7 +1581,8 @@ class ThePageAsksAndDoesNotDecide(unittest.TestCase):
 
 
     def test_a_hold_still_takes_an_editor_of_the_desk(self):
-        self.assertIn("if ( ! $access && ! $welcome && ! $wanted && ! $reply && ! $publish && ! $helping && ! research_web_hosting_desk_may_ask() ) {", self.HANDLER)
+        self.assertIn("if ( ! $access && ! $welcome && ! $wanted && ! $reply && ! $publish && ! $helping && ! $answering && ! $undoing "
+                      "&& ! research_web_hosting_desk_may_ask() ) {", self.HANDLER)
 
     def test_who_asked_is_whoever_is_signed_in_and_never_a_field(self):
         self.assertIn("'by'     => wp_get_current_user()->user_email,", self.HANDLER)
@@ -1683,7 +1685,7 @@ class AskingToHelpLookAfterAUnit(unittest.TestCase):
         self.assertIn("$place = isset( $_POST['unit'] ) ? substr( sanitize_key( wp_unslash( $_POST['unit'] ) ), 0, 64 ) : '';", self.HANDLER)
         self.assertIn("$label = isset( $_POST['label'] ) ? substr( sanitize_key( wp_unslash( $_POST['label'] ) ), 0, 20 ) : '';", self.HANDLER)
         self.assertIn("if ( $helping && ( '' === $place || strlen( $note ) > 1200 ) ) {", self.HANDLER)
-        self.assertIn("if ( $wanted || $reply || $helping ? false :", self.HANDLER, "it is about no site, so no site has to be known")
+        self.assertIn("if ( $wanted || $reply || $helping || $answering || $undoing ? false :", self.HANDLER, "it is about no site, so no site has to be known")
 
     def test_the_page_sends_the_unit_the_word_and_the_note_and_no_address(self):
         branch = self.FORMS[self.FORMS.index("if ( 'help' === form.dataset.ask ) {"):self.FORMS.index("if ( 'welcome' === form.dataset.ask ) {")]

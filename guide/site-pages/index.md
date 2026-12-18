@@ -12,7 +12,7 @@ Each of your pages answers one.  Write them in the order under [Your site, start
 > - **[Publications](publications.md)**  *Is the work any good?*  Your papers, imported once from the list you already keep.
 > - **[Contact](contact.md)**  *How do I reach them?*  A form that works, and where to find you.
 > - **[People](people.md)**  *Who would I be working with?*  Your group, with photos, each by their own agreement.
-> - **[The PI's page](principal-investigator.md)**  *Who runs this group?*  The one page about one person.
+> - **[The group leader's page](principal-investigator.md)**  *Who runs this group?*  The one page about one person.
 > - **[Join us](join-us.md)**  *Could I be part of this?*  Whether you are recruiting, and how to ask.
 > - **[Equipment](equipment.md)**  *What can they do that others can't?*  Only if you have instruments worth showing.
 > - **[The homepage](homepage.md)**  *Am I in the right place?*  One sentence, and the ways onward.

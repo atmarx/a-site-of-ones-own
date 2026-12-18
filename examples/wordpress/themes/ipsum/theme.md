@@ -18,7 +18,7 @@ Ipsum suits a group whose site is mostly words, and that would rather not fuss o
 
 > [!FOLD] Patterns worth starting from
 > - **Text FAQs**, for Join Us: one question per kind of applicant, each opening and closing.
-> - **Page Bio**, for the Principal Investigator: a short biography on a black panel.
+> - **Page Bio**, for the research group leader's page: a short biography on a black panel.
 > - **Archive Minimal**, **Compact** or **Lead**, for a list of posts.
 > **A pattern is a layout to keep.**  Every word and picture in it is somebody else's.  **Text Alternating** and **About Row** lean on photographs you may not have.
 

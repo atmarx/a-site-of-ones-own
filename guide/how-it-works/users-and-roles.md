@@ -9,13 +9,13 @@ Your students and staff appear on your [people page](../site-pages/people.md) th
 Every account has a role that sets what it can do:
 
 - **Editor** — can create and change any page or post on the site.  This is the right role for anyone who maintains content, and it is the default we assign.
-- **Administrator** — everything an Editor can do, plus site settings and user management.  Usually this is our support team plus, if desired, the principal investigator.
+- **Administrator** — everything an Editor can do, plus site settings and user management.  Usually this is our support team plus, if desired, the research group leader.
 
 There are other roles with narrower powers, but for a research group site they rarely earn their keep.
 
 ## Our recommendation
 
-Give Editor accounts to the principal investigator and one or two trusted delegates — a lab manager, a coordinator, or a senior student who has agreed to keep the site current.  That is it.
+Give Editor accounts to the research group leader and one or two trusted delegates — a lab manager, a coordinator, or a senior student who has agreed to keep the site current.  That is it.
 
 Every account is a door into the site.  The fewer doors, the fewer keys to track, and the less to clean up when people move on.  A site with two careful editors stays in better shape than a site where everyone can log in and nobody is responsible.
 

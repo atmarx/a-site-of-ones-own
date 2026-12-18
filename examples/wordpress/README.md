@@ -26,7 +26,7 @@ xram, 2026-12-15: *"we're pulling our 'fake research group' info and replacing i
 | Home | The opening sentence set large, a drawing, three cards to the main pages |
 | Research | Three lines of work: one at full length with a figure and a funding line, one with a long heading, one short |
 | People | The roster: a long name, a four-line blurb, one with no photo, four alumni |
-| Principal Investigator | A biography in four paragraphs, each saying what it is for, a portrait and a CV button |
+| Research Group Leader | A biography in four paragraphs, each saying what it is for, a portrait and a CV button |
 | Publications | The papers block, grouped by year: a ten-name author list, a preprint, a chapter, a dataset, one with no link |
 | Equipment and Facilities | One instrument with a drawing, one shared facility |
 | Join Us | The answer first, then one part for each kind of applicant |

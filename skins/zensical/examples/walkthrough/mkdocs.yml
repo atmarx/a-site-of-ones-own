@@ -41,8 +41,8 @@ extra:
     kind: Research group
     home: Your department, your institution
     lead:
-      name: The principal investigator's name
-      title: Principal investigator
+      name: The research group leader's name
+      title: Research group leader
 
 nav:
   - Home: index.md

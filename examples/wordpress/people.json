@@ -2,7 +2,7 @@
  "about": "The stand-ins the People page draws in every example.  Each name says what belongs in a name; each line says what belongs in a line.  photo: true means the host's drawn outline is set as their picture; false shows how the theme draws someone with none.  Shaped like Labmates' bin/seed-lab.json, plus photo.",
  "people": [
   {
-   "name": "The principal investigator's name, as they sign their papers",
+   "name": "The research group leader's name, as they sign their papers",
    "section": "principal-investigator",
    "role": "Their title",
    "blurb": "One line on the question the group exists to answer.  The long biography is on their own page.",

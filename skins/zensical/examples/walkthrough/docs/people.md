@@ -2,9 +2,9 @@
 template: rg-people.html
 title: People
 sections:
-  - title: Principal investigator
+  - title: Research group leader
     people:
-      - name: The principal investigator's name, as they sign their papers
+      - name: The research group leader's name, as they sign their papers
         role: Their title
         line: One line on the question the group exists to answer.  The long biography goes on a page of its own.
   - title: Postdoctoral researchers

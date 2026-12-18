@@ -28,7 +28,7 @@ Link only the accounts that are alive.  A feed that last posted three years ago 
 
 ## On your site
 
-Your Contact page already exists as a draft, and the form is already on it.  Do this page before the PI page and Join Us, because both of them send visitors here.
+Your Contact page already exists as a draft, and the form is already on it.  Do this page before the group leader's page and Join Us, because both of them send visitors here.
 
 1. **Keep the form's line.**  The line that starts `[contact-form-7` is the form.  Leave it exactly as it is, and delete the note under it.
 2. **Where to find you.**  Replace the blank under **Where to find us** with your building and room, and the delivery address if it is different.  Add a phone number only if someone answers it.

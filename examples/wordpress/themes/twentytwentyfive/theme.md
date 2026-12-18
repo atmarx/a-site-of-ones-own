@@ -16,7 +16,7 @@ Twenty Twenty-Five is WordPress's default, and the guide is built on it.  It sui
 > Two other headers come with Twenty Twenty-Five, a large title and one down the left.  Swap them under **Appearance**, **Editor**, **Patterns**, **Header**.
 
 > [!FOLD] Patterns worth starting from
-> - **CV/bio**, for the Principal Investigator.  Replace its "Hey," with the person's name.
+> - **CV/bio**, for the research group leader's page.  Replace its "Hey," with the person's name.
 > - **FAQs**, for Join Us: questions and answers in two columns.
 > - **Contact location and link**, for Contact: the building and room, set large on a band.
 > - **Heading and paragraph with image on the right**, for a line of work or an instrument.

@@ -1,6 +1,6 @@
-# The Principal Investigator's Page
+# The Research Group Leader's Page
 
-"Principal Investigator" — usually shortened to PI — is the academic term for the faculty member who leads a research group.  This page is the PI's professional profile: a readable, public version of the academic résumé.  It is the page seminar hosts check before writing an introduction, journalists check before a call, and committees check before a meeting.
+The research group leader is whoever leads the group: a principal investigator (PI), a lab director, or a senior researcher who isn't the PI on a grant.  This page is their professional profile: a readable, public version of the academic résumé.  It is the page seminar hosts check before writing an introduction, journalists check before a call, and committees check before a meeting.
 
 ## Write it in third person
 
@@ -23,7 +23,7 @@ Anything the homepage already says — this page complements the site, it does n
 
 ## On your site
 
-Your PI page already exists as a draft, with two blanks: the biography, and a link to your CV.
+Your group leader's page already exists as a draft, with two blanks: the biography, and a link to your CV.
 
 1. **The biography.**  Replace the first blank with one to three paragraphs, in the third person.
 2. **Your photo.**  At the end of the biography, press Enter, type **/image**, and upload the photo.  Put your name under **Alternative text**.  Then click the up arrow in the picture's toolbar until it sits at the top of the page.

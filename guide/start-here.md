@@ -28,9 +28,9 @@ Twelve steps, in three stretches.  Take them in order: each one leans on the one
 > [!STEPS 3] Write it
 > - **[Research](site-pages/research.md)**  First, because it makes you decide what your group is about, in plain words.  Every other page leans on that.
 > - **[Publications](site-pages/publications.md)**  One import from the reference list you already keep.  It comes before People, so each person can be linked to their papers.
-> - **[Contact](site-pages/contact.md)**  The form is already there.  Publish it, test it, and decide who reads its messages.  People, Join Us and the PI's page all send visitors to it.
+> - **[Contact](site-pages/contact.md)**  The form is already there.  Publish it, test it, and decide who reads its messages.  People, Join Us and the group leader's page all send visitors to it.
 > - **[People](site-pages/people.md)**  Ask each person first, then add them.
-> - **[The PI's page](site-pages/principal-investigator.md)**  The one page about one person.
+> - **[The group leader's page](site-pages/principal-investigator.md)**  The one page about one person.
 > - **[Join us](site-pages/join-us.md)**  Say whether you are recruiting, even if the answer is "not this year".
 > - **[Equipment](site-pages/equipment.md)**  Only if you have instruments worth showing.  Deleting this page is fine.
 

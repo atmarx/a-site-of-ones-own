@@ -769,13 +769,19 @@
 	// Nobody types an address: the asker has signed in, so the sign-in has said who they are.
 	const helping = asks.find( ( a ) => 'help' === a.kind && OPEN.includes( a.status ) );
 	const sentBack = asks.some( ( a ) => 'help' === a.kind && 'other' === a.status );
+	// The units someone may ask to help with, as an outline.  A host hands them to a reader who could be named on one
+	// (D.units: a name, the host's short name for it, and what it sits under).  The mock has them in its nodes, under
+	// one top that is not itself a unit to ask about.  With none there is no second door, and nothing here is drawn.
+	const pickFrom = ( D.units && D.units.length ? D.units : D.nodes.filter( ( n ) => n.parent ) ).filter( ( n ) => n && n.code );
+	const picked = {};
+	pickFrom.forEach( ( n ) => { picked[ n.code ] = n; } );
 	function helpForm() {
-		const top = D.nodes.find( ( n ) => ! n.parent ) || D.nodes[ 0 ];
-		const depth = ( n ) => n.parent ? 1 + depth( D.nodes.find( ( up ) => up.code === n.parent ) || {} ) : 0;
-		const units = under( top.code ).map( ( code ) => D.nodes.find( ( n ) => n.code === code ) ).filter( ( n ) => n && n.parent );
+		const depth = ( n ) => n.parent && picked[ n.parent ] ? 1 + depth( picked[ n.parent ] ) : 0;
+		const outline = ( n ) => [ n ].concat( ...pickFrom.filter( ( k ) => k.parent === n.code ).map( outline ) );
+		const units = [].concat( ...pickFrom.filter( ( n ) => ! n.parent || ! picked[ n.parent ] ).map( outline ) );
 		return '<section class="ask-site help-ask" id="ask-to-help"><h2>Ask to help look after a unit’s sites</h2><form data-ask="help" onsubmit="return false"><div class="ask-fields">'
 			+ field( 'help-unit', 'Which unit', 'The college or department whose sites you help with.  Being named on a unit lets you read every site under it, and ask for a hold on one.', '<select name="unit" id="ask-help-unit" required><option value="">Choose one</option>'
-				+ units.map( ( n ) => '<option value="' + esc( n.code ) + '">' + '  '.repeat( depth( n ) - 1 ) + esc( n.name ) + '</option>' ).join( '' ) + '</select>' )
+				+ units.map( ( n ) => '<option value="' + esc( n.code ) + '">' + '  '.repeat( depth( n ) ) + esc( n.name ) + '</option>' ).join( '' ) + '</select>' )
 			+ field( 'help-label', 'What you do there <em>optional</em>', 'One short word, the way your institution says it.  The ones already in use are offered.', '<input type="text" name="label" id="ask-help-label" maxlength="20" list="help-labels" autocapitalize="off" spellcheck="false">'
 				+ '<datalist id="help-labels">' + ( D.team_labels || [] ).map( ( l ) => '<option value="' + esc( l ) + '">' ).join( '' ) + '</datalist>' )
 			+ field( 'help-note', 'Anything the lead should know <em>optional</em>', 'Your role, or who asked you to help.  Up to 300 characters.  It is shown on this page to whoever answers, and is never put in an email.', '<textarea name="note" id="ask-help-note" rows="2" maxlength="300"></textarea>', true )
@@ -789,6 +795,10 @@
 		}
 		if ( sentBack ) {
 			return askForm( true );
+		}
+		// A host that names nobody through the desk, or has no units, has one door: asking for a site.
+		if ( ! pickFrom.length ) {
+			return askForm();
 		}
 		const door = ( value, name, about ) => '<div class="kind"><span class="kind-head"><input type="radio" name="door" value="' + value + '" id="door-' + value + '" aria-describedby="door-about-' + value + '">'
 			+ '<label for="door-' + value + '">' + name + '</label></span><span class="kind-about" id="door-about-' + value + '">' + about + '</span></div>';
@@ -826,7 +836,7 @@
 		+ '  What the host has to say comes from its nightly check of every site, last run ' + D.night + '.  '
 		+ ( D.rehearsed ? 'Rebuilding this host from its backups was last rehearsed on ' + D.rehearsed + '.' : 'Nobody has recorded a rehearsal of rebuilding this host from its backups.' );
 	// Someone with no site: two sentences, and the rest of the welcome one press away.
-	const hello = '<div class="lede">' + ( asks.length ? '' : 'You do not have a site here yet.  Which brings you here?'
+	const hello = '<div class="lede">' + ( asks.length ? '' : 'You do not have a site here yet.' + ( pickFrom.length ? '  Which brings you here?' : '' )
 		+ info( 'asking', 'A person on the hosting team reads every request, so it is not instant: expect an answer within ' + esc( SAYS.within ) + '.  The answer appears on this page.  Nothing is sent by email.' ) ) + '</div>'
 		+ '<details class="more"><summary>What this service is</summary><p>This is the university’s service for research websites: one site for each lab, group, project or center, on a university address, kept up to date and backed up every night by the hosting team.  The site belongs to the group.  Whoever leads the group decides what goes on it and who else may work on it.</p></details>';
 

@@ -372,7 +372,7 @@ add_action(
 	function () {
 		check_admin_referer( 'research_web_hosting_desk_request' );
 		$what = isset( $_POST['what'] ) ? sanitize_key( wp_unslash( $_POST['what'] ) ) : 'hold';
-		$what = in_array( $what, array( 'hold', 'release', 'invite', 'take-off', 'welcome', 'site', 'reply', 'publish' ), true ) ? $what : 'hold';
+		$what = in_array( $what, array( 'hold', 'release', 'invite', 'take-off', 'welcome', 'site', 'reply', 'publish', 'help' ), true ) ? $what : 'hold';
 		// Inviting someone to a site, or taking them off it, is the site's owner's to ask.  This page does not know
 		// who owns what and does not decide: it writes down who asked, and the host reads its own record.
 		$access  = in_array( $what, array( 'invite', 'take-off' ), true );
@@ -382,7 +382,10 @@ add_action(
 		// A new version of a site of files, as one archive.  Who may publish to which site is the host's to decide,
 		// from its own record; this keeps the file where the host will look and writes down who sent it.
 		$publish = 'publish' === $what;
-		if ( ! $access && ! $welcome && ! $wanted && ! $reply && ! $publish && ! research_web_hosting_desk_may_ask() ) {
+		// Someone who looks after a unit's sites asks to be named on its team.  Nobody types an address: the person
+		// asking is whoever is signed in.  Nothing is decided here; the host writes it down for a person to answer.
+		$helping = 'help' === $what;
+		if ( ! $access && ! $welcome && ! $wanted && ! $reply && ! $publish && ! $helping && ! research_web_hosting_desk_may_ask() ) {
 			wp_die( esc_html( 'Your account here can look at the list but cannot ask for a hold.' ), '', array( 'response' => 403 ) );
 		}
 		$dash = isset( $_POST['from'] ) && 'dash' === $_POST['from'] && research_web_hosting_desk_has_dash();
@@ -424,6 +427,12 @@ add_action(
 			$helper = strtolower( (string) wp_get_current_user()->user_email );
 		}
 		$note   = isset( $_POST['note'] ) ? sanitize_textarea_field( wp_unslash( $_POST['note'] ) ) : '';
+		// Asking to help: the unit by the host's own short name for it, and one short word for what the person does there.
+		$place = isset( $_POST['unit'] ) ? substr( sanitize_key( wp_unslash( $_POST['unit'] ) ), 0, 64 ) : '';
+		$label = isset( $_POST['label'] ) ? substr( sanitize_key( wp_unslash( $_POST['label'] ) ), 0, 20 ) : '';
+		if ( $helping && ( '' === $place || strlen( $note ) > 1200 ) ) {
+			$back( 'incomplete' );
+		}
 		// The number of the request this came from at the institution's own service desk, where there is one.
 		$ref    = isset( $_POST['ref'] ) ? substr( sanitize_text_field( wp_unslash( $_POST['ref'] ) ), 0, 40 ) : '';
 		// A site hosted somewhere else, to be listed in the directory.  Its address goes to the host as the asker's words:
@@ -448,7 +457,7 @@ add_action(
 		if ( $reply && ( '' === $about || '' === trim( $text ) || strlen( $text ) > 2400 ) ) {
 			$back( 'incomplete' );
 		}
-		if ( $wanted || $reply ? false : ( $welcome ? ( '' === $node || strlen( $text ) > 2400 )
+		if ( $wanted || $reply || $helping ? false : ( $welcome ? ( '' === $node || strlen( $text ) > 2400 )
 			: ( ! $known || ( 'hold' === $what && '' === $reason ) || ( $access && '' === $who )
 				|| ( 'invite' === $what && ! in_array( $level, array( 'approver', 'proposer' ), true ) ) ) ) ) {
 			$back( 'incomplete' );
@@ -513,6 +522,16 @@ add_action(
 				$request['redirect'] = ! empty( $_POST['redirect'] );
 			}
 		}
+		if ( $helping ) {
+			$request = array(
+				'action' => 'help',
+				'unit'   => $place,
+				'label'  => $label,
+				'note'   => $note,
+				'by'     => wp_get_current_user()->user_email,
+				'at'     => gmdate( 'Y-m-d\TH:i:s\Z' ),
+			);
+		}
 		if ( $reply ) {
 			$request = array(
 				'action'  => 'reply',
@@ -534,7 +553,7 @@ add_action(
 		$file    = RESEARCH_WEB_HOSTING_DESK_DIR . '/requests/' . gmdate( 'Ymd\THis' ) . '-' . wp_generate_password( 12, false ) . '.json';
 		$written = false !== @file_put_contents( $file, wp_json_encode( $request ) ); // phpcs:ignore
 		// Something a person will read is answered in days, not minutes, and the page says so.
-		$back( $written ? ( $wanted || $reply ? 'person' : 'yes' ) : 'failed' );
+		$back( $written ? ( $wanted || $reply || $helping ? 'person' : 'yes' ) : 'failed' );
 	}
 );
 

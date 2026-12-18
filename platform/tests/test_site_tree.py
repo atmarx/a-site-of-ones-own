@@ -1078,6 +1078,17 @@ class TheCommandForWhatALeadAsks(unittest.TestCase):
         self.assertEqual(command.sign_in_domains(path), ["example.test", "staff.example.test"])
         self.assertEqual(command.sign_in_domains(os.path.join(folder, "none")), [], "no setting is no domains, and nobody is named from the desk")
 
+    def test_with_none_said_the_desks_door_says_whose_addresses_are_the_institutions_own(self):
+        own = site_tree.own_domains
+        self.assertEqual(own("DESK_OPEN_TO='example.test,partner.example.org'\nSIGN_IN_DOMAINS=''\n"), ["example.test", "partner.example.org"])
+        self.assertEqual(own("DESK_OPEN_TO='any'\n"), [], "a door open to anyone the sign-in knows names no domain")
+        self.assertEqual(own("DESK_OPEN_TO=''\n"), [])
+        self.assertEqual(own("DESK_OPEN_TO='example.test,edu'\n"), [], "a door that does not read as a list of domains names none")
+        self.assertEqual(own("DESK_OPEN_TO='example.test'\nSIGN_IN_DOMAINS='staff.example.test'\n"), ["staff.example.test"], "said outright, it alone speaks")
+        self.assertEqual(own("DESK_OPEN_TO='example.test'\nSIGN_IN_DOMAINS='any'\n"), [], "and a word that is no domain is not a way round to the door")
+        self.assertEqual(own(None), [])
+        self.assertEqual(own("# SIGN_IN_DOMAINS='example.test'\nOTHER=1\n"), [])
+
     def test_what_comes_from_the_desk_says_who_asked_and_where(self):
         self.assertIn("What is asked from the desk says who asked and where", self.SOURCE)
         self.assertIn("site_tree.ask_to_name(tree, arguments.by, arguments.ask_name, arguments.on, now, sign_in_domains(),", self.SOURCE)
@@ -1123,8 +1134,8 @@ class PeopleAreToldByMail(unittest.TestCase):
     def test_an_asking_from_the_desk_tells_the_person_and_the_other_leads_over_the_unit(self):
         tree = self.led()
         letters = tree_letters.asked(tree, self.SETTINGS, "pat@example.test", "sam@example.test", "ece", "tech", "2026-12-15T21:00:00Z")
-        self.assertEqual([to for to, _, _ in letters], ["sam@example.test", "dean@example.test"],
-                         "not the lead who asked, and not a lead of another college")
+        self.assertEqual([to for to, _, _ in letters], ["sam@example.test", "pat@example.test", "dean@example.test"],
+                         "the lead who asked has a letter of their own, and a lead of another college has none")
         to, subject, words = letters[0]
         self.assertEqual(subject, "You are to be named on Electrical and Computer Engineering")
         for said in ("pat@example.test has asked for you to be named on Electrical and Computer Engineering (ece), for tech, on Research Sites.",
@@ -1133,8 +1144,33 @@ class PeopleAreToldByMail(unittest.TestCase):
                      "say so before then: to pat@example.test, or by replying to this message, which reaches the hosting team.  Either can take it back.",
                      "Someone named on a unit is one of the people who look after its sites."):
             self.assertIn(said, words)
-        self.assertIn("It counts from 2026-12-15 at 21:00 UTC.", letters[1][2])
-        self.assertIn("you can take it back before then at https://desk.example.test/", letters[1][2])
+        self.assertIn("It counts from 2026-12-15 at 21:00 UTC.", letters[2][2])
+        self.assertIn("you can take it back before then at https://desk.example.test/", letters[2][2])
+
+    def test_the_lead_who_asked_is_told_they_asked_so_an_ask_in_their_name_is_an_alarm(self):
+        tree = self.led()
+        to, subject, words = tree_letters.asked(tree, self.SETTINGS, "pat@example.test", "sam@example.test", "ece", "tech", "2026-12-15T21:00:00Z")[1]
+        self.assertEqual((to, subject), ("pat@example.test", "You asked for sam@example.test to be named on Electrical and Computer Engineering"))
+        for said in ("You asked, at the desk, for sam@example.test to be named on Electrical and Computer Engineering (ece), for tech.",
+                     "It counts from 2026-12-15 at 21:00 UTC.", "If you did not, somebody has asked in your name.",
+                     "Take it back at https://desk.example.test/, and tell the hosting team at once by replying to this message: the desk may not be safe."):
+            self.assertIn(said, words)
+        bare = tree_letters.asked(tree, {}, "pat@example.test", "sam@example.test", "ece", "", "2026-12-15T21:00:00Z")[1][2]
+        self.assertIn("Take it back, and tell the hosting team at once: the desk may not be safe.", bare, "no desk address and no reply are made up")
+
+    def test_someone_asking_to_help_is_told_to_the_units_leads_and_their_note_never_is(self):
+        tree = self.led()
+        letters = tree_letters.wants_to_help(tree, self.SETTINGS, "sam@example.test", "ece")
+        self.assertEqual(sorted(to for to, _, _ in letters), ["dean@example.test", "pat@example.test"])
+        to, subject, words = letters[0]
+        self.assertEqual(subject, "Someone asks to help look after Electrical and Computer Engineering")
+        for said in ("sam@example.test has signed in at https://desk.example.test/ and asked to be named on Electrical and Computer Engineering (ece), on Research Sites.",
+                     "Nothing changes until someone says yes", "You are sent one of these in a day at most."):
+            self.assertIn(said, words)
+        self.assertEqual(tree_letters.wants_to_help(tree, self.SETTINGS, "pat@example.test", "ece")[0][0], "dean@example.test", "nobody is written to about their own ask")
+        source = (PLATFORM / "bin" / "tree_letters.py").read_text(encoding="utf-8")
+        signature = source[source.index("def wants_to_help("):source.index("def named(")]
+        self.assertNotIn("note", signature.split('"""')[0], "what the person wrote is not handed to the letter at all")
 
     def test_a_letter_makes_no_promise_the_host_cannot_keep(self):
         tree = self.led()
@@ -1207,8 +1243,8 @@ class PeopleAreToldByMail(unittest.TestCase):
 
     def test_the_command_tells_after_the_change_is_kept_and_writes_down_whom(self):
         source = (PLATFORM / "bin" / "site-tree").read_text(encoding="utf-8")
-        self.assertLess(source.index("site_tree.save(tree)\n        for sentence in sentences:"), source.index("for sentence in tell(letters):"))
-        told = source[source.index("for sentence in tell(letters):"):source.index("for word in site_tree.labels(tree):")]
+        self.assertLess(source.index("site_tree.save(tree)\n        for sentence in sentences:"), source.index("for sentence in tell(letters, kind=kind"))
+        told = source[source.index("for sentence in tell(letters, kind=kind"):source.index("for word in site_tree.labels(tree):")]
         self.assertIn("record(sentence, by)", told)
         self.assertIn('"--to=" + to, "--subject=" + subject', source, "an address or a subject is never read as an option")
         for call in ("tree_letters.asked(tree, host_settings(), one[\"by\"], person, where,", "tree_letters.taken_off(tree, host_settings(), person, where,",

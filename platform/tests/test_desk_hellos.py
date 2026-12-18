@@ -129,7 +129,7 @@ class WhereItIsUsed(unittest.TestCase):
         self.assertIn("could not be written in root's record", hello)
 
     def test_after_a_break_in_the_listing_ends_with_everyone_who_first_signed_in_since(self):
-        listing = TREE[TREE.index("if arguments.named_from_desk and not arguments.undo:"):TREE.index("    letters = []\n    if asked:")]
+        listing = TREE[TREE.index("if arguments.named_from_desk and not arguments.undo:"):TREE.index("    letters, kind = [], \"\"\n    if asked:")]
         self.assertIn("desk_hellos.since(arguments.since.strip())", listing)
         self.assertIn("by root's own record of what the desk said", listing)
         self.assertNotIn("remove", listing, "an account on the desk stands nowhere: these are read, not undone")

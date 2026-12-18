@@ -442,7 +442,15 @@ sudo site-requests R15 --no                  # no words: they are shown that the
 sudo site-requests R15 --other               # they meant a site of their own: they are shown that form again
 ```
 
-Check that it is their work before you say yes: the host cannot.  If they cannot be named (the unit is gone, the tree cannot be read), nothing is changed and the request still waits.  No page can make such a request yet; this is the answering half.
+Check that it is their work before you say yes: the host cannot.  If they cannot be named (the unit is gone, the tree cannot be read), nothing is changed and the request still waits.
+
+**Where such a request comes from.**  Someone who signs in to the desk and has nothing there is asked which brings them: a site for their group, or looking after a unit's sites.  The second asks for the unit, one word for what they do there and a short note.  Nobody types an address: who is asking is whoever signed in.  You are told by mail, with the day the host first heard of that account, and the unit's leads are written to as well.  The note is on the page and at the host, never in a letter.
+
+- **The second door is drawn only for an address that is your institution's own.**  Say which those are: `sudo host-prepare --sign-in-domains example.edu,med.example.edu`.  Each is matched whole.  Left unset, the endings `--desk-open-to` lists are used.  With neither, or with the desk open to `any`, nobody is offered that door and the host refuses the ask; you name people at the host.
+- **One request at a time for one person.**  Asking again while the first waits takes its place, and nobody is written to a second time.  A person asks three times in a day at most, and the host reads sixty such asks in a day.
+- **A lead cannot answer from the desk yet.**  The letter tells them so and asks them to tell you what they know.  The answer is yours, with the lines above.
+
+**The letters the host sends after something asked at the desk are counted.**  At most forty in an hour across the host, and one of a kind to one person in a day.  A letter over either is not sent, and `last-night` says who was not told and why.  That many asks in an hour is worth a look: `site-tree --named-from-desk --since YYYY-MM-DD`.  What you do at the host yourself is not counted.
 
 - **You are the check.**  The address in a request is the asker's words: the host has read that it is shaped like one a listing takes, and nothing has opened it.  Open it yourself, see that it is that group's own site, check the person it is said to belong to as for any request, and look up the domain's date.
 - **Then list it** with the line `site-requests R14` prints, adding the unit's code and the date.  `--ref R14` keeps the request's number on the listing.

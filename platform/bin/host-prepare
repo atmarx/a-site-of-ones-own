@@ -128,6 +128,15 @@ set -Eeuo pipefail
 # site, and their own requests.  It is how someone with no site yet asks for
 # their first, and it is the sign-in service, not you, deciding that account.
 #
+# --sign-in-domains lists the domains your institution's own sign-in gives
+# addresses in (example.edu,med.example.edu).  Only someone with such an
+# address can be named on a unit through the desk, by asking to help or by
+# a lead's ask.  Each is matched whole: a subdomain is another name, and is
+# listed if you mean it.  Left unset, the endings --desk-open-to lists are
+# used; with neither, or with the desk open to "any", nobody is named
+# through the desk and the hosting team names people at the host.  "none"
+# takes it out again.
+#
 # --site-limit says how much disk a new site may use: megabytes, or a number
 # and a G, so "2048" and "2G" are the same.  Every site new-site makes is
 # given it, and it is remembered here, so a host rebuilt from these settings
@@ -228,6 +237,7 @@ REQUESTS_AT=''
 PLATFORM_AT=''
 SITE_TIMEZONE=''
 DESK_OPEN_TO=''
+SIGN_IN_DOMAINS=''
 SERVICE_NAME=''
 INSTITUTION=''
 ANSWER_WITHIN=''
@@ -263,6 +273,7 @@ requests_at=${REQUESTS_AT}
 platform_at=${PLATFORM_AT}
 site_timezone=${SITE_TIMEZONE}
 desk_open_to=${DESK_OPEN_TO}
+sign_in_domains=${SIGN_IN_DOMAINS}
 service_name=${SERVICE_NAME}
 institution=${INSTITUTION}
 answer_within=${ANSWER_WITHIN}
@@ -309,6 +320,7 @@ while (( $# > 0 )); do
     --answer-within) answer_within=${2?--answer-within needs words such as "two working days"}; shift 2 ;;
     --suggested-generator) suggested_generator=${2?--suggested-generator needs a name}; shift 2 ;;
     --other-generators) other_generators=${2?--other-generators needs names, in quotes}; shift 2 ;;
+    --sign-in-domains) sign_in_domains=${2:?--sign-in-domains needs domains with commas between, as in example.edu,med.example.edu, or the word none}; shift 2 ;;
     --owner-called) owner_called=${2?--owner-called needs a word or two, such as "Principal investigator"}; shift 2 ;;
     --asks-for-others) asks_for_others=${2:?--asks-for-others needs addresses with commas between, or the word nobody}; shift 2 ;;
     --requests-at) requests_at=${2:?--requests-at needs the https address of the form, or the word here}; shift 2 ;;
@@ -518,6 +530,14 @@ fi
 door_ending='[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+'
 if [[ -n "${desk_open_to}" && "${desk_open_to}" != any && ! "${desk_open_to}" =~ ^${door_ending}(,${door_ending})*$ ]]; then
   echo "Not who the desk is open to: ${desk_open_to}.  Say any, or nobody, or host names with commas between, as in example.edu,partner.example.org." >&2
+  exit 2
+fi
+sign_in_domains=$(printf '%s' "${sign_in_domains}" | tr 'A-Z' 'a-z' | tr -d ' @')
+if [[ "${sign_in_domains}" == none ]]; then
+  sign_in_domains=''
+fi
+if [[ -n "${sign_in_domains}" ]] && { (( ${#sign_in_domains} > 400 )) || [[ ! "${sign_in_domains}" =~ ^${door_ending}(,${door_ending})*$ ]]; }; then
+  echo "Not a list of domains for --sign-in-domains: ${sign_in_domains:0:90}.  Say none, or domains with commas between, as in example.edu,med.example.edu." >&2
   exit 2
 fi
 if [[ -n "${owners_may_invite}" && ! "${owners_may_invite}" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(,[a-z0-9]([a-z0-9.-]*[a-z0-9])?)*$ ]]; then
@@ -1299,7 +1319,7 @@ fi
 for kept in "${tls_mode}" "${front_door}" "${never_ban}" "${canary}" "${support_email}" "${staging}" "${directory_site}" "${desk_site}" \
             "${metrics_from}" "${counting}" "${mail_relay}" "${mail_from}" "${mail_domains}" "${messages_kept}" "${os_updates}" \
             "${reboot_window}" "${admin_networks}" "${site_limit}" "${upload_limit}" "${owners_may_invite}" "${asks_for_others}" \
-            "${requests_at}" "${platform_at}" "${site_timezone}" "${desk_open_to}" "${service_name}" "${institution}" \
+            "${requests_at}" "${platform_at}" "${site_timezone}" "${desk_open_to}" "${sign_in_domains}" "${service_name}" "${institution}" \
             "${answer_within}" "${suggested_generator}" "${other_generators}" "${owner_called}" "${map_sha}"; do
   if [[ "${kept}" == *\'* || "${kept}" == *$'\n'* ]]; then
     echo 'A setting holds a quote or a line break, so the settings file was not written.  Nothing it would have said is kept.' >&2
@@ -1333,6 +1353,7 @@ REQUESTS_AT='${requests_at}'
 PLATFORM_AT='${platform_at}'
 SITE_TIMEZONE='${site_timezone}'
 DESK_OPEN_TO='${desk_open_to}'
+SIGN_IN_DOMAINS='${sign_in_domains}'
 SERVICE_NAME='${service_name}'
 INSTITUTION='${institution}'
 ANSWER_WITHIN='${answer_within}'

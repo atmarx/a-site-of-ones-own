@@ -9,8 +9,9 @@
  *
  * Connected: inviting someone to a site, taking someone off it, a unit's
  * welcome, asking for a new site, answering a question about that request,
- * asking for a hold (with its reason, on this page) and for its release.  A form that is not
- * connected says so when pressed, beside its button.
+ * asking for a hold (with its reason, on this page) and for its release, and
+ * asking to help look after a unit's sites.  A form that is not connected
+ * says so when pressed, beside its button.
  */
 ( function () {
 	const page = window.RWH_PAGE || {};
@@ -93,6 +94,23 @@
 					return;
 				}
 				send( { what: 'reply', request: form.dataset.request, text: words.value } );
+				return;
+			}
+			if ( 'help' === form.dataset.ask ) {
+				// Asking to be named on a unit's team.  Who is asking is whoever is signed in; no address is typed or sent.
+				const unit = form.querySelector( 'select[name="unit"]' );
+				const label = form.querySelector( 'input[name="label"]' );
+				const words = form.querySelector( 'textarea[name="note"]' );
+				const word = label ? label.value.trim().toLowerCase() : '';
+				if ( ! unit || ! unit.value ) {
+					note( button, 'Choose the unit first.' );
+					return;
+				}
+				if ( word && ! /^[a-z][a-z0-9-]{0,19}$/.test( word ) ) {
+					note( button, 'What you do there is one short word: letters, digits and hyphens, starting with a letter.' );
+					return;
+				}
+				send( { what: 'help', unit: unit.value, label: word, note: words ? words.value : '' } );
 				return;
 			}
 			if ( 'welcome' === form.dataset.ask ) {

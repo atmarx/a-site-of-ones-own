@@ -46,8 +46,9 @@ A lead can ask, from the desk, for someone to be named on their unit or one
 beneath it.  Such a naming waits a day before it counts; until then the tree
 shows it as waiting, and you or any lead over that unit can cancel it.  It
 is only ever a name: the desk never makes a lead.  The person must have an
-address your institution's own sign-in gives out (SIGN_IN_DOMAINS in the
-platform's settings); with none set, nobody is named from the desk at all.
+address your institution's own sign-in gives out (host-prepare
+--sign-in-domains, or else the endings the desk's door is open to); with
+neither, nobody is named from the desk at all.
 If the desk site is ever taken over, --named-from-desk --since the day it
 began lists everyone named through it since, everyone taken off through it
 and every naming taken back; --undo takes off those it named, never a lead,
@@ -116,6 +117,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import desk_hellos  # noqa: E402  (beside this file)
+import letter_count  # noqa: E402  (beside this file)
 import site_tree  # noqa: E402  (beside this file)
 import tree_letters  # noqa: E402
 
@@ -299,13 +301,9 @@ def record(what, by):
 def sign_in_domains(path=SETTINGS):
     """The domains this institution's own sign-in gives addresses in, as the host was told.  None set is none."""
     try:
-        for line in Path(path).read_text(encoding="utf-8").splitlines():
-            if line.startswith("SIGN_IN_DOMAINS="):
-                return [word.lower() for word in line.partition("=")[2].strip().strip("'\"").replace(",", " ").split()
-                        if site_tree.DOMAIN.match(word.lower())]
+        return site_tree.own_domains(Path(path).read_text(encoding="utf-8"))
     except OSError:
-        pass
-    return []
+        return []
 
 
 def host_settings(path=SETTINGS):
@@ -325,30 +323,22 @@ def host_settings(path=SETTINGS):
     return settings
 
 
-def tell(letters, send=None):
+def tell(letters, send=None, kind="", now=None, count=None):
     """Hand each letter to send-mail, one person at a time: [what to say about it].
 
     A letter that could not be sent never undoes the change it is about;
     it is said, and written down, so whoever made the change can tell the
     person themselves.  A host with no mail relay tells nobody.
+
+    kind and now are given for letters that follow something asked at the
+    desk.  Those are counted (see letter_count): so many an hour across
+    the host, and one of a kind to a person in a day.  One over a limit is
+    held back, and said.  What the hosting team does at the host is not
+    counted.
     """
     send = send or (lambda to, subject, words: subprocess.run(
         [str(TOOLS / "send-mail"), "--to=" + to, "--subject=" + subject], input=words, capture_output=True, text=True))
-    told, failed = [], []
-    for to, subject, words in letters:
-        sent = send(to, subject, words)
-        if sent.returncode == 0:
-            told.append(to)
-        elif sent.returncode == 3:
-            return ["Nobody was told by mail: this host has no mail relay.  Tell them yourself."]
-        else:
-            failed.append("%s (%s)" % (to, (sent.stderr.strip().splitlines() or ["no reason given"])[-1]))
-    said = []
-    if told:
-        said.append("Told by mail: %s." % ", ".join(told))
-    if failed:
-        said.append("NOT told by mail, so tell them yourself: %s." % "; ".join(failed))
-    return said
+    return letter_count.deliver(letters, send, kind=kind, now=now, path=count)
 
 
 def waiting_by(tree, address, code):
@@ -520,7 +510,7 @@ def main(argv=None):
             print("first signed in  %s, by the desk's word, heard here %s" % (address, when))
         print("%d first signed in to the desk since %s, by root's own record of what the desk said." % (len(new), arguments.since.strip()))
         return 0
-    letters = []
+    letters, kind = [], ""
     if asked:
         try:
             if arguments.node:
@@ -578,15 +568,24 @@ def main(argv=None):
             elif arguments.undo:
                 said = site_tree.undo_from_desk(tree, arguments.since.strip())
             elif arguments.ask_name:
+                # The person named has to be told, or the day's wait is no check at all.  Someone told of a naming
+                # within the day would not be written to again, so a second ask waits for tomorrow.
+                if letter_count.told(person, letter_count.ASKED, datetime.datetime.now(datetime.timezone.utc)):
+                    raise ValueError("%s was told of a naming within the past day, and nobody is written to twice in a day "
+                                     "about the same kind of thing.  Ask again tomorrow, or the hosting team can name them "
+                                     "at the host." % person)
+                kind = letter_count.ASKED
                 said = site_tree.ask_to_name(tree, arguments.by, arguments.ask_name, arguments.on, now, sign_in_domains(),
                                              label=arguments.label)
                 one = [one for one in tree["pending"] if one["address"] == person and one["node"] == where][0]
                 letters = tree_letters.asked(tree, host_settings(), one["by"], person, where, one.get("label", ""),
                                              site_tree.counts_from(one))
             elif arguments.ask_unname:
+                kind = letter_count.TAKEN_OFF
                 said = site_tree.unname_from_desk(tree, arguments.by, arguments.ask_unname, arguments.on, now)
                 letters = tree_letters.taken_off(tree, host_settings(), person, where, arguments.by.strip().lower())
             elif arguments.ask_cancel:
+                kind = letter_count.TAKEN_BACK
                 asker = waiting_by(tree, person, where)
                 said = site_tree.cancel_naming(tree, arguments.ask_cancel, arguments.on, by=arguments.by.strip().lower(), now=now)
                 letters = tree_letters.taken_back(tree, host_settings(), person, where, asker, arguments.by.strip().lower())
@@ -606,7 +605,7 @@ def main(argv=None):
             print(sentence)
         # The person named, and the leads over that unit, are told: a name is an
         # address nobody can check against a directory, so being told is the check.
-        for sentence in tell(letters):
+        for sentence in tell(letters, kind=kind, now=datetime.datetime.now(datetime.timezone.utc) if kind else None):
             record(sentence, by)
             print(sentence)
         for word in site_tree.labels(tree):

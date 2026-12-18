@@ -1571,16 +1571,16 @@ class ThePageAsksAndDoesNotDecide(unittest.TestCase):
     def test_every_request_is_checked_for_having_come_from_this_site(self):
         self.assertLess(self.HANDLER.index("check_admin_referer( 'research_web_hosting_desk_request' );"), self.HANDLER.index("$_POST['what']"))
 
-    def test_only_eight_things_can_be_asked(self):
-        self.assertIn("in_array( $what, array( 'hold', 'release', 'invite', 'take-off', 'welcome', 'site', 'reply', 'publish' ), true ) ? $what : 'hold';", self.HANDLER)
+    def test_only_nine_things_can_be_asked(self):
+        self.assertIn("in_array( $what, array( 'hold', 'release', 'invite', 'take-off', 'welcome', 'site', 'reply', 'publish', 'help' ), true ) ? $what : 'hold';", self.HANDLER)
 
     def test_what_a_person_will_read_is_not_promised_in_minutes(self):
-        self.assertIn("$back( $written ? ( $wanted || $reply ? 'person' : 'yes' ) : 'failed' );", self.HANDLER)
+        self.assertIn("$back( $written ? ( $wanted || $reply || $helping ? 'person' : 'yes' ) : 'failed' );", self.HANDLER)
         self.assertIn("person: 'Sent.  It is on the hosting team", self.FORMS)
 
 
     def test_a_hold_still_takes_an_editor_of_the_desk(self):
-        self.assertIn("if ( ! $access && ! $welcome && ! $wanted && ! $reply && ! $publish && ! research_web_hosting_desk_may_ask() ) {", self.HANDLER)
+        self.assertIn("if ( ! $access && ! $welcome && ! $wanted && ! $reply && ! $publish && ! $helping && ! research_web_hosting_desk_may_ask() ) {", self.HANDLER)
 
     def test_who_asked_is_whoever_is_signed_in_and_never_a_field(self):
         self.assertIn("'by'     => wp_get_current_user()->user_email,", self.HANDLER)
@@ -1598,6 +1598,100 @@ class ThePageAsksAndDoesNotDecide(unittest.TestCase):
     def test_a_form_that_is_not_connected_still_says_so(self):
         self.assertIn("if ( 'invite' !== form.dataset.ask ) {", self.FORMS)
         self.assertIn("Nothing was sent.", self.FORMS)
+
+
+class AskingToHelpLookAfterAUnit(unittest.TestCase):
+    """The second door: someone signed in, with nothing here, asks to be named on a unit.  Nobody is named by asking."""
+
+    SOURCE = (PLATFORM / "bin" / "desk-refresh").read_text(encoding="utf-8")
+    HANDLER = (PLATFORM / "mu-plugin" / "research-web-hosting-desk.php").read_text(encoding="utf-8")
+    FORMS = (PLATFORM / "desk" / "forms.js").read_text(encoding="utf-8")
+    OWN = ["example.test"]
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.path = os.path.join(self.folder.name, "requests.json")
+        self.accounts = {"sam@example.test": {"login": "sam", "roles": ["subscriber"]},
+                         "guest@elsewhere.test": {"login": "guest", "roles": ["subscriber"]}}
+
+    def take(self, domains=None, sites=(), tree=None, **request):
+        asked = dict({"action": "help", "unit": "ece", "label": "web", "note": "I run the department's sites.", "by": "sam@example.test"}, **request)
+        return tool.take_help_request(asked, tree or campus(), self.accounts, NOW, self.OWN if domains is None else domains, sites=sites, path=self.path)
+
+    def test_it_is_written_down_and_nobody_is_named(self):
+        tree = campus()
+        made, replaced, refusal = self.take(tree=tree)
+        self.assertEqual((refusal, replaced), ("", None))
+        self.assertEqual((made["id"], made["kind"], made["status"], made["by"], made["unit"], made["label"]),
+                         ("R1", "help", "waiting", "sam@example.test", "ece", "web"))
+        self.assertEqual(made["name"], "Electrical and Computer Engineering")
+        self.assertEqual(tree["staff"], {}, "asking names nobody")
+        take = self.SOURCE[self.SOURCE.index("def take_help_request("):self.SOURCE.index("def own_domains(")]
+        for never in ("subprocess", "add_staff", "set_lead", "ask_to_name", "site-tree", "send-mail"):
+            self.assertNotIn(never, take)
+
+    def test_who_is_asking_is_an_account_on_the_desk_and_never_a_field_called_by_someone_typed(self):
+        self.assertEqual(self.take(by="nobody@example.test")[2], "nobody with that address may ask for this")
+        self.assertEqual(self.take(by="not an address")[2], "nobody with that address may ask for this")
+        self.assertEqual(tool.take_help_request({"action": "site"}, campus(), self.accounts, NOW, self.OWN, path=self.path)[2], "the request could not be read")
+        asked = self.HANDLER[self.HANDLER.index("if ( $helping ) {\n\t\t\t$request = array("):]
+        asked = asked[:asked.index(");") + 2]
+        self.assertIn("'by'     => wp_get_current_user()->user_email,", asked, "the address is the one signed in with")
+        for never in ("$who", "$owner", "$helper", "$_POST"):
+            self.assertNotIn(never, asked)
+
+    def test_only_one_of_the_institutions_own_addresses_may_ask(self):
+        self.assertIn("only someone who signs in with one of this institution's own addresses", self.take(by="guest@elsewhere.test")[2])
+        self.accounts["sam@staff.example.test"] = {"login": "s", "roles": ["subscriber"]}
+        self.assertIn("only someone who signs in", self.take(by="sam@staff.example.test")[2], "matched whole: a subdomain is another name")
+        self.assertIn("has not been told which addresses are its institution's own", self.take(domains=[])[2])
+        self.assertFalse(os.path.exists(self.path), "nothing was written for any of them")
+
+    def test_someone_already_on_a_site_is_sent_to_its_owner_instead(self):
+        made, _, refusal = self.take(sites={"volt.ece.example.test": "approver"})
+        self.assertIsNone(made)
+        self.assertIn("You are on a site here already.", refusal)
+
+    def test_asking_again_takes_the_place_of_the_first_and_says_so(self):
+        first, _, _ = self.take()
+        second, replaced, refusal = self.take(unit="chem")
+        self.assertEqual((refusal, replaced["id"], second["id"], second["unit"]), ("", first["id"], "R2", "chem"))
+        carried = self.SOURCE[self.SOURCE.index('if shown.get("action") == "help":'):]
+        carried = carried[:carried.index("continue\n")]
+        self.assertIn("if wanting and replaced is None:", carried, "the leads and the hosting team are written to once, for the first")
+        self.assertLess(carried.index("if wanting and replaced is None:"), carried.index("tree_letters.wants_to_help("))
+        self.assertIn("letter_count.HELP, now", carried, "and those letters are counted")
+
+    def test_a_unit_the_host_does_not_have_a_word_that_is_not_one_and_a_long_note_are_refused(self):
+        self.assertIn("Say which unit", self.take(unit="physics")[2])
+        self.assertIn("one short word", self.take(label="Web Team")[2])
+        self.assertIn("A note is up to 300 characters.", self.take(note="x" * 301)[2])
+
+    def test_what_the_person_wrote_is_never_put_in_a_letter(self):
+        carried = self.SOURCE[self.SOURCE.index('if shown.get("action") == "help":'):]
+        carried = carried[:carried.index("continue\n")]
+        self.assertNotIn('["note"]', carried, "the note is read on the page and at the host, by whoever answers")
+        self.assertIn('desk_hellos.heard().get(wanting["by"], "")', carried, "the hosting team is told when root first heard of that account")
+
+    def test_what_became_of_it_is_shown_to_the_asker_and_the_hosting_team_only(self):
+        self.assertIn("help", tool.PERSONAL_ACTIONS)
+        self.assertNotIn("help", tool.LIMITED_ACTIONS, "nothing is carried out by asking, so there is nothing to count by the hour; the record counts asks by the day")
+
+    def test_the_desk_takes_it_from_anyone_signed_in_and_writes_down_only_a_unit_a_word_and_a_note(self):
+        self.assertIn("$helping = 'help' === $what;", self.HANDLER)
+        self.assertIn("$place = isset( $_POST['unit'] ) ? substr( sanitize_key( wp_unslash( $_POST['unit'] ) ), 0, 64 ) : '';", self.HANDLER)
+        self.assertIn("$label = isset( $_POST['label'] ) ? substr( sanitize_key( wp_unslash( $_POST['label'] ) ), 0, 20 ) : '';", self.HANDLER)
+        self.assertIn("if ( $helping && ( '' === $place || strlen( $note ) > 1200 ) ) {", self.HANDLER)
+        self.assertIn("if ( $wanted || $reply || $helping ? false :", self.HANDLER, "it is about no site, so no site has to be known")
+
+    def test_the_page_sends_the_unit_the_word_and_the_note_and_no_address(self):
+        branch = self.FORMS[self.FORMS.index("if ( 'help' === form.dataset.ask ) {"):self.FORMS.index("if ( 'welcome' === form.dataset.ask ) {")]
+        self.assertIn("send( { what: 'help', unit: unit.value, label: word, note: words ? words.value : '' } );", branch)
+        self.assertIn("note( button, 'Choose the unit first.' );", branch)
+        for never in ("who", "by:", "address"):
+            self.assertNotIn(never + " ", branch.split("send(")[1])
+        self.assertNotIn("not connected to the host yet", branch)
 
 
 class AskingForANewSite(unittest.TestCase):
@@ -1841,6 +1935,47 @@ class TheOpenDoor(unittest.TestCase):
         mine = opened[tool.person_file("new@example.test")]
         self.assertEqual((mine["sites"], mine["viewer"]["kind"]), ([], "researcher"))
         self.assertGreater(len(opened[tool.person_file("web@example.test")]["sites"]), 0, "the people who look after sites still see them")
+
+    def test_someone_with_nothing_who_could_be_named_is_handed_the_units_to_ask_about(self):
+        tree = campus()
+        tool.site_tree.add_staff(tree, "web@example.test", "eng", label="web")
+        accounts = {"new@example.test": {"login": "new", "roles": ["subscriber"], "name": "New Person"},
+                    "guest@elsewhere.test": {"login": "guest", "roles": ["subscriber"], "name": "A Guest"},
+                    "web@example.test": {"login": "web", "roles": ["subscriber"], "name": "Web Team"}}
+        cut = tool.pages(whole_list(), tree, accounts, None, (), (), tool.site_access.empty(), None, door="any", domains=["example.test"])
+        mine = cut[tool.person_file("new@example.test")]
+        self.assertEqual(mine["units"], [{"code": "chem", "name": "Chemistry", "parent": ""},
+                                         {"code": "eng", "name": "College of Engineering", "parent": ""},
+                                         {"code": "ece", "name": "Electrical and Computer Engineering", "parent": "eng"}],
+                         "names and how they sit, and nothing else: no count of who is named, no site")
+        self.assertEqual(mine["team_labels"], ["web"])
+        self.assertNotIn("units", cut[tool.person_file("guest@elsewhere.test")], "an address that is not the institution's own cannot be named, so is offered no door")
+        self.assertNotIn("units", cut[tool.person_file("web@example.test")], "someone named on a unit already has their page")
+        none_said = tool.pages(whole_list(), tree, accounts, None, (), (), tool.site_access.empty(), None, door="any", domains=[])
+        self.assertNotIn("units", none_said[tool.person_file("new@example.test")], "a host that has not said whose addresses are its own offers the door to nobody")
+        bare = tool.pages(whole_list(), tool.site_tree.empty(), accounts, None, (), (), tool.site_access.empty(), None, door="any", domains=["example.test"])
+        self.assertNotIn("units", bare[tool.person_file("new@example.test")], "a host with no units has nothing to ask about")
+
+    def test_someone_on_a_site_is_not_offered_the_second_door(self):
+        tree = campus()
+        accounts = {"pat@example.test": {"login": "pat", "roles": ["subscriber"], "name": "Pat"}}
+        access = record_of_access()
+        owner = sorted(tool.site_access.everyone(access))[0]
+        accounts[owner] = {"login": "o", "roles": ["subscriber"], "name": "An Owner"}
+        cut = tool.pages(whole_list(), tree, accounts, None, (), (), access, None, door="any", domains=[owner.rpartition("@")[2], "example.test"])
+        self.assertNotIn("units", cut[tool.person_file(owner)])
+        self.assertIn("units", cut[tool.person_file("pat@example.test")])
+
+    def test_the_page_draws_one_door_when_it_is_handed_no_units(self):
+        page = (PLATFORM / "desk" / "dash.js").read_text(encoding="utf-8")
+        self.assertIn("const pickFrom = ( D.units && D.units.length ? D.units : D.nodes.filter( ( n ) => n.parent ) )", page)
+        doors = page[page.index("function doors() {"):page.index("function doors() {") + 700]
+        self.assertIn("if ( ! pickFrom.length ) {\n\t\t\treturn askForm();", doors,
+                      "found on 2026-12-18: with no units the form's own code stopped the whole page, and a new person saw nothing at all")
+        self.assertNotIn("D.nodes[ 0 ]", page)
+        adapt = (PLATFORM / "desk" / "adapt.js").read_text(encoding="utf-8")
+        self.assertIn("units: rows( list.units )", adapt)
+        self.assertIn("team_labels:", adapt)
 
     def test_the_host_is_told_at_once_and_only_cuts_a_list(self):
         self.assertIn("array( 'action' => 'hello', 'by' => $user->user_email,", self.DOOR)

@@ -19,8 +19,12 @@ site, and looks at each site's files.  This prints, in order:
   5. On a day the desk filled its runs with requests: that it did, and how
      many first sign-ins it reported.  A desk that reports new people by the
      run is worth a look.  Nothing on an ordinary day.
+  6. On a day the host held letters back: how many, and who was not told.
+     The host counts the letters that follow something asked at the desk,
+     and sends so many an hour and one of a kind to a person in a day.
+     Nothing on an ordinary day.
 
-None of the last three changes the exit status.
+None of the last four changes the exit status.
 
 It changes nothing.  If a job failed, the line says which command shows why.
 
@@ -37,6 +41,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import desk_hellos  # noqa: E402  (beside this file)
+import letter_count  # noqa: E402  (beside this file)
 import site_listings  # noqa: E402  (beside this file)
 
 REPORT = Path("/var/lib/research-web-hosting/fleet-report.txt")
@@ -150,6 +155,26 @@ def hellos_part(runs, hellos):
             "  site-tree --named-from-desk --since YYYY-MM-DD"]
 
 
+def letters_part(held):
+    """What the count of letters asks someone to look at, as lines.  held is letter_count.held_back()'s answer.  Nothing on an ordinary day."""
+    if not held:
+        return []
+    about = {letter_count.ASKED: "a naming asked for at the desk", letter_count.TAKEN_BACK: "a naming taken back",
+             letter_count.TAKEN_OFF: "someone taken off a unit", letter_count.HELP: "someone asking to help look after a unit"}
+    over = len([one for one in held if one[2] == letter_count.HOUR])
+    lines = ["Letters the host did not send",
+             "  %d letter(s) that follow something asked at the desk were held back in the last day." % len(held),
+             "  The host sends %d such letters an hour at most, and one of a kind to a person in a day." % letter_count.PER_HOUR]
+    if over:
+        lines.append("  %d of them were over the hour's limit.  That many asks in an hour is worth a look:" % over)
+        lines.append("  site-tree --named-from-desk --since YYYY-MM-DD")
+    for to, kind, why in held[:10]:
+        lines.append("  not told: %s, about %s (%s)" % (to, about.get(kind, kind), letter_count.WHY[why]))
+    if len(held) > 10:
+        lines.append("  and %d more." % (len(held) - 10))
+    return lines
+
+
 def listings_part(asked, problem=""):
     """What the listings' dates ask of a person today, as lines.  asked is site_listings.due()'s answer; problem is why they could not be read."""
     if problem:
@@ -213,6 +238,10 @@ def main():
     if crowd:
         print()
         print("\n".join(crowd))
+    unsent = letters_part(letter_count.held_back(datetime.datetime.now(datetime.timezone.utc)))
+    if unsent:
+        print()
+        print("\n".join(unsent))
     return 1 if wrong or asks else 0
 
 

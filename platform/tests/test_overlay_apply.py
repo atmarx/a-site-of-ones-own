@@ -80,7 +80,8 @@ class TheSettingsFileIsReadByRootAsShell(unittest.TestCase):
                   "os_updates": "1", "reboot_window": "Sun *-*-* 05:30:00", "admin_networks": "10.20.0.0/16", "site_limit": "2048",
                   "upload_limit": "25", "owners_may_invite": "example.edu", "asks_for_others": "desk@example.edu",
                   "requests_at": "https://help.example.edu/request/site?form=3&x=1", "platform_at": "https://research.example.edu/web",
-                  "site_timezone": "America/New_York", "desk_open_to": "any", "service_name": "Research Group Sites",
+                  "site_timezone": "America/New_York", "desk_open_to": "any", "sign_in_domains": "example.edu,med.example.edu",
+                  "service_name": "Research Group Sites",
                   "institution": "Example University", "answer_within": "two working days", "suggested_generator": "Zensical",
                   "other_generators": "Hugo, Jekyll", "owner_called": "Principal investigator", "map_sha": "ab" * 32}
         filled = re.sub(r"\$\{([a-z_]+)\}", lambda match: honest[match.group(1)], written)

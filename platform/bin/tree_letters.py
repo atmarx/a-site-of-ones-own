@@ -18,6 +18,8 @@ Each function returns [(the one address it goes to, a subject, the words)].
 Nothing here sends anything: site-tree hands each to send-mail, which
 sends only through the host's one relay and only to the domains the host
 may write to.  A host with no relay tells nobody, and site-tree says so.
+Letters that follow something asked at the desk are counted on their way
+out, and one over a limit is held back (see letter_count).
 """
 
 import site_tree
@@ -93,6 +95,19 @@ def asked(tree, settings, lead, address, code, label, counts):
         "",
         "If it is right, nothing is asked of you.",
         ""]))]
+    # The one person sure to know whether they asked.  A desk that had been broken into can ask in a lead's name;
+    # this letter is what turns that into an alarm.
+    letters.append((lead, _subject("You asked for %s to be named on %s" % (address, _short(tree, code))), "\n".join([
+        "You asked, at the desk, for %s to be named on %s%s.  It counts from %s." % (
+            address, _unit(tree, code), _for(label), _when(counts)),
+        "",
+        "If you did, nothing is asked of you.",
+        "",
+        "If you did not, somebody has asked in your name.  Take it back%s, and tell the hosting team at once%s: "
+        "the desk may not be safe." % (
+            " at " + desk if desk else "",
+            " by replying to this message" if settings.get("SUPPORT_EMAIL", "") else ""),
+        ""])))
     for other in others_over(tree, code, lead, address):
         letters.append((other, _subject("%s is to be named on %s" % (address, _short(tree, code))), "\n".join([
             "%s has asked for %s to be named on %s%s.  It counts from %s." % (
@@ -104,6 +119,28 @@ def asked(tree, settings, lead, address, code, label, counts):
             "If it is right, nothing is asked of you.",
             ""])))
     return letters
+
+
+def wants_to_help(tree, settings, address, code):
+    """Someone signed in at the desk and asked to help look after a unit's sites.  Its leads are told.
+
+    What the person wrote on the page is not here: a note is shown on the
+    desk to whoever answers, and never put in a letter.  A lead is sent one
+    of these in a day at most, however many people ask.
+    """
+    desk = _desk(settings)
+    return [(lead, _subject("Someone asks to help look after %s" % _short(tree, code)), "\n".join([
+        "%s has signed in%s and asked to be named on %s, on %s.  %s" % (
+            address, " at " + desk if desk else "", _unit(tree, code), _service(settings), MEANS),
+        "",
+        "You lead that unit or one over it.  Nothing changes until someone says yes, and the hosting team has the "
+        "request and can answer it.  If you know this person and that looking after those sites is their work, "
+        "or that it is not, tell the hosting team.",
+        "",
+        "Someone helping a single group is invited onto that group's site by its owner, and is not named on a unit.",
+        "",
+        "You are sent one of these in a day at most.  Anyone else who asks today is on the hosting team's list too.",
+        ""])) for lead in others_over(tree, code, address)]
 
 
 def named(tree, settings, address, code, label, leads_too=False):

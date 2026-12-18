@@ -112,6 +112,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import desk_hellos  # noqa: E402  (beside this file)
+import letter_count  # noqa: E402  (beside this file)
 import site_kind  # noqa: E402  (beside this file)
 import site_listings  # noqa: E402  (beside this file)
 import site_access  # noqa: E402
@@ -119,6 +120,7 @@ import design_tokens  # noqa: E402
 import site_publish  # noqa: E402
 import site_requests  # noqa: E402
 import site_tree  # noqa: E402  (beside this file)
+import tree_letters  # noqa: E402  (beside this file)
 import tenant_files  # noqa: E402  (beside this file)
 
 TOOLS = Path(__file__).resolve().parent
@@ -268,7 +270,7 @@ TAKINGS_OFF_PER_HOUR = 40
 ACCESS_ACTIONS = ("invite", "take-off")
 WELCOMES_PER_HOUR = 10
 # What became of these is shown to whoever asked and to the hosting team, not to everyone who can see a site.
-PERSONAL_ACTIONS = ACCESS_ACTIONS + ("welcome", "site", "reply", "many", "publish")
+PERSONAL_ACTIONS = ACCESS_ACTIONS + ("welcome", "site", "reply", "many", "publish", "help")
 # What the host does only so many times an hour, whoever asks.
 LIMITED_ACTIONS = ("hold", "invite", "take-off", "welcome", "publish")
 # What is kept in the hourly count from one run to the next: those, and each archive root copied to look at.
@@ -549,6 +551,76 @@ def judge_welcome(request, tree, accounts, results, now):
                       % WELCOMES_PER_HOUR)
     # The words go as one argument joined to its option, so that words beginning with a dash are still words.
     return [str(TOOLS / "site-tree"), "--welcome", code, "--text=%s" % site_tree.plain(text), "--by", by, "--from-desk"], ""
+
+
+def take_help_request(request, tree, accounts, now, domains, sites=(), path=None):
+    """Write down that a signed-in person asks to help look after a unit's sites.  Returns (the request, the one it replaced or None, "") or (None, None, why not).
+
+    Nobody is named by asking.  The request waits for the hosting team,
+    or for a lead over that unit.  Who is asking is an address with an
+    account on the desk, so the sign-in has said who they are; nothing
+    of the person's is typed but the unit, one short word and a note.
+
+    domains is the host's list of its institution's own sign-in domains,
+    matched whole.  Someone named on a unit sees every site under it, so
+    only an address the institution itself gives out may ask; with none
+    set, nobody asks this way.  sites is what the host's own record says
+    this person is on already: this door is for support staff who have
+    nothing here yet.
+
+    Asking again while the first still waits takes its place, and the
+    caller tells nobody a second time: asking and asking again is no way
+    to write to every lead on the tree.
+    """
+    if not isinstance(request, dict) or request.get("action") != "help":
+        return None, None, "the request could not be read"
+    by = request.get("by")
+    by = by.strip().lower() if isinstance(by, str) else ""
+    if not EMAIL.match(by) or by not in accounts:
+        return None, None, "nobody with that address may ask for this"
+    own = {domain for domain in (domains or []) if isinstance(domain, str)}
+    if not own:
+        return None, None, ("this host has not been told which addresses are its institution's own, so nobody can ask this here.  "
+                            "The hosting team can name you")
+    if by.rpartition("@")[2] not in own:
+        return None, None, ("only someone who signs in with one of this institution's own addresses can be named on a unit.  "
+                            "The hosting team can name someone else at the host")
+    try:
+        with site_requests.changing(path or site_requests.REQUESTS_FILE) as data:
+            made, replaced = site_requests.ask_help(data, by, request.get("unit"), request.get("label") or "", request.get("note") or "",
+                                                    now.strftime("%Y-%m-%dT%H:%M:%SZ"), tree, sites=sites)
+            return dict(made), (dict(replaced) if replaced else None), ""
+    except site_requests.Refused as refusal:
+        return None, None, str(refusal)
+    except site_requests.Unreadable:
+        return None, None, "the hosting team's list of requests cannot be read, so nothing can be asked for until they have put it right"
+
+
+def own_domains(path=None):
+    """The institution's own sign-in domains, as the host's settings say them.  A file that cannot be read is none."""
+    try:
+        return site_tree.own_domains(Path(path or SETTINGS).read_text(encoding="utf-8"))
+    except OSError:
+        return []
+
+
+def write_to(letters, kind, now, send=None, count=None):
+    """Hand the host's own letters to send-mail, counted: [what became of them].  See letter_count."""
+    send = send or (lambda to, subject, words: subprocess.run(
+        [str(TOOLS / "send-mail"), "--to=" + to, "--subject=" + subject], input=words, capture_output=True, text=True, timeout=60))
+    try:
+        return letter_count.deliver(letters, send, kind=kind, now=now, path=count)
+    except (OSError, subprocess.SubprocessError) as problem:
+        return ["The letters could not be sent (%s).  Tell them yourself." % type(problem).__name__]
+
+
+def letter_settings(path=None):
+    """What a letter says of this host: the desk's address, the service's name, and whether a reply is read."""
+    try:
+        text = Path(path or SETTINGS).read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    return {name: setting(text, name) for name in ("DESK_SITE", "SERVICE_NAME", "SUPPORT_EMAIL")}
 
 
 def take_site_request(request, tree, accounts, now, path=None, for_others=False, elsewhere="", hosted=()):
@@ -1363,7 +1435,22 @@ def desk_settings(text=None):
             "requests_at": requests_at(text), "words": {key: value for key, value in said.items() if value}}
 
 
-def pages(whole, tree, accounts, names=None, results=(), moved=(), access=None, access_problem=None, door=None, others=None):
+def units_to_ask_about(tree, names=None):
+    """Every unit by name, as an outline: [{"code", "name", "parent"}].  A top-level unit's parent is "".
+
+    For the form on which someone asks to help look after a unit's sites.
+    It is the names the hosting team gave the units and how they sit under
+    one another, and nothing else: not who is named on any, not how many,
+    not a site.  The whole host ("top") is not a unit to ask about.
+    """
+    codes = sorted(tree["nodes"], key=lambda code: (len(site_tree.path_to(tree, code)), site_tree.name_of(tree, code, names).lower()))
+    return [{"code": code, "name": site_tree.name_of(tree, code, names),
+             "parent": "" if site_tree.parent_of(tree, code) in (None, site_tree.TOP) else site_tree.parent_of(tree, code)}
+            for code in codes]
+
+
+def pages(whole, tree, accounts, names=None, results=(), moved=(), access=None, access_problem=None, door=None, others=None,
+          domains=None):
     """Every file the desk page may read, as {name: contents}.
 
     whole is the host's full list.  accounts is who has an account on the
@@ -1395,6 +1482,9 @@ def pages(whole, tree, accounts, names=None, results=(), moved=(), access=None, 
     access = access or site_access.empty()
     askers = may_ask(accounts)
     files = {}
+    # Whose addresses are the institution's own: only they can be named on a unit through the desk.
+    own_addresses = set(own_domains() if domains is None else domains)
+    pick, words = units_to_ask_about(tree, names), site_tree.labels(tree)
     held = listings_waiting()
     for address, account in sorted(accounts.items()):
         sees_all = address in top or (not by_tree and address in askers)
@@ -1434,6 +1524,11 @@ def pages(whole, tree, accounts, names=None, results=(), moved=(), access=None, 
         if kind == "college":
             document["viewer"]["root"] = view["roots"][0]["code"]
             document["viewer"]["above"] = view["roots"][0]["above"]
+        if kind == "researcher" and not entries and pick and address.rpartition("@")[2] in own_addresses:
+            # Someone with nothing, who could be named on a unit: the units to choose from when asking to help, and
+            # the words people named here already carry.  With these the page draws its second door; without them
+            # it draws one.  Nobody else is handed them, and the host judges the ask again whatever the page drew.
+            document["units"], document["team_labels"] = pick, words
         # What became of an invitation names the person invited, by address.  It is shown to whoever asked and to
         # the hosting team, and not to everyone who can see the site.
         seen = [result for result in results if isinstance(result, dict)
@@ -1807,6 +1902,39 @@ def main():
                          "Answered through the desk at %s.\n\nThe group: %s\nYou asked: %s\n\n"
                          "Read the answer at the host, where it is shown as their words: site-requests %s\n" % (
                              desk, answered["name"], answered["answer"], answered["id"]))
+                continue
+            if shown.get("action") == "help":
+                # Someone who looks after a unit's sites asks to be named on it.  Nobody is named by asking.
+                tree_now, tree_wrong = site_tree.load()
+                access_now, access_wrong = read_access()
+                asker = clean(shown.get("by")).strip().lower()
+                if tree_wrong:
+                    wanting, replaced, refusal = None, None, UNREADABLE
+                elif access_wrong:
+                    wanting, replaced, refusal = None, None, ("the record of who stands where cannot be read, so nothing can be asked "
+                                                              "for until the hosting team has put it right")
+                else:
+                    wanting, replaced, refusal = take_help_request(request, tree_now, accounts, now, own_domains(),
+                                                                   sites=site_access.sites_of(access_now, asker))
+                results.append({"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "action": "help", "site": "", "by": asker[:254],
+                                "outcome": "done" if wanting else "refused",
+                                "detail": ("Request %s is waiting for a lead over %s, or the hosting team, to answer." % (
+                                    wanting["id"], wanting["name"])) if wanting else refusal})
+                print("%s a request to help look after a unit's sites, from %s: %s" % (results[-1]["outcome"], asker or "?", results[-1]["detail"]))
+                if wanting and replaced is None:
+                    first = desk_hellos.heard().get(wanting["by"], "")
+                    tell("[%s] Someone asks to help look after a unit's sites: %s" % (os.uname().nodename, wanting["id"]),
+                         "Asked by %s through the desk at %s.\n\nThe unit: %s (%s)\nThere for: %s\n%s\n\n"
+                         "Before you say yes, check that looking after that unit's sites is their work.\n"
+                         "Read it and answer it at the host: site-requests %s\n" % (
+                             wanting["by"], desk, wanting["name"], wanting["unit"], wanting["label"] or "not said",
+                             ("This host first heard of that account on %s, by its own record of what the desk said." % first[:10]) if first
+                             else "This host has no record of a first sign-in for that address.", wanting["id"]))
+                    for sentence in write_to(tree_letters.wants_to_help(tree_now, letter_settings(), wanting["by"], wanting["unit"]),
+                                             letter_count.HELP, now):
+                        print(sentence)
+                elif wanting:
+                    print("it takes the place of %s, which still waited, so nobody was written to again" % replaced["id"])
                 continue
             if about_site:
                 asking = clean(shown.get("by")).strip().lower()

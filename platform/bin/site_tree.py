@@ -700,6 +700,34 @@ def remove_staff(tree, address, on=None):
 # in view of the other leads and the hosting team, before it counts.  How
 # many may be asked in an hour is the caller's to count.
 
+def own_domains(settings):
+    """The domains this institution's own sign-in gives addresses in, from the host's settings as written.
+
+    settings is the text of the platform's settings file.  SIGN_IN_DOMAINS
+    says so outright.  Left unset, the address endings the desk's door is
+    open to (DESK_OPEN_TO) are the institution's own, since the host has
+    said those may come in; a door open to "any" names no domain, and
+    neither does a door open to nobody.  None is none: nobody is then
+    named through the desk.
+
+    Each is matched whole by whoever uses the list, so a subdomain or a
+    look-alike ending is another name.
+    """
+    said = {}
+    for line in settings.splitlines() if isinstance(settings, str) else []:
+        name, found, value = line.partition("=")
+        if found and name in ("SIGN_IN_DOMAINS", "DESK_OPEN_TO"):
+            said[name] = value.strip().strip("'\"").lower().replace(",", " ").split()
+
+    def a_domain(word):
+        return "." in word and bool(DOMAIN.match(word))
+    if said.get("SIGN_IN_DOMAINS"):
+        # Said outright, so it alone speaks: a word in it that is no domain is left out, and the door is not asked.
+        return [word for word in said["SIGN_IN_DOMAINS"] if a_domain(word)]
+    door = said.get("DESK_OPEN_TO", [])
+    return door if door and all(a_domain(word) for word in door) else []
+
+
 def may_name(tree, lead, code):
     """Whether this person leads on this node or on any node above it."""
     lead = (lead or "").strip().lower()

@@ -99,6 +99,11 @@
 		}() ),
 		// On a host whose institution takes requests on a form of its own: that form's address, the host's word.
 		ask_at: /^https:\/\/[a-z0-9.-]+(\/[A-Za-z0-9._~\/?&=%+-]*)?$/.test( text( page.ask_at ) ) ? text( page.ask_at ) : '',
+		// For someone with nothing who could be named on a unit: the units to choose from, by the host's own names
+		// for them, and the words people named on units here already carry.  Nothing else about any unit.
+		units: rows( list.units ).filter( ( unit ) => /^[a-z0-9][a-z0-9-]{0,63}$/.test( text( unit.code ) ) ).map( ( unit ) => (
+			{ code: text( unit.code ), name: text( unit.name ) || text( unit.code ), parent: text( unit.parent ) } ) ),
+		team_labels: ( Array.isArray( list.team_labels ) ? list.team_labels : [] ).filter( ( word ) => 'string' === typeof word && /^[a-z][a-z0-9-]{0,19}$/.test( word ) ),
 		// Requests for a new site: the reader's own, and for the hosting team everything still open.
 		asks: rows( list.asks ),
 		site_requests: rows( list.site_requests ),

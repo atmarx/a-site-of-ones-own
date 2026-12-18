@@ -16,7 +16,7 @@
 	const esc = ( s ) => String( s ).replace( /[&<>"]/g, ( c ) => ( { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ c ] ) );
 	const WORD = { fine: 'Fine', look: 'Look at', needs: 'Needs someone', none: 'No reading' };
 	const RANK = { fine: 0, none: 1, look: 2, needs: 3 };
-	const STANDING = { faculty: 'Group leader', approver: 'Approver', proposer: 'Proposer' };
+	const STANDING = { faculty: 'Research group leader', approver: 'Approver', proposer: 'Proposer' };
 	const plural = ( n, one, many ) => n + ' ' + ( 1 === n ? one : many );
 
 	// The four marks.  The shape is the reading; the color only agrees with it.
@@ -65,9 +65,9 @@
 	const fresh = 'researcher' === me.kind && ! sites.length;
 	// What an institution fills in.  The host may hand over its own; these are the words for a host that does not.
 	const BUILT = { wordpress: 'WordPress', files: 'Plain files or a site generator', other: 'Something else: a hosting service’s own site builder, or another system', unsure: 'Not sure' };
-	const SAYS = Object.assign( { within: 'two working days', suggest: 'Zensical', also: 'MkDocs, Hugo and Jekyll', leader: 'Group leader' }, D.words );
+	const SAYS = Object.assign( { within: 'two working days', suggest: 'Zensical', also: 'MkDocs, Hugo and Jekyll', leader: 'Research group leader' }, D.words );
 	// What the person a site belongs to is called here: a word the institution may set.  STANDING.faculty is that
-	// word as a label; leader is the same word inside a sentence, where "PI" keeps its capitals and "Group leader" does not.
+	// word as a label; leader is the same word inside a sentence, where "PI" keeps its capitals and "Research group leader" does not.
 	STANDING.faculty = SAYS.leader;
 	const leader = /^.[A-Z]/.test( SAYS.leader ) ? SAYS.leader : SAYS.leader.charAt( 0 ).toLowerCase() + SAYS.leader.slice( 1 );
 

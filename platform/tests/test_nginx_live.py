@@ -72,6 +72,7 @@ class SomeoneOutsideTheNamedNetworks(unittest.TestCase):
         for empty in ("banned.map", "held.map", "blocked.conf", "counting.conf"):
             (rules / empty).write_text("", encoding="utf-8")
         (rules / "admin-networks.geo").write_text("default 0;\n10.99.0.0/24 1;\n", encoding="utf-8")
+        (rules / "campus-networks.geo").write_text("default 0;\n10.99.0.0/24 1;\n", encoding="utf-8")
         shutil.copy(PLATFORM / "nginx" / "wordpress.conf", rules / "wordpress.conf")
         shutil.copy(PLATFORM / "nginx" / "off-network.html", rules / "pages" / "off-network.html")
         shutil.copy(PLATFORM / "nginx" / "limits.conf", Path(holder, "limits.conf"))
@@ -189,6 +190,7 @@ ask gone-front lab $U/
 ask gone-post lab -X POST -d log=x $U/wp-login.php
 ask gone-files files $U/
 printf 'default 0;\n127.0.0.1 1;\n' > /etc/nginx/research-web-hosting/admin-networks.geo
+printf 'default 0;\n127.0.0.1 1;\n' > /etc/nginx/research-web-hosting/campus-networks.geo
 nginx -s reload 2>/dev/null; sleep 0.5
 ask in-front lab $U/
 ask in-picture lab $U/wp-content/uploads/picture.txt
@@ -197,8 +199,19 @@ ask in-files files $U/about
 ask in-held held $U/wp-content/uploads/picture.txt
 printf 'default 1;\n' > /etc/nginx/research-web-hosting/admin-networks.geo
 nginx -s reload 2>/dev/null; sleep 0.5
+ask edited-front lab $U/
+printf 'default 0;\n' > /etc/nginx/research-web-hosting/campus-networks.geo
+nginx -s reload 2>/dev/null; sleep 0.5
 ask unnamed-front lab $U/
 ask unnamed-files files $U/
+ask unnamed-signin lab $U/wp-login.php
+ask unnamed-check lab $U/.well-known/acme-challenge/token
+ask unnamed-open open $U/
+ask unnamed-held held $U/wp-content/uploads/picture.txt
+: > /etc/nginx/research-web-hosting/campus-networks.geo
+nginx -s reload 2>/dev/null; sleep 0.5
+ask blank-front lab $U/
+ask blank-files files $U/
 """
 
 
@@ -223,6 +236,7 @@ class ACampusOnlySite(unittest.TestCase):
             (rules / empty).write_text("", encoding="utf-8")
         (rules / "held.map").write_text(CAMPUS_HELD, encoding="utf-8")
         (rules / "admin-networks.geo").write_text("default 0;\n10.99.0.0/24 1;\n", encoding="utf-8")
+        (rules / "campus-networks.geo").write_text("default 0;\n10.99.0.0/24 1;\n", encoding="utf-8")
         for name in ("wordpress.conf", "static.conf"):
             shutil.copy(PLATFORM / "nginx" / name, rules / name)
         for name in ("off-network.html", "campus-only.html"):
@@ -308,10 +322,27 @@ class ACampusOnlySite(unittest.TestCase):
         self.assertEqual((self.said["open-front"]["status"], self.said["open-front"]["body"].strip()), (200, "front page"))
         self.assertEqual(self.said["open-picture"]["body"].strip(), "a picture")
 
-    def test_on_a_host_that_names_no_networks_it_answers_everyone(self):
-        """Why site-hold refuses there, and why --sync and --list say CHECK: if the list is emptied afterwards."""
-        for name in ("unnamed-front", "unnamed-files"):
-            self.assertEqual((self.said[name]["status"], self.said[name]["body"].strip()), (200, "front page"), name)
+    def test_on_a_host_that_stops_naming_its_networks_it_turns_everyone_away(self):
+        """The list as host-prepare writes it with no networks: the sign-in page's lets everybody in, the campus one nobody."""
+        for name in ("unnamed-front", "unnamed-files", "unnamed-signin"):
+            got = self.said[name]
+            self.assertEqual((got["status"], got["retry"]), (503, "3600"), name)
+            self.assertNotIn("front page", got["body"], name)
+
+    def test_a_campus_list_with_nothing_in_it_at_all_turns_everyone_away_too(self):
+        for name in ("blank-front", "blank-files"):
+            got = self.said[name]
+            self.assertEqual((got["status"], got["retry"]), (503, "3600"), name)
+            self.assertNotIn("front page", got["body"], name)
+
+    def test_it_goes_by_its_own_list_and_not_the_sign_in_pages(self):
+        """The sign-in page's list opened to everybody by hand, the campus list still naming this visitor's network."""
+        self.assertEqual((self.said["edited-front"]["status"], self.said["edited-front"]["body"].strip()), (200, "front page"))
+
+    def test_with_no_networks_the_certificate_check_and_every_other_site_are_as_before(self):
+        self.assertEqual((self.said["unnamed-check"]["status"], self.said["unnamed-check"]["body"].strip()), (200, "the token"))
+        self.assertEqual((self.said["unnamed-open"]["status"], self.said["unnamed-open"]["body"].strip()), (200, "front page"))
+        self.assertEqual(self.said["unnamed-held"]["body"].strip(), "sent to WordPress")
 
 
 class TheCampusOnlyPage(unittest.TestCase):

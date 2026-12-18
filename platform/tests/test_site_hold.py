@@ -264,7 +264,8 @@ class AHostThatCannotTellWhoIsOnCampus(unittest.TestCase):
         self.assertTrue(check.startswith("CHECK: "))
         self.assertIn("a.example.test, b.example.test", check)
         self.assertNotIn("c.example.test", check, "a site on hold is still on hold")
-        self.assertIn("answering everyone", check)
+        self.assertIn("turning everyone away, campus included", check)
+        self.assertNotIn("answering everyone", check)
         self.assertNotIn("\n", check)
 
     def test_so_is_one_whose_front_door_is_no_longer_believed(self):
@@ -333,6 +334,16 @@ class TheCommand(unittest.TestCase):
         self.assertIn("not a WordPress site", err)
         self.assertIn("--campus-only", err)
         self.assertEqual(refused.applied, [])
+
+    def test_host_prepare_can_ask_which_sites_are_campus_only(self):
+        asked = Asked(held=CAMPUS)
+        status, out, err = asked.run(["--campus-sites"], UNNAMED)
+        self.assertEqual((status, out, err), (0, "a.example.test, b.example.test\n", ""), "one line, no CHECK, a site on hold left out")
+        status, out, err = Asked().run(["--campus-sites"], UNNAMED)
+        self.assertEqual((status, out, err), (0, "", ""), "nothing when none is")
+        closed = {"sites": {"a.example.test": {"reason": "x", "campus": True, "closed": True}}}
+        self.assertEqual(Asked(held=closed).run(["--campus-sites"], NAMED)[1], "", "closed wins")
+        self.assertEqual((asked.applied, asked.recorded), ([], []))
 
     def test_it_is_refused_with_closed_and_nothing_is_applied(self):
         asked = Asked()

@@ -1,6 +1,6 @@
 # People
 
-[Your roster goes here, grouped by role: the principal investigator, postdoctoral researchers, graduate students, undergraduates, staff.]
+[Your roster goes here, grouped by role: the research group leader, postdoctoral researchers, graduate students, undergraduates, staff.]
 
 [For each person: a name, a role, a sentence on what they work on, and a photo.  Take every photo against the same wall, in the same light.]
 

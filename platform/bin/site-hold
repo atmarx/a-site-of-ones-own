@@ -30,9 +30,10 @@ site's owners see the reason on their dashboard.  It works for a site built
 from files as well as for a WordPress one.  It is refused on a host that
 names no networks, where everyone would count as on campus, and on a host
 behind a front door it has not been told to believe, where every visitor
-looks like the front door.  If the host stops naming its networks later, a
-campus-only site answers everyone again: nothing changes it, and --sync and
---list each print a line starting CHECK: that names the sites.
+looks like the front door.  host-prepare will not take the last network
+away while a site is campus only.  If the list is emptied some other way, a
+campus-only site turns everyone away, campus included, and --sync and --list
+each print a line starting CHECK: that names the sites.
 
 Nothing is deleted and nothing in the site is changed.  One file on the host
 lists what is held, and --release puts the site back exactly as it was.  The
@@ -148,15 +149,20 @@ def campus_check(held, path=SETTINGS):
     sites = ", ".join(sorted(domain for domain, entry in held["sites"].items() if state(entry) == CAMPUS))
     fault = campus_fault(path) if sites else ""
     if fault == "networks":
-        return ("CHECK: campus only, but answering everyone, because this host names no networks: %s.  Nothing has been "
-                "changed.  Name the networks again (host-prepare --admin-networks), or put each on hold, close it or "
-                "release it." % sites)
+        return ("CHECK: campus only, but turning everyone away, campus included, because this host names no networks: "
+                "%s.  Nothing has been changed.  Name the networks again (host-prepare --admin-networks), or put each on "
+                "hold, close it or release it." % sites)
     if fault == "door":
         return ("CHECK: campus only, but nobody can be told to be on campus, because this host is behind a front door it "
                 "has not been told to believe: %s.  Every visitor looks like the front door, so all are let in or all are "
                 "turned away.  Nothing has been changed.  Name the front door (host-prepare --front-door), or put each on "
                 "hold, close it or release it." % sites)
     return ""
+
+
+def campus_sites(held):
+    """The sites that are campus only, in order."""
+    return sorted(domain for domain, entry in held["sites"].items() if state(entry) == CAMPUS)
 
 
 def on_networks(address, networks):
@@ -374,12 +380,19 @@ def main(argv=None, settings=SETTINGS):
     parser.add_argument("--via", default="", help="how the request arrived, such as desk")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--sync", action="store_true", help="rewrite the web server's copy from the list")
+    parser.add_argument("--campus-sites", action="store_true", help=argparse.SUPPRESS)
     arguments = parser.parse_args(argv)
 
     if os.geteuid() != 0:
         print("Run this as root (sudo).", file=sys.stderr)
         return 2
     held = load()
+    if arguments.campus_sites:
+        # For host-prepare: the campus-only sites on one line, or nothing.
+        sites = campus_sites(held)
+        if sites:
+            print(", ".join(sites))
+        return 0
     if arguments.sync:
         try:
             apply(held)

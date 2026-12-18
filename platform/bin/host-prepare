@@ -90,7 +90,7 @@ set -Eeuo pipefail
 # to expect to wait ("two working days").  --suggested-generator and
 # --other-generators are what the request form names for a site built from
 # files ("Zensical"; "MkDocs, Hugo and Jekyll").  --owner-called is what the
-# desk calls the person a site belongs to: "Group leader" unless you say
+# desk calls the person a site belongs to: "Research group leader" unless you say
 # otherwise ("Principal investigator", "PI", "Lab director"), up to 40
 # characters.  Each is plain words, and an empty value ("") goes back to the
 # platform's own.
@@ -207,6 +207,7 @@ readonly DEFAULT_SITE_FILE='/etc/nginx/conf.d/research-web-hosting-default.conf'
 readonly SETTINGS_FILE='/etc/research-web-hosting-platform.conf'
 readonly BANNED_MAP='/etc/nginx/research-web-hosting/banned.map'
 readonly ADMIN_NETWORKS_FILE='/etc/nginx/research-web-hosting/admin-networks.geo'
+readonly CAMPUS_NETWORKS_FILE='/etc/nginx/research-web-hosting/campus-networks.geo'
 readonly TRACKER='/usr/local/lib/research-web-hosting/counting-script.js'
 readonly WP_CLI_VERSION='3.0.0'
 readonly WP_CLI_SHA512='52bf45fa89a98f67573a182cad2752a70c116611ea23bc8b086cc34897cf2479f487146ddb211431980f09a9b3df79bb4e32715abed53f5a6b77b1957729f9c2'
@@ -391,6 +392,16 @@ for named in "front_door:--front-door" "never_ban:--never-ban" "admin_networks:-
     exit 2
   fi
 done
+# A campus-only site is kept to the networks named here.  Taking the last of
+# them away would leave it nothing to be kept to, so that is refused while
+# any site is campus only, before anything on the host is changed.
+if [[ -z "${admin_networks}" && -x "${PLATFORM_DIR}/bin/site-hold" ]]; then
+  campus_only_sites=$("${PLATFORM_DIR}/bin/site-hold" --campus-sites 2>/dev/null || true)
+  if [[ -n "${campus_only_sites}" ]]; then
+    echo "These sites are campus only, and with no networks named there is no campus to keep them to: ${campus_only_sites}.  Nothing has been changed.  Name the networks (--admin-networks 192.0.2.0/24), or first release each site, put it on hold or close it (site-hold)." >&2
+    exit 2
+  fi
+fi
 if [[ ! "${reboot_window}" =~ ^[A-Za-z0-9\ :*.,/~-]{1,80}$ ]]; then
   echo "Not a time for --reboot-window: ${reboot_window:0:90}.  It is a systemd calendar time, such as \"Sun *-*-* 05:30:00\"." >&2
   exit 2
@@ -698,7 +709,22 @@ install -d -m 0755 "${NGINX_RULES_DIR}"
     done
   fi
 } > "${ADMIN_NETWORKS_FILE}.candidate"
+# Who is on campus, for a campus-only site (site-hold --campus-only): the same
+# networks, checked just above, and the opposite answer where there are none.
+# No list is nobody here, so a campus-only site on a host that stops naming
+# its networks turns everyone away and is never opened to everyone.
+{
+  echo '# Written by host-prepare (--admin-networks).  1 means on campus.  No networks is nobody.'
+  echo 'default 0;'
+  if [[ -n "${admin_networks}" ]]; then
+    IFS=',' read -r -a campus_network_list <<< "${admin_networks}"
+    for network in "${campus_network_list[@]}"; do
+      echo "${network} 1;"
+    done
+  fi
+} > "${CAMPUS_NETWORKS_FILE}.candidate"
 mv -- "${ADMIN_NETWORKS_FILE}.candidate" "${ADMIN_NETWORKS_FILE}"
+mv -- "${CAMPUS_NETWORKS_FILE}.candidate" "${CAMPUS_NETWORKS_FILE}"
 install -m 0644 "${PLATFORM_DIR}/nginx/limits.conf" /etc/nginx/conf.d/research-web-hosting-limits.conf
 # So does the list of centrally switched-off plugins and themes.
 [[ -f "${NGINX_RULES_DIR}/blocked.conf" ]] || install -m 0644 /dev/null "${NGINX_RULES_DIR}/blocked.conf"

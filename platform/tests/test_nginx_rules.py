@@ -143,8 +143,29 @@ class SitesMadeCampusOnly(unittest.TestCase):
     BLOCK = SITE[SITE.index("if ($research_web_hosting_campus_only) {"):SITE.index("# The sign-in page and the dashboard, asked for from outside")]
 
     def test_it_is_the_sites_number_the_visitors_network_and_the_certificate_check(self):
-        self.assertIn('map "$research_web_hosting_held_state:$research_web_hosting_admin_network:$research_web_hosting_certificate_check" '
-                      "$research_web_hosting_campus_only {\n    default 0;\n    \"3:0:0\" 1;\n}", LIMITS)
+        self.assertIn('map "$research_web_hosting_held_state:$research_web_hosting_campus_network:$research_web_hosting_certificate_check" '
+                      "$research_web_hosting_campus_only {\n    default     0;\n    \"3:1:0\"     0;\n    ~^3:.*:0$   1;\n}", LIMITS)
+
+    def test_who_is_on_campus_is_its_own_list_where_no_networks_is_nobody(self):
+        self.assertIn("geo $research_web_hosting_campus_network {\n    include /etc/nginx/research-web-hosting/campus-networks.geo;\n}", LIMITS)
+        self.assertNotIn("$research_web_hosting_admin_network:$research_web_hosting_certificate_check", LIMITS,
+                         "the sign-in page's list lets everybody in when it is empty; campus only must not go by it")
+        prepare = (NGINX.parent / "bin" / "host-prepare").read_text(encoding="utf-8")
+        written = prepare[prepare.index("# Who is on campus, for a campus-only site"):prepare.index('mv -- "${CAMPUS_NETWORKS_FILE}.candidate"')]
+        self.assertIn("  echo 'default 0;'\n  if [[ -n \"${admin_networks}\" ]]; then", written, "nobody first, whatever is named")
+        self.assertNotIn("default 1", written)
+        self.assertLess(prepare.index('mv -- "${CAMPUS_NETWORKS_FILE}.candidate"'), prepare.index("/etc/nginx/conf.d/research-web-hosting-limits.conf"),
+                        "the file is there before the rules that include it")
+
+    def test_host_prepare_will_not_take_the_last_network_away_while_a_site_is_campus_only(self):
+        prepare = (NGINX.parent / "bin" / "host-prepare").read_text(encoding="utf-8")
+        refusal = prepare[prepare.index('if [[ -z "${admin_networks}" && -x "${PLATFORM_DIR}/bin/site-hold" ]]; then'):]
+        refusal = refusal[:refusal.index("\nfi\n")]
+        self.assertIn('"${PLATFORM_DIR}/bin/site-hold" --campus-sites', refusal)
+        self.assertIn("Nothing has been changed.", refusal)
+        self.assertIn("exit 2", refusal)
+        self.assertLess(prepare.index("--campus-sites"), prepare.index("install -d -m 0755 \"${NGINX_RULES_DIR}\""),
+                        "refused before anything on the host is written")
 
     def test_it_is_decided_where_closed_is_and_before_anything_is_handed_out(self):
         for rules in (SITE, self.STATIC):

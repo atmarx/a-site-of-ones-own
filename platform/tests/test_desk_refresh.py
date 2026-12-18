@@ -2092,9 +2092,9 @@ class TheDesksOwnWords(unittest.TestCase):
         self.assertEqual(len(tool.desk_settings("OWNER_CALLED='%s'\n" % ("x" * 60))["words"]["leader"]), 40, "a label beside a name")
         self.assertNotIn("leader", tool.desk_settings("OWNER_CALLED=''\n")["words"], "unset is left to the page's own")
         page = (PLATFORM / "desk" / "dash.js").read_text(encoding="utf-8")
-        self.assertIn("leader: 'Group leader' }, D.words );", page)
+        self.assertIn("leader: 'Research group leader' }, D.words );", page)
         self.assertIn("STANDING.faculty = SAYS.leader;", page)
-        # Inside a sentence the word is lower-case, unless it is initials: "its group leader", "its PI".
+        # Inside a sentence the word is lower-case, unless it is initials: "its research group leader", "its PI".
         self.assertIn("/^.[A-Z]/.test( SAYS.leader ) ? SAYS.leader : SAYS.leader.charAt( 0 ).toLowerCase() + SAYS.leader.slice( 1 );", page)
         self.assertNotIn("aculty member", page, "the desk names nobody's rank")
         self.assertIn("'Who leads the group', either( 'Research group leaders and PIs: whoever leads the group, whether or not they are the PI on a grant.", page)

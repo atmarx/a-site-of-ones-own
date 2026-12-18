@@ -158,6 +158,34 @@ The owner reviews on the **real site** (not just in the chat) and approves.
 us drafts, revisions, and preview links for free; the hero and page edits set
 cleanly on a draft.
 
+#### The proofing view: a diff before the yes
+
+(xram, 2026-12-17: *"it should have a way to proof text with a diff, so someone can
+see when it suggests what it's suggesting vs the original."*)
+
+A staged change isn't reviewable until the owner can see **exactly what changed**.
+So Mode 1's approval screen is a **diff — original beside suggestion** — shown in
+the rail before the yes.
+
+- **Short thing first:** what changed, in the sentence it changed in; the whole
+  page's diff folded below. (Same progressive-disclosure rule as everywhere else.)
+- **The rail draws the diff itself from both texts — it never trusts the model's
+  account of what it changed.** A model that says "I fixed two typos" and quietly
+  altered a claim is the exact failure this screen exists to catch. So the propose
+  ability returns *both* sides (or the draft id and the live page), and the diff is
+  computed from them, not narrated by the assistant.
+- **Accessibility — this must read as structure, not color.** A red/green diff is
+  invisible to a screen-reader user and ambiguous to a colorblind one. Use real
+  `<ins>`/`<del>` (announced as "insertion"/"deletion"), back the color with a
+  text marker, and make the removed/added runs navigable — it has to read as
+  "removed X, added Y," never as color alone. This is the accessible version *by
+  construction*, not a retrofit.
+- **Reuse, don't reinvent:** WordPress already keeps both sides. A proposal saved
+  as a revision/draft is comparable by WordPress's own revisions screen, and our
+  `import-pages --diff` / `--versions` already render two versions of a page side
+  by side for the guide loaders. The proofing view is the same job — theirs, ours,
+  what differs — so start from that code.
+
 ### Mode 2 — Navigate and coach (the MCP cannot, or should not)
 
 For changes that are owner-only, outside the MCP's reach, or a judgment call we
@@ -300,7 +328,15 @@ requested politely of the model. An injected instruction can make the copilot
 1. **Is the served model good enough at instruction-following and tool use to
    drive the wizard and the stage-and-approve flow reliably?** A general chatbot
    tolerates a so-so model; a copilot that proposes real edits does not — one bad
-   suggestion and faculty stop trusting it. **This gates everything.** (Andrew.)
+   suggestion and faculty stop trusting it. **This gates everything.** (Andrew: the
+   likely candidates are GPT Terra, Sol for code, Sonnet if we get Claude through
+   Foundry, and at home Qwen3.8-27B or Qwen4-35B — open which can *write*.) It is
+   answerable by a **trial**, not a guess: a fixed set of small jobs (proof this
+   paragraph and change nothing else; write alt text for this picture; stage a
+   title change and stop), same context each time, scored by whether the **diff
+   holds only what was asked** — run at home on the two local models first. The
+   trial set is the first tools turned into cases (Marvin/eval to own; Hogarth
+   raised it).
 2. **Does our LibreChat do MCP tool-calling the way we need** (enough to drive the
    propose-only abilities), and **does it embed cleanly** (SSO through an iframe,
    CSP, theming to brand + our a11y standard)? Verify, don't assume.

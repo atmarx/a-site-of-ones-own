@@ -38,7 +38,7 @@ inside the site.
 A slide-over panel, available **once the owner is logged in**, docked to the edge
 of wp-admin.
 
-- **Collapsed by default:** a slim labelled tab on the right edge — an icon plus
+- **Collapsed by default:** a slim labeled tab on the right edge — an icon plus
   a few words ("Need a hand?"), never a mystery dot. Always present once signed
   in, so help is offered, not hidden.
 - **Flies out as an overlay, not a push.** The panel floats over the right of the
@@ -46,7 +46,7 @@ of wp-admin.
   the editor to a true split — is a possible later upgrade; overlay is v1 because
   the block editor is itself an iframe and shoving it around every toggle is
   janky.)
-- **Right-docked** on a laptop (content reads left and centre, help waits right).
+- **Right-docked** on a laptop (content reads left and center, help waits right).
   On a phone it is **not** a side rail — it is a bottom sheet that rises to
   full-screen. A rail does not exist at 390px.
 - **Never auto-pops.** The tab invites; the panel does not fling open on load and
@@ -59,9 +59,9 @@ Accessibility (non-negotiable, same standard as everything else — see
 - The tab is a real `<button>` with `aria-expanded`.
 - Opening moves focus into the panel; **Escape** collapses it and returns focus
   to the tab.
-- The fly-out honours `prefers-reduced-motion`: for those users the panel simply
+- The fly-out honors `prefers-reduced-motion`: for those users the panel simply
   appears, no swoosh.
-- The panel is a labelled region/dialog; the toggle state is announced.
+- The panel is a labeled region/dialog; the toggle state is announced.
 
 The *inside* of the panel is LibreChat, which carries its own accessibility. How
 keyboard- and screen-reader-clean LibreChat is becomes a real adoption question —
@@ -197,21 +197,21 @@ fakes success and never silently fails; at a wall it becomes a guide.
 The mechanism is also the safety boundary. The copilot is in a cross-origin
 iframe and **structurally cannot** reach into wp-admin and click things — good.
 So wayfinding goes through a **small, origin-checked `postMessage` whitelist**
-our plugin exposes: the copilot may send "take them to Styles → Colours and
-spotlight the colour control"; our page decides whether to honour it; that is
+our plugin exposes: the copilot may send "take them to Styles → Colors and
+spotlight the color control"; our page decides whether to honor it; that is
 *all* it can send. The copilot can point; it cannot secretly act. (Vex: validate
-`event.origin`, honour only an allow-list of named wayfinding actions, never
+`event.origin`, honor only an allow-list of named wayfinding actions, never
 arbitrary script.)
 
 **Coach mode must be focus-first, not glow-first.** A visual spotlight on a
 button is useless to a screen-reader user. "I've taken you there" has to mean:
 move keyboard focus to the actual control, and say in words "you're on the accent
-colour control now — press Enter to open it." Focus plus spoken instruction; the
+color control now — press Enter to open it." Focus plus spoken instruction; the
 glow is an extra for sighted users, never the mechanism. Building coach mode as a
 highlight alone would exclude exactly the users the accessibility work is for.
 
 Mode 2 needs a **control map** — "to change the accent, it's Appearance → Styles
-→ Colours" — kept in step with the theme and editor so directions don't rot when
+→ Colors" — kept in step with the theme and editor so directions don't rot when
 WordPress moves a panel. A maintenance string to budget for, not a surprise.
 
 ### The per-ability flag

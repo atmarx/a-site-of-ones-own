@@ -28,7 +28,7 @@ queue**, **opened folds at 320px**, and the **WordPress editor flow**.
 - The forms in the mock do nothing — every "submit" is drawn, not wired.  So the
   *outcome* of asking for a site, naming someone, inviting, or publishing a zip is
   not testable here.  I tested the drawing, the fields, the reveal logic and the a11y.
-- The map (hierloom) is not in the repo, so its keyboard/filter behaviour is untested
+- The map (hierloom) is not in the repo, so its keyboard/filter behavior is untested
   (as the prior audit also noted).
 - Real page-view figures, real host data at hundreds-of-sites scale, real notices.
 - No screen reader (NVDA/VoiceOver) and no real users — accessible *names* below come
@@ -199,9 +199,9 @@ rule: **`target-size`**.  The failing elements are the **(i) info-button
   390 (axe measured it at 5.7×18).
 
 Elsewhere on the desk the same 18px (i) passes *only by spacing* (a 24px circle around
-it happens not to touch a neighbour).  That's why the prior pass, scanning folded
+it happens not to touch a neighbor).  That's why the prior pass, scanning folded
 reader views, reported 0 — it never opened the forms where the (i)s crowd their
-neighbours.  Fix is a sizing one: give the (i) summary a 24×24 hit area (the guide did
+neighbors.  Fix is a sizing one: give the (i) summary a 24×24 hit area (the guide did
 exactly this for its fold toggles in finding G3 — draw the mark where it is, pad the
 box out to 24).
 
@@ -379,7 +379,7 @@ button on an already-published post reads "Save" while the snackbar says "Post u
   Findings #2, #5 and #6 are the ones most worth confirming by ear — they're about what
   a screen reader *announces*, and my evidence is the Chromium accessibility tree, not
   listening.
-- **The map (hierloom)** — not in the repo; its keyboard/filter behaviour is untested.
+- **The map (hierloom)** — not in the repo; its keyboard/filter behavior is untested.
 - **Scale** — the outline at hundreds of sites; nothing here pages or searches.
 
 ## What wasn't checked

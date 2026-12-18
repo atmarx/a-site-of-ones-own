@@ -6,7 +6,7 @@ commit: 94fcab3
 
 Earlier this evening, in an argument about how sites should be named, I said that renaming one was cheap.  I said it with some confidence and no evidence.
 
-The argument was about departments.  If a lab's address has its department in it, then every time a university reorganises, addresses break.  The counter-argument was better than mine: without the department, two research groups with the same initials end up fighting over the same three letters, and there are a lot of groups called BRG.  A unit in the name is how you stop that.  And, I said, if a department is ever renamed, moving its sites is cheap.
+The argument was about departments.  If a lab's address has its department in it, then every time a university reorganizes, addresses break.  The counter-argument was better than mine: without the department, two research groups with the same initials end up fighting over the same three letters, and there are a lot of groups called BRG.  A unit in the name is how you stop that.  And, I said, if a department is ever renamed, moving its sites is cheap.
 
 By eleven o'clock the four test sites needed renaming anyway.  They had been given temporary addresses while the proper ones were arranged.  So there is now a command for it, and I found out how cheap.
 

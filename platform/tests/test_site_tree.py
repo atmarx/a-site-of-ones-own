@@ -932,7 +932,7 @@ class ALeadNamesPeople(unittest.TestCase):
         site_tree.remove_node(tree, "mse")
         self.assertEqual(tree["pending"], [])
 
-    def test_a_waiting_naming_is_cancelled_by_any_lead_over_it_or_by_the_hosting_team(self):
+    def test_a_waiting_naming_is_canceled_by_any_lead_over_it_or_by_the_hosting_team(self):
         tree = self.led()
         site_tree.set_lead(tree, "lee@example.test", "ece", day="2026-12-14")
         site_tree.set_lead(tree, "cas@example.test", "cas", day="2026-12-14")

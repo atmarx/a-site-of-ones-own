@@ -47,10 +47,10 @@
   background-repeat: no-repeat;
 }
 /* A picture the site chose (extra.group.hero_image), never one the skin forces.
-   Its own element, so its url() resolves against the page.  Full colour and
+   Its own element, so its url() resolves against the page.  Full color and
    full bleed: the site's photograph is the welcome.  A scrim (below) keeps the
    type readable over it.  --rg-hero-image-ok is 0 when the hero's type sits on
-   both sides of the band's colour, where one scrim can't guarantee contrast. */
+   both sides of the band's color, where one scrim can't guarantee contrast. */
 .rg-hero__image {
   position: absolute;
   inset: 0;
@@ -60,7 +60,7 @@
   opacity: var(--rg-hero-image-ok, 0);
   pointer-events: none;
 }
-/* The grounding: an eased rise of the band's own colour from the foot, so the
+/* The grounding: an eased rise of the band's own color from the foot, so the
    band settles into the page below and the photograph reads as a welcome, not a
    floating tile.  Many close stops, so there's no line where a plain fade would
    end.  This layer sets the mood; the words' own contrast is guaranteed by the
@@ -80,11 +80,11 @@
       color-mix(in srgb, var(--rg-hero-bg) 22%, transparent) 74%,
       transparent 100%);
 }
-/* The words' own backing: a feathered pool of the band's colour that travels
+/* The words' own backing: a feathered pool of the band's color that travels
    with the text, solid behind every word and fading to nothing beyond it.  This
    is what guarantees contrast — not the band-wide layer above — so it holds
    wherever the text sits, however long it runs and however bright the
-   photograph.  The full-colour photo still shows everywhere the text isn't: to
+   photograph.  The full-color photo still shows everywhere the text isn't: to
    the sides, above a short block, between the two columns.  (WCAG 1.4.3)
    Picture only. */
 .rg-hero:has(.rg-hero__image) .rg-hero__text,

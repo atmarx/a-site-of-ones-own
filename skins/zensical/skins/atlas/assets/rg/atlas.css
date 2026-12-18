@@ -71,10 +71,10 @@
   background-repeat: no-repeat;
 }
 /* A picture the site chose (extra.group.hero_image), never one the skin forces.
-   Its own element, so its url() resolves against the page.  Full colour and
+   Its own element, so its url() resolves against the page.  Full color and
    full bleed: the site's photograph is the poster's ground.  The scrim (below)
    keeps the type readable over it.  --rg-hero-image-ok is 0 when the hero's
-   type sits on both sides of the band's colour, where one scrim can't
+   type sits on both sides of the band's color, where one scrim can't
    guarantee contrast. */
 .rg-hero__image {
   position: absolute;
@@ -85,7 +85,7 @@
   opacity: var(--rg-hero-image-ok, 0);
   pointer-events: none;
 }
-/* The scrim: the band's own colour, solid through the whole zone the poster's
+/* The scrim: the band's own color, solid through the whole zone the poster's
    name and facts sit in, easing to clear at the very top where the photograph
    shows.  Atlas's poster is tall and its type fills most of the band, so the
    solid core runs higher than banner's.  Many close stops, so there's no line
@@ -108,11 +108,11 @@
       color-mix(in srgb, var(--rg-hero-bg) 18%, transparent) 76%,
       transparent 100%);
 }
-/* The poster's words sit over feathered pools of the band's colour that travel
+/* The poster's words sit over feathered pools of the band's color that travel
    with the text — one behind the name block, one behind the row of facts — each
    solid behind its words and fading to nothing beyond them.  This guarantees
    the type's contrast however long the poster runs and however bright the
-   photograph, so every hero pair the build checks holds.  The full-colour photo
+   photograph, so every hero pair the build checks holds.  The full-color photo
    still shows above the name, between the blocks, and out to the sides.
    (WCAG 1.4.3)  Picture only. */
 .rg-hero:has(.rg-hero__image) .rg-hero__inner {

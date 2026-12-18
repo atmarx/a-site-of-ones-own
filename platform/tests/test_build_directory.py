@@ -118,7 +118,7 @@ class SettingsTests(unittest.TestCase):
         loaded = tool.load_settings(REPOSITORY / "platform" / "directory.example.json")
         self.assertIn("chem", loaded["units"])
 
-    def test_a_misspelt_setting_is_refused(self):
+    def test_a_misspelled_setting_is_refused(self):
         with tempfile.NamedTemporaryFile("w", suffix=".json") as handle:
             json.dump({"titel": "x"}, handle)
             handle.flush()

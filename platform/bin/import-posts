@@ -175,14 +175,14 @@ def named_topics(value, topics):
         return []
     if not topics:
         raise EntryError("the entry names topics, and the log has no topics.json to say what they are")
-    spelt = {name.lower(): name for name in topics}
-    missing = [word for word in wanted if word.lower() not in spelt]
+    spelled = {name.lower(): name for name in topics}
+    missing = [word for word in wanted if word.lower() not in spelled]
     if missing:
         raise EntryError("topics: %s is not one of the topics (%s)" % (", ".join("'%s'" % word for word in missing), ", ".join(topics)))
     kept = []
     for word in wanted:
-        if spelt[word.lower()] not in kept:
-            kept.append(spelt[word.lower()])
+        if spelled[word.lower()] not in kept:
+            kept.append(spelled[word.lower()])
     return kept
 
 

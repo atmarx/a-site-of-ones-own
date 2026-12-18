@@ -90,7 +90,7 @@ Installed for a group that asks and has the need, not by default.
 | Redirects after a page moves | **Redirection** | One developer | Watch |
 | People page, on sites that already use it | **Team Members** | One developer | Provisional |
 
-Most groups do not need a calendar; a dated post does the job.  Redirection is a support-team tool: it is what keeps old links alive when a site is reorganised or migrated in.  It is one person's project, which the bar above says should worry us, and it is on watch for that reason alone.  It is current, it has two million installs, and what it holds is a list of redirects that exports to a file — if it has to go, its content goes with us.
+Most groups do not need a calendar; a dated post does the job.  Redirection is a support-team tool: it is what keeps old links alive when a site is reorganized or migrated in.  It is one person's project, which the bar above says should worry us, and it is on watch for that reason alone.  It is current, it has two million installs, and what it holds is a list of redirects that exports to a file — if it has to go, its content goes with us.
 
 ## Plugins the platform installs for itself
 

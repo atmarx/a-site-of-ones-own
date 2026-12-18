@@ -40,15 +40,15 @@ Put one in the site's `docs/` and name it in `mkdocs.yml`:
 extra:
   group:
     hero_image: assets/hero.webp     # the site's own file; an outside address is ignored
-    hero_image_strength: 0.3         # optional, 0.05 to 0.6
 ```
 
-`banner` and `atlas` lay it under the band in grayscale.  The brand only decides
-how: it darkens under light type and lightens under dark, so it can only add
-contrast.  `paper` and `bench` have no band and draw none.  A wide picture with
-an even spread of fine marks works best: contours, a microscope field, a star
-plate.  [`hero-images/`](hero-images/) has five starters to copy.
-`HERO=hero-images/diatoms.webp bin/preview banner walkthrough` tries one.
+Every skin shows it in full color.  `banner` and `atlas` set the group's name
+over it, on a backing of the band's own color that travels with the words, so
+the type stays readable over any picture.  `paper` and `bench` set it as a lead
+photograph above the title.  A wide picture (about 21:9) with nothing written in
+it works best.  [`hero-images/`](hero-images/) has thirteen starters to copy,
+eight in color and five in grayscale.
+`HERO=hero-images/ocean.webp bin/preview banner walkthrough` tries one.
 
 **Pictures** are never in the kit.  A person on a People page is matched by
 their `id`, or by their name as a slug ("Dr. Ada Lovelace" → `ada-lovelace`),

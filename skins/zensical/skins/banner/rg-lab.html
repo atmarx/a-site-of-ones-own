@@ -13,6 +13,9 @@
 {% extends "main.html" %}
 {% import "partials/rg/href.html" as rg with context %}
 
+{#- Home opens with its own hero, not the inner pages' strip. -#}
+{% block rg_page_hero %}{% endblock %}
+
 {% block tabs %}
   {{ super() }}
   {% set g = config.extra.group %}

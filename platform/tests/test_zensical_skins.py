@@ -132,3 +132,19 @@ class ASitesHeroPictureIsTheSitesAndOnlyAddsContrast(unittest.TestCase):
             self.assertIn("{%- if g.hero_image and '://' not in g.hero_image and g.hero_image[:2] != '//' %}", hero, skin)
             css = "".join(p.read_text() for p in (self.KIT / "skins" / skin / "assets" / "rg").glob("*.css"))
             self.assertIn("var(--rg-hero-image-ok, 0)", css, skin)
+
+    def test_inner_pages_get_a_strip_of_the_sites_own_picture_and_home_keeps_its_hero(self):
+        """xram 2026-12-18: "the heros look great on every page, even with a smaller header"."""
+        for skin in ("banner", "atlas", "paper", "bench"):
+            root = self.KIT / "skins" / skin
+            strip = (root / "partials" / "rg" / "page-hero.html").read_text()
+            # The site's own file only, the same rule as the home hero; a page may name another or none.
+            self.assertIn("{%- if pic and pic is string and '://' not in pic and pic[:2] != '//' %}", strip, skin)
+            self.assertIn("page.meta.hero_image is defined", strip, skin)
+            # Decorative: no words on it, hidden from screen readers.
+            self.assertIn('class="rg-page-hero" aria-hidden="true"', strip, skin)
+            self.assertNotRegex(strip, r"page\.title|<h[1-6]", skin)
+            self.assertIn('{% block rg_page_hero %}{% include "partials/rg/page-hero.html" %}{% endblock %}',
+                          (root / "main.html").read_text(), skin)
+            for home in ("rg-lab.html", "rg-core.html", "rg-collab.html"):
+                self.assertIn("{% block rg_page_hero %}{% endblock %}", (root / home).read_text(), f"{skin}/{home}")

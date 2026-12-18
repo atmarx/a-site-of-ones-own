@@ -457,3 +457,36 @@
   margin-top: var(--rg-space-xs);
   font-size: var(--rg-small-size);
 }
+
+/* An inner page's picture strip (partials/rg/page-hero.html): the home hero's
+   smaller cousin.  Full bleed under the navigation, short, and settling into the
+   page with an eased fade to its surface, many close stops so the fade has no
+   visible end.  Decorative: no words sit on it, so it costs no contrast. */
+.rg-page-hero__frame.md-grid {
+  max-width: none;
+  margin: 0;
+}
+.rg-page-hero__image {
+  position: relative;
+  height: clamp(6rem, 15vw, 12rem);
+  background-size: cover;
+  background-position: center;
+}
+.rg-page-hero__image::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom,
+    transparent 45%,
+    color-mix(in srgb, var(--md-default-bg-color) 6%, transparent) 55%,
+    color-mix(in srgb, var(--md-default-bg-color) 18%, transparent) 65%,
+    color-mix(in srgb, var(--md-default-bg-color) 38%, transparent) 75%,
+    color-mix(in srgb, var(--md-default-bg-color) 64%, transparent) 85%,
+    color-mix(in srgb, var(--md-default-bg-color) 88%, transparent) 94%,
+    var(--md-default-bg-color) 100%);
+}
+@media print {
+  .rg-page-hero {
+    display: none;
+  }
+}

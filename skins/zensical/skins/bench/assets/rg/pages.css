@@ -448,3 +448,32 @@
   gap: var(--rg-space-xs) var(--rg-space-md);
   font-size: var(--rg-small-size);
 }
+
+/* An inner page's picture strip (partials/rg/page-hero.html): the home lead
+   photograph's smaller cousin, in the column with the same soft corners, the
+   page's title on the paper below it.  Decorative: no words sit on it. */
+.rg-page-hero__frame {
+  padding: var(--rg-space-lg) 0.8rem 0;
+}
+.rg-page-hero__image {
+  aspect-ratio: 16 / 5;
+  background-size: cover;
+  background-position: center;
+  border-radius: var(--rg-radius-sm);
+}
+@media screen and (min-width: 60em) {
+  .rg-page-hero__image {
+    aspect-ratio: 32 / 5;
+  }
+}
+@media screen and (min-width: 76.25em) {
+  .rg-page-hero__frame {
+    padding-left: 1.2rem;
+    padding-right: 1.2rem;
+  }
+}
+@media print {
+  .rg-page-hero {
+    display: none;
+  }
+}

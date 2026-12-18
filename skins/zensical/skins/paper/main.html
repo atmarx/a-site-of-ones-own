@@ -6,3 +6,10 @@
   {{ super() }}
   {% include "partials/rg/styles.html" %}
 {% endblock %}
+
+{#- Every page but home gets the picture strip under the navigation.  The home
+    templates set rg_page_hero empty: they open with their own hero. -#}
+{% block tabs %}
+  {{ super() }}
+  {% block rg_page_hero %}{% include "partials/rg/page-hero.html" %}{% endblock %}
+{% endblock %}

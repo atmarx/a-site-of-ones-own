@@ -1,0 +1,15 @@
+{#- An inner page's picture: a short strip under the navigation, the home
+    hero's smaller cousin.  The site's hero_image by default; a page's own
+    hero_image (front matter) picks another, and hero_image: false shows none.
+    The site's own file only: nothing is fetched from another site.  No words
+    sit on it, so it never costs the page any contrast. -#}
+{% set g = config.extra.group %}
+{% set pic = g.hero_image %}
+{% if page and page.meta and page.meta.hero_image is defined %}{% set pic = page.meta.hero_image %}{% endif %}
+{%- if pic and pic is string and '://' not in pic and pic[:2] != '//' %}
+<div class="rg-page-hero" aria-hidden="true">
+  <div class="rg-page-hero__frame md-grid">
+    <div class="rg-page-hero__image" style="background-image: url('{{ pic | url }}');"></div>
+  </div>
+</div>
+{%- endif %}

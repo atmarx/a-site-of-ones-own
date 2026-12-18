@@ -50,6 +50,19 @@ it works best.  [`hero-images/`](hero-images/) has thirteen starters to copy,
 eight in color and five in grayscale.
 `HERO=hero-images/ocean.webp bin/preview banner walkthrough` tries one.
 
+Every other page gets a short strip of the same picture under the navigation,
+with the page's title on the page below it.  It's full width in `banner` and
+`atlas`, and framed in the column in `paper` and `bench`.  A page can choose its
+own picture or none in its front matter:
+
+```yaml
+---
+hero_image: assets/microscope.webp   # this page's own strip
+---
+```
+
+`hero_image: false` leaves the strip off that page.
+
 **Pictures** are never in the kit.  A person on a People page is matched by
 their `id`, or by their name as a slug ("Dr. Ada Lovelace" → `ada-lovelace`),
 against `ID.jpg`, `.webp` or `.png` in the folder `PHOTOS` names; `bin/preview`

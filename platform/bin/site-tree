@@ -118,6 +118,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import desk_hellos  # noqa: E402  (beside this file)
 import letter_count  # noqa: E402  (beside this file)
+import site_requests  # noqa: E402  (beside this file)
 import site_tree  # noqa: E402  (beside this file)
 import tree_letters  # noqa: E402
 
@@ -356,6 +357,29 @@ def desk_named():
     return ""
 
 
+def asks_since(since, now=None, path=None):
+    """Those who asked at the desk to help since a day and have no answer that counts: [a sentence each].
+
+    With now, each is closed as a no, which is the undo's half for them;
+    without, they are only listed.  The requests are the hosting team's
+    list, kept apart from the tree, so it is this command and not the
+    tree that reads them.
+    """
+    path = path or site_requests.REQUESTS_FILE
+    try:
+        if now is None:
+            data, _ = site_requests.load(path)
+            return ["asking  %s to help on %s, asked on %s (%s, %s)" % (one["by"], one["unit"], one["at"][:10], one["id"], one["status"])
+                    for one in data["requests"]
+                    if one["kind"] == site_requests.HELP and one["status"] in site_requests.OPEN and one["at"][:10] >= since]
+        with site_requests.changing(path) as data:
+            return ["%s: %s asked at the desk on %s to help look after %s.  The request was closed as a no; they can ask again." % (
+                one["id"], one["by"], one["at"][:10], one["unit"]) for one in site_requests.let_go_since(data, since, now)]
+    except (site_requests.Unreadable, site_requests.Refused, OSError):
+        return ["LOOK: the requests for sites could not be read, so those who asked to help since %s are not %s.  "
+                "`site-requests` says what is wrong." % (since, "listed" if now is None else "closed")]
+
+
 def cut_desk():
     """What the desk shows is cut from this tree, so it is cut again after any change to it."""
     if not desk_named():
@@ -502,8 +526,11 @@ def main(argv=None):
             return 1
         for code, address, lead, day, state in found:
             print("%s  %s on %s, asked for by %s on %s" % (state, address, code, lead, day))
+        asks = asks_since(arguments.since.strip())
+        for sentence in asks:
+            print(sentence)
         print("%d named from the desk or waiting, since %s.%s" % (
-            len(found), arguments.since.strip(), "  --undo takes them off and lets the waiting go." if found else ""))
+            len(found), arguments.since.strip(), "  --undo takes them off and lets the waiting go." if found or asks else ""))
         # Root's own record of what the desk said, as it said it.  Nothing is undone about these: an account on
         # the desk is a reader's and stands nowhere.  They are for a person to read against who was named.
         try:
@@ -572,6 +599,8 @@ def main(argv=None):
                 letters = tree_letters.taken_back(tree, host_settings(), person, where, asker, "")
             elif arguments.undo:
                 said = site_tree.undo_from_desk(tree, arguments.since.strip())
+                # And whoever asked to help in that time: a request left open is one an honest lead could still say yes to.
+                said = said + asks_since(arguments.since.strip(), now)
             elif arguments.ask_name:
                 # The person named has to be told, or the day's wait is no check at all.  Someone told of a naming
                 # within the day would not be written to again, so a second ask waits for tomorrow.

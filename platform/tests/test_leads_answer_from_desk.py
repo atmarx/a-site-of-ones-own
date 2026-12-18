@@ -234,6 +234,55 @@ class TheDayIsOver(unittest.TestCase):
         self.assertEqual([one["status"] for one in data["requests"]], ["made", "waiting"])
 
 
+class AfterADeskWasBrokenInto(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.requests = os.path.join(self.folder.name, "requests.json")
+        kept = tree()
+        with site_requests.changing(self.requests) as data:
+            site_requests.ask_help(data, NED, "chem", "", "", "2026-12-09T09:00:00Z", kept)
+            site_requests.ask_help(data, LEE, "geo", "comms", "", STAMP, kept)
+            site_requests.ask_help(data, SAM, "geo", "", "", STAMP, kept)
+            site_requests.answer_help(data, "R3", site_requests.YES, STAMP, kept, by=MAY)
+            site_requests.ask_help(data, "ola@example.edu", "chem", "", "", STAMP, kept)
+            site_requests.answer_help(data, "R4", site_requests.NO, STAMP, kept, by=PAT)
+            site_requests.ask(data, SAM, "static", "Coastal Sediments Group", "geo", SAM, "", "", STAMP)
+        self.tool = load("site-tree")
+
+    def statuses(self):
+        return [one["status"] for one in site_requests.load(self.requests)[0]["requests"]]
+
+    def test_listing_shows_who_asked_since_the_day_and_changes_nothing(self):
+        before = Path(self.requests).read_text(encoding="utf-8")
+        self.assertEqual(self.tool.asks_since("2026-12-10", path=self.requests),
+                         ["asking  lee@example.edu to help on geo, asked on 2026-12-14 (R2, waiting)",
+                          "asking  sam@example.edu to help on geo, asked on 2026-12-14 (R3, approved)"])
+        self.assertEqual(Path(self.requests).read_text(encoding="utf-8"), before)
+
+    def test_the_undo_closes_each_one_still_open_since_the_day_and_nothing_else(self):
+        said = self.tool.asks_since("2026-12-10", "2026-12-16T08:00:00Z", path=self.requests)
+        self.assertEqual([sentence.split(":")[0] for sentence in said], ["R2", "R3"])
+        self.assertIn("The request was closed as a no; they can ask again.", said[0])
+        self.assertEqual(self.statuses(), ["waiting", "declined", "declined", "declined", "waiting"],
+                         "one asked before the day, one already answered and a request for a site are left")
+        self.assertEqual(self.tool.asks_since("2026-12-10", "2026-12-16T08:00:00Z", path=self.requests), [])
+
+    def test_a_list_that_cannot_be_read_is_said_and_never_guessed(self):
+        Path(self.requests).write_text("{not json", encoding="utf-8")
+        self.assertTrue(self.tool.asks_since("2026-12-10", path=self.requests)[0].startswith("LOOK: the requests for sites could not be read"))
+        self.assertIn("are not closed", self.tool.asks_since("2026-12-10", "2026-12-16T08:00:00Z", path=self.requests)[0])
+        with self.assertRaises(site_requests.Refused):
+            site_requests.let_go_since(site_requests.empty(), "last week", STAMP)
+
+    def test_the_trees_undo_carries_it_and_the_listing_shows_it(self):
+        source = (PLATFORM / "bin" / "site-tree").read_text(encoding="utf-8")
+        undo = source.split("said = site_tree.undo_from_desk(tree, arguments.since.strip())", 1)[1].split("elif ", 1)[0]
+        self.assertIn("said = said + asks_since(arguments.since.strip(), now)", undo)
+        listing = source.split("found = site_tree.named_from_desk(tree, arguments.since.strip())", 1)[1].split("return 0", 1)[0]
+        self.assertIn("asks = asks_since(arguments.since.strip())", listing)
+
+
 class WhatEachPersonIsShownOfTheTeam(unittest.TestCase):
     def setUp(self):
         self.tree = tree()

@@ -488,6 +488,24 @@ def settle_help(data, tree, now):
     return settled
 
 
+def let_go_since(data, since, now):
+    """Close every request to help asked on or after a day and still open: [the requests].  For after a desk was broken into.
+
+    One that waits would otherwise stay on a lead's page for an honest
+    lead to say yes to; one with a yes waiting is let go in the tree by
+    the tree's own undo, and ends here the same way.  Nobody is written
+    to.  Whoever really asked can ask again.
+    """
+    if not isinstance(since, str) or not DAY.match(since):
+        raise Refused("Since which day, as YYYY-MM-DD?")
+    closed = []
+    for one in data["requests"]:
+        if one["kind"] == HELP and one["status"] in (WAITING, APPROVED) and one["at"][:10] >= since:
+            one["status"], one["answered"] = DECLINED, now
+            closed.append(one)
+    return closed
+
+
 def asking(data, tree, lead):
     """The requests to help that this lead may answer, oldest first: those for a unit they lead or one beneath, not their own."""
     who = site_access.person(lead)

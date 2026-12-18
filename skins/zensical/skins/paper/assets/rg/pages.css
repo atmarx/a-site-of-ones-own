@@ -57,6 +57,21 @@
   padding: var(--rg-space-lg) 0 var(--rg-space-xl);
   border-bottom: 1px solid var(--paper-hairline);
 }
+/* A lead photograph, when the site gives one: a wide band above the name, the
+   page's opening image.  The words sit on the paper below it, never over it,
+   so paper keeps its editorial calm and there's no type-on-photo to check. */
+.rg-masthead__photo {
+  margin: 0 0 var(--rg-space-lg);
+  aspect-ratio: 16 / 7;
+  background-size: cover;
+  background-position: center;
+  border-radius: var(--rg-radius-sm);
+}
+@media screen and (min-width: 60em) {
+  .rg-masthead__photo {
+    aspect-ratio: 21 / 7;
+  }
+}
 @media screen and (min-width: 60em) {
   .rg-masthead {
     padding-top: var(--rg-space-xl);

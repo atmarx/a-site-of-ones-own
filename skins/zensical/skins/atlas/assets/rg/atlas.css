@@ -61,29 +61,90 @@
   color: var(--rg-hero-ink);
   background-color: var(--rg-hero-bg);
 }
-/* The brand texture, if roles.yml names one. */
+/* The brand texture, if roles.yml names one: its own layer, below the photo. */
 .rg-hero::before {
   content: "";
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: -2;
   background-size: cover;
   background-repeat: no-repeat;
 }
 /* A picture the site chose (extra.group.hero_image), never one the skin forces.
-   Its own element, so its url() resolves against the page.  Grayscale, laid under the brand color the way tokens.css says, so it can only
-   add contrast; quieter under the text, fuller where the band is empty. */
+   Its own element, so its url() resolves against the page.  Full colour and
+   full bleed: the site's photograph is the poster's ground.  The scrim (below)
+   keeps the type readable over it.  --rg-hero-image-ok is 0 when the hero's
+   type sits on both sides of the band's colour, where one scrim can't
+   guarantee contrast. */
 .rg-hero__image {
   position: absolute;
   inset: 0;
   z-index: -1;
   background-size: cover;
   background-position: center;
-  filter: var(--rg-hero-image-filter, none);
-  mix-blend-mode: var(--rg-hero-image-blend, normal);
-  opacity: calc(min(var(--rg-hero-image-amount, 0.3), 0.6) * var(--rg-hero-image-ok, 0));
-  mask-image: linear-gradient(to right, transparent -50%, black 65%);
+  opacity: var(--rg-hero-image-ok, 0);
   pointer-events: none;
+}
+/* The scrim: the band's own colour, solid through the whole zone the poster's
+   name and facts sit in, easing to clear at the very top where the photograph
+   shows.  Atlas's poster is tall and its type fills most of the band, so the
+   solid core runs higher than banner's.  Many close stops, so there's no line
+   where a plain fade would end.  Every hero pair the build checks still holds.
+   (WCAG 1.4.3)  Picture only. */
+.rg-hero:has(.rg-hero__image)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  /* Grounding only: an eased rise from the foot so the poster settles into the
+     page.  The words' own contrast comes from the backing below, not this. */
+  background:
+    linear-gradient(to top,
+      var(--rg-hero-bg) 0%,
+      var(--rg-hero-bg) 18%,
+      color-mix(in srgb, var(--rg-hero-bg) 76%, transparent) 36%,
+      color-mix(in srgb, var(--rg-hero-bg) 44%, transparent) 56%,
+      color-mix(in srgb, var(--rg-hero-bg) 18%, transparent) 76%,
+      transparent 100%);
+}
+/* The poster's words sit over feathered pools of the band's colour that travel
+   with the text — one behind the name block, one behind the row of facts — each
+   solid behind its words and fading to nothing beyond them.  This guarantees
+   the type's contrast however long the poster runs and however bright the
+   photograph, so every hero pair the build checks holds.  The full-colour photo
+   still shows above the name, between the blocks, and out to the sides.
+   (WCAG 1.4.3)  Picture only. */
+.rg-hero:has(.rg-hero__image) .rg-hero__inner {
+  position: relative;
+  isolation: isolate;
+}
+/* The pool starts a fixed step below the inner's top — just above the kind
+   label — and runs solid to the foot.  Because that step is set in rem, not as
+   a fraction of the band, the words stay covered however tall the poster grows;
+   the photograph shows in the strip above, the poster's header.  The top edge
+   feathers over ~2.4rem so there's no line where it meets the photo.  (WCAG
+   1.4.3)  Picture only. */
+.rg-hero:has(.rg-hero__image) .rg-hero__inner::before {
+  content: "";
+  position: absolute;
+  left: -6rem;
+  right: -6rem;
+  bottom: -1rem;
+  top: calc(var(--rg-space-xxl) * 1.25 - 2.8rem);
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(to top,
+      var(--rg-hero-bg) 0%,
+      var(--rg-hero-bg) calc(100% - 2.4rem),
+      color-mix(in srgb, var(--rg-hero-bg) 50%, transparent) calc(100% - 0.8rem),
+      transparent 100%);
+}
+@media screen and (min-width: 60em) {
+  .rg-hero:has(.rg-hero__image) .rg-hero__inner::before {
+    top: calc(var(--rg-space-xxl) * 2 - 3.1rem);
+  }
 }
 .rg-hero__inner {
   padding: calc(var(--rg-space-xxl) * 1.25) 0.8rem var(--rg-space-xxl);

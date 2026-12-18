@@ -5,6 +5,9 @@
     block under the standfirst. -#}
 {% set g = config.extra.group %}
 <header class="rg-masthead" aria-labelledby="rg-masthead-name">
+  {%- if g.hero_image and '://' not in g.hero_image and g.hero_image[:2] != '//' %}{#- The site's own file only: nothing is fetched from another site.  A lead photograph, full colour, above the name — the photo opens the page, the words stay on the paper below it. -#}
+  <div class="rg-masthead__photo" aria-hidden="true" style="background-image: url('{{ g.hero_image | url }}');"></div>
+  {%- endif %}
   {% if g.kind or g.home %}
     <p class="rg-masthead__running">
       {%- if g.kind %}<span>{{ g.kind }}</span>{% endif -%}

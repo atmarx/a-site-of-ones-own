@@ -36,6 +36,7 @@ markdown_extensions:
 
 extra:
   group:
+    hero_image: assets/hero.webp
     name: Your facility's name
     kind: Core facility
     home: The office or college it belongs to, your institution

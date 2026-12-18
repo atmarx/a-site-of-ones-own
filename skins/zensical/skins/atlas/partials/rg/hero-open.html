@@ -8,7 +8,9 @@
   <div class="rg-hero__image" aria-hidden="true" style="background-image: url('{{ g.hero_image | url }}');{% if g.hero_image_strength %} --rg-hero-image-amount: {{ g.hero_image_strength | float }};{% endif %}"></div>
   {%- endif %}
   <div class="rg-hero__inner md-grid">
-    {% if g.kind %}<p class="rg-hero__kind">{{ g.kind }}</p>{% endif %}
-    <h1 class="rg-hero__name" id="rg-hero-name">{{ g.name | d(config.site_name, true) }}</h1>
-    {% if page.meta.lede %}<p class="rg-hero__lede">{{ page.meta.lede }}</p>{% endif %}
+    <div class="rg-hero__head">
+      {% if g.kind %}<p class="rg-hero__kind">{{ g.kind }}</p>{% endif %}
+      <h1 class="rg-hero__name" id="rg-hero-name">{{ g.name | d(config.site_name, true) }}</h1>
+      {% if page.meta.lede %}<p class="rg-hero__lede">{{ page.meta.lede }}</p>{% endif %}
+    </div>
     <div class="rg-hero__row">

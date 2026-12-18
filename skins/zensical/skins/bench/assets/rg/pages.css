@@ -38,6 +38,22 @@
 
 /* ---------- Home: the head ---------- */
 
+/* A lead photograph, when the site gives one: a wide strip above the head.
+   The name and facts read plainly below it, never over it, so bench keeps its
+   working-surface character and there's no type-on-photo to check. */
+.rg-head__photo {
+  margin: 0 0 var(--rg-space-lg);
+  aspect-ratio: 16 / 7;
+  background-size: cover;
+  background-position: center;
+  border: 1px solid var(--bench-line);
+  border-radius: var(--rg-radius-sm);
+}
+@media screen and (min-width: 60em) {
+  .rg-head__photo {
+    aspect-ratio: 24 / 7;
+  }
+}
 .rg-head {
   display: grid;
   gap: var(--rg-space-md) var(--rg-space-lg);

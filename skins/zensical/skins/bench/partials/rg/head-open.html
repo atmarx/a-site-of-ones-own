@@ -2,6 +2,9 @@
     definition list.  Opened here, closed by head-close.html, so each home
     template puts its own facts (who leads it, where, hours, contact) between. -#}
 {% set g = config.extra.group %}
+{%- if g.hero_image and '://' not in g.hero_image and g.hero_image[:2] != '//' %}{#- The site's own file only: nothing is fetched from another site.  A wide photograph above the head — the page opens on the group's work, the facts read plainly below. -#}
+<div class="rg-head__photo" aria-hidden="true" style="background-image: url('{{ g.hero_image | url }}');"></div>
+{%- endif %}
 <header class="rg-head" aria-labelledby="rg-head-name">
   <div class="rg-head__text">
     {% if g.kind %}<p class="rg-label">{{ g.kind }}</p>{% endif %}

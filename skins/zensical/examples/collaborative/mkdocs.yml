@@ -36,6 +36,7 @@ markdown_extensions:
 
 extra:
   group:
+    hero_image: assets/hero.webp
     name: Your collaborative's name
     kind: Collaborative
     home: The department or office that hosts it, your institution

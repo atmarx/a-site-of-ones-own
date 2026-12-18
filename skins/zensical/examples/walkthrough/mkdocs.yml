@@ -36,6 +36,7 @@ markdown_extensions:
 
 extra:
   group:
+    hero_image: assets/hero.webp
     name: Your group's name
     kind: Research group
     home: Your department, your institution

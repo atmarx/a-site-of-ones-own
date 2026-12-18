@@ -76,10 +76,25 @@ class PhotosComeFromTheHostNotTheKit(unittest.TestCase):
 
     def test_the_kit_ships_no_pictures_of_people_only_starter_hero_pictures(self):
         kit = Path(__file__).resolve().parents[2] / "skins" / "zensical"
+        hero_dir = kit / "hero-images"
         pictures = [p for p in kit.rglob("*") if p.suffix.lower() in (".jpg", ".jpeg", ".webp", ".png")]
-        self.assertEqual([p for p in pictures if p.parent != kit / "hero-images"], [])
-        readme = (kit / "hero-images" / "README.md").read_text()
+        starters = [p for p in pictures if p.parent == hero_dir]
+        starter_bytes = {p.read_bytes() for p in starters}
+        # The only pictures outside hero-images/ are an example's demo hero, and each
+        # must be a byte-for-byte copy of a credited starter — never a new, uncredited
+        # picture, and never a photograph of a person.
         for p in pictures:
+            if p.parent == hero_dir:
+                continue
+            self.assertEqual(
+                (p.name, p.parents[0].name, p.parents[1].name, p.parents[3].name),
+                ("hero.webp", "assets", "docs", "examples"),
+                f"{p} is not an example's demo hero (examples/*/docs/assets/hero.webp)")
+            self.assertIn(
+                p.read_bytes(), starter_bytes,
+                f"{p} is not a copy of a starter in hero-images/, so it has no provenance")
+        readme = (hero_dir / "README.md").read_text()
+        for p in starters:
             self.assertIn(f"`{p.name}`", readme, f"{p.name} has no line saying where it came from")
 
 

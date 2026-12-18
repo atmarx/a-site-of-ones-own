@@ -397,7 +397,7 @@
 		if ( ! t.lead ) {
 			// Named, not a lead: where, as what, and whom to ask.  Nothing to change here.
 			const lead = ( t.leads || [] )[ 0 ];
-			return '<section class="team team-named"><div>You are named on ' + esc( unitName( t.me.on ) ) + ( t.me.label ? ' for ' + tag( t.me.label ) : '' ) + ', since ' + esc( t.me.day ) + '.'
+			return '<section class="team team-named"><div>You are named on ' + esc( unitName( t.me.on ) ) + ( t.me.label ? ' for ' + tag( t.me.label ) : '' ) + ( t.me.day ? ', since ' + esc( t.me.day ) : '' ) + '.'
 				+ ( lead ? '  Your lead is <span class="person">' + esc( lead.name || lead.address ) + '</span>' + ( lead.on !== t.me.on ? ', of ' + esc( unitName( lead.on ) ) : '' ) + '.' : '' )
 				+ info( 'being named', 'It lets you read every site under ' + esc( unitName( t.me.on ) ) + ' here, and ask for a hold on one.  Nothing on a site can be changed from this page.  '
 					+ ( lead ? esc( lead.name || lead.address ) + ' (' + esc( lead.address ) + ') leads over you: ask them if something about being named is wrong.  ' : '' )
@@ -417,7 +417,7 @@
 			const here = named.filter( ( p ) => p.on === code );
 			return '<li class="team-unit"><h3>' + esc( unitName( code ) ) + '</h3>'
 				+ ( here.length ? '<ul class="team-list">' + here.map( ( p ) => '<li><span class="team-who">' + person( p ) + tag( p.label ) + ( p.lead ? '<span class="team-lead">Lead</span>' : '' ) + '</span>'
-					+ '<span class="small team-when">Named by ' + whom( p.by ) + ', ' + esc( p.day ) + '</span>'
+					+ '<span class="small team-when">Named by ' + whom( p.by ) + ( p.day ? ', ' + esc( p.day ) : '' ) + '</span>'
 					// A lead is taken off by the hosting team only, and the reader is never offered themselves.
 					+ ( p.lead ? '' : '<button type="button" class="link" data-ask="unname" data-on="' + esc( p.on ) + '" data-who="' + esc( p.address ) + '">Take off' + about( p ) + '</button>' ) + '</li>' ).join( '' ) + '</ul>'
 					: '<p class="small">Nobody is named here.  Those named above it read it too.</p>' ) + '</li>';
@@ -439,7 +439,7 @@
 			+ '<datalist id="team-labels">' + ( t.labels || [] ).map( ( l ) => '<option value="' + esc( l ) + '">' ).join( '' ) + '</datalist>' : '';
 		const count = plural( named.length, 'person named', 'people named' ) + ( askers.length ? ', ' + askers.length + ' asking' : '' ) + ( waiting.length ? ', ' + waiting.length + ' waiting' : '' );
 		return '<section class="team">' + fold( 'People named here', esc( count ),
-			'<div class="team-you">You lead ' + esc( unitName( t.lead.on ) ) + ', affirmed ' + esc( t.lead.affirmed ) + '.'
+			'<div class="team-you">You lead ' + esc( unitName( t.lead.on ) ) + ( t.lead.affirmed ? ', affirmed ' + esc( t.lead.affirmed ) : '' ) + '.'
 				+ info( 'leading', 'The hosting team makes a lead, and asks once a year whether they still are.  You can name people on ' + esc( unitName( t.lead.on ) ) + ' and every unit beneath it, and take off anyone there who is not a lead.  A lead, you included, is taken off only by the hosting team.' ) + '</div>'
 			+ answers + wait + '<ul class="team-units">' + units + '</ul>', surprise || askers.length > 0 ) + '</section>';
 	}

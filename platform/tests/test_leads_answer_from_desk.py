@@ -412,6 +412,16 @@ class TheDoorsOnThePage(unittest.TestCase):
         self.assertIn("You were named on ' + esc( unitName( a.unit ) )", self.page)
         self.assertNotIn("You are named on ' + esc( unitName( a.unit ) ) + '.  Its sites are on this page.", self.page)
 
+    def test_a_day_the_host_never_kept_is_left_out_and_not_printed_as_nothing(self):
+        # Found on the home desk: someone named before days were kept read "You are named on ..., since ."
+        for guarded in ("( t.me.day ? ', since ' + esc( t.me.day ) : '' )", "( p.day ? ', ' + esc( p.day ) : '' )",
+                        "( t.lead.affirmed ? ', affirmed ' + esc( t.lead.affirmed ) : '' )"):
+            self.assertIn(guarded, self.page)
+        old = site_tree.empty()
+        old["nodes"]["geo"] = {"name": "Geology", "parent": site_tree.TOP}
+        old["staff"]["geo"] = [KIT]
+        self.assertEqual(desk.team_of(KIT, old, ACCOUNTS), {"me": {"on": "geo", "label": "", "by": "the hosting team", "day": ""}})
+
     def test_the_page_has_words_for_each_thing_asked(self):
         for words in ("'help-answer': 'An answer to someone who asked to help'", "unname: 'Taking someone off a unit'",
                       "'cancel-naming': 'Taking back a yes'"):

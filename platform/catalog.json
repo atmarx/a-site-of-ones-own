@@ -146,6 +146,23 @@
       "requires_php": "7.4"
     },
     {
+      "slug": "labmates",
+      "name": "Labmates",
+      "need": "people page",
+      "install": "every-site",
+      "standing": "supported",
+      "decision": "proposed",
+      "maintainer": "This project",
+      "version_checked": "0.2.6",
+      "last_release": "2026-12-18",
+      "active_installs": 0,
+      "requires_wordpress": "7.0",
+      "requires_php": "8.1",
+      "content_types": [
+        "labmates_person"
+      ]
+    },
+    {
       "slug": "teachpress",
       "owners_need": [
         "use_teachpress"
@@ -201,17 +218,7 @@
       "concern": "Four security releases in 2026.  Patch within days, not weeks."
     }
   ],
-  "kept_from_a_file": [
-    {
-      "slug": "labmates",
-      "name": "Labmates",
-      "need": "people page",
-      "why": "Written for this platform and not yet in the WordPress.org directory, so a host keeps its package as a file.",
-      "content_types": [
-        "labmates_person"
-      ]
-    }
-  ],
+  "kept_from_a_file": [],
   "considered_and_declined": [
     {
       "slug": "wpforms-lite",

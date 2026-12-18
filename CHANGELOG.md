@@ -6,7 +6,7 @@ Every entry answers the same four questions: what is in it, what to run on a hos
 
 ## After 0.2.9 — on main, not yet tagged
 
-Nothing yet.
+- **Labmates is an ordinary catalog plugin.**  It is in the WordPress.org directory since 18 December 2026, so a new site gets it by name and the nightly update keeps it current.  The directory's 0.2.6 package was compared with the project's own release file by file: the same 77 files.  **A host that keeps Labmates from a file changes nothing by taking this:** while its kept list names Labmates and the file is there, a new site gets the file's copy and is not sent to the directory for it, as the night already was not.  **By hand, when you choose:** take Labmates' line out of the kept list in your overlay and `overlay-apply`; the next night brings every site level with the directory; then delete `/etc/research-web-hosting-kept/labmates.zip` on the host and the package in your overlay.  [The catalog page](playbook/catalog.md) has it in full.  **Not proven:** a site's copy from the file being updated from the directory by the night, on any host.
 
 ## 0.2.9 — 18 December 2026
 

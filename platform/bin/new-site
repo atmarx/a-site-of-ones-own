@@ -143,6 +143,15 @@ jq -e --arg slug "${theme}" '.themes[] | select(.slug == $slug)' "${CATALOG}" >/
 kept_too='no'
 if [[ "${plugins}" == '__catalog__' ]]; then
   plugins=$(jq -r '[.plugins[] | select(.install == "every-site") | .slug] | join(" ")' "${CATALOG}")
+  # A name this host keeps a file for is the host's own, in the catalog or not:
+  # it is put on from the file below and never fetched by name.  Which names
+  # those are is read the one way the nightly update reads it.
+  from_a_file=$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import kept_packages; print(" ".join(kept_packages.from_a_file()))' "${PLATFORM_DIR}/bin")
+  by_name=''
+  for listed in ${plugins}; do
+    [[ " ${from_a_file} " == *" ${listed} "* ]] || by_name="${by_name} ${listed}"
+  done
+  plugins="${by_name# }"
   # With the catalog's own go the plugins this host keeps from a file.  A
   # site made with --plugins gets exactly what was named, and none of those.
   kept_too='yes'

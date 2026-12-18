@@ -119,8 +119,24 @@ class TheContactFormKeepsItsMessages(unittest.TestCase):
                 self.assertRegex(kind, r"^[a-z0-9_-]{1,20}$", plugin["slug"])
 
     def test_the_people_plugin_says_what_it_keeps_so_a_tended_roster_is_seen(self):
-        entry = next(plugin for plugin in self.catalog["kept_from_a_file"] if plugin["need"] == "people page")
+        entry = next(plugin for plugin in self.catalog["plugins"] if plugin["need"] == "people page")
         self.assertEqual(entry["content_types"], ["labmates_person"], "the roster would not count as the site being edited")
+        self.assertEqual((entry["slug"], entry["install"]), ("labmates", "every-site"))
+
+    def test_a_name_the_host_has_a_file_for_is_never_fetched_by_name_for_a_new_site(self):
+        """A host that kept a plugin from a file before the catalog listed it goes on using its file.
+
+        The nightly update already leaves such a name alone.  A new site must too, or it would carry the
+        directory's copy while the night compared it with the host's file.
+        """
+        new_site = (REPOSITORY / "platform" / "bin" / "new-site").read_text(encoding="utf-8")
+        from_catalog = new_site.index("select(.install == \"every-site\")")
+        self.assertIn("kept_packages.from_a_file()", new_site, "read as the nightly update reads it")
+        sieve = new_site.index('[[ " ${from_a_file} " == *" ${listed} "* ]] || by_name=')
+        fetched = new_site.index("wp plugin install ${plugins} --activate --quiet")
+        self.assertLess(from_catalog, sieve)
+        self.assertLess(sieve, new_site.index("plugins=\"${by_name# }\""))
+        self.assertLess(new_site.index("plugins=\"${by_name# }\""), fetched)
 
     def test_a_plugin_kept_from_a_file_is_not_also_one_installed_by_name(self):
         by_name = {plugin["slug"] for plugin in self.catalog["plugins"]}

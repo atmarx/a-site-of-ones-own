@@ -21,5 +21,4 @@ Twenty Twenty-Four sets titles in Cardo over text in Inter from the start.  It s
 > **A pattern is a layout to keep.**  Every word and picture in it is somebody else's.  In Twenty Twenty-Four, every pattern belongs to an architecture firm.
 
 > [!FOLD] What to leave alone
-> **Team members, 4 columns:** the People block does that job, with photographs, and keeps itself current.
 > The theme's own footer (Team, History, Careers, Privacy) and its page for posts, an architecture firm's home page.  The host lays its own in their place.

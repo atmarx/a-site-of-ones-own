@@ -69,7 +69,7 @@ The people you list do not have accounts on your site, so give them a way to rea
 
 When someone asks, open their form and use the **Remove** link at the very bottom, which carries their first name.  You get two choices.  **Remove from the page** takes them off and can be undone for 30 days.  **Delete for good** is immediate and cannot be undone.  If they asked to be taken off, use **Delete for good**.
 
-Read what the dialog tells you before you confirm.  Deleting takes them off everything the plugin made, but not off a photo of them you placed by hand on another page, and not out of the older Team Members plugin if they came from there.  When either applies, the dialog says so and names the page.
+Read what the dialog tells you before you confirm.  Deleting takes them off everything the plugin made, but not off a photo of them you placed by hand on another page.  When that applies, the dialog says so and names the page.
 
 ## A page of their own
 
@@ -78,15 +78,3 @@ Anyone who agreed to be listed can have a page of their own, with a longer biogr
 The biography is not written in the form.  It has its own screen: in the dashboard's menu, under **People**, open the person.
 
 If your site has a [publications page](publications.md), their papers can appear too.  In their form, under **More about them**, **Their papers** lets you choose which spellings of their name in your publication list are them: type their name first name first ("Wynna Underbough", not "Underbough, Wynna"), and tick each spelling that appears.  All their papers go on their own page, and anyone in a Feature section also shows their latest three on the People page.
-
-## Already using Team Members?
-
-If your site had a people page from the older Team Members plugin, the plugin can bring those people in.  It changes nothing in Team Members.  Do it in this order:
-
-1. Add the **People** block to your People page, above or below the old team.
-2. The empty roster says how many people it found in Team Members and offers **Bring them in**.  Click it.
-3. Only then remove the old team from the page.
-
-The order matters.  The import keeps someone shown only while the old team is still on a published page.  Remove the old team first and everyone arrives hidden.
-
-Some people arrive shown and some hidden, and the import ends with a list that says which, and why.  The ones shown are marked "Nobody has recorded that they agreed to be listed."  Tick the box for each of them once you have asked.

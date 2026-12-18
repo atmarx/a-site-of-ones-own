@@ -18,8 +18,7 @@ Eighty-three of them.  Ollie suits a group that likes to build a page from parts
 > - **Contact Details**, for Contact: a sentence and buttons beside a dark card.
 > - **FAQ**, for Join Us: two columns of questions, and a "Still have questions?" bar.
 > - **Numbers**, for Home: three large figures on a band.  They're typed by hand, so choose ones you'll keep current.
-> - **Team Members**, for a small "who to ask" box.  The People block does the roster.
-> **A pattern is a layout to keep.**  Every word and picture in it is somebody else's.  Ollie's **Team Members** arrives with stock photographs of real people: replace every one.
+> **A pattern is a layout to keep.**  Every word and picture in it is somebody else's.  Ollie's people patterns arrive with stock photographs of real people.
 
 > [!FOLD] What to leave alone
 > Ollie's own footer, which advertises Ollie: the host lays a plain one in its place.  The shop templates and the pricing patterns.  **Profile Box** looks like a biography and is a page of social links.

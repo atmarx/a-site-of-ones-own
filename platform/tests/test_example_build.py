@@ -233,7 +233,7 @@ class TheSteps(unittest.TestCase):
             ("assemble", None), ("md2blocks.py", None), ("new-site", None), ("wp", "top_example"), ("wp", "top_example"), ("wp", "top_example"),
             ("wp", "top_example"), ("wp", "top_example"), ("wp", "top_example"),
             ("import-posts", "top_example"), ("wp", "top_example"), ("site-save", me), ("site-examples", None),
-            ("assemble", None), ("md2blocks.py", None), ("site-theme", None), ("import-pages", "top_example"), ("wp", "top_example"), ("wp", "top_example"),
+            ("assemble", None), ("md2blocks.py", None), ("wp", "top_example"), ("site-theme", None), ("import-pages", "top_example"), ("wp", "top_example"), ("wp", "top_example"),
             ("wp", "top_example"), ("wp", "top_example"),
             ("import-posts", "top_example"), ("wp", "top_example"), ("site-save", me), ("site-examples", None)])
         mark = [words for step, words, _ in steps if step == "marking the site as this build's"]

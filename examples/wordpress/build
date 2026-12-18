@@ -454,6 +454,11 @@ def build(given, platform, work, reader=None):
             if not marked(found[0], found[1]):
                 raise Stopped("%s is on this host already and this build did not make it, so it is not the example site.  "
                               "Nothing was changed.  Give --site a name no site has, and it is made." % given.site)
+            # Home may be on a page template the last theme had and this one has not; WordPress then refuses
+            # to save the page at all ("Invalid page template").  Found on a host, going from one theme to the next.
+            run("taking the last theme's page template off Home", [WP, "--path=%s" % found[1], "--skip-plugins", "--skip-themes", "eval",
+                                                                   "delete_post_meta( (int) get_option( 'page_on_front' ), '_wp_page_template' );"],
+                found[0], quiet=True)
             run("switching the example site to %s" % theme, [tools / "site-theme", given.site, theme])
             run("loading this theme's pages", [tools / "import-pages", kit / "blocks", "--path", found[1], "--wp", WP, "--overwrite"], found[0])
         user, root, _ = found

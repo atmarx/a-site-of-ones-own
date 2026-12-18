@@ -132,7 +132,7 @@ class WhereItIsUsed(unittest.TestCase):
         for flag, kind in (("arguments.ask_name:", "letter_count.ASKED"), ("arguments.ask_unname:", "letter_count.TAKEN_OFF"), ("arguments.ask_cancel:", "letter_count.TAKEN_BACK")):
             branch = source[source.index("elif " + flag):]
             self.assertIn("kind = " + kind, branch[:branch.index("elif ", 5)])
-        self.assertEqual(source.count("kind = letter_count."), 3, "naming, leading and cancelling at the host are the hosting team's own")
+        self.assertEqual(source.count("kind = letter_count."), 3, "naming, leading and canceling at the host are the hosting team's own")
         self.assertIn("tell(letters, kind=kind, now=", source)
 
     def test_someone_told_of_a_naming_today_is_not_named_again_from_the_desk_today(self):

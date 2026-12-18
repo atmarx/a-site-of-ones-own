@@ -46,8 +46,8 @@ Every skin shows it in full color.  `banner` and `atlas` set the group's name
 over it, on a backing of the band's own color that travels with the words, so
 the type stays readable over any picture.  `paper` and `bench` set it as a lead
 photograph above the title.  A wide picture (about 21:9) with nothing written in
-it works best.  [`hero-images/`](hero-images/) has thirteen starters to copy,
-eight in color and five in grayscale.
+it works best.  [`hero-images/`](hero-images/) has sixteen starters to copy,
+eleven in color and five in grayscale.
 `HERO=hero-images/ocean.webp bin/preview banner walkthrough` tries one.
 
 Every other page gets a short strip of the same picture under the navigation,

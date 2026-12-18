@@ -14,9 +14,9 @@ only the asks:
     and again by asking, taking back and asking again.
 
 A letter over either is not sent.  It is written down here as held back,
-and the morning report says so.  What it was about is still on the desk,
-and a naming asked from the desk waits a day before it counts whatever
-happens to its letters.
+and the morning report says so.  Nothing it was about is undone: the ask
+is still on record, and a naming asked from the desk waits a day before
+it counts whatever happens to its letters.
 
 Only letters that follow something asked at the desk are counted.  What
 the hosting team does at the host is theirs, and is said to them as they
@@ -146,7 +146,7 @@ def deliver(letters, send, kind="", now=None, path=None):
     if failed:
         said.append("NOT told by mail, so tell them yourself: %s." % "; ".join(failed))
     if kept:
-        said.append("Held back and not sent: %s.  It is on the desk for them, and the morning report will say so." % "; ".join(kept))
+        said.append("Held back and not sent: %s.  Nothing it was about is undone, and the morning report will say so." % "; ".join(kept))
     if counted and (told_now or kept):
         try:
             save([one for one in lines if one["to"]], path)

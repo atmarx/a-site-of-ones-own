@@ -594,7 +594,8 @@
 	/* ---- asking for a site: the reader's requests, the hosting team's list, and the form ---- */
 	const KIND = { 'static': 'A site built from files', wordpress: 'A site written in the browser', unsure: 'Kind not chosen yet', listed: 'A site hosted somewhere else, to be listed in the directory', help: 'To help look after a unit’s sites', move: 'A site to move here from somewhere else' };
 	const STATUS = { waiting: 'Waiting', question: 'We have a question', approved: 'Approved', made: 'Made', declined: 'Declined', other: 'A site instead' };
-	const unitName = ( unit ) => ( D.nodes.find( ( n ) => n.code === unit ) || { name: unit } ).name;
+	// A unit by its name.  Someone with nothing has no outline of their own; the units they may ask about are named in D.units.
+	const unitName = ( unit ) => ( D.nodes.find( ( n ) => n.code === unit ) || ( D.units || [] ).find( ( n ) => n.code === unit ) || { name: unit } ).name;
 	function request( a, team ) {
 		const said = a.answer ? '<p class="ask-answer"><span class="small">The hosting team' + ( a.answered ? ', ' + esc( a.answered ) : '' ) + '</span>' + esc( a.answer ) + '</p>' : '';
 		const whose = ( a.for && a.asked_by && a.for !== a.asked_by ? '  For ' + esc( a.for ) + ', asked by ' + esc( a.asked_by ) + '.' : '' )

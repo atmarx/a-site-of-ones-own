@@ -65,6 +65,26 @@ class WhatOwnersNeed(unittest.TestCase):
             for capability in plugin.get("owners_need", []):
                 self.assertRegex(capability, r"^[a-z][a-z0-9_]{2,60}$", plugin["slug"])
 
+    def test_nothing_in_the_catalog_gives_owners_the_sites_styles(self):
+        """An Editor cannot open Styles or the Customizer, so an owner cannot recolor a whole site.
+
+        Asked of the reference host on 2026-12-18: as an Editor, saving a text color to a site's styles was
+        refused (403) on every catalog theme.  The guide says the same thing to owners.  A permission named
+        here would quietly end that.
+        """
+        never = {"edit_theme_options", "customize", "switch_themes", "edit_themes", "install_themes", "update_themes",
+                 "manage_options", "install_plugins", "activate_plugins", "update_plugins", "edit_plugins",
+                 "create_users", "edit_users", "promote_users", "delete_users"}
+        for plugin in self.catalog["plugins"] + self.catalog["kept_from_a_file"]:
+            self.assertFalse(never & set(plugin.get("owners_need", [])), plugin["slug"])
+        guide = (REPOSITORY / "guide" / "how-it-works" / "themes.md").read_text(encoding="utf-8")
+        self.assertIn("Those settings are ours to change, not yours", guide)
+
+    def test_a_site_put_back_in_order_gives_editors_only_what_the_catalog_names(self):
+        enforce = (REPOSITORY / "platform" / "bin" / "site-enforce").read_text(encoding="utf-8")
+        self.assertEqual(enforce.count("cap add"), 1)
+        self.assertIn('cap add editor "${capability}"', enforce)
+
     def test_new_site_gives_the_editor_role_what_the_catalog_names_and_nothing_else(self):
         self.assertIn("(.owners_need // [])[]", self.new_site)
         self.assertIn('wp cap add editor "${capability}"', self.new_site)

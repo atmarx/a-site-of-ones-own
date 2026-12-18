@@ -121,6 +121,7 @@ By hand, step 3 is: lay the overlay's files into `/etc`, then run `host-prepare`
 4. Leave it a night.  In the morning, `last-night`.
 5. **Prove a restore.  Every time.**  Keep one test site on the staging host for this.  Remove it, restore it from last night's backup, run `site-enforce` on it, look at it in a browser.  An upgrade that has not restored anything has not been tested where it matters, and the day you learn a release broke your restores should not be the day you need one.  It is the step people skip when the upgrade is small and the hour is late, which is why it is written as a step.
 6. Then the same on the real host.
+7. Load the release's guide pages, then build the examples again and place them, both as [the runbook](runbook.md) says.  A placed example is a saved copy of the day it was built: that day's words and design, that day's version of its theme, the host's bar as it was, and news dated from that day.  Nothing on the host renews it; only a build does.
 
 `host-prepare` and `site-enforce` are written to be run again and to bring a host and its sites to where the new release says they should be.  The template's bootstrap is not: it installs once and refuses a second run.  A release that changes the bootstrap says so, and says what to do by hand on a host that already exists.
 

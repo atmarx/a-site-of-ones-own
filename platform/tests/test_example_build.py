@@ -47,12 +47,16 @@ class Kit:
             (Path(self.folder.name) / "themes" / theme / "theme.md").write_text("# Using it well\n")
 
     def __enter__(self):
-        self.patch = mock.patch.object(command, "HERE", Path(self.folder.name))
-        self.patch.start()
+        # No theme has a drawing here: these are the steps for a theme without one.  test_example_design.py has the rest.
+        self.patches = [mock.patch.object(command, "HERE", Path(self.folder.name)),
+                        mock.patch.object(command, "DESIGNS", Path(self.folder.name) / "no-drawings")]
+        for patch in self.patches:
+            patch.start()
         return Path(self.folder.name)
 
     def __exit__(self, *exc):
-        self.patch.stop()
+        for patch in self.patches:
+            patch.stop()
         self.folder.cleanup()
 
 
@@ -165,7 +169,7 @@ class OnlyRoots(unittest.TestCase):
         self.assertEqual(asked[len(self.here.parents) - 1], Path("/"))
 
     def test_it_is_looked_at_before_anything_is_made_and_said_plainly(self):
-        self.assertLess(SOURCE.index("loose = not_roots(HERE, platform, given.pictures)"), SOURCE.index("tempfile.mkdtemp("))
+        self.assertLess(SOURCE.index("loose = not_roots(HERE, platform, given.pictures,"), SOURCE.index("tempfile.mkdtemp("))
         self.assertIn("only root can change", command.__doc__)
 
 
@@ -227,10 +231,10 @@ class TheSteps(unittest.TestCase):
                  for _, words, user in steps]
         self.assertEqual(tools, [
             ("assemble", None), ("md2blocks.py", None), ("new-site", None), ("wp", "top_example"), ("wp", "top_example"), ("wp", "top_example"),
-            ("wp", "top_example"), ("wp", "top_example"),
+            ("wp", "top_example"), ("wp", "top_example"), ("wp", "top_example"),
             ("import-posts", "top_example"), ("wp", "top_example"), ("site-save", me), ("site-examples", None),
             ("assemble", None), ("md2blocks.py", None), ("site-theme", None), ("import-pages", "top_example"), ("wp", "top_example"), ("wp", "top_example"),
-            ("wp", "top_example"),
+            ("wp", "top_example"), ("wp", "top_example"),
             ("import-posts", "top_example"), ("wp", "top_example"), ("site-save", me), ("site-examples", None)])
         mark = [words for step, words, _ in steps if step == "marking the site as this build's"]
         self.assertEqual(len(mark), 1, "marked when it is made, and only then")

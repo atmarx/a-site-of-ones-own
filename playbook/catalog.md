@@ -151,4 +151,8 @@ For **pages**, there is no such path.  A Contributor cannot open a page at all, 
 
 Between a vulnerability being announced and a fixed version existing, there is a third option besides waiting and ripping the plugin out.  The platform can switch a single plugin or theme off on every site at once, leaving it and each site's settings in place, and switch it back when the fix lands.  Reserve removal for the plugin that is not coming back.
 
-Review the list every semester, and immediately when any entry publishes a security release.  For each entry: the date of its last release, whether it is tested against the WordPress version the fleet runs, and any new advisory.  An entry moves to watch on one slip and off the list on two.  Removing an entry means having somewhere for its content to go first — which is the best reason to prefer plugins whose content is ordinary pages.
+**Read it before it is installed.**  Nothing goes on a site that someone here has not read in full, looking for what could go wrong; what is found goes back to its authors as a report, and the entry waits for their answer.  That holds for a plugin or theme from the directory and for one of your own.
+
+**Every night, the report names what is waiting.**  An entry held at one version is named when a newer release is out, and stays held until that release has been read; an entry with a published hole is named with the sites it is on.  Read the night's report each morning (`last-night`).
+
+Review the whole list every semester, and immediately when any entry publishes a security release.  For each entry: the date of its last release, whether it is tested against the WordPress version the fleet runs, and any new advisory.  An entry moves to watch on one slip and off the list on two.  Removing an entry means having somewhere for its content to go first — which is the best reason to prefer plugins whose content is ordinary pages.

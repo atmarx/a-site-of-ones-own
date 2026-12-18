@@ -44,6 +44,17 @@ The pages name four pictures.  They come from the host's own folder, not this re
 
 The People page's outline is the same drawing as the portrait.
 
+A theme's **drawn design** (`design/examples/THEME/`) names its own: `bench.webp`, `field.webp` and `scope.webp` for the hero and the cards, and `meeting.webp` for the People card.  They are photographs, not drawings, and they also come from the host's folder.  A drawing's picture that is missing stops the build before anything is made.
+
+## The drawn designs
+
+Where `design/examples/THEME/` holds a drawing, `build` lays it after the pages and posts are loaded:
+
+- `design.py` reads the drawing, pours each page's folded teaching into it from the assembled pages, and puts the site's address and each picture's own number where the drawing has marks.  It needs no WordPress and is tested without one.
+- `lay-design.php` runs on the example site as its own account and saves the result: the site's styles, the templates and parts, a five-page menu, Home, and for a theme that keeps its settings in the Customizer, those.
+
+**The layout is the drawing's; the words are the pages'.**  Change a fold's words in `pages/` or `themes/THEME/`, and every drawing shows them at the next build.  The few short lines a drawing holds itself (the hero's sentence, the three cards) are copies; a test fails if the hero's sentence stops matching `pages/index.md`.
+
 ## Who does what
 
 The words are Piper's.  The theme facts and the look in each theme are Zoe's.  The build that loads an assembled example into a throwaway site, and placing it with `site-examples`, is Hogarth's.

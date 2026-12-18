@@ -14,8 +14,13 @@ THEME, a catalog theme's slug, it does what a person would do by hand:
     3. the site      made with new-site the first time; after that the same
                      site is switched to the next theme with site-theme and
                      its pages loaded again
-    4. the rest      the three posts, under a stand-in writer, and the
-                     stand-in people and papers when their loaders are here
+    4. the rest      the posts, under a stand-in writer and dated as if the
+                     newest were written last week, and the stand-in people
+                     and papers when their loaders are here
+    4b. the design   where design/examples/THEME/ holds a drawing: the
+                     Slow drift plugin from the host's kept packages, the
+                     pictures the drawing names, then its styles, templates,
+                     menu and Home, laid by lay-design.php (see design.py)
     5. site-save     the finished site read once and saved as plain files,
                      by an ordinary account, never root
     6. site-examples the archive placed at
@@ -34,10 +39,17 @@ with the example's, so a site this did not make is refused before anything
 on it is changed, whoever's it is.
 
 --pictures is the host's own folder of stand-in pictures: the four the
-pages name (home.png, research-figure.png, portrait.png, instrument.png).
-It is root's folder, one nobody else can write to; any other is refused.
-The roster's people are each given the portrait.  This repository ships
-none.  A picture that is not there is left out of its page, and said.
+pages name (home.png, research-figure.png, portrait.png, instrument.png),
+and the ones a drawing names for its hero and cards (bench.webp,
+field.webp, scope.webp, meeting.webp).  It is root's folder, one nobody
+else can write to; any other is refused.  The roster's people are each
+given the portrait.  This repository ships none.  A picture a page names
+that is not there is left out of its page, and said.  A picture a drawing
+names that is not there stops the build before anything is made: a hero
+with no picture is not the design.
+
+A theme with a drawing needs the host to keep Slow drift from a file
+(kept-plugins says how).  The moving hero is that plugin's style.
 
 The posts are credited to a stand-in the build makes on the example site,
 example-writer, shown as "Whoever wrote it".  A theme that prints a post's
@@ -53,6 +65,7 @@ remove-site when the examples are placed and looked at.
 It stops at the first step that fails and says which.
 """
 import argparse
+import datetime
 import os
 import pwd
 import re
@@ -64,6 +77,19 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True     # root's copy of this folder stays as it was read
+sys.path.insert(0, str(HERE))
+import design  # noqa: E402  (beside this file)
+
+# Where a theme's drawn design is, when it has one, and the plugin its hero's movement comes from.
+DESIGNS = HERE.parents[1] / "design" / "examples"
+DRIFT = "sooo-slow-drift"
+# What a picture this build gave the site is marked with, so the next build replaces it and no other.
+PICTURE_MARK = "_research_web_hosting_example_picture"
+# The newest post is dated this many days before the build; the rest keep their distance from it.
+NEWEST_DAYS_AGO = 6
+# What import-posts marks a post with: the file it came from.
+POST_KEY = "_research_web_hosting_path"
 INSTALLED = Path("/opt/research-web-hosting")
 WORD = re.compile(r"\A[a-z0-9][a-z0-9-]{0,39}\Z")
 DOMAIN = re.compile(r"\A(?=.{4,253}\Z)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\Z")
@@ -143,7 +169,7 @@ def only_owners(path, owners=(0,)):
     return not stat.S_ISLNK(status.st_mode) and status.st_uid in owners and not status.st_mode & 0o022
 
 
-def not_roots(here, platform, pictures=None, owners=(0,)):
+def not_roots(here, platform, pictures=None, owners=(0,), designs=None):
     """The first thing found that someone other than root could have changed, or None.
 
     This runs the copy's own code as root: assemble from this folder, and the platform's tools from the
@@ -153,6 +179,8 @@ def not_roots(here, platform, pictures=None, owners=(0,)):
     here = Path(here)
     trees = [here] + ([] if Path(platform) == INSTALLED else [Path(platform) / "bin"])
     above = list(here.parents) + ([] if Path(platform) == INSTALLED else [Path(platform)])
+    if designs is not None:      # the drawings are laid on the site by this build: read as root, so root's alone
+        trees, above = trees + [Path(designs)], above + [Path(designs).parent]
     for folder in above + ([Path(pictures).resolve()] if pictures is not None else []):
         if not only_owners(folder, owners):
             return folder
@@ -178,7 +206,7 @@ def plan(arguments):
     parser.add_argument("--guide", required=True)
     parser.add_argument("--pictures")
     parser.add_argument("--under", default="top")
-    parser.add_argument("--title", default="Example Research Group")
+    parser.add_argument("--title", default="Example Group")
     parser.add_argument("themes", nargs="+")
     try:
         given = parser.parse_args(arguments)
@@ -198,6 +226,20 @@ def plan(arguments):
             raise Stopped("There are no words for %s yet: examples/wordpress/themes/%s/ is not written." % (theme, theme))
     if given.pictures is not None and not Path(given.pictures).is_dir():
         raise Stopped("--pictures is a folder, and %s is not one." % given.pictures)
+    for theme in given.themes:
+        if not design.drawn(DESIGNS / theme):
+            continue
+        try:
+            design.holds(DESIGNS / theme)
+            named = design.pictures_named(DESIGNS / theme)
+        except design.Unfit as unfit:
+            raise Stopped(str(unfit)) from None
+        there = set(os.listdir(given.pictures)) if given.pictures is not None else set()
+        missing = [name for name in named if name not in there]
+        if missing:
+            raise Stopped("The drawing for %s names %s, and %s.  A hero with no picture is not the design, so nothing was made."
+                          % (theme, ", ".join(missing), "--pictures holds none of that name" if given.pictures is not None
+                             else "no --pictures folder was given"))
     if not given.title.strip() or len(given.title) > 80 or re.search(r"[\x00-\x1f<>]", given.title):
         raise Stopped("--title is the example site's title: a few plain words.")
     return given
@@ -296,6 +338,82 @@ def writer(user, root):
     return WRITER
 
 
+def fresh_dates(entries, today):
+    """Date the example's posts as if the newest were written last week.
+
+    Each keeps its distance from the newest.  The date moves in the header and in the file's name,
+    which import-posts holds to each other, so a build on a later day loads them as new posts;
+    earlier_posts_cleared() takes the earlier day's off first.  A news list whose newest post is a
+    season old says the group has gone, and the example is built once and looked at for months.
+    """
+    dated = []
+    for path in sorted(Path(entries).glob("*.md")):
+        text = path.read_text(encoding="utf-8")
+        found = re.search(r"^date: (\d{4}-\d{2}-\d{2})( \d{2}:\d{2})?$", text, re.M)
+        if text.startswith("---\n") and found:
+            dated.append((path, text, found, datetime.date.fromisoformat(found.group(1))))
+    if not dated:
+        return 0
+    moved = (today - datetime.timedelta(days=NEWEST_DAYS_AGO)) - max(day for _, _, _, day in dated)
+    for path, text, found, day in dated:
+        new = (day + moved).isoformat()
+        path.write_text(text[:found.start()] + "date: %s%s" % (new, found.group(2) or "") + text[found.end():], encoding="utf-8")
+        if path.name.startswith(found.group(1) + "-"):
+            path.rename(path.with_name(new + path.name[10:]))
+    return len(dated)
+
+
+def earlier_posts_cleared(user, root, entries):
+    """Take off the example site the posts an earlier build loaded that this one does not have.
+
+    Only posts the importer loaded, which it marks with the file each came from, and only on the site
+    this build made.  Without this, each day's build would leave the day before's beside its own.
+    """
+    wp = [WP, "--path=%s" % root, "--skip-plugins", "--skip-themes"]
+    now = {path.stem for path in Path(entries).glob("*.md")}
+    cleared = 0
+    for number in run("finding the posts an earlier build loaded", wp + ["post", "list", "--post_type=post", "--post_status=any",
+                                                                        "--meta_key=%s" % POST_KEY, "--format=ids"], user, quiet=True).split():
+        came_from = run("asking which file a post came from", wp + ["post", "meta", "get", number, POST_KEY], user, quiet=True).strip()
+        if came_from and came_from not in now:
+            run("taking an earlier build's post off the site", wp + ["post", "delete", number, "--force"], user, quiet=True)
+            cleared += 1
+    if cleared:
+        print("    %d post(s) of an earlier build taken off" % cleared)
+    return cleared
+
+
+def lay_design(given, tools, kit, theme, user, root):
+    """Lay the theme's drawing on the example site: the plugin, the pictures, then the design itself."""
+    drawing = DESIGNS / theme
+    wp = [WP, "--path=%s" % root]
+    # The hero's first line is the group's name, and the header's is the site's title: one name, said once.
+    run("giving the site the title its hero has", wp + ["--skip-plugins", "--skip-themes", "option", "update", "blogname", given.title], user, quiet=True)
+    run("putting Slow drift on the example site, from the host's kept packages", [tools / "kept-plugins", "--put", DRIFT, "--on", given.site], quiet=True)
+    for old in run("finding the pictures an earlier build gave the site", wp + ["post", "list", "--post_type=attachment", "--post_status=inherit",
+                                                                              "--meta_key=%s" % PICTURE_MARK, "--format=ids"], user, quiet=True).split():
+        run("taking an earlier build's picture off the site", wp + ["post", "delete", old, "--force"], user, quiet=True)
+    held = {}
+    for name in design.pictures_named(drawing):
+        number = run("giving the site %s" % name, wp + ["media", "import", kit / "pages" / "pictures" / name, "--porcelain"], user, quiet=True).strip()
+        if not number.isdigit():
+            raise Stopped("Stopped while giving the site %s: WordPress did not say which picture it became." % name)
+        run("marking %s as this build's" % name, wp + ["post", "meta", "update", number, PICTURE_MARK, name], user, quiet=True)
+        address = run("asking where %s is" % name, wp + ["eval", "echo wp_get_attachment_url( %d );" % int(number)], user, quiet=True).strip()
+        if not address.startswith("https://%s/" % given.site):
+            raise Stopped("Stopped while giving the site %s: its address is not on the example site." % name)
+        held[name] = (int(number), address)
+    try:
+        design.lay_out(drawing, theme, kit / "blocks", "https://%s" % given.site, held, kit / "design")
+    except design.Unfit as unfit:
+        raise Stopped("Stopped while fitting the drawing to the pages: %s" % unfit) from None
+    shutil.copyfile(HERE / "lay-design.php", kit / "lay-design.php")
+    for path in [kit / "design", kit / "lay-design.php"] + sorted((kit / "design").iterdir()):
+        os.chmod(path, 0o755 if path.is_dir() else 0o644)
+    run("laying the design", wp + ["eval-file", kit / "lay-design.php", kit / "design"], user)
+    print("    %d picture(s) of the drawing's, and its design" % len(held))
+
+
 def build(given, platform, work, reader=None):
     tools, reader = platform / "bin", reader or ordinary_account()
     out = work / "saved"
@@ -306,6 +424,7 @@ def build(given, platform, work, reader=None):
         print("== %s" % theme)
         kit = work / theme
         run("putting %s's pages together" % theme, [sys.executable, HERE / "assemble", theme, kit])
+        fresh_dates(kit / "news" / "entries", datetime.date.today())
         carried = copy_pictures(given.pictures, kit / "pages" / "pictures")
         if given.pictures is not None:
             print("    %d picture(s) from the host's folder" % len(carried))
@@ -340,7 +459,8 @@ def build(given, platform, work, reader=None):
         user, root, _ = found
         wp = [WP, "--path=%s" % root]
         posts_page(user, root)
-        run("loading the three posts", [tools / "import-posts", kit / "news", "--path", root, "--author", writer(user, root)], user)
+        earlier_posts_cleared(user, root, kit / "news" / "entries")
+        run("loading the posts", [tools / "import-posts", kit / "news", "--path", root, "--author", writer(user, root)], user)
         # The papers are recorded as brought in by somebody.  On the example site that is the support
         # administrator, the one account every site has and nobody signs in to.
         keeper = (run("asking who keeps the example site", wp + ["user", "list", "--role=administrator", "--field=user_login"],
@@ -353,7 +473,10 @@ def build(given, platform, work, reader=None):
                 run("loading %s" % what, wp + ["eval-file", kit / script] + words, user)
             else:
                 print("    not loaded: %s (%s is not written yet)" % (what, script))
-        menu(user, root)
+        if design.drawn(DESIGNS / theme):
+            lay_design(given, tools, kit, theme, user, root)     # the drawing has its own menu: five pages, the rest in the foot
+        else:
+            menu(user, root)
 
         archive = out / (theme + ".zip")
         run("saving the finished site as plain files", [sys.executable, tools / "site-save", "https://%s/" % given.site, archive], reader)
@@ -370,7 +493,7 @@ def main(argv=None):
             return 2
         platform = platform_dir()
         reader = ordinary_account()
-        loose = not_roots(HERE, platform, given.pictures)
+        loose = not_roots(HERE, platform, given.pictures, designs=DESIGNS if any(design.drawn(DESIGNS / theme) for theme in given.themes) else None)
         if loose is not None:
             raise Stopped("%s is not root's alone: someone else owns it or can write to it.  This runs what is in this copy of the "
                           "repository as root, and reads --pictures as root, so each has to be a folder only root can change, all the "

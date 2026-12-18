@@ -404,6 +404,22 @@ class Checking(Case):
         self.host.work({"design": design + b"more"}, check=True, scratch=None)
         self.assertIn("DIFFERS: brand/DESIGN.md", self.host.text())
 
+    def test_a_kept_lists_line_the_host_would_not_read_is_said_by_name(self):
+        # Found on a host: a reason of 267 characters was laid without a word, and its package then belonged to nothing.
+        loader = importlib.machinery.SourceFileLoader("kept_packages_for_overlay", str(PLATFORM / "bin" / "kept_packages.py"))
+        kept_packages = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+        loader.exec_module(kept_packages)
+        listed = {"plugins": {"labtool": "Ours, kept from a file.", "slow-thing": "x" * 201, "Not A Slug": "why", "bare": "", "angled": "a <b> c"}}
+        raw = json.dumps(listed).encode()
+        named = dict(tool.kept_left_out(raw))
+        self.assertEqual(sorted(named), ["Not A Slug", "angled", "bare", "slow-thing"])
+        self.assertIn("201 characters, and 200 are read", named["slow-thing"])
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "kept.json").write_bytes(raw)
+            read = kept_packages.kept(Path(folder) / "kept.json")
+        self.assertEqual(sorted(read), ["labtool"], "the two read a list the same way")
+        self.assertEqual(tool.kept_left_out(b"not json"), [])
+
     def test_the_map_is_compared_with_the_print_the_host_kept(self):
         (self.host.etc / tool.SETTINGS).write_text("MAP_SHA256=%s\n" % tool.print_of(b"map"), encoding="utf-8")
         self.host.work({"map": b"map"}, check=True)

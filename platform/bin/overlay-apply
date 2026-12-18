@@ -333,6 +333,30 @@ def merged(host, overlay):
     return "\n".join(lines) + "\n", changed
 
 
+def kept_left_out(raw):
+    """The plugins a kept list names that the host will not read from it, as kept_packages reads it.
+
+    The list is laid as it is, and a line that is not plain is left out by every tool that reads it,
+    without a word: the package beside it then belongs to nothing.  Found on a host, with a reason
+    of 267 characters.  So the overlay says which, and why, before anybody goes looking.
+    """
+    try:
+        listed = json.loads(raw.decode("utf-8") if isinstance(raw, bytes) else raw).get("plugins")
+    except (ValueError, AttributeError, UnicodeDecodeError):
+        return []
+    out = []
+    for slug, why in (listed.items() if isinstance(listed, dict) else ()):
+        if not isinstance(slug, str) or not re.match(r"^[a-z0-9][a-z0-9-]{0,63}\Z", slug):
+            out.append((str(slug)[:40], "its name is not a plugin's short name"))
+        elif not isinstance(why, str) or not why.strip():
+            out.append((slug, "it has no reason"))
+        elif len(why) > 200:
+            out.append((slug, "its reason is %d characters, and 200 are read" % len(why)))
+        elif re.search(r"[\x00-\x1f<>]", why):
+            out.append((slug, "its reason holds a line break or an angle bracket"))
+    return out
+
+
 def print_of(raw):
     return hashlib.sha256(raw).hexdigest()
 
@@ -483,6 +507,9 @@ def work(found, refused, check, etc=ETC, running="", run=run_tool, say=print, wr
         options += ["--map", "hierloom.js"]
     units = next((key for key in ("units.yaml", "units.json") if key in found), None)
 
+    for slug, why in kept_left_out(found.get("json:research-web-hosting-kept.json", b"{}")):
+        notes.append("etc/research-web-hosting-kept.json names %s, and the host will not read that line: %s.  Its package, if it has one, "
+                     "is used for nothing until the line is put right." % (slug, why))
     for sentence in problems:
         say("NOT USED: %s." % sentence.rstrip("."))
     for sentence in notes:

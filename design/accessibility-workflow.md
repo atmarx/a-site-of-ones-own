@@ -328,7 +328,7 @@ A run directory under `design/audits/runs/<date>-<surface>/`:
   eye-only judgments (alt text truth, heading sense read aloud, reading order)
   it did *not* make, in every report — same rule the hand audits follow.
 
-### A builder's starting point (for opus)
+### A builder's starting point
 
 - Promote `/tmp/zoe-a11y-fix/*.js` to `platform/bin/a11y/*.js` — the logic is
   already proven on three surfaces; the ring-resolution trick in `drings.js`

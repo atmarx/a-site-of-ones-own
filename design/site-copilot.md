@@ -329,8 +329,9 @@ requested politely of the model. An injected instruction can make the copilot
    drive the wizard and the stage-and-approve flow reliably?** A general chatbot
    tolerates a so-so model; a copilot that proposes real edits does not — one bad
    suggestion and faculty stop trusting it. **This gates everything.** (Andrew: the
-   likely candidates are GPT Terra, Sol for code, Sonnet if we get Claude through
-   Foundry, and at home Qwen3.8-27B or Qwen4-35B — open which can *write*.) It is
+   likely candidates are whichever hosted models an institution already has an
+   agreement for, and at home two open-weight models run locally — open which
+   can *write*.) It is
    answerable by a **trial**, not a guess: a fixed set of small jobs (proof this
    paragraph and change nothing else; write alt text for this picture; stage a
    title change and stop), same context each time, scored by whether the **diff

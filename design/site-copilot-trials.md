@@ -20,7 +20,7 @@ and the trial scores the same way.
 ## How it runs
 
 - **No site, no MCP, no host.**  The runner talks to the model through the
-  homelab's OpenAI-compatible endpoint and offers it **stand-in tools** with
+  homelab's own model endpoint (the common chat-completions API) and offers it **stand-in tools** with
   the same names and schemas the site agent will have (`read_page`,
   `check_page`, `propose_page_change`, `propose_post`, `ask_title_change`,
   `add_picture`).  The stand-ins return fixed answers and record every call.

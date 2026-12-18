@@ -23,7 +23,8 @@ address now leads to.
 page, a post, or an entry in a catalog plugin that keeps content of its own
 kind, such as the people plugin's roster.  It is what tells you whose site
 has been left to go out of date, and whom to write to about it.  The
-catalog names those kinds (an entry's "content_types"); nothing else
+catalog names those kinds (an entry's "content_types", whether the plugin
+comes from WordPress.org or from a file the host keeps); nothing else
 counts, so a visitor's kept contact message never makes a site look tended.
 A plugin that keeps its content outside WordPress's own posts, as the
 publications plugin does, is not seen here.
@@ -123,10 +124,12 @@ def kinds_that_count(path=CATALOG):
     kinds = list(OWN_KINDS)
     try:
         with open(path, encoding="utf-8") as handle:
-            plugins = json.load(handle).get("plugins")
+            catalog = json.load(handle)
+        plugins = [entry for part in ("plugins", "kept_from_a_file")
+                   for entry in (catalog.get(part) if isinstance(catalog.get(part), list) else [])]
     except (OSError, ValueError, AttributeError):
         return kinds
-    for plugin in plugins if isinstance(plugins, list) else []:
+    for plugin in plugins:
         named = plugin.get("content_types") if isinstance(plugin, dict) else None
         for kind in named if isinstance(named, list) else []:
             if isinstance(kind, str) and KIND.fullmatch(kind) and kind not in kinds:

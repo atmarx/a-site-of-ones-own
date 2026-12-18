@@ -199,7 +199,20 @@ class WhatCountsAsASiteBeingEdited(unittest.TestCase):
         self.assertEqual(roster.kinds_that_count(path), ["page", "post", "people_person"])
 
     def test_the_real_catalog_counts_the_people_plugins_roster(self):
-        self.assertIn("tmm", roster.kinds_that_count(str(PLATFORM / "catalog.json")))
+        kinds = roster.kinds_that_count(str(PLATFORM / "catalog.json"))
+        self.assertIn("labmates_person", kinds)
+        self.assertNotIn("tmm", kinds)
+
+    def test_a_plugin_kept_from_a_file_counts_as_one_from_the_directory_does(self):
+        import json
+        path = self.catalog([{"slug": "forms"}])
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        data["kept_from_a_file"] = [{"slug": "ours", "content_types": ["our_person"]}, "not-an-entry"]
+        Path(path).write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(roster.kinds_that_count(path), ["page", "post", "our_person"])
+        data["kept_from_a_file"] = "not-a-list"
+        Path(path).write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(roster.kinds_that_count(path), ["page", "post"])
 
     def test_the_real_catalog_never_counts_a_visitors_message(self):
         kinds = roster.kinds_that_count(str(PLATFORM / "catalog.json"))

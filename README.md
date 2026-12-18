@@ -138,7 +138,7 @@ guide/
   site-pages/
     homepage.md                The ten-second test and the one-sentence formula
     research.md                3–6 projects, plain language, funding acknowledgments
-    people.md                  Team Members plugin, role groupings, the alumni section
+    people.md                  Labmates, role groupings, the alumni section
     publications.md            teachPress + BibTeX workflow; why no live feeds
     equipment.md               Facilities showcase; doubles as grant facilities-section draft
     principal-investigator.md  Third-person bio + CV as PDF
@@ -164,7 +164,7 @@ The pages carry no university names, no specific web addresses, no branding.  To
 
 The full operator documentation lives in [the playbook](playbook/index.md); the guide pages encode its faculty-visible consequences, decided during service planning:
 
-- **One blessed path per need.**  Team Members for people pages, teachPress for publications — named in the guide because faculty see those names in their dashboard.  Fleet heterogeneity is the enemy; escape hatches exist but go undocumented.
+- **One blessed path per need.**  Labmates for people pages, teachPress for publications — named in the guide because faculty see those names in their dashboard.  Fleet heterogeneity is the enemy; escape hatches exist but go undocumented.
 - **A small set of generalist themes** (four of WordPress's own, and three others that met the bar), updated centrally.  One of the seven is one person's work, and is held at a version someone here has read.  No premium "lab" themes: page-builder lock-in, per-site licensing, and single-developer bus factor make them wrong for a fleet — and the guide explains that case in faculty-friendly terms.
 - **Security and backups live at the platform layer**, not in per-site plugins.  The guide says so out loud (`how-it-works/plugins.md`) so the Wordfence question gets answered before it is asked.  A security scanner remains an on-demand incident-response tool, not a resident.
 - **Content outlives members.**  Publications import into the site rather than feeding live from personal accounts; rosters are content entries, not user accounts.  Sites must survive every graduation.

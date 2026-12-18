@@ -193,11 +193,18 @@ class EveryNewSiteGetsIt(unittest.TestCase):
         self.assertEqual(chosen.count("kept_too='yes'"), 1)
         self.assertLess(chosen.index("if [[ \"${plugins}\" == '__catalog__' ]]"), chosen.index("kept_too='yes'"))
 
-    def test_the_catalog_no_longer_puts_the_older_people_plugin_on_every_site(self):
+    def test_the_older_people_plugin_is_out_of_the_catalog_and_says_why(self):
         catalog = json.loads((PLATFORM / "catalog.json").read_text(encoding="utf-8"))
-        entry = [plugin for plugin in catalog["plugins"] if plugin["slug"] == "team-members"][0]
-        self.assertEqual(entry["install"], "on-request")
-        self.assertEqual(entry["content_types"], ["tmm"], "a site that has people in it still has them exported")
+        self.assertNotIn("team-members", [plugin["slug"] for plugin in catalog["plugins"]])
+        declined = [entry for entry in catalog["considered_and_declined"] if entry["slug"] == "team-members"]
+        self.assertEqual(len(declined), 1)
+        self.assertIn("Upgrade to PRO", declined[0]["reason"])
+
+    def test_the_playbook_says_how_to_take_it_off_a_site_that_still_has_it(self):
+        page = (PLATFORM.parent / "playbook" / "catalog.md").read_text(encoding="utf-8")
+        for said in ("wp post list --post_type=tmm --post_status=any --format=count",
+                     "wp plugin uninstall team-members --deactivate", "Count first"):
+            self.assertIn(said, page)
 
     def test_the_command_can_be_run(self):
         self.assertTrue(os.access(PLATFORM / "bin" / "kept-plugins", os.X_OK))

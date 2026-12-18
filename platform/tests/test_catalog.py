@@ -99,8 +99,19 @@ class TheContactFormKeepsItsMessages(unittest.TestCase):
                 self.assertRegex(kind, r"^[a-z0-9_-]{1,20}$", plugin["slug"])
 
     def test_the_people_plugin_says_what_it_keeps_so_a_tended_roster_is_seen(self):
-        entry = next(plugin for plugin in self.catalog["plugins"] if plugin["need"] == "people page")
-        self.assertTrue(entry.get("content_types"), "the roster would not count as the site being edited")
+        entry = next(plugin for plugin in self.catalog["kept_from_a_file"] if plugin["need"] == "people page")
+        self.assertEqual(entry["content_types"], ["labmates_person"], "the roster would not count as the site being edited")
+
+    def test_a_plugin_kept_from_a_file_is_not_also_one_installed_by_name(self):
+        by_name = {plugin["slug"] for plugin in self.catalog["plugins"]}
+        needs = {plugin["need"] for plugin in self.catalog["plugins"]}
+        for entry in self.catalog["kept_from_a_file"]:
+            self.assertRegex(entry["slug"], r"^[a-z0-9-]+$")
+            self.assertNotIn(entry["slug"], by_name)
+            self.assertNotIn(entry["need"], needs, "one plugin per need")
+            self.assertIn("**%s**" % entry["name"], (REPOSITORY / "playbook" / "catalog.md").read_text(encoding="utf-8"))
+            for kind in entry.get("content_types", []):
+                self.assertRegex(kind, r"^[a-z0-9_-]{1,20}$", entry["slug"])
 
     def test_what_a_visitor_sends_is_never_a_sign_the_site_is_tended(self):
         keeper = next(plugin for plugin in self.catalog["plugins"] if plugin["slug"] == "flamingo")

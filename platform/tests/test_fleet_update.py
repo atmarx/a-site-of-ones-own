@@ -31,7 +31,7 @@ class ConcernTests(unittest.TestCase):
         return tool.concerns(stock(**kwargs), CATALOG, TODAY)
 
     def test_a_catalog_site_has_no_concerns(self):
-        self.assertEqual(self.concerns(plugins=[plugin("contact-form-7"), plugin("team-members")]), [])
+        self.assertEqual(self.concerns(plugins=[plugin("contact-form-7"), plugin("the-events-calendar")]), [])
 
     def test_plugin_outside_the_catalog_is_caught(self):
         self.assertEqual(self.concerns(plugins=[plugin("hello-dolly")]), ["plugin not in the catalog: hello-dolly"])
@@ -97,7 +97,7 @@ class ConcernTests(unittest.TestCase):
 
 class PlanTests(unittest.TestCase):
     def test_pending_updates_are_listed(self):
-        waiting = tool.pending(stock(plugins=[plugin("contact-form-7", update="available", new="6.2.7"), plugin("team-members")]))
+        waiting = tool.pending(stock(plugins=[plugin("contact-form-7", update="available", new="6.2.7"), plugin("the-events-calendar")]))
         self.assertEqual(waiting, [("plugin", "contact-form-7", "6.2.7")])
 
     def test_the_canary_goes_first(self):
@@ -190,12 +190,12 @@ class ThemeAndBlockTests(unittest.TestCase):
         self.assertEqual(tool.concerns(stock(themes=["extendable"]), CATALOG, TODAY, {}), [])
 
     def test_unused_code_is_caught_but_the_fallback_theme_is_not(self):
-        site = stock(plugins=[dict(plugin("team-members"), status="inactive")])
+        site = stock(plugins=[dict(plugin("the-events-calendar"), status="inactive")])
         site["themes"] = [{"name": "extendable", "status": "active", "version": "1", "update": "none"},
                           {"name": "twentytwentyfive", "status": "inactive", "version": "1", "update": "none"},
                           {"name": "kadence", "status": "inactive", "version": "1", "update": "none"}]
         self.assertEqual(tool.concerns(site, CATALOG, TODAY),
-                         ["plugin installed but not in use: team-members", "theme installed but not in use: kadence"])
+                         ["plugin installed but not in use: the-events-calendar", "theme installed but not in use: kadence"])
 
     def test_central_block_is_reported_with_its_reason(self):
         blocked = {"plugins": {"teachpress": "waiting for a fix"}, "themes": {}}

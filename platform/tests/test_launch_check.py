@@ -207,7 +207,7 @@ class EachThingThatIsSilentByDefault(unittest.TestCase):
         report = {"sites": [
             {"domain": "kept.example.test", "plugins": [{"name": "contact-form-7", "status": "active"}, {"name": "flamingo", "status": "active"}]},
             {"domain": "unkept.example.test", "plugins": [{"name": "contact-form-7", "status": "active"}, {"name": "flamingo", "status": "inactive"}]},
-            {"domain": "no-form.example.test", "plugins": [{"name": "team-members", "status": "active"}]},
+            {"domain": "no-form.example.test", "plugins": [{"name": "the-events-calendar", "status": "active"}]},
             {"domain": "static.example.test"},
         ]}
         self.assertEqual(tool.forms_unkept(report), ["unkept.example.test"])

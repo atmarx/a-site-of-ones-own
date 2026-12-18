@@ -45,7 +45,9 @@ All made with an AI image model, FLUX.2 klein 4B, under the Apache License 2.0,
 so they may be used, changed and published anywhere.  None shows a real place,
 specimen, sky, flock or molecule.
 
-The eight in color are as the model drew them, at 1568×672.  The five in
+The eight in color are as the model drew them, at 1568×672, and each carries
+its own record in its metadata (XMP): model, seed, steps, sampler, scheduler,
+cfg, date, prompt and the license line.  The five in
 grayscale were cropped, turned to grayscale and had their ground lifted to
 white.  All were made with 4 steps, the euler sampler and cfg 1.0.  The prompts
 are as sent, spelled American.

@@ -503,6 +503,10 @@ add_action(
 			'by'     => wp_get_current_user()->user_email,
 			'at'     => gmdate( 'Y-m-d\TH:i:s\Z' ),
 		);
+		if ( 'hold' === $what ) {
+			// The softer hold: the site stays up for the campus network.  The host decides whether it can be done.
+			$request['campus'] = ! empty( $_POST['campus'] );
+		}
 		if ( $publish ) {
 			$request['file'] = $kept;
 		}

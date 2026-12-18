@@ -49,6 +49,41 @@ class WhatIsAllowed(unittest.TestCase):
             command, _ = judge(request, {"a.example.test": {"via": "desk"}} if request["action"] == "release" else {})
             self.assertNotIn("--closed", command or [])
 
+    def test_a_hold_asked_for_as_campus_only_becomes_that_command(self):
+        command, refusal = judge(hold(campus=True))
+        self.assertEqual(refusal, "")
+        self.assertEqual(command[1:], ["a.example.test", "--reason", "a picture on the People page",
+                                       "--by", "Pat@Example.test", "--via", "desk", "--campus-only"])
+        self.assertNotIn("--closed", command)
+
+    def test_only_a_plain_true_asks_for_campus_only(self):
+        for almost in (False, None, "true", "1", 1, "yes", ["true"], {"campus": True}):
+            command, refusal = judge(hold(campus=almost))
+            self.assertEqual(refusal, "", almost)
+            self.assertNotIn("--campus-only", command, almost)
+        self.assertNotIn("--campus-only", judge(hold(reason="x --campus-only"))[0][4:])
+        released, _ = judge(hold(action="release", campus=True), {"a.example.test": {"via": "desk"}})
+        self.assertNotIn("--campus-only", released)
+
+    def test_campus_only_is_a_hold_under_every_rule(self):
+        self.assertIn("needs a reason", judge(hold(campus=True, reason=" "))[1])
+        self.assertIn("cannot be held", judge(hold(campus=True, site="desk.example.test"))[1])
+        self.assertIn("nobody with that address", judge(hold(campus=True, by="mallory@example.test"))[1])
+        self.assertIn("already on hold", judge(hold(campus=True), {"a.example.test": {"reason": "x"}})[1])
+        self.assertIn("already campus only", judge(hold(), {"a.example.test": {"reason": "x", "campus": True}})[1])
+        self.assertIn("already campus only", judge(hold(campus=True), {"a.example.test": {"reason": "x", "campus": True}})[1])
+        self.assertIn("already closed", judge(hold(campus=True), {"a.example.test": {"reason": "x", "closed": True, "campus": True}})[1])
+
+    def test_campus_only_holds_count_toward_the_same_five_an_hour(self):
+        five = [done_hold(minutes) for minutes in (1, 10, 20, 30, 59)]
+        command, refusal = judge(hold(campus=True), results=five)
+        self.assertIsNone(command)
+        self.assertIn("limit", refusal)
+        self.assertIsNotNone(judge(hold(campus=True), results=five[:4])[0])
+        # What a campus-only hold leaves in the record is a hold like any other, so it is counted against the next one.
+        self.assertEqual(tool.holds_in_the_past_hour(five[:4] + [{"action": "hold", "outcome": "done", "at": NOW.strftime("%Y-%m-%dT%H:%M:%SZ")}], NOW),
+                         tool.HOLDS_PER_HOUR)
+
     def test_only_a_hold_or_a_release_can_be_asked_for(self):
         for action in ("close", "closed", "remove", "", None, ["hold"]):
             self.assertIsNone(judge(hold(action=action))[0])
@@ -110,6 +145,12 @@ class Releasing(unittest.TestCase):
 
     def test_it_cannot_release_a_site_that_is_not_held(self):
         self.assertIn("not on hold", self.release(None)[1])
+
+    def test_a_campus_only_hold_is_released_as_any_other_is(self):
+        command, refusal = self.release({"reason": "x", "via": "desk", "campus": True})
+        self.assertEqual(refusal, "")
+        self.assertEqual(command[1:], ["a.example.test", "--release", "--by", "Pat@Example.test", "--via", "desk"])
+        self.assertIn("theirs to release", self.release({"reason": "x", "campus": True})[1])
 
 
 class ReadingWhatWasAsked(unittest.TestCase):
@@ -272,6 +313,22 @@ class AfterARequest(unittest.TestCase):
         self.assertIsNone(fresh["sites"][1]["held"], "a site released since the list was written is shown as released")
         self.assertEqual(fresh["generated"], "then", "the list does not claim to be newer than it is")
         self.assertEqual(fresh["sites"][0]["title"], "A")
+
+    def test_a_campus_only_site_is_handed_to_the_page_as_one(self):
+        data = {"generated": "then", "sites": [{"domain": "a.example.test", "title": "A", "held": None},
+                                               {"domain": "b.example.test", "title": "B", "held": None}]}
+        fresh = tool.with_holds(data, {"a.example.test": {"reason": "the survey", "via": "desk", "closed": False, "campus": True},
+                                       "b.example.test": {"reason": "a picture", "via": "desk", "closed": False}})
+        self.assertIs(fresh["sites"][0]["held"]["campus"], True)
+        self.assertNotIn("campus", fresh["sites"][1]["held"], "an ordinary hold does not say it")
+
+    def test_what_the_page_is_handed_reaches_each_persons_own_file(self):
+        whole = whole_list()
+        whole = tool.with_holds(whole, {"volt.ece.example.test": {"reason": "the survey", "via": "desk", "closed": False, "campus": True}})
+        tree = campus()
+        tool.site_tree.add_staff(tree, "pat@example.test", "eng")
+        mine = tool.pages(whole, tree, ACCOUNTS)[tool.person_file("pat@example.test")]
+        self.assertIs(mine["sites"][0]["held"]["campus"], True)
 
 
 class Settings(unittest.TestCase):
@@ -1583,6 +1640,15 @@ class ThePageAsksAndDoesNotDecide(unittest.TestCase):
     def test_a_hold_still_takes_an_editor_of_the_desk(self):
         self.assertIn("if ( ! $access && ! $welcome && ! $wanted && ! $reply && ! $publish && ! $helping && ! $answering && ! $undoing "
                       "&& ! research_web_hosting_desk_may_ask() ) {", self.HANDLER)
+
+    def test_campus_only_is_sent_as_true_or_false_and_for_a_hold_alone(self):
+        self.assertIn("if ( 'hold' === $what ) {\n", self.HANDLER)
+        asked = self.HANDLER[self.HANDLER.index("if ( 'hold' === $what ) {\n"):]
+        asked = asked[:asked.index("}")]
+        self.assertIn("$request['campus'] = ! empty( $_POST['campus'] );", asked)
+        self.assertEqual(self.HANDLER.count("$_POST['campus']"), 1)
+        self.assertLess(self.HANDLER.index("$request['campus']"), self.HANDLER.index("if ( $wanted ) {\n\t\t\t$request = array("),
+                        "every other kind of request is written afresh after it, without the word")
 
     def test_who_asked_is_whoever_is_signed_in_and_never_a_field(self):
         self.assertIn("'by'     => wp_get_current_user()->user_email,", self.HANDLER)

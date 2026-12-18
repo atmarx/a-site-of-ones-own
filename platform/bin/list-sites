@@ -29,9 +29,9 @@ counts, so a visitor's kept contact message never makes a site look tended.
 A plugin that keeps its content outside WordPress's own posts, as the
 publications plugin does, is not seen here.
 
-A site the hosting team has taken out of view (see site-hold) shows "held"
-or "closed" where "public" would be, with the reason when you ask for that
-site alone.
+A site the hosting team has taken out of view (see site-hold) shows "held",
+"campus only" or "closed" where "public" would be, with the reason when you
+ask for that site alone.
 
 --people leaves out the hosting team's own account, which is on every site,
 and names any site that has lost it.
@@ -159,7 +159,7 @@ def probe(site, kinds=None):
 
 
 def load_held(path=HOLD_FILE):
-    """{address: {reason, since, by, closed}} for sites the hosting team has on hold."""
+    """{address: {reason, since, by, closed, and campus: true if campus only}} for sites the hosting team has on hold."""
     try:
         with open(path, encoding="utf-8") as handle:
             sites = json.load(handle).get("sites")
@@ -230,9 +230,9 @@ def headcount(people):
 
 
 def in_view(entry):
-    """What the PUBLIC column says: held and closed sites are neither yes nor no."""
+    """What the PUBLIC column says: held, campus-only and closed sites are neither yes nor no."""
     if entry.get("held"):
-        return "closed" if entry["held"].get("closed") else "held"
+        return "closed" if entry["held"].get("closed") else "campus only" if entry["held"].get("campus") is True else "held"
     if not entry["wordpress"]:
         return "-"
     return "yes" if entry["public"] else "no"
@@ -274,7 +274,8 @@ def render_site(entry):
         hold = entry["held"]
         asked = ", ".join(part for part in ("since %s" % hold["since"] if hold.get("since") else "",
                                             "asked for by %s" % hold["by"] if hold.get("by") else "") if part)
-        facts.append(("closed" if hold.get("closed") else "on hold", hold.get("reason", "") + ("  (%s)" % asked if asked else "")))
+        word = "closed" if hold.get("closed") else "campus only" if hold.get("campus") is True else "on hold"
+        facts.append((word, hold.get("reason", "") + ("  (%s)" % asked if asked else "")))
     for old in entry["old_names"]:
         facts.append(("old name", "%s  (sent on to this address)" % old))
     lines += ["  %-9s %s" % pair for pair in facts]

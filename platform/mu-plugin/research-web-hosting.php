@@ -495,24 +495,46 @@ add_action(
  *
  * Which site this is comes from the web server's own name for it, which a
  * visitor cannot change, not from an address in the request.
+ *
+ * Campus only (site-hold --campus-only) is the softer step, and the web
+ * server decides all of it: someone on the networks the hosting team named
+ * gets the site as it is, and everyone else is turned away before WordPress
+ * is asked anything.  So a campus-only site is not on hold here.  Nobody is
+ * shown the holding page, because whoever reaches WordPress at all is on
+ * campus, and for them the site is simply up.  All that is done here is to
+ * tell the site's own people on their dashboard, since from campus nothing
+ * else would.
  */
-function research_web_hosting_hold() {
-	static $hold = null;
-	if ( null !== $hold ) {
-		return $hold;
+
+// What the host says about this site, from the one file this site may read: false, or what site-hold wrote.
+function research_web_hosting_hold_notice() {
+	static $notice = null;
+	if ( null !== $notice ) {
+		return $notice;
 	}
-	$hold = false;
-	$name = isset( $_SERVER['SERVER_NAME'] ) ? strtolower( (string) $_SERVER['SERVER_NAME'] ) : '';
+	$notice = false;
+	$name   = isset( $_SERVER['SERVER_NAME'] ) ? strtolower( (string) $_SERVER['SERVER_NAME'] ) : '';
 	if ( preg_match( '/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/', $name ) ) {
 		$file = '/etc/research-web-hosting-held.d/' . $name . '.json';
 		if ( is_readable( $file ) ) {
 			$data = json_decode( (string) file_get_contents( $file ), true );
 			if ( is_array( $data ) ) {
-				$hold = $data;
+				$notice = $data;
 			}
 		}
 	}
-	return $hold;
+	return $notice;
+}
+
+// Campus only: what site-hold wrote, or false.  Only a plain true counts, and a closed site is closed whatever else is said.
+function research_web_hosting_campus_only() {
+	$notice = research_web_hosting_hold_notice();
+	return is_array( $notice ) && isset( $notice['campus'] ) && true === $notice['campus'] && empty( $notice['closed'] ) ? $notice : false;
+}
+
+// On hold: what site-hold wrote, or false.  Everything below that holds a site asks this, so none of it touches a campus-only one.
+function research_web_hosting_hold() {
+	return research_web_hosting_campus_only() ? false : research_web_hosting_hold_notice();
 }
 
 // Anyone who can write on this site is one of its own people.
@@ -643,6 +665,21 @@ add_action(
 			. '</p><p>' . esc_html( 'The hosting team gave this reason: ' ) . '<em>' . esc_html( $reason ) . '</em></p><p>'
 			. esc_html( 'When it is put right, write to the hosting team and they will release the site.  You cannot release it from here.' )
 			. '</p></div>';
+	}
+);
+add_action(
+	'admin_notices',
+	function () {
+		// A campus-only site looks ordinary from campus, so its own people are told here, with the reason and the day.
+		$campus = research_web_hosting_campus_only();
+		if ( ! $campus ) {
+			return;
+		}
+		$reason = isset( $campus['reason'] ) ? trim( (string) $campus['reason'] ) : '';
+		$since  = isset( $campus['since'] ) && preg_match( '/^\d{4}-\d{2}-\d{2}/', (string) $campus['since'], $day ) ? $day[0] : '';
+		$said   = 'This site can be reached only from the campus network' . ( '' !== $since ? ' since ' . $since : '' );
+		$said  .= '' !== $reason ? ': ' . $reason . ( preg_match( '/[.!?]$/', $reason ) ? '' : '.' ) : '.';
+		echo '<div class="notice notice-warning"><p>' . esc_html( $said . '  The hosting team can lift it.' ) . '</p></div>';
 	}
 );
 add_action(

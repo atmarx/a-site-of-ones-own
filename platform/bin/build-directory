@@ -208,9 +208,9 @@ HOLD_FILE = "/etc/research-web-hosting-held.json"
 
 
 def load_held(path=HOLD_FILE):
-    """Addresses of the sites the hosting team has on hold (see site-hold)."""
+    """Addresses of the sites the hosting team has on hold, closed or kept to the campus network (see site-hold)."""
     try:
-        data = json.loads(open(path, encoding="utf-8").read())
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
         return set(data.get("sites") or {})
     except (OSError, ValueError, AttributeError):
         return set()

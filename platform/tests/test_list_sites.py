@@ -169,6 +169,19 @@ class Held(unittest.TestCase):
         self.assertEqual(roster.in_view(self.closed), "closed")
         self.assertEqual(roster.in_view(self.free), "yes")
 
+    def test_a_campus_only_site_is_said_to_be_that_and_not_held(self):
+        sites = roster.parse_listing(LISTING)
+        hold = {"alpha.chem.example.test": {"reason": "the survey closes on Friday", "since": "2026-12-05T15:00:00Z",
+                                            "by": "pat", "closed": False, "campus": True}}
+        campus = roster.describe(sites[0], dict(ANSWER, public=True), hold)
+        self.assertEqual(roster.in_view(campus), "campus only")
+        text = roster.render_site(campus)
+        self.assertIn("campus only the survey closes on Friday", text)
+        self.assertNotIn("on hold", text)
+        self.assertIn("0 public; 1 held", roster.render_table([campus]), "it is in the list of holds, and not counted as public")
+        almost = roster.describe(sites[0], dict(ANSWER, public=True), {"alpha.chem.example.test": {"reason": "r", "campus": "yes"}})
+        self.assertEqual(roster.in_view(almost), "held", "only a plain true is campus only")
+
     def test_one_site_in_full_gives_the_reason_and_who_asked(self):
         text = roster.render_site(self.held)
         self.assertIn("a picture on the People page", text)

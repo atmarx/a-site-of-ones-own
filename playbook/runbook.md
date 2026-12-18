@@ -482,13 +482,16 @@ Choice 5.  This is for the day something is on a site that should not be there.
 
 - **On hold.**  Visitors get a holding page.  The site's own people can still sign in, are shown your reason on every page of their dashboard, and can put it right.  They cannot lift the hold themselves.  While they are signed in they see the site exactly as it is, pictures and all; nobody else sees any of it.
 - **Closed.**  The site answers nobody at all.  Use this for a site that has been broken into, or whose owners are not acting.
-- **Release.**  Puts the site back exactly as it was.
+- **Campus only.**  The softer step, for a site that should stay in use on campus while the wider internet waits.  Someone on the networks your host names gets the site exactly as it was.  Everyone else gets one short page and "try again later", whatever they ask for; the page says the site can be reached only from the campus network for now, and does not say why.  The site's owners see your reason on their dashboard.  It works for a site of plain files too, which an ordinary hold does not.  It is not among the choices: type `sudo site-hold lab.example.edu --campus-only --reason "..."`.
+- **Release.**  Puts the site back exactly as it was, whichever of the three it was.
 
 You are asked why.  Write the reason as a sentence the site's owners can act on: "The photograph on the People page has to be replaced" is useful; "content issue" is not.  You are also asked who requested it, if that was not you.
 
 **Nothing here sends anyone a message.**  Placing a hold and telling the owners are two jobs.  Do the second one yourself, straight away.
 
 Nothing is deleted by a hold, and a held site stays held through the nightly jobs, a restore, and a rebuild of the host.
+
+**Campus only leans on the networks the host names.**  They are the ones given to `host-prepare --admin-networks`, the same list the sign-in page goes by.  On a host that names none, everyone would count as on campus, so `site-hold` refuses and says what to run.  It refuses as well on a host behind a front door it has not been told to believe (`--front-door`), where every visitor looks like the front door.  If you take the networks away later while a site is campus only, that site answers everyone again.  Nothing changes it for you: `site-hold --list`, `site-hold --sync` and the end of a `host-prepare` run each print a line starting `CHECK:` that names the sites.  Name the networks again, or put each site on hold, close it or release it.  When you place it from a host that is itself on those networks, the command cannot ask as an outside visitor would and says so; ask for the front page from off campus and expect 503.
 
 ## Remove a site
 

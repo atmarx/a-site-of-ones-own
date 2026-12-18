@@ -3,6 +3,7 @@
 
     sudo site-hold DOMAIN --reason "why, in a sentence the site's owners can read"
     sudo site-hold DOMAIN --reason "..." --closed
+    sudo site-hold DOMAIN --reason "..." --campus-only
     sudo site-hold DOMAIN --release
     sudo site-hold --list
     sudo site-hold --sync
@@ -20,11 +21,24 @@ for a site that has been broken into, or whose owners will not act.  A hold
 depends on the site's own WordPress being in working order and willing; a
 closed site depends on nothing but the web server.
 
+Campus only (--campus-only): the softer step.  Someone on the networks this
+host names (host-prepare --admin-networks) gets the site exactly as it was.
+Everyone else gets one short page and a "try again later" answer, whatever
+they ask for, from the web server alone.  The page says the site can be
+reached only from the campus network for now; it does not say why.  The
+site's owners see the reason on their dashboard.  It works for a site built
+from files as well as for a WordPress one.  It is refused on a host that
+names no networks, where everyone would count as on campus, and on a host
+behind a front door it has not been told to believe, where every visitor
+looks like the front door.  If the host stops naming its networks later, a
+campus-only site answers everyone again: nothing changes it, and --sync and
+--list each print a line starting CHECK: that names the sites.
+
 Nothing is deleted and nothing in the site is changed.  One file on the host
 lists what is held, and --release puts the site back exactly as it was.  The
 hold survives a restore of the site, a rebuild of the host, and anything the
 site's owners can do.  A held site leaves the directory of sites until it is
-released.
+released, and so does a campus-only one.
 
 --by NAME records who asked, when that is not whoever is running this.
 --via WORD records how the request arrived, such as "desk" for the web team's
@@ -35,6 +49,7 @@ host-prepare runs it, so a rebuilt host comes back with its holds in place.
 
 import argparse
 import datetime
+import ipaddress
 import json
 import os
 import re
@@ -52,9 +67,14 @@ NGINX_FILE = Path("/etc/nginx/research-web-hosting/held.map")
 # reason for one group's hold is not something every other site can read.
 NOTICE_DIR = Path("/etc/research-web-hosting-held.d")
 HISTORY = Path("/var/lib/research-web-hosting/holds.log")
+# The host's settings, as host-prepare wrote them: NAME='value' lines.
+SETTINGS = Path("/etc/research-web-hosting-platform.conf")
 DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
 VIA = re.compile(r"^[a-z][a-z-]{0,20}$")
 REASON_LIMIT = 500
+# What the web server is told about a site in the list.
+ON_HOLD, CLOSED, CAMPUS = 1, 2, 3
+WORDS = {ON_HOLD: "on hold", CLOSED: "closed", CAMPUS: "campus only"}
 
 
 def load(path=HOLD_FILE):
@@ -72,10 +92,94 @@ def clean_reason(reason):
     return text[:REASON_LIMIT]
 
 
-def change(held, domain, reason=None, by="", closed=False, release=False, now="", via=""):
+def state(entry):
+    """Which of the three one entry is.  Closed wins if an entry says both; only a plain true makes it campus only."""
+    if entry.get("closed"):
+        return CLOSED
+    return CAMPUS if entry.get("campus") is True else ON_HOLD
+
+
+def setting(name, path=SETTINGS):
+    """The value of NAME='value' in the host's settings file.  A file that cannot be read says nothing."""
+    try:
+        for line in Path(path).read_text(encoding="utf-8").splitlines():
+            if line.startswith(name + "="):
+                return line.partition("=")[2].strip().strip("'\"")
+    except OSError:
+        pass
+    return ""
+
+
+def named_networks(path=SETTINGS):
+    """The networks this host names, as host-prepare was given them.  None, or the word any, is none."""
+    networks = setting("ADMIN_NETWORKS", path)
+    return "" if networks == "any" else networks
+
+
+def campus_fault(path=SETTINGS):
+    """Why this host cannot tell who is on campus: "networks", "door", or "" if it can."""
+    if not named_networks(path):
+        return "networks"
+    if setting("TLS_MODE", path) == "edge" and not setting("FRONT_DOOR", path):
+        return "door"
+    return ""
+
+
+BOTH = ("--closed and --campus-only are two different things: a closed site answers nobody, "
+        "a campus-only one answers the campus network.  Give one.")
+
+
+def campus_refusal(path=SETTINGS):
+    """Why --campus-only is refused on this host, as a sentence the hosting team can act on, or ""."""
+    fault = campus_fault(path)
+    if fault == "networks":
+        return ("This host names no networks, so everyone would count as on campus and the site would stay open to all.  "
+                "Name them first: host-prepare --admin-networks 192.0.2.0/24.  Until then a hold, or --closed, takes a "
+                "site out of view.")
+    if fault == "door":
+        return ("This host is behind a front door it has not been told to believe, so every visitor would look like the "
+                "front door.  Name it first: host-prepare --front-door ADDRESS.  Until then a hold, or --closed, takes a "
+                "site out of view.")
+    return ""
+
+
+def campus_check(held, path=SETTINGS):
+    """The line --sync and --list print when a campus-only site is on a host that cannot tell who is on campus, or ""."""
+    sites = ", ".join(sorted(domain for domain, entry in held["sites"].items() if state(entry) == CAMPUS))
+    fault = campus_fault(path) if sites else ""
+    if fault == "networks":
+        return ("CHECK: campus only, but answering everyone, because this host names no networks: %s.  Nothing has been "
+                "changed.  Name the networks again (host-prepare --admin-networks), or put each on hold, close it or "
+                "release it." % sites)
+    if fault == "door":
+        return ("CHECK: campus only, but nobody can be told to be on campus, because this host is behind a front door it "
+                "has not been told to believe: %s.  Every visitor looks like the front door, so all are let in or all are "
+                "turned away.  Nothing has been changed.  Name the front door (host-prepare --front-door), or put each on "
+                "hold, close it or release it." % sites)
+    return ""
+
+
+def on_networks(address, networks):
+    """Whether one address is inside any of a comma-separated list of networks."""
+    try:
+        one = ipaddress.ip_address(address or "")
+    except ValueError:
+        return False
+    for network in networks.split(","):
+        try:
+            if one in ipaddress.ip_network(network.strip(), strict=False):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+def change(held, domain, reason=None, by="", closed=False, release=False, now="", via="", campus=False):
     """Return (new list, what happened).  Raises ValueError for a request that makes no sense."""
     if not DOMAIN.match(domain):
         raise ValueError("not a site address: %s" % domain)
+    if closed and campus and not release:
+        raise ValueError(BOTH)
     sites = dict(held["sites"])
     if release:
         if domain not in sites:
@@ -92,27 +196,35 @@ def change(held, domain, reason=None, by="", closed=False, release=False, now=""
         sites[domain]["via"] = via
     if closed:
         return {"sites": sites}, "%s is closed: it answers nobody" % domain
+    if campus:
+        sites[domain]["campus"] = True
+        return {"sites": sites}, ("%s is campus only: it answers the networks this host names as it always does, "
+                                  "and tells everyone else to try again later" % domain)
     return {"sites": sites}, "%s is on hold: visitors get a holding page, its owners can still sign in" % domain
 
 
 def nginx_map(held):
     lines = [
         "# Written by site-hold.  Do not edit; change the list with site-hold.",
-        "# 1 is on hold, 2 is closed.",
+        "# 1 is on hold, 2 is closed, 3 is campus only.",
     ]
     for domain in sorted(held["sites"]):
         if DOMAIN.match(domain):
-            lines.append("%s %d;" % (domain, 2 if held["sites"][domain].get("closed") else 1))
+            lines.append("%s %d;" % (domain, state(held["sites"][domain])))
     return "\n".join(lines) + "\n"
 
 
 def notice(entry):
     """What the held site itself is told: why and since when, not who asked."""
-    return {"reason": entry.get("reason", ""), "since": entry.get("since", ""), "closed": bool(entry.get("closed"))}
+    told = {"reason": entry.get("reason", ""), "since": entry.get("since", ""), "closed": bool(entry.get("closed"))}
+    if state(entry) == CAMPUS:
+        # The site's own rules read this as: nothing is held here, tell the owners on their dashboard.
+        told["campus"] = True
+    return told
 
 
 def describe(domain, entry):
-    line = "%-7s %s — %s" % ("closed" if entry.get("closed") else "on hold", domain, entry.get("reason", ""))
+    line = "%-11s %s — %s" % (WORDS[state(entry)], domain, entry.get("reason", ""))
     detail = ", ".join(part for part in (
         "since %s" % entry["since"] if entry.get("since") else "",
         "asked for by %s" % entry["by"] if entry.get("by") else "",
@@ -137,13 +249,23 @@ def site_details(domain):
             "web_root": fields["HTML directory"]}
 
 
-def write_notices(held, details_of=site_details):
+def softened(before, after):
+    """The sites that were on hold or closed and are now campus only."""
+    return {domain for domain, entry in after["sites"].items()
+            if state(entry) == CAMPUS and domain in before["sites"] and state(before["sites"][domain]) != CAMPUS}
+
+
+def write_notices(held, details_of=site_details, later=()):
     """One file per held site, for that site alone to read.  Returns the files of
-    sites no longer held, for the caller to remove once the web server has caught up."""
+    sites no longer held, for the caller to remove once the web server has caught up.
+    A site named in later keeps the file it has, for the caller to write afterwards."""
     NOTICE_DIR.mkdir(mode=0o755, exist_ok=True)
     os.chmod(NOTICE_DIR, 0o755)
     wanted = set()
     for domain, entry in held["sites"].items():
+        if domain in later and (NOTICE_DIR / ("%s.json" % domain)).exists():
+            wanted.add("%s.json" % domain)
+            continue
         details = details_of(domain)
         if details is None:
             continue
@@ -158,6 +280,7 @@ def write_notices(held, details_of=site_details):
 def apply(held):
     """Write the list and the web server's copy, test Nginx, and put the old files back if it objects."""
     previous = {path: (path.read_text(encoding="utf-8") if path.exists() else None) for path in (HOLD_FILE, NGINX_FILE)}
+    waiting = softened(load(), held)
     HOLD_FILE.write_text(json.dumps(held, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     os.chmod(HOLD_FILE, 0o600)
     NGINX_FILE.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
@@ -178,21 +301,32 @@ def apply(held):
     # WordPress told.  Done the other way round, the old workers would send a
     # released site's pictures and stylesheets to a WordPress that no longer
     # holds it, and visitors would get "not found" for a second or two.
-    released = write_notices(held)
+    # A held site made campus only is the same case with more at stake.  Its
+    # WordPress stops holding it the moment it is told, so if it were told
+    # first, the old workers would go on sending every visitor to a WordPress
+    # that lets them all in.  So Nginx is told first there too.
+    released = write_notices(held, later=waiting)
     if subprocess.run(["systemctl", "is-active", "--quiet", "nginx"]).returncode == 0:
         subprocess.run(["systemctl", "reload", "nginx"], check=True)
-        if released:
+        if released or waiting:
             time.sleep(2)
+    if waiting:
+        write_notices(held)
     for path in released:
         path.unlink(missing_ok=True)
 
 
+def host_address():
+    """The address this host asks from when it asks one of its own sites, or None."""
+    route = subprocess.run(["ip", "-4", "route", "get", "1.1.1.1"], capture_output=True, text=True).stdout.split()
+    return route[route.index("src") + 1] if "src" in route[:-1] else None
+
+
 def answer_from(domain):
     """The status this host gives a stranger asking for the site's front page, or None."""
-    route = subprocess.run(["ip", "-4", "route", "get", "1.1.1.1"], capture_output=True, text=True).stdout.split()
-    if "src" not in route:
+    address = host_address()
+    if address is None:
         return None
-    address = route[route.index("src") + 1]
     result = subprocess.run(
         ["curl", "--silent", "--insecure", "--max-time", "30", "--output", "/dev/null", "--write-out", "%{http_code}",
          "--resolve", "%s:443:%s" % (domain, address), "https://%s/" % domain], capture_output=True, text=True)
@@ -217,17 +351,30 @@ def refresh_directory():
             print("The directory of sites was not rebuilt: %s" % result.stderr.strip(), file=sys.stderr)
 
 
-def main():
+def what_was_done(closed, campus):
+    """The word the history of holds keeps for a hold of each kind."""
+    return "closed" if closed else ("campus only" if campus else "held")
+
+
+def say_campus_check(held, path=SETTINGS):
+    check = campus_check(held, path)
+    if check:
+        print(check, file=sys.stderr)
+
+
+def main(argv=None, settings=SETTINGS):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("domain", nargs="?")
     parser.add_argument("--reason")
     parser.add_argument("--closed", action="store_true", help="answer nobody, the owners included")
+    parser.add_argument("--campus-only", action="store_true",
+                        help="answer the networks this host names as always, and tell everyone else to try again later")
     parser.add_argument("--release", action="store_true")
     parser.add_argument("--by", default="", help="who asked for this, if not you")
     parser.add_argument("--via", default="", help="how the request arrived, such as desk")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--sync", action="store_true", help="rewrite the web server's copy from the list")
-    arguments = parser.parse_args()
+    arguments = parser.parse_args(argv)
 
     if os.geteuid() != 0:
         print("Run this as root (sudo).", file=sys.stderr)
@@ -240,12 +387,14 @@ def main():
             print(error, file=sys.stderr)
             return 1
         print("%d site(s) held." % len(held["sites"]))
+        say_campus_check(held, settings)
         return 0
     if arguments.list or not arguments.domain:
         if not held["sites"]:
             print("No site is on hold.")
         for domain in sorted(held["sites"]):
             print(describe(domain, held["sites"][domain]))
+        say_campus_check(held, settings)
         return 0
 
     domain = arguments.domain.lower().rstrip("/").replace("https://", "").replace("http://", "")
@@ -255,15 +404,21 @@ def main():
         if not arguments.release:
             if not DOMAIN.match(domain):
                 raise ValueError("not a site address: %s" % domain)
+            if arguments.closed and arguments.campus_only:
+                raise ValueError(BOTH)
+            refusal = campus_refusal(settings) if arguments.campus_only else ""
+            if refusal:
+                raise ValueError(refusal)
             details = site_details(domain)
             if details is None:
                 raise ValueError("There is no site at %s on this host.  `list-sites` shows them all, "
                                  "and a site is held by its present address, not an old one." % domain)
-            if not arguments.closed and not site_kind.is_wordpress(details["web_root"]):
+            if not arguments.closed and not arguments.campus_only and not site_kind.is_wordpress(details["web_root"]):
                 raise ValueError("%s is not a WordPress site, so it has nobody to let in while everyone "
-                                 "else waits.  Use --closed to take it out of view." % domain)
+                                 "else waits.  Use --closed to take it out of view, or --campus-only to keep "
+                                 "it to the campus network." % domain)
         updated, outcome = change(held, domain, arguments.reason, by, arguments.closed, arguments.release, now,
-                                  arguments.via.strip())
+                                  arguments.via.strip(), arguments.campus_only)
         if updated != held:
             apply(updated)
     except (ValueError, RuntimeError) as error:
@@ -274,11 +429,18 @@ def main():
         return 0
 
     record({"at": now, "site": domain, "by": by, "via": arguments.via.strip(),
-            "what": "released" if arguments.release else ("closed" if arguments.closed else "held"),
+            "what": "released" if arguments.release else what_was_done(arguments.closed, arguments.campus_only),
             "reason": updated["sites"].get(domain, {}).get("reason", "")})
     refresh_directory()
 
     # Believe the web server, not the list: ask for the front page as a stranger would.
+    if arguments.campus_only and not arguments.release and on_networks(host_address(), named_networks(settings)):
+        # This host asks from its own address.  Where that is one of the named
+        # networks it is let in like anyone on campus, and its answer says
+        # nothing about what a visitor elsewhere gets.
+        print("Not checked: this host is on the named networks itself, so it cannot ask as a visitor elsewhere would.  "
+              "Ask for the front page from off campus; it should answer 503.", file=sys.stderr)
+        return 0
     answer = answer_from(domain)
     if answer is None:
         print("Could not ask the site for its front page, so this is unchecked.", file=sys.stderr)

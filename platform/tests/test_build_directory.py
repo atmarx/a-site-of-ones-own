@@ -186,6 +186,17 @@ class HeldTests(unittest.TestCase):
     def test_a_missing_list_means_nothing_is_held(self):
         self.assertEqual(tool.load_held("/nonexistent/held.json"), set())
 
+    def test_a_campus_only_site_is_left_out_like_any_other_in_the_list(self):
+        """The directory is public.  A site kept to the campus network is in the same list, and being in it is what counts."""
+        kept, dropped = site("chem_a", "A Lab"), site("chem_b", "B Lab")
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
+            json.dump({"sites": {dropped["domain"]: {"reason": "the survey", "closed": False, "campus": True}}}, handle)
+        self.addCleanup(os.unlink, handle.name)
+        held = tool.load_held(handle.name)
+        self.assertEqual(held, {dropped["domain"]})
+        units, _ = tool.arrange([kept, dropped], settings(), False, held=held)
+        self.assertEqual([entry["domain"] for unit in units for entry in unit["sites"]], [kept["domain"]])
+
 
 class StaticSiteTests(unittest.TestCase):
     def setUp(self):

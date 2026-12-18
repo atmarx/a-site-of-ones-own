@@ -785,6 +785,9 @@ if [[ -f "${REFUSAL_PAGE}" ]]; then
 else
   install -o root -g root -m 0644 "${PLATFORM_DIR}/nginx/off-network.html" "${NGINX_RULES_DIR}/pages/off-network.html"
 fi
+# The page a campus-only site gives everyone outside those networks (see
+# site-hold).  wordpress.conf and static.conf say what is done without it.
+install -o root -g root -m 0644 "${PLATFORM_DIR}/nginx/campus-only.html" "${NGINX_RULES_DIR}/pages/campus-only.html"
 install -m 0644 "${PLATFORM_DIR}/nginx/static.conf" "${NGINX_RULES_DIR}/static.conf"
 
 if [[ "${tls_mode}" == host ]]; then
@@ -1407,6 +1410,12 @@ if [[ -n "${admin_networks}" ]]; then
 else
   echo "WARNING: anyone on the internet can reach every site's sign-in page and dashboard.  Name the networks your people work from: --admin-networks 192.0.2.0/24,2001:db8::/32"
 fi
+# A campus-only site (site-hold --campus-only) goes by those same networks.
+# If this run has left one on a host that names none, or behind a front door
+# the host does not believe, site-hold says so in a line starting CHECK:.  It
+# is asked here, and not only where the lists are copied above, because it
+# reads the settings file, and that is written by now.
+"${PLATFORM_DIR}/bin/site-hold" --list >/dev/null || true
 if [[ -n "${os_updates}" ]]; then
   echo "Host patching: security updates nightly; maintenance window ${reboot_window}."
 else

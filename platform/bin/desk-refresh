@@ -90,7 +90,10 @@ an hour and twenty undoings an hour, for the whole host.
 The rules.  A request is refused unless all of these hold:
 
   - it asks for a hold or a release, and nothing else.  Closing a site, and
-    everything else on this host, is done by the hosting team at the host;
+    everything else on this host, is done by the hosting team at the host.
+    A hold may be asked for as campus only, the softer kind (see site-hold):
+    it is a hold under every rule here, counted with the others, and
+    released like them;
   - the site named is a site on this host, and is not the desk itself;
   - the person named has an Editor or Administrator account on the desk
     site.  The page says who asked; this checks that such a person exists;
@@ -261,11 +264,15 @@ def judge(request, sites, desk, may_ask, held, results, now, reach=None):
         if not reason:
             return None, "a hold needs a reason"
         if entry:
-            return None, "the site is already %s" % ("closed" if entry.get("closed") else "on hold")
+            return None, "the site is already %s" % (
+                "closed" if entry.get("closed") else "campus only" if entry.get("campus") is True else "on hold")
         if holds_in_the_past_hour(results, now) >= HOLDS_PER_HOUR:
             return None, ("%d holds have been placed from the desk in the past hour, which is the limit; "
                           "the hosting team can place more at the host" % HOLDS_PER_HOUR)
-        return [str(TOOLS / "site-hold"), site, "--reason", reason, "--by", by, "--via", "desk"], ""
+        # Only a plain true asks for the softer kind.  Anything else the page sent there is an ordinary hold,
+        # which hides more and not less.
+        softer = ["--campus-only"] if request.get("campus") is True else []
+        return [str(TOOLS / "site-hold"), site, "--reason", reason, "--by", by, "--via", "desk"] + softer, ""
     if not entry:
         return None, "the site is not on hold"
     if entry.get("closed"):
@@ -1100,7 +1107,11 @@ def kept_results(results):
 
 
 def with_holds(data, held):
-    """The list the desk shows, with each site's hold brought up to date and nothing else touched."""
+    """The list the desk shows, with each site's hold brought up to date and nothing else touched.
+
+    What is handed over is the host's own entry, whole.  For a campus-only
+    site that entry says campus: true, and the page tells the two apart by it.
+    """
     for site in data.get("sites", []):
         if isinstance(site, dict):
             site["held"] = held.get(site.get("domain"))

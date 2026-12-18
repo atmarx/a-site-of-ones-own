@@ -67,8 +67,13 @@ class WhereTheDashboardIs(unittest.TestCase):
 
 class SitesOnHold(unittest.TestCase):
     def test_the_site_is_looked_up_by_its_own_name_not_the_one_asked_for(self):
-        self.assertIn("map $server_name $research_web_hosting_held {", LIMITS)
+        self.assertIn("map $server_name $research_web_hosting_held_state {", LIMITS)
         self.assertIn("include /etc/nginx/research-web-hosting/held.map;", LIMITS)
+
+    def test_on_hold_is_every_number_but_none_and_campus_only(self):
+        block = re.search(r"map \$research_web_hosting_held_state \$research_web_hosting_held \{(.*?)\n\}", LIMITS, re.S).group(1)
+        self.assertEqual([line.split() for line in block.strip().splitlines()],
+                         [["default", "1;"], ["0", "0;"], ["2", "2;"], ["3", "0;"]])
 
     def test_a_closed_site_answers_nothing_but_the_certificate_check(self):
         self.assertIn('"2:0"   1;', LIMITS)
@@ -129,6 +134,49 @@ class SitesOnHold(unittest.TestCase):
         for prefix in ("/wp-admin/", "/wp-includes/", "/wp-content/themes/", "/wp-content/plugins/"):
             self.assertIn("\nlocation %s {" % prefix, SITE)
             self.assertNotIn("location ^~ %s {" % prefix, SITE)
+
+
+class SitesMadeCampusOnly(unittest.TestCase):
+    """The words in the files.  test_nginx_live asks a running server, where one can be started."""
+
+    STATIC = (NGINX / "static.conf").read_text(encoding="utf-8")
+    BLOCK = SITE[SITE.index("if ($research_web_hosting_campus_only) {"):SITE.index("# The sign-in page and the dashboard, asked for from outside")]
+
+    def test_it_is_the_sites_number_the_visitors_network_and_the_certificate_check(self):
+        self.assertIn('map "$research_web_hosting_held_state:$research_web_hosting_admin_network:$research_web_hosting_certificate_check" '
+                      "$research_web_hosting_campus_only {\n    default 0;\n    \"3:0:0\" 1;\n}", LIMITS)
+
+    def test_it_is_decided_where_closed_is_and_before_anything_is_handed_out(self):
+        for rules in (SITE, self.STATIC):
+            self.assertIn("if ($research_web_hosting_campus_only) {\n    return 597;\n}\nerror_page 597 =503 @research_web_hosting_campus_only;", rules)
+            self.assertLess(rules.index("if ($research_web_hosting_banned)"), rules.index("if ($research_web_hosting_campus_only)"))
+            self.assertLess(rules.index("if ($research_web_hosting_closed)"), rules.index("if ($research_web_hosting_campus_only)"))
+            self.assertLess(rules.index("if ($research_web_hosting_campus_only)"), rules.index("location / {"))
+            self.assertLess(rules.index("if ($research_web_hosting_campus_only)"), rules.index("counting.conf;"))
+        self.assertLess(SITE.index("if ($research_web_hosting_campus_only)"), SITE.index("if ($research_web_hosting_admin_refused)"),
+                        "someone off campus asking for the sign-in page is told about the site, not about signing in")
+
+    def test_the_answer_is_try_again_later_with_one_page_from_the_hosts_own_folder(self):
+        self.assertIn("add_header Retry-After 3600 always;", self.BLOCK)
+        self.assertEqual(self.BLOCK.count("add_header Retry-After 3600 always;"), 2, "the page, and the sentence when there is no page")
+        self.assertIn("root /etc/nginx/research-web-hosting/pages;", self.BLOCK)
+        self.assertIn("try_files /campus-only.html @research_web_hosting_campus_only_said;", self.BLOCK)
+        self.assertIn("if ($request_method !~ ^(GET|HEAD)$) {\n        return 503 ", self.BLOCK)
+        self.assertIn('add_header X-Robots-Tag "noindex" always;', self.BLOCK)
+
+    def test_nothing_in_the_answer_goes_to_php_or_to_the_sites_own_files(self):
+        for never in ("index.php", "fastcgi", "proxy_pass", "$uri", "$document_root", "alias"):
+            self.assertNotIn(never, self.BLOCK, never)
+
+    def test_the_two_kinds_of_site_get_the_same_rule_word_for_word(self):
+        rule = self.BLOCK[:self.BLOCK.rindex("}") + 1]
+        self.assertTrue(rule.startswith("if ($research_web_hosting_campus_only) {"))
+        self.assertIn(rule, self.STATIC)
+
+    def test_the_page_view_rules_need_no_word_about_it(self):
+        """They refuse a site on hold.  A campus-only site is not on hold, and whoever is turned away never reaches them."""
+        prepare = (BIN / "host-prepare").read_text(encoding="utf-8")
+        self.assertEqual(prepare.count("if (\\$research_web_hosting_held) { return 404; }"), 2)
 
 
 class SitesOfPlainFiles(unittest.TestCase):

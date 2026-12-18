@@ -4,6 +4,10 @@ Each release is a tag.  If you run [your own copy](playbook/your-own-copy.md), t
 
 Every entry answers the same four questions: what is in it, what to run on a host after taking it, what has to be done by hand on a host that already exists, and what is not proven.
 
+## After 0.2.9 — on main, not yet tagged
+
+Nothing yet.
+
 ## 0.2.9 — 18 December 2026
 
 **If you are on 0.2.8 with the desk open to new people (`--desk-open-to`), take this one:** on 0.2.8 anyone who signs in and has no site yet sees a blank page.  Also here: a person who looks after a unit's sites can ask at the desk to be named on it; the host counts the letters it writes; the desk says "Group leader"; the bar links your terms, privacy notice and accessibility statement; every catalog theme's example is built from a drawn design with a moving hero; and the Zensical kit has photo heroes and sixteen starter pictures.

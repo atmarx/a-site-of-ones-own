@@ -1,10 +1,10 @@
 # GOV · Asking and deciding
 
-**State** built · **Checked against** `77aeb4b` · 9 December 2026
+**State** built · **Checked against** `84c6edc` · 18 December 2026
 
 ## Objective
 
-The people who look after sites, a college's communications staff, a department's web person, can see how their sites stand and ask for one to be taken out of view, without a shell and without being handed every site on the host.  Being able to ask is kept apart from being able to do.  And nothing a site writes reaches those people in the host's voice.
+The people who look after sites, a college's communications staff, a department's web person, can see how their sites stand and ask for one to be taken out of view, without a shell and without being handed every site on the host.  A lead of a unit can also look after who stands on it, answering people who ask to help, again from the desk and again without a shell.  Being able to ask is kept apart from being able to do, and a change that names a person waits a day in the open before it counts.  And nothing a site, or a person who asked, writes reaches those people in the host's voice.
 
 The roles themselves are set out in [Who may decide what](authority.md).
 
@@ -41,6 +41,21 @@ The roles themselves are set out in [Who may decide what](authority.md).
 6. No more than five holds from the desk in an hour.
 7. A release only of a hold the desk itself placed.
 
+## Controls: naming people on the tree
+
+A lead of a unit, a dean's office over a college, a department's chair, can look after who stands on the units they lead and beneath, from the desk, without a shell.  Someone who signs in asks to help; a lead answers.  The desk never names anyone itself, and never makes a lead.
+
+| ID | Control |
+|---|---|
+| GOV-23 | **Nobody types an address to be named.**  A person signs in, asks to help look after a unit, and a lead answers yes, no, or "a site of their own".  Because the person asked first with their own sign-in, a lead cannot name a stranger by a typo, and the account a forged naming would have to borrow is the one it alarms (GOV-25) |
+| GOV-24 | **A lead names people only on a unit they lead, or one over it,** and never their own request.  The host checks this against its own tree, not the desk's word, both when the answer is filed and again in the tool that carries it out.  Only the hosting team makes or affirms a lead; the desk can make nobody a lead |
+| GOV-25 | **A yes names nobody at once; it waits a day, in the open.**  A lead's yes is written to the tree as a naming that counts a day later.  Until then any lead over that unit, or the hosting team, can take it back.  On the yes, three letters go out: to the person who asked, to the lead whose yes it is, and to every other lead over the unit, each saying who, on what, when it counts, and how to take it back if they did not do this.  A no or "a site of their own" closes the request at once, names nobody, and does not say which lead answered; even so the person who asked is told, so a naming forged in a stranger's name reaches them |
+| GOV-26 | **The tree is what is true, and the request never drives the tree.**  Every run of the desk's job names whoever's day is over and then reads each waiting yes against the tree: named there, the request is done; no longer waiting there, it was taken back or lapsed and ends as a no.  A yes that the tree refuses is not written down as answered — the filing and the tree move together, in the safe direction, so a half-done yes still waits |
+| GOV-27 | **A lead is shown only their own subtree, and only what a lead can change.**  On their page a lead sees the people named, the yeses still waiting, and the notes of those who have asked, for the units they lead and beneath, never a sibling unit, never one above, never the hosting team's own addresses.  Someone named who leads nothing is shown their own line and the nearest lead over them to ask, and no other name |
+| GOV-28 | **Taking away is the cautious direction and never reaches a lead.**  A lead can take someone off, or take back a yes that still waits, on their subtree, at once.  One lead cannot take off another lead or themselves; only the hosting team removes a lead.  Who was taken off, by whom and when is kept, so a team can be put back after a break-in; the command for after a break-in leaves leads where they are and puts nobody back on its own.  That command also closes every request to help still open since the day it is given, so a half-finished ask a broken-into desk left waiting cannot be said yes to afterward by an honest lead; whoever really asked can ask again |
+| GOV-29 | **Nothing a person typed is read in the host's voice.**  The only thing a lead types is one short word for what the person is there for, checked against a one-word shape.  No note and no free text reaches any letter's subject or body; only checked addresses, the tree's own unit name, that one word and the time do.  A note the person who asked wrote is shown to a lead on the page, escaped, and is never put in an email |
+| GOV-30 | **The answers and undoings are limited by the hour, for the whole host.**  Twenty answers and twenty undoings an hour, counted from the same root-only tally as GOV-16 and kept by time, so a flood cannot age the counting lines off.  A request is answered only while it waits, so a yes cannot be pressed twice into two namings and an answered request cannot be flipped |
+
 ## Controls: the dials
 
 An institution can add its own lines to the desk, such as an accessibility checker's count for each site, by leaving a reading file for a nightly job.
@@ -74,6 +89,14 @@ An institution can add its own lines to the desk, such as an accessibility check
 | GOV-21: a made-up first sign-in left in the desk's folder as the desk's own account | P-3 on the desk | Run, by the builder, on the reference host | Written down with root's time, and listed by the command for after a break-in |
 | GOV-22: signing out, at two widths, then the way back in | P-5, then P-1 | Run in a real browser, by the builder, on the reference host | Signed out at the sign-in service as well; no signed-in cookie left; the page asked for nothing |
 | GOV-22 and the Sign out link | — | Read, by the attacking agent | Nothing from the visit is printed; the link takes only an address on the desk's own site |
+| GOV-25: a lead presses yes to someone who asked; the day set back; the job run | P-5 | Run in a real browser, by the builder, on a home desk, with a unit made for it and taken away after | The yes waited in the tree, three letters were counted, and the asker's page said who and when it counts.  With the day set back and the job run, the person was named and the request done |
+| GOV-25, GOV-28: "no" to one asker; "take off" and "take back" each pressed twice | P-5 | Run in a real browser, by the builder, on the same home desk | No: declined, a letter sent, the asker shown "A lead over that unit said no" with no lead named.  Taken off and taken back: done, a letter sent, the act recorded |
+| GOV-26: the subtree bound on a lead's page, and the nearest-lead line for someone named who leads nothing | — | Read, by the finder | What a lead sees is gated by the same lead-or-above test everywhere, so a sibling or a unit above is never shown, nor the hosting team's own addresses |
+| GOV-26, GOV-27: a yes the tree refuses; a request answered twice; a lead answering their own; a lead taking off another lead | — | Read, by the finder | A refused yes leaves the filing unwritten, so the request still waits; a request is answerable only while it waits; a lead cannot answer their own; one lead cannot take off another lead or themselves |
+| GOV-29: a note with markup, and a label that is not one short word | — | Read, by the finder | The note reaches a lead's browser only through the page's own escaping; a label is checked against a one-word shape before it reaches a letter; no free text reaches a letter |
+| GOV-30: the hour's caps under a flood, across runs | — | Read, by the finder | Both caps are counted from the root-only tally, loaded each run and pruned to the past hour, kept to a number above the sum of every cap, so a cap line never ages off within the hour |
+| GOV-28: the after-a-break-in undo closing open help requests | — | Read, by the finder | Reachable only as root through `site-tree --undo`; it closes each request to help asked since the day and still open, as a no, keyed by the same day as the namings it undoes; whoever asked can ask again |
+| GOV-25: "a site of their own", and a lead two units above answering | P-5 | The first not tried in a browser; the second written at the host with the library, dated the day before | Noted as not browser-tested (GOV-L12) |
 
 ## Limits
 
@@ -88,9 +111,12 @@ An institution can add its own lines to the desk, such as an accessibility check
 - **GOV-L9.  The nightly comparison looks only at sites that are on record,** and only at accounts whose address has the shape of one.  A site whose people were never put on record is not compared, and an account with a mangled address would not be named.
 - **GOV-L10.  GOV-14 to GOV-18 have been attacked in a scratch harness and read.**  The limits in GOV-16 were run on one host by the builder with 240 requests from one reader.  None of it has been attacked through a browser by anyone but the builder, and the hourly limits have not met a real hour.
 - **GOV-L11.  The turnover in GOV-21 reaches a host only at its next `host-prepare`,** and neither the cap nor the turnover has yet been seen on a host.  Until then, a host set up earlier keeps one file that grows by at most the desk's twenty requests a run.
+- **GOV-L12.  The naming family (GOV-23 to GOV-30) was run on one home desk in a browser by the builder, and read by the finder; it has not been attacked through a browser on a host by the finder,** as with the rest of the desk (GOV-L1, GOV-L10).  Two paths were not tried in a browser at all — "a site of their own", and a lead answering from two units above — and were exercised at the host instead.
+- **GOV-L13.  Under a real burst, a second same-kind alarm letter to the same person the same day is held, and surfaces only in the morning report.**  A lead who says yes to several people in a day, or a person who asks for several units, trips the one-letter-of-a-kind-a-day rule: the first alarm to each distinct person always lands — and the person who asked, the account a forgery must borrow, is always a distinct recipient — while the later ones wait for the hosting team's morning report.  The property that a forged naming is noticed holds; the promptness of the second notice does not.
+- **GOV-L14.  The whole family still rests on the desk's word for who is signing in.**  A broken-into desk can forge both a request and a lead's yes.  What stands against that is not the desk but the day's wait, the alarm letters to the asker and every lead over the unit, the hour's caps, and the undo for after a break-in (GOV-24 to GOV-30).  The stronger fix, root checking a signed token from the sign-in service rather than taking the desk's word, is the same deferred step named for the desk elsewhere.
 
 Findings against this family: [F-12 to F-17, F-41](findings.md).
 
 ## Where to look
 
-`platform/bin/desk-refresh`, `desk_hellos.py`, `site-tree`, `site_tree.py`, `site-hold`, `site-launch`, `fleet-update`, `platform/mu-plugin/research-web-hosting-desk.php`, `platform/dials.example.json`, `platform/units.example.yaml`.  Tests: `test_desk_refresh.py`, `test_site_tree.py`, `test_site_hold.py`, `test_site_launch.py`, `test_fleet_update.py`.
+`platform/bin/desk-refresh`, `desk_hellos.py`, `site-tree`, `site_tree.py`, `site_requests.py`, `tree_letters.py`, `letter_count.py`, `site-hold`, `site-launch`, `fleet-update`, `platform/mu-plugin/research-web-hosting-desk.php`, `platform/dials.example.json`, `platform/units.example.yaml`.  Tests: `test_desk_refresh.py`, `test_leads_answer_from_desk.py`, `test_site_tree.py`, `test_site_hold.py`, `test_site_launch.py`, `test_fleet_update.py`.

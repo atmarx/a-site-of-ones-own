@@ -1,1 +1,1 @@
-Names come out in Cardo, which suits a roster.  The People block does what the theme's **Team members** pattern does, with photographs, and stays current on its own.
+In Twenty Twenty-Four the People block sets names in Cardo.  It does the job of the theme's **Team members** pattern, with photographs, and stays current by itself.

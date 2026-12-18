@@ -1,1 +1,1 @@
-The **Contact location and link** pattern sets the address large on a colored band.  Use it for the building and room, below the form.
+**Contact location and link** sets the building and room large on a band.  Put it below the form.

@@ -3,7 +3,7 @@
 > [!LEAD]
 > What you have that other people might want to use, and who to ask.
 
-Delete this page if your group has no instruments worth showing.  A page that exists only to be empty helps nobody.
+Delete this page if your group has no instruments worth showing.
 
 ## The name of an instrument, as its maker writes it
 
@@ -15,7 +15,7 @@ Ask the lab manager about time on it.  Name the person, not a general address.
 
 ## A facility you share with other groups
 
-Shared rooms belong here too: a clean room, a field station, a cold room.  Say whose it is and link to its own page, if it has one.
+A clean room, a field station, a cold room.  Say whose it is, and link to its own page.
 
 {{ theme }}
 

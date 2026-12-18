@@ -5,7 +5,9 @@ One folder per catalog theme, named by its slug: `twentytwentyfive`, `twentytwen
 Each folder holds nine files:
 
 - **`theme.md`**: the page *Using {Theme} well*, with its own `# ` title.  It covers what the theme is good at and the kind of group it suits, its header and menu and how to change them, its style variations, the patterns that do the most for a group site, and what to leave alone.
-- **One file per page in `../pages/`**, named the same (`index.md`, `research.md`, `people.md`, …).  It holds the words alone, with no title.  `assemble` sets them under *Laying it out in {Theme}* on that page.  Say how this theme carries this page: which pattern to start from, what the People block's layout looks like here, where the theme puts the title.
+- **One file per page in `../pages/`**, named the same (`index.md`, `research.md`, `people.md`, …).  It holds the words alone, with no title: one or two sentences, one paragraph or `- ` item a line.  `assemble` folds them under *Laying it out in {Theme}* on that page.  Say which pattern to start from, or what this theme does to the page.
+
+A dashboard assistant may read any one fold on its own, so each names its theme or pattern and leans on nothing around it.  Every line is true of what was seen on that theme.
 
 `assemble` stops if a page has no file here, or a file here has no page.  A theme that has nothing particular to say about a page says so in one line, and says why.
 

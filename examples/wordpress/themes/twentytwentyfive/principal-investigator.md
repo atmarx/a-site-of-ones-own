@@ -1,1 +1,1 @@
-Start from the **CV/bio** pattern: a greeting, a paragraph, and a portrait on the right with links under it.  Replace the greeting with the person's name.  It's the theme being playful, and it reads oddly on a professor's page.
+Start from **CV/bio**: a greeting, a paragraph, and a portrait with links under it.  Put the person's name where it says "Hey,".

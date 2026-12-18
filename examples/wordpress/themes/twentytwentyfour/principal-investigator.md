@@ -1,1 +1,1 @@
-A portrait and plain paragraphs suit this theme.  Its serif titles do the formal work, so the page needs no pattern.
+Twenty Twenty-Four needs no pattern for the Principal Investigator: a portrait and plain paragraphs under the Cardo title.

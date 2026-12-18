@@ -29,7 +29,7 @@ person could have made by hand, colored from the theme's own palette:
   may be followed by a title of its own:
       > [!LEAD]                      the page's opening line, set large; keep it
                                      to one sentence, or it fills a phone
-      > [!TIP] / > [!NOTE]          a quiet panel with a bar down its side
+      > [!TIP] / > [!NOTE]          a quiet panel inside a hairline
       > [!IMPORTANT] / > [!WARNING]  a panel in the theme's bright accent
       > [!CARDS]                     each "- " line a card, in a grid
       > [!STEPS]                     the same, each card numbered

@@ -7,7 +7,7 @@
 
 ## Prospective graduate students
 
-Say what you look for, how admission to your program works, and when to get in touch.  Admission usually goes through the department, not the group, so link to its page.  Ask applicants to mention a paper of yours they have read.  It filters out the form letters.
+Say what you look for and when to get in touch.  Admission usually goes through the department, so link to its page.  Ask applicants to mention a paper of yours they've read.  It filters out the form letters.
 
 ## Undergraduates
 

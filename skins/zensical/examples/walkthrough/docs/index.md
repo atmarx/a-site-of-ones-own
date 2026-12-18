@@ -12,11 +12,11 @@ themes:
     text: Short is fine.  A visitor reads the headings and stops at the one that's theirs.
 news:
   - date: "@t-15"
-    text: The newest news comes first.  One sentence each, about a paper out, a grant won or someone who defended.
+    text: Run zensical serve while you write, and the browser reloads the page each time you save.
   - date: "@t-62"
-    text: Three items show here.  Older ones can live on a page of their own.
+    text: The settings between the two lines of dashes at the top of a page draw its opening sentence, its lines of work and this news.
   - date: "@t-104"
-    text: Welcome new members in a line like this, once they've agreed to be named.
+    text: Fold anything long under ??? note and a title.  The title shows, and the rest opens when asked.
 join:
   title: Join us
   text: One sentence an applicant should read before they write to you.  Ask them for something only a reader of your work could answer.

@@ -6,13 +6,13 @@
 THEME is a catalog theme's slug.  OUT must not exist yet.  It receives:
 
     OUT/pages/         every page in pages/, with its "{{ theme }}" line
-                       replaced by "## Laying it out in <Theme>" and the
+                       replaced by a closed "Laying it out in <Theme>" and the
                        theme's own words for that page, plus the theme's own
                        page, "Using <Theme> well", last.  md2blocks takes it
                        as it is.  news.md is the exception: it is the
                        page WordPress lists the posts on, the theme draws
                        it, and it takes no theme part.
-    OUT/news/          the three stand-in posts, for import-posts.
+    OUT/news/          the WordPress tips, posted as news, for import-posts.
     OUT/people.json    the stand-in people, for Labmates.
     OUT/papers.bib     the stand-in papers, for teachPress.
 
@@ -72,7 +72,10 @@ def main(argv):
         part = own.read_text().strip()
         if not part or part.startswith("# "):
             fail("themes/%s/%s holds the words alone: not empty, and no '# ' title" % (slug, page.name))
-        lines[lines.index(MARK)] = "## Laying it out in %s\n\n%s" % (name, part)
+        # Folded, like "Keeping it true" under it: the page shows the short thing,
+        # and the teaching opens when asked.  One paragraph or "- " item a line.
+        folded = "\n".join("> " + line for line in part.splitlines() if line.strip())
+        lines[lines.index(MARK)] = "> [!FOLD] Laying it out in %s\n%s" % (name, folded)
         finished[page.name] = "\n".join(lines) + "\n"
     unused = sorted(p.name for p in words.glob("*.md") if p.name != "theme.md" and p.name not in finished)
     if unused:
@@ -92,7 +95,8 @@ def main(argv):
     shutil.copy(HERE / "people.json", out / "people.json")
     shutil.copy(HERE / "papers.bib", out / "papers.bib")
     people = len(json.loads((HERE / "people.json").read_text())["people"])
-    print("%s: %d pages and its own, 3 posts, %d people, the papers" % (name, len(finished), people))
+    posts = len(list((out / "news" / "entries").glob("*.md")))
+    print("%s: %d pages and its own, %d posts, %d people, the papers" % (name, len(finished), posts, people))
 
 
 if __name__ == "__main__":

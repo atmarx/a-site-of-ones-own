@@ -1,1 +1,1 @@
-Plain headings and paragraphs suit this theme best.  A long heading wraps cleanly.  If you quote someone, it comes out as a pale gray box.
+Plain headings and paragraphs suit Ipsum best, and a long Besley heading wraps cleanly.  A quote comes out as a box in the pale Surface tint.

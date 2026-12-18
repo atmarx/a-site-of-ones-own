@@ -7,7 +7,7 @@ This is the paragraph under it: why the work matters, and what changes if it suc
 
 ![Drawing of a group of people around a bench, standing in for a photograph of your own group at work](pictures/home.png)
 
-A photograph of your actual group goes where this drawing is.  Not a stock image, and not a logo.
+Your own group at work goes here, not a stock photograph.
 
 > [!CARDS] Where to go next
 > - **[Research](research.md)**  What you work on, in plain words.

@@ -1,1 +1,1 @@
-Section headings are so large that a long one takes four lines.  Shorten them here more than you would anywhere else.
+Twenty Twenty-Three's section headings are large Source Serif, so a long one wraps.  Look at it on a phone before you keep it.

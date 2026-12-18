@@ -1,38 +1,25 @@
 # Using Ollie well
 
 > [!LEAD]
-> Patterns: more of them than any other theme here, for nearly every kind of page.
+> More patterns than any other theme here, for nearly every kind of page.
 
-Ollie has eighty-three patterns: heroes, cards, features, numbers, FAQs, contact, team and menus.  It suits a group that likes to assemble a page from parts.
+Eighty-three of them.  Ollie suits a group that likes to build a page from parts.
 
-## What it looks like as it comes
+> [!FOLD] How this example is set
+> **Type:** Ollie's type **Preset 6**, Fraunces titles over Mona Sans.  Presets 5 to 7 each bring a serif.  Choose one under **Appearance**, **Editor**, **Styles**, **Typography**.
+> **Color:** Ollie's **Blue** color set, with the school's color in **Primary**.  The Numbers band, the buttons and the links follow it.
+> **Bands:** Ollie has no section styles, so the bands are palette colors: **Tertiary** for the tint, **Primary** for the Numbers band, **Main** for the dark ones.
 
-Mona Sans throughout, in the widest text column of the block themes.  The current page is underlined in the menu.  A quote has a purple bar.  Tables are pale and quiet.
+> [!FOLD] Its header and menu
+> Ollie's **Header Light**: the site's name, the menu, and a thin rule underneath.  On a phone the menu opens as a white sheet, with the page you're on tinted.
+> Five pages in the menu: Research, People, Publications, Join us, Contact.  The rest are in the dark foot.
 
-## Its header and menu
+> [!FOLD] Patterns worth starting from
+> - **Contact Details**, for Contact: a sentence and buttons beside a dark card.
+> - **FAQ**, for Join Us: two columns of questions, and a "Still have questions?" bar.
+> - **Numbers**, for Home: three large figures on a band.  They're typed by hand, so choose ones you'll keep current.
+> - **Team Members**, for a small "who to ask" box.  The People block does the roster.
+> **A pattern is a layout to keep.**  Every word and picture in it is somebody else's.  Ollie's **Team Members** arrives with stock photographs of real people: replace every one.
 
-A thin rule under the header.  On a phone the menu is a white sheet with the pages in a list and the current page on a tint.  Sixteen ready-made menus and menu panels come among its patterns.
-
-## Its styles
-
-Color sets by name (blue, green, orange, pink, red, teal and neon), whole-site looks (agency, creator, studio, startup and ecommerce), button styles, and ten type presets.
-
-**There is no serif in Ollie.**  Its type presets change how wide Mona Sans is, expanded, condensed or narrow, not the typeface.  Don't hunt for one.
-
-## Patterns worth starting from
-
-- **Contact Details**, for Contact: a sentence and buttons beside a dark card with email, phone and address.  The best Contact page of the seven.
-- **FAQ**, for Join Us: two columns of questions with a "Still have questions?" bar.
-- **Numbers**, for Home: three large figures on a colored band.  Use the counts that matter, like papers, students graduated and years running.
-- **Image and Numbered Features**, for how to join: three numbered steps beside a picture.
-- **Team Members** suits a small "who to contact" box.  The People block does the roster.
-
-**A pattern is a layout to keep.**  Every word and picture in it is somebody else's, and all of them are to be replaced.  **Team Members** arrives with stock photographs of real people.  Replace every one.  **Profile Box** is a link page for social media, not a biography.
-
-## What to leave alone
-
-The footer that comes with it is an advertisement for Ollie, which the host replaces.  The shop templates, and the pricing patterns.
-
-## News
-
-Ollie's list of posts is the best-looking of the seven as it comes: cards on a tint.
+> [!FOLD] What to leave alone
+> Ollie's own footer, which advertises Ollie: the host lays a plain one in its place.  The shop templates and the pricing patterns.  **Profile Box** looks like a biography and is a page of social links.

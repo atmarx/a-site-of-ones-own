@@ -3,7 +3,7 @@
 > [!LEAD]
 > Every paper the group has put its name to, newest first.
 
-The list below fills in by itself from the papers entered under Publications in the dashboard.  It's grouped by year.  Every title and name in it is a stand-in, chosen to show the kinds of entry a real list carries: a long author list, a preprint, a chapter, a dataset and a paper with no free copy.
+The list fills itself in from the papers entered under **Publications** in the dashboard.  Every entry below is a stand-in.
 
 {{ papers }}
 

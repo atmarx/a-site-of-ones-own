@@ -1,28 +1,24 @@
 # Using Extendable well
 
 > [!LEAD]
-> The boldest look of the seven: heavy titles, a site name in capitals, and color.
+> The boldest of the seven themes: heavy serif titles, a name in capitals, pill buttons.
 
-Extendable looks least like a WordPress default.  It suits a group that wants to be noticed: a center, a project with a public face, a lab that runs outreach.
+Extendable suits a group that wants to be noticed: a center, or a lab that runs outreach.
 
-## What it looks like as it comes
+> [!FOLD] How this example is set
+> **Type:** Extendable's own **Source Serif Pro & Inter** pairing: heavy serif titles over plain text.  Choose the pairing under **Appearance**, **Editor**, **Styles**, **Typography**.
+> **Color:** Extendable's **Cobalt** color set, with the school's color in its **Primary** swatch.  Change it there and the buttons and links follow.
+> **Bands:** the tinted band is the **Background Alt** color.  The dark bands are Extendable's own inverse colors: add the class `ext-inverse` to a group under **Advanced**.
 
-Inter throughout, with heavy headings.  The site's name is in capitals.  Buttons are purple pills.  Tables are open lines with no box.
+> [!FOLD] Its header and menu
+> Extendable's menu leaves Home out, so the site's name is the way home.  On a phone the menu is a plain white list.
+> Five pages in the menu: Research, People, Publications, Join us, Contact.  The rest are in the dark foot.
+> Eleven other headers come with Extendable, under **Appearance**, **Editor**, **Patterns**.
 
-**A page has no title as it comes.**  The host sets every page to the template that shows one, so this site's pages have their titles.
+> [!FOLD] Patterns worth starting from
+> - **List of posts, 1 column**, for News: the one this example's News page uses.
+> - **Call to action**, for Join Us: one line on whether you're taking people, and a button to the department's admissions page.
+> **A pattern is a layout to keep.**  Every word and picture in it is somebody else's.
 
-## Its header and menu
-
-On a wide screen the menu leaves out Home: the site's name is the way home.  On a phone the menu is a white sheet with the site's name and the pages in a plain list on the left.  It's the most readable phone menu of the WordPress themes here.  Eleven other headers come with it (a centered logo, a search bar, social links, a button) and twelve footers, under **Appearance**, then **Editor**, then **Patterns**.
-
-## Its styles
-
-Thirteen numbered color sets, from Evergreen to Rosewood, many type pairings, and presets for buttons, cards and images.  Too many to try them all.  **Odesa** and **Merlot** both give Source Serif titles over plain text on white.  Start with one of those.
-
-## Patterns
-
-Thirteen, mostly headers and footers, with a call to action and a list of posts.  The rest of its look lives in the styles, not in patterns.  **A pattern is a layout to keep.**  Every word and picture in it is somebody else's, and all of them are to be replaced.
-
-## What to leave alone
-
-The Instagram, Facebook and X icons in the footer that comes with it, which the host replaces.  The shop templates (cart, checkout, account) in the template chooser.
+> [!FOLD] What to leave alone
+> Extendable's own footer, with its Instagram, Facebook and X icons: the host lays a dark one in its place.  The shop templates (cart, checkout, account) in the template chooser.

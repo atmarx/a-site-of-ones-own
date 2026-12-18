@@ -1,1 +1,1 @@
-**Feature grid, 3 columns** works for a group with several small instruments: a name and a line each, six to a grid.
+For several small instruments, start from Twenty Twenty-Four's **Feature grid, 3 columns**: a name and a line each.

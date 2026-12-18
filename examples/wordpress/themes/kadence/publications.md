@@ -1,1 +1,1 @@
-The list sits in the theme's white card, under the title band.  Nothing to set.
+The list sits in Kadence's white card under the title band.  There is nothing to set.

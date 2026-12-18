@@ -1,1 +1,1 @@
-The People block's names come out in the theme's heavy type, which suits a roster.  Nothing to change.
+The People block sets names in Extendable's heavy serif, which suits a roster.  Nothing to change.

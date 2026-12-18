@@ -1,1 +1,1 @@
-Each page's title sits in a tinted band at the top, so the opening sentence is the first thing under it.  Keep it to one sentence.
+On Kadence's Home the header is see-through, over the moving pictures.  Keep the opening sentence to one: two lines on a laptop become five on a phone.

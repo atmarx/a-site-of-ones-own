@@ -1,1 +1,1 @@
-Headings are heavy here and break words when the column is narrow: "Publications" in a three-column heading came out as "Publication" and "s".  In columns, use short words, or a smaller heading.
+Extendable's heavy titles need room.  In columns, keep headings to a word or two, or set them smaller.

@@ -1,1 +1,1 @@
-The column is narrow, so everyone after the principal investigator sits two across.  The principal investigator's portrait sits on the left with the words beside it, and stacks on a phone.
+The principal investigator's portrait sits beside the words and stacks on a phone.  Everyone else is a card, in Fira Sans like the rest of the page.

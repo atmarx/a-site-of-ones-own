@@ -1,1 +1,1 @@
-The text column is the widest of the block themes, so paragraphs here read long.  Keep them to three or four sentences each.
+Ollie's text column is wide, so paragraphs read long.  Keep each to three or four sentences.

@@ -10,9 +10,9 @@ xram, 2026-12-15: *"we're pulling our 'fake research group' info and replacing i
 
 | | |
 |---|---|
-| `pages/` | The eight pages, the same in every theme.  Each has one `{{ theme }}` line where that theme's *Laying it out* goes, and ends with a closed *Keeping it true*. |
+| `pages/` | The eight pages, the same in every theme.  Each has one `{{ theme }}` line where that theme's closed *Laying it out* goes, and ends with a closed *Keeping it true*. |
 | `themes/{slug}/` | One folder per theme: `theme.md` is the page **Using {Theme} well**, and one file per page holds what goes under that page's *Laying it out*.  See [themes/README.md](themes/README.md). |
-| `news/entries/` | Three stand-in posts, so the theme's list of posts and its single post are both seen.  For `import-posts`. |
+| `news/entries/` | Six short WordPress tips, posted as news, the same in every theme: the theme's list of posts and a single post are both seen, and nobody visits seven themes to collect them.  For `import-posts`. |
 | `people.json` | Twelve stand-in people and four alumni, for Labmates: the shape of its `bin/seed-lab.json`, plus `photo`. |
 | `load-people.php` | `wp eval-file load-people.php people.json PICTURES` loads the stand-ins into Labmates, each with its own copy of `PICTURES/portrait.png`.  Marks all it makes; replaces them on a second run; refuses a site holding anyone it didn't make. |
 | `papers.bib` | Thirteen stand-in papers over four years, for teachPress's BibTeX import.  The same entries as the Zensical walkthrough. |

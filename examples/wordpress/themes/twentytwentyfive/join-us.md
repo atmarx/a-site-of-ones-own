@@ -1,1 +1,1 @@
-The **FAQs** pattern puts questions and answers in two columns.  Make each kind of applicant one question: "I'm applying for a PhD", "I'm an undergraduate".
+Start from **FAQs**: one question per kind of applicant, such as "I'm applying for a PhD".

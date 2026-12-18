@@ -1,1 +1,1 @@
-**Numbers** puts three large figures on a colored band.  It's a good second thing on a home page, after the opening sentence.  Choose numbers you'll keep current, or leave it out.
+Ollie's **Numbers** pattern puts three large figures on a band of the school's color, after the opening sentence.  The figures are typed by hand: choose ones you'll keep current, or leave the band out.

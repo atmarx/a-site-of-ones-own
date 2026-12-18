@@ -1,1 +1,1 @@
-The **FAQ** pattern sets questions in large Cardo on a black band.  Make each kind of applicant a question.
+Start from Twenty Twenty-Four's **FAQ** pattern: questions in large Cardo on a black band.  Make each kind of applicant one question.

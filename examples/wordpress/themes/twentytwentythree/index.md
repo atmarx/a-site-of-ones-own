@@ -1,1 +1,1 @@
-Headings are very large here.  Keep the ones on the home page to a word or two.  The opening sentence carries the rest.
+Twenty Twenty-Three sets the opening sentence at the bottom left of the moving pictures.  Keep it to one sentence.

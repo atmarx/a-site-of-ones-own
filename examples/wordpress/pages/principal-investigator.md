@@ -9,7 +9,7 @@ The first paragraph says who they are and what they study, in one breath.  The p
 
 The second paragraph says where they trained and what drew them to the question.  Degrees go here, in order, with the places.  So does the moment the question became theirs, if there was one.  That sentence is the one people remember.
 
-The third paragraph says what the group is doing now and where it's going.  It overlaps the research page, on purpose.  Some visitors read only this page.
+The third paragraph says what the group is doing now and where it's going.  It overlaps the research page on purpose: some visitors read only this one.
 
 The last paragraph is the human one: what they teach, who they've mentored, what they do when they aren't working, if they want to say.
 

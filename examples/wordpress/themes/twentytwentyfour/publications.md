@@ -1,1 +1,1 @@
-The page title sits centered in Cardo above the list.  The column is narrow, so long titles wrap.
+In Twenty Twenty-Four the paper titles are links in the school's color.  Long ones wrap: leave them as the journal printed them.

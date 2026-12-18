@@ -1,30 +1,21 @@
 # Using Kadence well
 
 > [!LEAD]
-> Settings: this theme is set from panels of options, not the site editor.
+> A theme you set from panels of options, not by arranging blocks.
 
-Kadence is the one theme here set from the **Customizer**: fonts, colors, the header and the footer are each a panel of options.  It suits someone who would rather choose from settings than arrange blocks.
+Kadence is set from the **Customizer**, under **Appearance**, **Customize**.  It suits someone who would rather choose settings than build templates.
 
-## What it looks like as it comes
+> [!FOLD] How this example is set
+> **Type:** Playfair Display titles over Source Sans Pro, two settings in Kadence's **Typography** panel.  Kadence arrives in the system font.  The fonts come from the site itself, never from Google.
+> **Color:** the school's color is **Palette 1** in Kadence's **Colors** panel.  The buttons, links and phone menu follow it.
+> **Pages:** every page but Home has its title on a tinted band, then the words in Kadence's white card, 860px wide.  On Home the header is see-through, over the moving pictures.
 
-The system font.  Each page's title sits centered in a tinted band, and the page sits in a white card on pale blue.
+> [!FOLD] Its header and menu
+> Kadence's **Header** panel is a builder: the site's name on the left, the menu on the right.  On a phone a dark drawer slides in from the right.
+> The menu holds five pages: Research, People, Publications, Join us and Contact.  Without a menu of its own, Kadence shows only the first five pages, so the host makes one.
 
-## Where its settings are
+> [!FOLD] Patterns worth starting from
+> Kadence has no patterns of its own without the Kadence Blocks plugin, which isn't offered here.  Every page is built from WordPress's own blocks and patterns.
 
-Under **Appearance**, then **Customize**.  Type, colors, the header builder and the footer builder are each a panel there.  Serif titles over plain text are two settings: one for headings, one for the body.
-
-## Its header and menu
-
-The site's name sits on the left and the menu on the right.  On a phone a dark drawer slides in from the right with the pages in a list.
-
-## What the host has set
-
-Left as it comes, Kadence's menu shows only the first five pages.  The host makes a menu of every page and puts it in the header and the phone drawer.  The width of a line of text is a Customizer setting: on a wide screen, as it comes, lines run the full width.
-
-## Patterns
-
-Kadence has none of its own without the Kadence Blocks plugin, which is not in the catalog.  Every page here is built from WordPress's own blocks and patterns.
-
-## What to leave alone
-
-"WordPress Theme by Kadence WP" in the footer is a setting in the footer panel, not something to edit in a page.
+> [!FOLD] What to leave alone
+> The five rules under **Additional CSS** in the Customizer.  The host set them for things Kadence has no setting for, such as a focus ring a keyboard user can see.

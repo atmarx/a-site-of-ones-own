@@ -1,33 +1,26 @@
 # Using Twenty Twenty-Five well
 
 > [!LEAD]
-> Quiet, light pages that read well, and more patterns than any other WordPress theme.
+> Quiet pages that read well, with more patterns than any other theme here.
 
-Twenty Twenty-Five is the default.  The guide you came from is built on it.  It suits a group that wants its words to carry the page.
+Twenty Twenty-Five is WordPress's default, and the guide is built on it.  It suits a group that wants its words to carry the page.
 
-## What it looks like as it comes
+> [!FOLD] How this example is set
+> **Type:** the theme's own **Literata & Fira Sans** pairing, serif titles over plain text.  Twenty Twenty-Five arrives in Manrope set thin.  Choose the pairing under **Appearance**, **Editor**, **Styles**, **Typography**.
+> **Color:** the school's color sits in one swatch, **Accent 3**.  Change it there and the buttons and links follow.
+> **Bands:** the cream band is the theme's section style **Style 1**, and the dark ones are **Style 5**.  Pick a group, then a style in its settings.
 
-One typeface, Manrope, set light: page titles large and thin, text a comfortable size in a narrow column.  The site's name sits on the left of one line and the menu on the right.  Buttons are black pills.
+> [!FOLD] Its header and menu
+> The site's name and the menu share one line, so keep the name short.  On a phone the menu opens as a white sheet.
+> Five pages in the menu: Research, People, Publications, Join us, Contact.  The rest are in the dark foot.
+> Two other headers come with Twenty Twenty-Five, a large title and one down the left.  Swap them under **Appearance**, **Editor**, **Patterns**, **Header**.
 
-## Its header and menu
+> [!FOLD] Patterns worth starting from
+> - **CV/bio**, for the Principal Investigator.  Replace its "Hey," with the person's name.
+> - **FAQs**, for Join Us: questions and answers in two columns.
+> - **Contact location and link**, for Contact: the building and room, set large on a band.
+> - **Heading and paragraph with image on the right**, for a line of work or an instrument.
+> **A pattern is a layout to keep.**  Every word and picture in it is somebody else's.  The CV pattern arrives as a stranger's biography.
 
-On a phone the menu opens as a full white sheet with the pages along the right.  Two other headers come with it: a large title, and a header that runs down the left side.  Swap them under **Appearance**, then **Editor**, then **Patterns**, in the Header part.
-
-## Its styles
-
-Color and type are chosen separately.  Under **Appearance**, then **Editor**, then **Styles**, there are eight color sets (Evening, Noon, Dusk, Afternoon, Twilight, Morning, Sunrise and Midnight) and seven type pairings.
-
-**Literata & Fira Sans** gives thin serif titles over plain text.  It's the closest any theme here comes to serif titles over a sans body.  **Literata & Ysabeau Office** is the same idea with heavy titles.  **Beiruti & Literata** turns it round: plain titles over serif text.
-
-## Patterns worth starting from
-
-- **CV/bio**, for the Principal Investigator page.  It opens with a huge "Hey,": put the person's name there instead.
-- **FAQs**, for Join Us: questions and answers in two columns.
-- **Contact location and link**, for Contact: the address set large on a colored band.
-- **Heading and paragraph with image on the right**, for a line of work with a figure.
-
-**A pattern is a layout to keep.**  Every word and picture in it is somebody else's, and all of them are to be replaced.  The CV pattern, for instance, arrives as someone else's biography.
-
-## What to leave alone
-
-The book, podcast, event and shop page patterns.  The footer that comes with the theme (Blog, Events, About, Shop) is replaced by the host's own plain one.
+> [!FOLD] What to leave alone
+> The book, podcast, event and shop patterns.  The theme's own footer (Blog, Events, About, Shop): the host lays a plain one in its place.

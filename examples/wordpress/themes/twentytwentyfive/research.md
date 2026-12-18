@@ -1,1 +1,2 @@
-The text column is narrow, so a long heading wraps cleanly onto a second line.  For a line of work with a figure, start from **Heading and paragraph with image on the right**.  It comes on a black band, which you can change under its color settings.
+A long heading wraps cleanly in the 760px column.
+For a line of work with a figure, start from **Heading and paragraph with image on the right**.  It arrives on a black band; change it under the block's color settings.
